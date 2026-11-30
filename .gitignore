@@ -36,3 +36,16 @@ backups-test/
 /PRODUCT.md
 /DESIGN.md
 /.impeccable/
+
+# File cấu hình Eclipse do công cụ đọc code Java (jdtls) tự tạo — không đưa lên git
+.project
+.classpath
+.settings/
+.factorypath
+
+# Bản thiết kế / kế hoạch làm việc của Claude (superpowers) — chỉ để trên máy
+/docs/ke-hoach/
+
+# Quy tắc cho AI phụ (Codex đọc AGENTS.md, Gemini đọc GEMINI.md) — chỉ để trên máy
+/AGENTS.md
+/GEMINI.md
