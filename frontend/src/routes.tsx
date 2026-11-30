@@ -1,19 +1,36 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RequireAuth } from '@/components/auth/RequireAuth';
-import { useAuth } from '@/lib/auth';
 import { LEGACY_MANAGER_PATHS, MANAGER_HOME } from '@/lib/paths';
 import LoginPage from '@/pages/LoginPage';
 import ChangePasswordPage from '@/pages/ChangePasswordPage';
-import StaffAreaPage from '@/pages/StaffAreaPage';
 import DashboardPage from '@/pages/DashboardPage';
 import NotificationsPage from '@/pages/NotificationsPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
+import { PageLoader } from '@/components/common/PageLoader';
+
+/* Trang đặt món của khách tải riêng (có thư viện chuyển động / tranh động), không làm nặng trang quản lý. */
+const QrOrderPage = lazy(() => import('@/pages/goi-mon/QrOrderPage'));
+/* Website khách hàng: tải riêng (phông, bộ màu riêng), người vào trang quản lý không phải tải phần này. */
+const PublicLayout = lazy(() => import('@/features/public-site/PublicLayout'));
+const SiteHomePage = lazy(() => import('@/pages/khach/HomePage'));
+const SiteMenuPage = lazy(() => import('@/pages/khach/MenuPage'));
+const SiteFlipMenuPage = lazy(() => import('@/pages/khach/FlipMenuPage'));
+const SiteReservationPage = lazy(() => import('@/pages/khach/ReservationPage'));
+const SiteNotFoundPage = lazy(() => import('@/pages/khach/NotFoundPage'));
+const SiteNewsPage = lazy(() => import('@/pages/khach/NewsPage'));
+const SiteNewsDetailPage = lazy(() => import('@/pages/khach/NewsDetailPage'));
 import ReservationsPage from '@/pages/ReservationsPage';
 import ReservationFormPage from '@/pages/ReservationFormPage';
 import TablesPage from '@/pages/TablesPage';
 import DishesPage from '@/pages/DishesPage';
 import DishFormPage from '@/pages/DishFormPage';
+import SetMenuPage from '@/pages/SetMenuPage';
+import SetFormPage from '@/pages/SetFormPage';
+import MenuCategoriesPage from '@/pages/MenuCategoriesPage';
+import MenuGroupsPage from '@/pages/MenuGroupsPage';
 import ShiftsPage from '@/pages/ShiftsPage';
+import FacesPage from '@/pages/FacesPage';
 import PostsPage from '@/pages/PostsPage';
 import PostFormPage from '@/pages/PostFormPage';
 import AccountsPage from '@/pages/AccountsPage';
@@ -37,23 +54,40 @@ import { IssueDetailPage, IssueFormPage, IssuesPage } from '@/pages/kho/IssuesPa
 import { StocktakeApprovalDetailPage, StocktakeApprovalsPage, StocktakeDetailPage, StocktakesPage } from '@/pages/kho/StocktakesPage';
 import { DebtDetailPage, DebtsPage } from '@/pages/kho/DebtsPage';
 import WarehouseDashboardPage from '@/pages/kho/WarehouseDashboardPage';
+import KitchenDisplayPage from '@/pages/bep/KitchenDisplayPage';
+import StockCheckPage from '@/pages/bep/StockCheckPage';
+import RecipesPage from '@/pages/bep/RecipesPage';
+import FloorPage from '@/pages/thu-ngan/FloorPage';
+import CashierOrderPage from '@/pages/thu-ngan/CashierOrderPage';
+import OrdersPage from '@/pages/thu-ngan/OrdersPage';
+import RequestsPage from '@/pages/thu-ngan/RequestsPage';
+import InvoicesPage from '@/pages/thu-ngan/InvoicesPage';
+import AttendancePage from '@/pages/thu-ngan/AttendancePage';
+import PayrollPage from '@/pages/thu-ngan/PayrollPage';
+import PayrollDetailPage from '@/pages/thu-ngan/PayrollDetailPage';
+import WaiterFloorPage from '@/pages/phuc-vu/WaiterFloorPage';
+import WaiterRequestsPage from '@/pages/phuc-vu/WaiterRequestsPage';
+import WaiterServePage from '@/pages/phuc-vu/WaiterServePage';
+import WaiterMenuPage from '@/pages/phuc-vu/WaiterMenuPage';
+import WaiterNotificationsPage from '@/pages/phuc-vu/WaiterNotificationsPage';
+import WaiterSelfPage from '@/pages/phuc-vu/WaiterSelfPage';
+import CashierNotificationsPage from '@/pages/thu-ngan/CashierNotificationsPage';
+import { PortalHomePage, PortalNotificationsPage } from '@/pages/nhan-vien/PortalPages';
+import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
 
 /**
  * Định tuyến theo vai trò (backend: com.rms.auth.StaffAreas):
  *  - /dang-nhap               ai cũng vào được
  *  - /doi-mat-khau            đã đăng nhập (kể cả khi bị buộc đổi mật khẩu)
- *  - /thu-ngan, /bep, /kho    khu vực Thu ngân / Bếp / Kho
+ *  - /thu-ngan, /bep, /kho    khu vực Thu ngân / Bếp / Kho (thu ngân, bếp: tài khoản màn hình chung)
+ *  - /nhan-vien               Cổng nhân viên — tài khoản riêng thu ngân / bếp (chấm công, phiếu lương…; thu ngân thêm văn phòng)
+ *  - /phuc-vu                 khu vực Nhân viên phục vụ (giao diện điện thoại)
  *  - /quan-ly/...             Quản lý nhà hàng (MANAGER_HOME trong lib/paths.ts)
- *  - /, /thuc-don, /tin-tuc, /dat-ban …  để dành cho website khách hàng (chưa làm: "/" tạm chuyển về trang của vai trò)
+ *  - /, /thuc-don, /dat-ban   website khách hàng (công khai, PublicLayout); trang chủ dài một trang, /gioi-thieu,
+ *                             /album, /lien-he chuyển về mục tương ứng (/#gioi-thieu, /#khong-gian, /#lien-he);
+ *                             đường dẫn lạ cũng hiện trang "không tìm thấy" của website. Nhân viên vào bằng /dang-nhap.
  * Thêm trang cho Thu ngân: đặt route con trong khối roles={['cashier']}, đường dẫn bắt đầu bằng /thu-ngan.
  */
-
-/** "/" khi chưa có website khách: đã đăng nhập → trang của vai trò; chưa → trang đăng nhập. */
-function HomeRedirect() {
-  const { data: user, isLoading } = useAuth();
-  if (isLoading) return null;
-  return <Navigate to={user ? user.home : '/dang-nhap'} replace />;
-}
 
 /** /mon-an?x=1 → /quan-ly/mon-an?x=1 */
 function LegacyManagerRedirect() {
@@ -64,16 +98,56 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/dang-nhap" element={<LoginPage />} />
+      {/* Trang đặt món của khách tại bàn: mở bằng mã QR, không đăng nhập */}
+      <Route path="/goi-mon/:token" element={<Suspense fallback={<PageLoader />}><QrOrderPage /></Suspense>} />
 
       <Route element={<RequireAuth allowPasswordChange />}>
         <Route path="/doi-mat-khau" element={<ChangePasswordPage />} />
       </Route>
 
-      <Route element={<RequireAuth roles={['cashier']} />}>
-        <Route path="/thu-ngan/*" element={<StaffAreaPage area="cashier" />} />
+      {/* Quầy thu ngân — chỉ tài khoản MÀN HÌNH CHUNG (vd. khu.thu.ngan), V30 / 27/11/2026 */}
+      <Route element={<RequireAuth roles={['cashier']} kind="screen" />}>
+        <Route path="/thu-ngan" element={<FloorPage />} />
+        <Route path="/thu-ngan/don/:id" element={<CashierOrderPage />} />
+        <Route path="/thu-ngan/thong-bao" element={<CashierNotificationsPage />} />
+        <Route path="/thu-ngan/don-hang" element={<OrdersPage />} />
+        <Route path="/thu-ngan/yeu-cau" element={<RequestsPage />} />
+        <Route path="/thu-ngan/hoa-don" element={<InvoicesPage />} />
+        <Route path="/thu-ngan/*" element={<PlaceholderPage title="Không tìm thấy trang" description="Đường dẫn không tồn tại trong khu Thu ngân." />} />
       </Route>
-      <Route element={<RequireAuth roles={['kitchen']} />}>
-        <Route path="/bep/*" element={<StaffAreaPage area="kitchen" />} />
+      {/* Đường cũ của Chấm công / Bảng lương → Cổng nhân viên (tài khoản riêng thu ngân) */}
+      <Route element={<RequireAuth roles={['cashier']} kind="self" />}>
+        <Route path="/thu-ngan/cham-cong" element={<Navigate to={PORTAL_PATHS.attendance} replace />} />
+        <Route path="/thu-ngan/bang-luong" element={<Navigate to={PORTAL_PATHS.payroll} replace />} />
+        <Route path="/nhan-vien/van-phong/cham-cong" element={<AttendancePage />} />
+        <Route path="/nhan-vien/van-phong/bang-luong" element={<PayrollPage />} />
+        <Route path="/nhan-vien/van-phong/bang-luong/:id" element={<PayrollDetailPage />} />
+      </Route>
+      {/* Cổng nhân viên — tài khoản RIÊNG của thu ngân / bếp: chấm công, ca, lịch sử, phiếu lương, hồ sơ */}
+      <Route element={<RequireAuth roles={['cashier', 'kitchen']} kind="self" />}>
+        <Route path="/nhan-vien" element={<PortalHomePage />} />
+        <Route path="/nhan-vien/thong-bao" element={<PortalNotificationsPage />} />
+        <Route path="/nhan-vien/*" element={<Navigate to="/nhan-vien" replace />} />
+      </Route>
+      <Route element={<RequireAuth roles={['waiter']} />}>
+        {/* Nhân viên phục vụ — giao diện điện thoại, thanh tab dưới đáy (features/waiter/WaiterShell) */}
+        <Route path="/phuc-vu" element={<WaiterFloorPage />} />
+        <Route path="/phuc-vu/yeu-cau" element={<WaiterRequestsPage />} />
+        <Route path="/phuc-vu/mon-xong" element={<WaiterServePage />} />
+        <Route path="/phuc-vu/mang-mon" element={<Navigate to="/phuc-vu/mon-xong" replace />} />
+        <Route path="/phuc-vu/thuc-don" element={<WaiterMenuPage />} />
+        <Route path="/phuc-vu/goi-mon/:tableId" element={<WaiterMenuPage />} />
+        <Route path="/phuc-vu/thong-bao" element={<WaiterNotificationsPage />} />
+        <Route path="/phuc-vu/toi" element={<WaiterSelfPage />} />
+        <Route path="/phuc-vu/*" element={<Navigate to="/phuc-vu" replace />} />
+      </Route>
+      <Route element={<RequireAuth roles={['kitchen']} kind="screen" />}>
+        {/* Màn hình bếp (KDS) — toàn màn hình; chỉ tài khoản MÀN HÌNH CHUNG (vd. khu.bep) */}
+        <Route path="/bep" element={<KitchenDisplayPage />} />
+        <Route path="/bep/nguyen-lieu" element={<StockCheckPage />} />
+        <Route path="/bep/cong-thuc" element={<RecipesPage />} />
+        <Route path="/bep/cong-thuc/:dishId" element={<RecipesPage />} />
+        <Route path="/bep/*" element={<Navigate to="/bep" replace />} />
       </Route>
       <Route element={<RequireAuth roles={['warehouse']} />}>
         {/* Quản lý kho (DacTa_UC_QuanLyKho) — các mục chưa làm tạm hiện trang "đang hoàn thiện" */}
@@ -126,10 +200,16 @@ export function AppRoutes() {
         {/* Quản lý món ăn */}
         <Route path="/quan-ly/mon-an" element={<DishesPage />} />
         <Route path="/quan-ly/mon-an/them" element={<DishFormPage />} />
+        <Route path="/quan-ly/mon-an/set-menu" element={<SetMenuPage />} />
+        <Route path="/quan-ly/mon-an/set-menu/them" element={<SetFormPage />} />
+        <Route path="/quan-ly/mon-an/set-menu/:id/sua" element={<SetFormPage />} />
+        <Route path="/quan-ly/mon-an/danh-muc" element={<MenuCategoriesPage />} />
+        <Route path="/quan-ly/mon-an/nhom-mon" element={<MenuGroupsPage />} />
         <Route path="/quan-ly/mon-an/:id/sua" element={<DishFormPage />} />
 
         {/* Quản lý nhân viên */}
         <Route path="/quan-ly/nhan-vien/ca-lam" element={<ShiftsPage />} />
+        <Route path="/quan-ly/nhan-vien/khuon-mat" element={<FacesPage />} />
 
         {/* Quản lý bài viết */}
         <Route path="/quan-ly/bai-viet" element={<PostsPage />} />
@@ -162,9 +242,22 @@ export function AppRoutes() {
         <Route key={path} path={path} element={<LegacyManagerRedirect />} />
       ))}
 
-      {/* "/" tạm thời: chưa có website khách hàng → về trang của vai trò (hoặc trang đăng nhập). */}
-      <Route path="/" element={<HomeRedirect />} />
-      <Route path="*" element={<HomeRedirect />} />
+      {/* Website khách hàng (công khai, không đăng nhập) — khung riêng PublicLayout, tải riêng như trang gọi món QR. */}
+      <Route element={<Suspense fallback={<PageLoader />}><PublicLayout /></Suspense>}>
+        <Route path="/" element={<Suspense fallback={null}><SiteHomePage /></Suspense>} />
+        {/* Trang chủ dài một trang (E1): link cũ chuyển về đúng mục ở trang chủ. */}
+        <Route path="/gioi-thieu" element={<Navigate to="/#gioi-thieu" replace />} />
+        {/* Thực đơn dạng sách lật trang; dạng danh sách cũ giữ ở /thuc-don/danh-sach để có thể quay lại */}
+        <Route path="/thuc-don" element={<Suspense fallback={null}><SiteFlipMenuPage /></Suspense>} />
+        <Route path="/thuc-don/danh-sach" element={<Suspense fallback={null}><SiteMenuPage /></Suspense>} />
+        <Route path="/dat-ban" element={<Suspense fallback={null}><SiteReservationPage /></Suspense>} />
+        {/* Tin tức & Ưu đãi: bài đã xuất bản ở Quản lý bài viết */}
+        <Route path="/tin-tuc" element={<Suspense fallback={null}><SiteNewsPage /></Suspense>} />
+        <Route path="/tin-tuc/:slug" element={<Suspense fallback={null}><SiteNewsDetailPage /></Suspense>} />
+        <Route path="/album" element={<Navigate to="/#khong-gian" replace />} />
+        <Route path="/lien-he" element={<Navigate to="/#lien-he" replace />} />
+        <Route path="*" element={<Suspense fallback={null}><SiteNotFoundPage /></Suspense>} />
+      </Route>
     </Routes>
   );
 }

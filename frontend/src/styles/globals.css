@@ -68,6 +68,18 @@
   }
 }
 
+@layer utilities {
+  /* Lớp font-mono của Tailwind dùng cho số: luôn số đều cột để cột tiền / giờ thẳng hàng. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Trong bảng: mã đơn / mã hóa đơn / số tiền không xuống dòng giữa chừng (bảng đã cuộn ngang khi hẹp). */
+  td.font-mono,
+  td .font-mono {
+    white-space: nowrap;
+  }
+}
+
 @layer components {
   .mono {
     font-family: var(--font-mono);
@@ -91,6 +103,14 @@
   .ghost-scroll {
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* Thanh cuộn ngang không hiện thanh cuộn (danh mục món trên trang đặt món). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -183,12 +203,23 @@
   );
 }
 
+/* Website khách (.site-root) luôn bật đủ hiệu ứng, không theo cài đặt này (QUY_TAC_GIAO_DIEN K3). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :not(.site-root, .site-root *),
+  :not(.site-root *)::before,
+  :not(.site-root *)::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+/* Dòng được mở từ thông báo / sơ đồ bàn: sáng viền + nền nhấp nháy vài lần để biết là dòng nào. */
+@keyframes rms-flash {
+  0%, 100% { box-shadow: inset 0 0 0 0 transparent; background-color: transparent; }
+  25%, 75% { box-shadow: inset 0 0 0 2px var(--accent); background-color: var(--accent-soft); }
+  50% { box-shadow: inset 0 0 0 2px var(--accent); background-color: transparent; }
+}
+.rms-flash { animation: rms-flash 1.1s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  .rms-flash { animation: none; box-shadow: inset 0 0 0 2px var(--accent); background-color: var(--accent-soft); }
 }

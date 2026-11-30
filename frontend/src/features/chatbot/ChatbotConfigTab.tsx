@@ -6,6 +6,7 @@ import { BlockError } from '@/components/common/EmptyState';
 import { Field, SelectInput, TextArea, TextInput, ToggleRow } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import { updateChatbotConfig } from '@/api/chatbot';
+import { AiModelCard } from '@/features/chatbot/AiModelCard';
 import { qk, useChatbotConfig } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { cn } from '@/lib/cn';
@@ -67,6 +68,7 @@ export function ChatbotConfigTab() {
       className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]"
     >
       <div className="min-w-0 space-y-4">
+        <AiModelCard />
         <Card padded>
           <CardHeader title="Tên & avatar" description={query.data ? `Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined} />
           <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -83,8 +85,15 @@ export function ChatbotConfigTab() {
               </div>
             </Field>
           </div>
-          <div className="mt-4">
-            <ToggleRow title="Bật Chatbot AI trên QR Menu" description="Tắt để ẩn khung chat với khách; khách vẫn xem thực đơn và gọi nhân viên bình thường." checked={form.active} onChange={(v) => set('active', v)} />
+          <div className="mt-4 space-y-2">
+            <ToggleRow title="Bật Chatbot AI" description="Công tắc chung. Tắt để ẩn khung chat ở cả QR Menu và website khách hàng; khách vẫn xem thực đơn và gọi nhân viên bình thường." checked={form.active} onChange={(v) => set('active', v)} />
+            <ToggleRow
+              title="Hiện trên website khách hàng"
+              description={form.active ? 'Nút "Tư vấn món" ở góc phải mọi trang website: gợi ý món, trả lời giờ mở cửa, địa chỉ và mời đặt bàn.' : 'Bật Chatbot AI trước để dùng trên website.'}
+              checked={form.websiteEnabled}
+              disabled={!form.active}
+              onChange={(v) => set('websiteEnabled', v)}
+            />
           </div>
         </Card>
 

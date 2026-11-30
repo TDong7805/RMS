@@ -21,9 +21,16 @@ import org.springframework.security.web.context.SecurityContextRepository;
  *  - POST /api/auth/login        : ai cũng gọi được
  *  - /api/auth/**                : đã đăng nhập (kể cả khi đang bị buộc đổi mật khẩu)
  *  - /api/notifications/**       : mọi vai trò nội bộ (thông báo của chính tài khoản)
+ *  - /api/public/**              : khách không đăng nhập — trang đặt món QR (/api/public/qr/**) và website khách hàng
+ *                                  (/api/public/site/** chỉ đọc, POST /api/public/reservations có chống gửi dồn dập)
+ *  - /api/website/**             : cấu hình website khách hàng → thuộc khối /api/** của Quản lý nhà hàng
  *  - /api/kho/**                 : Quản lý kho → ROLE_WAREHOUSE
+ *  - /api/bep/**                 : Nhân viên bếp → ROLE_KITCHEN
+ *  - /api/thu-ngan/**            : Thu ngân → ROLE_CASHIER
+ *  - /api/phuc-vu/**             : Nhân viên phục vụ → ROLE_WAITER
+ *  - /api/toi/**                 : thông tin, chấm công khuôn mặt của chính mình → phục vụ, thu ngân, bếp
+ *  - /uploads/cham-cong, /uploads/khuon-mat : ảnh khuôn mặt KHÔNG phục vụ công khai (xem qua API có kiểm quyền)
  *  - /api/** còn lại             : chức năng của Quản lý nhà hàng → ROLE_MANAGER.
- *    Khi làm phân hệ Thu ngân/Bếp: thêm requestMatchers("/api/cashier/**").hasRole("CASHIER")... TRƯỚC dòng này.
  *
  * CSRF tắt có chủ đích: API chỉ nhận JSON (form của trang khác không gửi được application/json khi
  * chưa qua CORS) và cookie phiên là SameSite=Lax nên trình duyệt không gửi kèm khi trang lạ POST tới.
@@ -54,11 +61,23 @@ public class SecurityConfig {
             .requestCache(c -> c.disable())
             .securityContext(c -> c.securityContextRepository(contextRepository))
             .authorizeHttpRequests(a -> a
+                // Kết nối SSE (luồng sự kiện) chạy tiếp ở luồng bất đồng bộ — đã kiểm quyền ở yêu cầu đầu.
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC, jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/**").authenticated()
-                .requestMatchers("/api/notifications/**").hasAnyRole("MANAGER", "CASHIER", "KITCHEN", "WAREHOUSE")
+                .requestMatchers("/uploads/cham-cong/**", "/uploads/khuon-mat/**").denyAll()
+                .requestMatchers("/api/notifications/**").hasAnyRole("MANAGER", "CASHIER", "KITCHEN", "WAREHOUSE", "WAITER")
+                // Thu ngân / bếp (V30): tài khoản riêng chỉ Cổng nhân viên (+ việc văn phòng của thu ngân);
+                // màn hình chung (khu.thu.ngan, khu.bep) chỉ màn làm việc. Xem StaffAreas.authorities.
+                .requestMatchers("/api/toi/**").hasAnyAuthority("ROLE_WAITER", "CASHIER_SELF", "KITCHEN_SELF")
+                .requestMatchers("/api/phuc-vu/**").hasRole("WAITER")
                 .requestMatchers("/api/kho/**").hasRole("WAREHOUSE")
+                .requestMatchers("/api/bep/**").hasAuthority("KITCHEN_SCREEN")
+                .requestMatchers("/api/thu-ngan/attendance/**", "/api/thu-ngan/payroll/**", "/api/thu-ngan/employees")
+                    .hasAuthority("CASHIER_SELF")
+                .requestMatchers("/api/thu-ngan/**").hasAuthority("CASHIER_SCREEN")
                 .requestMatchers("/api/**").hasRole("MANAGER")
                 .anyRequest().permitAll())
             .exceptionHandling(e -> e

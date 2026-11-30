@@ -7,13 +7,56 @@ export interface Paged<T> {
   pageCount: number;
 }
 
-/* ============================== Khu vực & bàn ============================== */
+/* ============================== Tầng, khu vực & bàn ============================== */
+
+/** Tường thẳng ngang / dọc trên đường kẻ lưới (tọa độ góc ô). outer = tường ngoài, inner = vách trong, fence = hàng rào. */
+export type WallKind = 'outer' | 'inner' | 'fence';
+export interface Wall {
+  kind: WallKind;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Một tầng = một sơ đồ lưới cols × rows ô (một ô một bàn). */
+export interface Floor {
+  id: string;
+  name: string;
+  cols: number;
+  rows: number;
+  walls: Wall[];
+}
+
+export interface FloorInput {
+  name: string;
+  cols: number;
+  rows: number;
+}
+
+/** Vùng khu trên sơ đồ tầng (ô): góc trên trái + rộng, cao. */
+export interface Zone {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface Area {
   id: string;
   name: string;
   description: string;
   active: boolean;
+  floorId: string;
+  /** null = chưa vẽ vùng khu trên sơ đồ. */
+  zone: Zone | null;
+}
+
+/** Lưu cả sơ đồ một tầng một lần. */
+export interface FloorLayoutInput {
+  walls: Wall[];
+  zones: { areaId: string; x: number | null; y: number | null; w: number | null; h: number | null }[];
+  tables: { id: string; x: number; y: number; areaId: string }[];
 }
 
 export type TableShape = 'square' | 'round' | 'rect';
@@ -25,10 +68,12 @@ export interface DiningTable {
   areaId: string;
   seats: number;
   shape: TableShape;
-  /** Vị trí ô trên sơ đồ (cột, hàng), bắt đầu từ 0. */
+  /** Vị trí ô trên sơ đồ TẦNG (cột, hàng), bắt đầu từ 0. */
   x: number;
   y: number;
   status: TableStatus;
+  /** Mã trong QR dán trên bàn; trang đặt món của khách là /goi-mon/{qrToken}. */
+  qrToken?: string;
 }
 
 export interface TableInput {
@@ -43,6 +88,7 @@ export interface AreaInput {
   name: string;
   description: string;
   active: boolean;
+  floorId: string;
 }
 
 /* ============================== Đặt bàn ============================== */
@@ -119,6 +165,8 @@ export interface DishCategory {
   name: string;
   active: boolean;
   sortOrder: number;
+  /** Ảnh minh họa (món tách nền) cho dải danh mục ở trang khách gọi món; null = chưa có. */
+  image: string | null;
 }
 
 export interface Dish {
@@ -142,6 +190,10 @@ export interface Dish {
   aiEnabled: boolean;
   /** Món đã phát sinh trong đơn hàng/hóa đơn → không được xóa cứng. */
   usedInOrders: boolean;
+  /** Nhóm hiển thị trên trang gọi món (vd. Nước ngọt có ga); null = món đứng riêng. */
+  groupId: string | null;
+  /** Tên loại ở khung chọn của nhóm (vd. "Coca-Cola"); null = dùng tên món. */
+  variantLabel: string | null;
   createdAt: string;
   updatedAt: string;
   statusUpdatedAt: string;
@@ -164,11 +216,32 @@ export interface DishInput {
   ingredients: string;
   allergens: string[];
   spicyLevel: number;
+  groupId?: string | null;
+  variantLabel?: string | null;
+}
+
+/** Nhóm món: gộp nhiều món cùng loại thành một thẻ trên trang gọi món (mỗi loại vẫn là món riêng). */
+export interface DishGroup {
+  id: string;
+  name: string;
+  categoryId: string;
+  description: string;
+  image: string | null;
+  sortOrder: number;
+  dishCount: number;
+}
+
+export interface DishGroupInput {
+  name: string;
+  categoryId: string;
+  description: string;
+  /** null = giữ ảnh hiện tại, "" = bỏ ảnh, data URL = ảnh mới. */
+  image: string | null;
 }
 
 /* ============================== Tài khoản ============================== */
 
-/** Vai trò trong bảng roles. Quản trị viên đã gộp vào manager; waiter không đăng nhập (chỉ để xếp ca, tính lương). */
+/** Vai trò trong bảng roles. Quản trị viên đã gộp vào manager; waiter (phục vụ) đăng nhập được từ V20. */
 export type RoleKey = 'manager' | 'cashier' | 'kitchen' | 'warehouse' | 'waiter';
 export type AccountStatus = 'active' | 'locked';
 
@@ -184,6 +257,8 @@ export interface Account {
   mustChangePassword: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  /** Tài khoản màn hình chung ở quầy / bếp (chỉ thu ngân, bếp) — không chấm công, không vào lịch ca / bảng lương. */
+  sharedScreen: boolean;
 }
 
 export interface AccountFilter {
@@ -200,8 +275,10 @@ export interface AccountInput {
   phone: string;
   /** '' = chưa chọn (form bắt buộc chọn). */
   role: RoleKey | '';
-  /** Chỉ dùng khi tạo mới; bỏ trống với nhân viên phục vụ (không đăng nhập). */
+  /** Chỉ dùng khi tạo mới (mọi vai trò đều đăng nhập được từ V20). */
   password?: string;
+  /** Màn hình chung (chỉ thu ngân / bếp). */
+  sharedScreen?: boolean;
 }
 
 /* ============================== Ca làm việc ============================== */
@@ -229,6 +306,8 @@ export interface ShiftAssignment {
   employeeId: string;
   /** YYYY-MM-DD */
   date: string;
+  /** Khu vực phụ trách trong ca (chỉ nhân viên phục vụ); null = không gán khu. */
+  areaId: string | null;
 }
 
 export interface Employee {
@@ -283,7 +362,10 @@ export type FallbackAction = 'suggest_staff' | 'show_menu' | 'rephrase';
 export interface ChatbotConfig {
   botName: string;
   avatar: string;
+  /** Công tắc chung: tắt thì ẩn chatbot ở cả trang gọi món tại bàn (QR) lẫn website khách hàng. */
   active: boolean;
+  /** Hiện khung chat tư vấn trên website khách hàng (V27); chỉ có tác dụng khi active. */
+  websiteEnabled: boolean;
   greeting: string;
   quickReplies: string[];
   fallbackMessage: string;
@@ -294,19 +376,45 @@ export interface ChatbotConfig {
   updatedAt: string;
 }
 
+/** Một món trong set: số lượng; allowVariant = khách đổi được sang loại khác cùng nhóm (vd. nước ngọt). */
+export interface ComboItem {
+  dishId: string;
+  qty: number;
+  allowVariant: boolean;
+}
+
+/** Set menu (trước là combo gợi ý của Chatbot): bán trên thực đơn khi onMenu; Chatbot cũng dùng để gợi ý. */
 export interface Combo {
   id: string;
   name: string;
   dishIds: string[];
   note: string;
   active: boolean;
+  description: string;
+  /** Giá set; null = chỉ là gợi ý của Chatbot. */
+  price: number | null;
+  /** Tổng giá gọi lẻ hiện tại. */
+  originalPrice: number;
+  image: string | null;
+  onMenu: boolean;
+  sellFrom: string | null;
+  sellTo: string | null;
+  sortOrder: number;
+  items: ComboItem[];
 }
 
 export interface ComboInput {
   name: string;
-  dishIds: string[];
+  dishIds?: string[];
   note: string;
   active: boolean;
+  description: string;
+  price: number | null;
+  image: string | null;
+  onMenu: boolean;
+  sellFrom: string | null;
+  sellTo: string | null;
+  items: ComboItem[];
 }
 
 export interface FaqCategory {
@@ -395,7 +503,12 @@ export type AuditModule =
   | 'post'
   | 'chatbot'
   | 'settings'
-  | 'warehouse';
+  | 'warehouse'
+  | 'kitchen'
+  | 'cashier'
+  | 'payroll'
+  | 'waiter'
+  | 'attendance';
 
 export interface AuditLog {
   id: string;
@@ -428,6 +541,8 @@ export interface RestaurantInfo {
   email: string;
   address: string;
   website: string;
+  /** Ảnh bìa trang đặt món của khách (QR). Gửi data URL khi chọn ảnh mới, rỗng để xóa. */
+  coverImage: string | null;
   updatedAt: string;
 }
 

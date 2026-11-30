@@ -19,12 +19,36 @@ Flyway xem bảng `flyway_schema_history` và tự chạy những file SQL chưa
 | `src/main/resources/db/dev/V3_3__bai_viet_mau.sql` | 7 bài viết mẫu (có nháp, đã ẩn), chưa có ảnh bìa | Chỉ profile `dev` |
 | `src/main/resources/db/dev/V3_2__phan_ca_mau.sql` | Lịch phân ca mẫu từ thứ Hai tuần trước đến hết 2 tuần tới (tính theo ngày tạo CSDL) | Chỉ profile `dev` |
 | `src/main/resources/db/dev/V3_1__mon_an_mau.sql` | Thêm món (đủ 25 món), danh mục đang tắt, combo, vài đơn hàng đã hoàn tất (để thử "món đã bán không xóa được") | Chỉ profile `dev` |
+| `src/main/resources/db/migration/V20__nhan_vien_phuc_vu_cham_cong_khuon_mat.sql` | Phục vụ đăng nhập được (quyền), khu vực phụ trách theo ca (`shift_assignments.area_id`), bảng `face_profiles`, cột ảnh / IP / độ lệch / phút trễ – sớm của `attendances` (`source = camera`), cấu hình `attendance.*` | Mọi môi trường |
+| `src/main/resources/db/migration/V21__thong_bao_cham_cong.sql` | Loại thông báo "Chấm công" | Mọi môi trường |
+| `src/main/resources/db/migration/V22__xac_nhan_don_vao_ca.sql` | Món chờ phục vụ xác nhận (`order_items.status = 'unconfirmed'`, `confirmed_by / confirmed_at`, bỏ món `cancel_source = 'waiter'`), cấu hình `order.require_confirm`, `order.confirm_remind_minutes` | Mọi môi trường |
+| `src/main/resources/db/migration/V24__website_khach_hang.sql` | Website khách hàng: `website_content` (1 dòng: slogan, danh hiệu, ảnh banner, giới thiệu, mạng xã hội, bản đồ), `gallery_photos` (album), cột `show_on_website` của `dishes` / `dish_categories`, bộ đếm mã đặt bàn `doc_sequences` 'DB' | Mọi môi trường |
+| `src/main/resources/db/migration/V27__chatbot_website_khach.sql` | Chatbot trên website khách hàng: `chatbot_config.website_enabled`, `chat_conversations.channel` ('qr' / 'website'; hội thoại website không gắn bàn) | Mọi môi trường |
+| `src/main/resources/db/migration/V28__so_do_tang.sql` | Sơ đồ bàn theo tầng: `floors`, `floor_walls`, `areas.floor_id` + vùng khu, vị trí bàn tính trên tầng (đặt V26 lúc làm; đổi V28 khi gộp vì trùng số với migration chatbot) | Mọi môi trường |
+| `src/main/resources/db/migration/V29__website_trang_chu_dai.sql` | Trang chủ website dài một trang: lời bếp trưởng + ảnh cạnh form trong `website_content`, bảng `website_features` (món đặc trưng / trải nghiệm) (đặt V27 lúc làm; đổi V29 khi gộp) | Mọi môi trường |
+| `src/main/resources/db/dev/V28_1__so_do_tang_mau.sql` | Sơ đồ mẫu 2 tầng, đổi tên khu mẫu (Sảnh chính, Khu gia đình) | Chỉ profile `dev` |
+| `src/main/resources/db/dev/V29_1__website_trang_chu_mau.sql` | Bếp trưởng + lá thư (giả), 4 món đặc trưng, 4 trải nghiệm mẫu | Chỉ profile `dev` |
+| `src/main/resources/db/dev/V24_1__website_mau.sql` | Nội dung website mẫu của Royal Beef (danh hiệu, link mạng xã hội là giả), album trống | Chỉ profile `dev` |
+| `src/main/resources/db/dev/V20_1__phuc_vu_khu_vuc_mau.sql` | Gán khu cho các ca mẫu của phục vụ (nam.hoang, vy.ngo → Tầng 1; phuc.do → Tầng 2; quynh.ly → Sân vườn; binh.vu → Phòng VIP) | Chỉ profile `dev` |
 | `backend/database/rms_verify.sql` | 11 phép kiểm tra ràng buộc, tự ROLLBACK | Chạy tay khi cần, trên CSDL phát triển |
 
-Phần nào của dữ liệu mẫu đang mô phỏng actor chưa làm: xem [DU_LIEU_GIA.md](../../DU_LIEU_GIA.md).
+Phần nào của dữ liệu mẫu đang mô phỏng actor chưa làm: xem [docs/du-lieu/DU_LIEU_GIA.md](../../docs/du-lieu/DU_LIEU_GIA.md).
 
 Profile `dev` là mặc định khi chạy `mvn spring-boot:run`, IntelliJ hoặc `dev.bat`. Khi chạy thật (`prod`), thư mục
-`db/dev` không được nạp → CSDL chỉ có dữ liệu nền, không ai biết trước mật khẩu nào (xem `TRIEN_KHAI.md`).
+`db/dev` không được nạp → CSDL chỉ có dữ liệu nền, không ai biết trước mật khẩu nào (xem `docs/trien-khai/TRIEN_KHAI.md`).
+
+## 17/11/2026 — Dữ liệu mẫu đổi sang nhà hàng Royal Beef: PHẢI xóa `rms_db` và chạy lại
+
+Các file dữ liệu mẫu trong `db/dev` (V1_1, V3_1, V3_3, V7_1, V8_1, V9_1, V10_1, V11_1) được **viết lại** cho nhà hàng
+bò Úc Royal Beef (38 món, nguyên liệu bò, đơn / hóa đơn lịch sử theo món mới). Vì sửa file đã chạy, backend của CSDL cũ
+sẽ báo `Migration checksum mismatch`. Mỗi người trong nhóm làm một lần:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "DROP DATABASE IF EXISTS rms_db"
+cd backend; mvn spring-boot:run      # Flyway tạo lại toàn bộ (V1 … V16) trong vài giây
+```
+
+Ảnh món mẫu: đặt vào `backend/database/seed-images/mon/` theo `danh-sach.csv` (xem README ở đó) rồi chạy backend.
 
 ## Sau khi pull bản có Flyway về
 
@@ -48,6 +72,8 @@ Dữ liệu mẫu tính ngày giờ tương đối theo **lúc được tạo**.
    `V3__them_bang_hoa_don.sql`, `V4__them_cot_anh_mon.sql`...
 3. Dữ liệu **cần cho cả môi trường thật** (quyền mới, loại thông báo mới, cấu hình mặc định) để ngay trong file V đó.
    Dữ liệu **chỉ để demo** cho bảng mới thì để ở `db/dev`, đánh số ngay sau: `V3_1__mau_hoa_don.sql`.
+   Trong chú thích `/* … */` **không viết dấu sao đôi ngay sau dấu gạch chéo** (vd. đường dẫn kiểu `/api/x/` + `**`):
+   Flyway hiểu là mở chú thích lồng, bỏ qua cả file mà vẫn ghi "thành công" (bảng không được tạo).
 4. Chạy backend: Flyway áp dụng file mới. Commit file SQL cùng với code dùng nó.
 5. Hai người cùng tạo `V3` trên hai nhánh → người merge sau đổi tên file của mình thành số kế tiếp.
 

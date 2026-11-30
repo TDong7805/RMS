@@ -11,7 +11,7 @@ import {
   getFaqs,
   getUnansweredQuestions,
 } from '@/api/chatbot';
-import { getAllergens, getCategories, getDish, getDishes } from '@/api/dishes';
+import { getAllergens, getCategories, getDish, getDishGroups, getDishes } from '@/api/dishes';
 import { getPost, getPosts } from '@/api/posts';
 import {
   getReservation,
@@ -21,7 +21,7 @@ import {
 } from '@/api/reservations';
 import { getBackups, getOpeningHours, getRestaurantInfo } from '@/api/settings';
 import { getAssignments, getEmployees, getShifts } from '@/api/shifts';
-import { getAreas, getTables } from '@/api/tables';
+import { getAreas, getFloors, getLiveFloor, getTables } from '@/api/tables';
 import type {
   AccountFilter,
   AuditFilter,
@@ -36,9 +36,12 @@ export const qk = {
   reservations: ['reservations'] as const,
   reservationForm: ['reservation-form'] as const,
   areas: ['areas'] as const,
+  floors: ['floors'] as const,
+  liveFloor: ['floors', 'live'] as const,
   tables: ['tables'] as const,
   dishes: ['dishes'] as const,
   categories: ['dish-categories'] as const,
+  dishGroups: ['dish-groups'] as const,
   accounts: ['accounts'] as const,
   employees: ['employees'] as const,
   shifts: ['shifts'] as const,
@@ -57,6 +60,9 @@ export const useReservation = (id: string | null) =>
 export const useReservationSummary = () =>
   useQuery({ queryKey: [...qk.reservations, 'summary'], queryFn: getReservationSummary });
 export const useReservationForm = () => useQuery({ queryKey: qk.reservationForm, queryFn: getReservationFormConfig });
+export const useFloors = () => useQuery({ queryKey: qk.floors, queryFn: getFloors, staleTime: 60_000 });
+/** Sơ đồ trực tiếp cho Quản lý: làm mới 20 giây một lần. */
+export const useLiveFloor = (enabled = true) => useQuery({ queryKey: qk.liveFloor, queryFn: getLiveFloor, enabled, refetchInterval: 20_000 });
 export const useAreas = () => useQuery({ queryKey: qk.areas, queryFn: getAreas, staleTime: 60_000 });
 export const useTables = () => useQuery({ queryKey: qk.tables, queryFn: getTables, staleTime: 30_000 });
 
@@ -66,6 +72,7 @@ export const useDishes = (f: DishFilter) =>
 export const useDish = (id: string | undefined) =>
   useQuery({ queryKey: [...qk.dishes, 'detail', id], queryFn: () => getDish(id!), enabled: Boolean(id), retry: false });
 export const useCategories = () => useQuery({ queryKey: qk.categories, queryFn: getCategories });
+export const useDishGroups = () => useQuery({ queryKey: qk.dishGroups, queryFn: getDishGroups });
 /** Danh sách dị nguyên ít khi đổi → giữ 5 phút. */
 export const useAllergens = () => useQuery({ queryKey: ['allergens'], queryFn: getAllergens, staleTime: 300_000 });
 
