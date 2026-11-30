@@ -47,31 +47,34 @@ export default function NewsDetailPage() {
   const more = (others.data ?? []).filter((p) => p.slug !== post.slug).slice(0, 3);
   return (
     <article>
-      <header className="bg-[var(--site-dark,#1b1410)] text-[var(--site-on-dark,#f5ecdf)]">
-        <div className="site-container max-w-[820px] py-14 md:py-20">
-          <Link to="/tin-tuc" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--site-gold,#b8925a)] hover:underline">
-            <ArrowLeft size={15} aria-hidden /> Tin tức & Ưu đãi
+      <header className="bg-[var(--bt-coal)] text-[var(--bt-on-coal)]">
+        <div className="mx-auto max-w-[1040px] px-5 pb-14 pt-14 md:px-14 md:pb-20 md:pt-20">
+          <Link to="/tin-tuc" className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-semibold text-[var(--bt-on-coal-muted)] underline-offset-4 hover:text-[var(--bt-on-coal)] hover:underline">
+            <ArrowLeft size={16} aria-hidden /> Tin tức & ưu đãi
           </Link>
-          <p className="mt-6 text-[12.5px] font-bold uppercase tracking-[0.2em] text-[var(--site-gold,#b8925a)]">
-            {POST_CATEGORY_LABEL[post.category]} · {postDate(post.publishedAt)}
+          <h1 className="site-display mt-6 text-[clamp(40px,5.2vw,76px)] leading-[1.02]">{post.title}</h1>
+          <p className="mt-6 flex flex-wrap items-center gap-3 text-[15px] text-[var(--bt-on-coal-muted)]">
+            <span className="rounded-[2px] border border-[rgba(237,230,218,0.35)] px-2 py-0.5 text-[13px] font-semibold text-[var(--bt-on-coal)]">
+              {POST_CATEGORY_LABEL[post.category]}
+            </span>
+            {postDate(post.publishedAt)}
           </p>
-          <h1 className="site-display mt-3 text-[38px] leading-[1.1] md:text-[54px]">{post.title}</h1>
-          {post.summary ? <p className="mt-5 text-[17px] leading-relaxed text-[#d8cbb8]">{post.summary}</p> : null}
+          {post.summary ? <p className="bt-copy mt-6 max-w-[60ch] text-[var(--bt-on-coal-muted)]">{post.summary}</p> : null}
         </div>
       </header>
-      <div className="site-container max-w-[820px] py-12">
-        {post.coverImage ? <SiteImage src={post.coverImage} alt={post.title} eager className="mb-10 aspect-[16/9] w-full object-cover" /> : null}
-        <div className="whitespace-pre-line text-[16.5px] leading-[1.85] text-[var(--site-text,#3b2f27)]">{post.content}</div>
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--site-border)] pt-8">
-          <p className="text-[15px] text-[var(--site-muted)]">Muốn thử ngay? Giữ bàn trước để nhà hàng chuẩn bị chu đáo.</p>
-          <Link to="/#dat-ban" className="site-btn site-btn-primary"><CalendarCheck size={16} aria-hidden /> Đặt bàn</Link>
+      <div className="mx-auto max-w-[1040px] px-5 py-14 md:px-14">
+        {post.coverImage ? <SiteImage src={post.coverImage} alt={post.title} eager className="mb-12 aspect-[16/9] w-full rounded-[2px] object-cover" /> : null}
+        <div className="max-w-[68ch] whitespace-pre-line text-[18px] leading-[1.8] text-[var(--site-text)]">{post.content}</div>
+        <div className="mt-14 flex max-w-[68ch] flex-wrap items-center justify-between gap-4 border-t border-[var(--site-border)] pt-8">
+          <p className="text-[16px] text-[var(--site-muted)]">Muốn thử ngay? Giữ bàn trước để nhà hàng chuẩn bị chu đáo.</p>
+          <Link to="/#dat-ban" className="bt-btn bt-btn-cta"><CalendarCheck size={17} aria-hidden /> Đặt bàn</Link>
         </div>
       </div>
       {more.length ? (
-        <section className="bg-[var(--site-surface-2,#f3ece2)] py-14">
-          <div className="site-container">
-            <h2 className="site-display text-center text-[32px]">Bài viết khác</h2>
-            <div className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="bg-[var(--site-surface-2)] py-16 md:py-20">
+          <div className="mx-auto max-w-[1440px] px-5 md:px-14">
+            <h2 className="bt-display text-[clamp(44px,5vw,80px)]">Bài viết khác</h2>
+            <div className="mt-10 grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
               {more.map((p) => <PostCard key={p.slug} post={p} />)}
             </div>
           </div>

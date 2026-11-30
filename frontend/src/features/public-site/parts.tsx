@@ -1,10 +1,10 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertTriangle, Facebook, Flame, ImageOff, Instagram, MessageCircle, Music2, RefreshCw, Youtube, type LucideProps } from 'lucide-react';
+import { AlertTriangle, Flame, ImageOff, RefreshCw, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/labels';
-import type { OpeningDay, PublicMenuItem, PublicSite, SiteContact } from '@/types';
+import type { OpeningDay, PublicMenuItem, PublicSite } from '@/types';
 
 /** Dữ liệu chung của website (PublicLayout tải một lần rồi truyền cho mọi trang qua Outlet context). */
 export function useSiteData(): PublicSite {
@@ -13,6 +13,14 @@ export function useSiteData(): PublicSite {
 
 /** "02838226868" → "tel:02838226868" */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+
+/** Số điện thoại để hiển thị: bàn 028 3822 6868, di động 0912 345 678; dạng khác giữ nguyên. */
+export function formatPhone(phone: string): string {
+  const d = phone.replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('02')) return `${d.slice(0, 3)} ${d.slice(3, 7)} ${d.slice(7)}`;
+  if (d.length === 10 && d.startsWith('0')) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+  return phone.trim();
+}
 
 /** Ngày trong tuần của chuỗi yyyy-MM-dd (0 = Chủ nhật), không lệch múi giờ. */
 export function weekdayOf(dateKey: string): number {
@@ -25,8 +33,7 @@ export const mondayFirst = (days: OpeningDay[]) => [...days].sort((a, b) => ((a.
 
 /* ------------------------------------------------------------ Bố cục */
 
-export function SectionHeading({ eyebrow, title, description, align = 'center', dark }: {
-  eyebrow?: string;
+export function SectionHeading({ title, description, align = 'center', dark }: {
   title: string;
   description?: ReactNode;
   align?: 'center' | 'left';
@@ -34,23 +41,21 @@ export function SectionHeading({ eyebrow, title, description, align = 'center', 
 }) {
   return (
     <div className={cn('max-w-[680px]', align === 'center' ? 'mx-auto text-center' : '')}>
-      {eyebrow ? (
-        <p className="mb-2 text-[12.5px] font-semibold uppercase tracking-[0.18em] text-[var(--site-gold)]">{eyebrow}</p>
-      ) : null}
-      <h2 className={cn('site-display text-[30px] font-semibold leading-tight md:text-[40px]', dark ? 'text-[var(--site-on-dark)]' : '')}>{title}</h2>
+      <h2 className={cn('site-display text-[32px] leading-tight md:text-[44px]', dark ? 'text-[var(--site-on-dark)]' : '')}>{title}</h2>
       {description ? (
-        <p className={cn('mt-3 text-[15.5px] leading-relaxed', dark ? 'text-[var(--site-on-dark-muted)]' : 'text-[var(--site-muted)]')}>{description}</p>
+        <p className={cn('mt-3 text-[16px] leading-relaxed', dark ? 'text-[var(--site-on-dark-muted)]' : 'text-[var(--site-muted)]')}>{description}</p>
       ) : null}
     </div>
   );
 }
 
-/** Dải tiêu đề đầu trang con (Giới thiệu, Thực đơn, Album, Liên hệ, Đặt bàn). */
-export function PageBanner({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle?: string }) {
+/** Dải tiêu đề đầu trang con (Thực đơn dạng danh sách, Tin tức): nền than, tiêu đề in hoa chữ lớn, không nhãn nhỏ phía trên. */
+export function PageBanner({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <section className="bg-[var(--site-dark)] text-[var(--site-on-dark)]">
-      <div className="site-container py-14 md:py-20">
-        <SectionHeading eyebrow={eyebrow} title={title} description={subtitle || undefined} dark />
+      <div className="mx-auto max-w-[1440px] px-5 pb-12 pt-16 md:px-14 md:pb-16 md:pt-24">
+        <h1 className="bt-display text-[clamp(56px,9vw,150px)]">{title}</h1>
+        {subtitle ? <p className="bt-copy mt-5 text-[var(--site-on-dark-muted)]">{subtitle}</p> : null}
       </div>
     </section>
   );
@@ -72,7 +77,7 @@ export function SiteImage({ src, alt, className, eager }: { src: string | null; 
 /* ------------------------------------------------------------ Trạng thái tải / lỗi / trống */
 
 export function SiteSkeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-2xl bg-[var(--site-surface-2)]', className)} aria-hidden />;
+  return <div className={cn('animate-pulse rounded-[4px] bg-[var(--site-surface-2)]', className)} aria-hidden />;
 }
 
 export function SiteError({ title = 'Không tải được dữ liệu', message, onRetry, retrying }: {
@@ -82,7 +87,7 @@ export function SiteError({ title = 'Không tải được dữ liệu', message
   retrying?: boolean;
 }) {
   return (
-    <div role="alert" className="mx-auto flex max-w-[460px] flex-col items-center rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] px-6 py-10 text-center">
+    <div role="alert" className="mx-auto flex max-w-[460px] flex-col items-center rounded-[4px] border border-[var(--site-border)] bg-[var(--site-surface)] px-6 py-10 text-center">
       <AlertTriangle size={32} className="text-[var(--site-danger)]" aria-hidden />
       <p className="mt-3 text-[17px] font-semibold">{title}</p>
       <p className="mt-1 text-[14px] text-[var(--site-muted)]">{message ?? 'Kết nối tới nhà hàng đang gián đoạn. Vui lòng thử lại sau ít phút.'}</p>
@@ -115,8 +120,8 @@ export function SiteEmpty({ icon: Icon, title, description, action }: {
 
 export function MenuItemCard({ item }: { item: PublicMenuItem }) {
   return (
-    <article className={cn('group flex gap-4 rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-3 transition-shadow hover:shadow-[var(--site-shadow)]', item.soldOut && 'opacity-75')}>
-      <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-xl sm:h-[120px] sm:w-[120px]">
+    <article className={cn('group flex gap-4 rounded-[4px] border border-[var(--site-border)] bg-[var(--site-surface)] p-3 transition-shadow hover:shadow-[var(--site-shadow)]', item.soldOut && 'opacity-75')}>
+      <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-[4px] sm:h-[120px] sm:w-[120px]">
         <SiteImage src={item.image} alt={item.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
         {item.soldOut ? (
           <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-[11.5px] font-semibold text-white">Tạm hết hôm nay</span>
@@ -157,7 +162,7 @@ export function HoursList({ days, today, dark }: { days: OpeningDay[]; today?: n
         <li
           key={d.day}
           className={cn(
-            'flex justify-between gap-4 rounded-lg px-2 py-1',
+            'flex justify-between gap-4 rounded-[2px] px-2 py-1',
             d.day === today && (dark ? 'bg-white/10 font-semibold' : 'bg-[var(--site-primary-soft)] font-semibold text-[var(--site-primary)]'),
           )}
         >
@@ -168,36 +173,5 @@ export function HoursList({ days, today, dark }: { days: OpeningDay[]; today?: n
         </li>
       ))}
     </ul>
-  );
-}
-
-export function SocialLinks({ contact, className, dark }: { contact: SiteContact; className?: string; dark?: boolean }) {
-  const links = [
-    { href: contact.facebookUrl, label: 'Facebook', icon: Facebook },
-    { href: contact.instagramUrl, label: 'Instagram', icon: Instagram },
-    { href: contact.tiktokUrl, label: 'TikTok', icon: Music2 },
-    { href: contact.youtubeUrl, label: 'YouTube', icon: Youtube },
-    { href: contact.zaloPhone ? `https://zalo.me/${contact.zaloPhone.replace(/^\+84/, '0')}` : '', label: 'Zalo', icon: MessageCircle },
-  ].filter((l) => l.href);
-  if (!links.length) return null;
-  return (
-    <div className={cn('flex flex-wrap gap-2', className)}>
-      {links.map(({ href, label, icon: Icon }) => (
-        <a
-          key={label}
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={label}
-          title={label}
-          className={cn(
-            'flex h-10 w-10 items-center justify-center rounded-full border transition-colors hover:border-transparent hover:bg-[var(--site-primary)] hover:text-white',
-            dark ? 'border-white/20' : 'border-[var(--site-border)] text-[var(--site-primary)]',
-          )}
-        >
-          <Icon size={18} aria-hidden />
-        </a>
-      ))}
-    </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, SearchX, UtensilsCrossed } from 'lucide-react';
 import { usePublicMenu } from '@/features/public-site/queries';
-import { MenuItemCard, PageBanner, SiteEmpty, SiteError, SiteImage, SiteSkeleton, useSiteData } from '@/features/public-site/parts';
+import { MenuItemCard, PageBanner, SiteEmpty, SiteError, SiteImage, SiteSkeleton } from '@/features/public-site/parts';
 import { useDebounced } from '@/hooks/use-debounced';
 import { cn } from '@/lib/cn';
 import { SearchField } from '@/features/public-site/SearchField';
@@ -16,7 +16,6 @@ const ALL = { keyword: '', categoryId: '' };
  * Từ khóa và danh mục nằm trên địa chỉ (?q=…&danh-muc=…) để ô tìm kiếm ở thanh đầu trang và nút Quay lại hoạt động đúng.
  */
 export default function MenuPage() {
-  const { brand } = useSiteData();
   const [params, setParams] = useSearchParams();
   const urlKeyword = params.get('q') ?? '';
   const category = params.get('danh-muc') ?? '';
@@ -53,7 +52,7 @@ export default function MenuPage() {
 
   return (
     <>
-      <PageBanner eyebrow="Thực đơn" title={`Thực đơn ${brand.name}`} subtitle="Món có thể thay đổi theo mùa và lượng hàng trong ngày. Tìm món không cần gõ dấu." />
+      <PageBanner title="Thực đơn" subtitle="Món có thể thay đổi theo mùa và lượng hàng trong ngày. Tìm món không cần gõ dấu." />
       <section className="site-container py-10">
         <div className="sticky top-[var(--site-header-h)] z-30 -mx-4 space-y-3 bg-[var(--site-bg-glass)] px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
           <SearchField
@@ -115,7 +114,7 @@ export default function MenuPage() {
         <div className="mt-16 flex flex-col items-center gap-4 rounded-3xl bg-[var(--site-primary-soft)] px-6 py-10 text-center">
           <p className="site-display text-[26px] font-semibold">Đã chọn được món yêu thích?</p>
           <p className="text-[15px] text-[var(--site-muted)]">Đặt bàn trước để nhà hàng chuẩn bị chỗ ngồi tốt nhất cho bạn.</p>
-          <Link to="/dat-ban" className="site-btn site-btn-primary"><CalendarCheck size={17} aria-hidden /> Đặt bàn</Link>
+          <Link to="/#dat-ban" className="site-btn site-btn-primary"><CalendarCheck size={17} aria-hidden /> Đặt bàn</Link>
         </div>
       </section>
     </>

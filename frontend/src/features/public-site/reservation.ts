@@ -1,6 +1,6 @@
 import { EMAIL_RE, PHONE_RE, minutesToTime, timeToMinutes } from '@/lib/mock';
 import { WEEKDAYS } from '@/lib/labels';
-import type { PublicReservationInput, PublicSite } from '@/types';
+import type { OpeningDay, PublicReservationInput, PublicSite } from '@/types';
 import { weekdayOf } from './parts';
 
 /**
@@ -85,4 +85,27 @@ export function validateReservation(
   }
   if (f.note.trim().length > 300) e.note = 'Ghi chú tối đa 300 ký tự';
   return e;
+}
+
+/**
+ * Trạng thái mở cửa lúc này, theo giờ nhà hàng (chân trang website).
+ * Ca qua nửa đêm (giờ đóng ≤ giờ mở, vd. 17:00 – 01:00) tính sang sáng hôm sau, kể cả khi đang ở phần sau nửa đêm
+ * của ca hôm qua. Ngày nghỉ hoặc chưa đặt giờ → hours = null.
+ */
+export function openStatus(days: OpeningDay[], now: { date: string; minutes: number }): { hours: string | null; open: boolean } {
+  const wd = weekdayOf(now.date);
+  const today = days.find((d) => d.day === wd);
+  const yesterday = days.find((d) => d.day === (wd + 6) % 7);
+  const span = (d: OpeningDay) => ({ o: timeToMinutes(d.openTime), c: timeToMinutes(d.closeTime) });
+  // Còn trong ca qua nửa đêm của hôm qua?
+  if (yesterday?.open) {
+    const { o, c } = span(yesterday);
+    if (c <= o && now.minutes < c) {
+      return { hours: today?.open ? `${today.openTime} – ${today.closeTime}` : null, open: true };
+    }
+  }
+  if (!today?.open) return { hours: null, open: false };
+  const { o, c } = span(today);
+  const open = c <= o ? now.minutes >= o : now.minutes >= o && now.minutes < c;
+  return { hours: `${today.openTime} – ${today.closeTime}`, open };
 }

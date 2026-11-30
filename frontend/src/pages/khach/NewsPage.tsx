@@ -22,9 +22,9 @@ export default function NewsPage() {
   const q = usePublicPosts(category, 50);
   return (
     <>
-      <PageBanner eyebrow="Tin tức & Ưu đãi" title="Có gì mới ở nhà hàng" subtitle="Ưu đãi, sự kiện và câu chuyện mới nhất — cập nhật bởi nhà hàng." />
-      <section className="site-container py-12">
-        <div className="mb-8 flex flex-wrap justify-center gap-2" role="tablist" aria-label="Chuyên mục">
+      <PageBanner title="Tin tức & ưu đãi" subtitle="Ưu đãi, sự kiện và chuyện mới ở nhà hàng." />
+      <section className="mx-auto max-w-[1440px] px-5 py-14 md:px-14 md:py-20">
+        <div className="mb-12 flex flex-wrap gap-2" role="tablist" aria-label="Chuyên mục">
           {FILTERS.map((f) => (
             <button
               key={f.id || 'all'}
@@ -32,7 +32,12 @@ export default function NewsPage() {
               role="tab"
               aria-selected={category === f.id}
               onClick={() => setCategory(f.id)}
-              className={cn('site-btn h-10 px-5 text-[14px]', category === f.id ? 'site-btn-primary' : 'site-btn-ghost')}
+              className={cn(
+                'inline-flex min-h-[44px] items-center rounded-[2px] border px-5 text-[15px] font-semibold transition-colors',
+                category === f.id
+                  ? 'border-[var(--bt-coal)] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]'
+                  : 'border-[var(--site-border)] text-[var(--site-text)] hover:border-[var(--bt-coal)]',
+              )}
             >
               {f.label}
             </button>
@@ -45,8 +50,8 @@ export default function NewsPage() {
         ) : !q.data?.length ? (
           <SiteEmpty icon={Newspaper} title="Chưa có bài viết" description={category ? 'Chuyên mục này chưa có bài nào.' : 'Nhà hàng sẽ cập nhật ưu đãi và sự kiện tại đây.'} />
         ) : (
-          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-            {q.data.map((p) => <PostCard key={p.slug} post={p} />)}
+          <div className="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {q.data.map((p) => <PostCard key={p.slug} post={p} level={2} />)}
           </div>
         )}
       </section>

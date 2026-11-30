@@ -16,7 +16,6 @@ const PublicLayout = lazy(() => import('@/features/public-site/PublicLayout'));
 const SiteHomePage = lazy(() => import('@/pages/khach/HomePage'));
 const SiteMenuPage = lazy(() => import('@/pages/khach/MenuPage'));
 const SiteFlipMenuPage = lazy(() => import('@/pages/khach/FlipMenuPage'));
-const SiteReservationPage = lazy(() => import('@/pages/khach/ReservationPage'));
 const SiteNotFoundPage = lazy(() => import('@/pages/khach/NotFoundPage'));
 const SiteNewsPage = lazy(() => import('@/pages/khach/NewsPage'));
 const SiteNewsDetailPage = lazy(() => import('@/pages/khach/NewsDetailPage'));
@@ -83,8 +82,9 @@ import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
  *  - /nhan-vien               Cổng nhân viên — tài khoản riêng thu ngân / bếp (chấm công, phiếu lương…; thu ngân thêm văn phòng)
  *  - /phuc-vu                 khu vực Nhân viên phục vụ (giao diện điện thoại)
  *  - /quan-ly/...             Quản lý nhà hàng (MANAGER_HOME trong lib/paths.ts)
- *  - /, /thuc-don, /dat-ban   website khách hàng (công khai, PublicLayout); trang chủ dài một trang, /gioi-thieu,
- *                             /album, /lien-he chuyển về mục tương ứng (/#gioi-thieu, /#khong-gian, /#lien-he);
+ *  - /, /thuc-don, /tin-tuc   website khách hàng (công khai, PublicLayout); trang chủ dài một trang. Link cũ:
+ *                             /gioi-thieu → /#gioi-thieu, /album → /, /lien-he → /#lien-he (chân trang),
+ *                             /dat-ban → /#dat-ban (form đặt bàn cuối trang chủ; trang đặt bàn riêng đã bỏ 30/11);
  *                             đường dẫn lạ cũng hiện trang "không tìm thấy" của website. Nhân viên vào bằng /dang-nhap.
  * Thêm trang cho Thu ngân: đặt route con trong khối roles={['cashier']}, đường dẫn bắt đầu bằng /thu-ngan.
  */
@@ -250,11 +250,11 @@ export function AppRoutes() {
         {/* Thực đơn dạng sách lật trang; dạng danh sách cũ giữ ở /thuc-don/danh-sach để có thể quay lại */}
         <Route path="/thuc-don" element={<Suspense fallback={null}><SiteFlipMenuPage /></Suspense>} />
         <Route path="/thuc-don/danh-sach" element={<Suspense fallback={null}><SiteMenuPage /></Suspense>} />
-        <Route path="/dat-ban" element={<Suspense fallback={null}><SiteReservationPage /></Suspense>} />
+        <Route path="/dat-ban" element={<Navigate to="/#dat-ban" replace />} />
         {/* Tin tức & Ưu đãi: bài đã xuất bản ở Quản lý bài viết */}
         <Route path="/tin-tuc" element={<Suspense fallback={null}><SiteNewsPage /></Suspense>} />
         <Route path="/tin-tuc/:slug" element={<Suspense fallback={null}><SiteNewsDetailPage /></Suspense>} />
-        <Route path="/album" element={<Navigate to="/#khong-gian" replace />} />
+        <Route path="/album" element={<Navigate to="/" replace />} />
         <Route path="/lien-he" element={<Navigate to="/#lien-he" replace />} />
         <Route path="*" element={<Suspense fallback={null}><SiteNotFoundPage /></Suspense>} />
       </Route>
