@@ -181,3 +181,17 @@ Kế hoạch: `docs/ke-hoach/2026-11-30-website-dong-bo-bep-than-ke-hoach.md` (c
 - Công tắc: Quản lý Chatbot → Cấu hình: "Bật Chatbot AI" (chung) và "Hiện trên website khách hàng" (`chatbot_config.website_enabled`).
 - Hội thoại lưu vào `chat_conversations` với `channel = 'website'`, `table_id` NULL; "Lịch sử hội thoại" hiện cột bàn là "Website". Giới hạn Gemini 8 câu/phút theo IP.
 - Hội thoại giữ trong `sessionStorage` của tab; nút ↻ bắt đầu phiên mới.
+
+## Màn hình chờ + khung chữ chạy tên món (01/12/2026)
+- **Màn hình chờ toàn hệ thống** (`frontend/index.html` + `components/common/PageLoader.tsx`, cùng khung, CSS `.rl-*` ở index.html):
+  - bỏ hình thớt gỗ / steak / dao nĩa vàng đồng cũ, đổi sang phong cách "Bếp than đêm";
+  - chữ ROYAL BEEF (Barlow Condensed, file chữ tự chứa ở `public/fonts/`, tải trước); đèn chụp treo bằng dây mềm từ chân chữ:
+    thả xuống nảy nhẹ, lắc nhỏ dần rồi đứng yên, cứ ~4,5 giây chớp tắt 2 cái; vệt sáng rọi xuống thanh lửa chạy như đang tải;
+    câu "Chờ chút, món ngon sắp lên..."; tàn lửa bay ở nền than;
+  - nền: chế độ tối = than, chế độ sáng = khói sáng; website khách luôn nền than (`data-loader="coal"` lần mở đầu, `<PageLoader ground="coal" />` trong app);
+  - chỉ hiện khi chờ quá 0,6 giây; hiệu ứng luôn chạy, kể cả khi máy bật giảm chuyển động (quy tắc dự án);
+  - lần React thay khung HTML đầu tiên thì hiệu ứng chạy tiếp đúng nhịp (`--rl-t`), các lần sau hiện lại từ đầu.
+- **Khung chữ chạy tên món** ở đáy chặng Ra đĩa (`bep-than/DishTicker.tsx`, CSS `.bt-ticker`):
+  - 12 món: món bán chạy trước, thiếu thì lấy lần lượt từng nhóm; bỏ món hết hàng và mục gộp nhiều loại; bỏ phần gram / trong ngoặc;
+  - dùng chung dữ liệu với sách thực đơn (`usePublicMenu`); chạy đều, không bấm được, không làm trang lệch ngang hay nhảy;
+  - nút "Tư vấn món" tự nâng lên trên khung khi khung đang hiện.

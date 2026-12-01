@@ -187,6 +187,69 @@
   background: linear-gradient(180deg, var(--bt-brown-a), var(--bt-brown-b));
 }
 
+/* Khung chữ chạy tên món ở đáy chặng Ra đĩa: nền than, chữ trắng ngà đứng đậm, chấm ngăn màu lửa (không dùng cam đặt bàn).
+ * Chạy đều liên tục, không dừng khi rê chuột. Tự cắt gọn trong bề ngang nên trang không bị lệch ngang. */
+.bt-ticker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  overflow: hidden;
+  background: var(--bt-coal);
+  border-top: 1px solid rgba(237, 230, 218, 0.12);
+}
+.bt-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: bt-ticker 48s linear infinite;
+}
+.bt-ticker-list {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-ticker-list li {
+  display: flex;
+  align-items: center;
+  font-family: 'Barlow Condensed', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1.12;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bt-on-coal);
+}
+.bt-ticker-list li::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 28px;
+  border-radius: 50%;
+  background: var(--bt-fire-b);
+}
+@keyframes bt-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 767px) {
+  .bt-ticker {
+    height: 52px;
+  }
+  .bt-ticker-list li {
+    font-size: 24px;
+  }
+  .bt-ticker-list li::after {
+    margin: 0 20px;
+  }
+}
+
 /* ------------------------------------------------------------ Giới thiệu quán (giữa Ra đĩa và Bàn của bạn) */
 .bt-about {
   background: var(--bt-ash);

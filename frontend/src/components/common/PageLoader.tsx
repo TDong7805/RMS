@@ -10,22 +10,30 @@ import { useState, type CSSProperties } from 'react';
  */
 
 /**
- * Lần React đầu tiên thay màn hình chờ HTML: lúc render, khung HTML vẫn còn trong #root (React chỉ xóa khi gắn xong).
- * Khi đó: đã quá 0,6 giây thì hiện ngay (không mờ lại từ đầu), và cho đèn / thanh lửa / tàn lửa chạy tiếp đúng nhịp (--rl-t âm).
- * Các lần sau (chuyển trang trong app) không có khung HTML → mờ dần sau 0,6 giây, đèn thả xuống lại từ đầu.
+ * Màn hình chờ nối tiếp nhau phải liền mạch (vd. tải khung website → tải dữ liệu quán → tải trang chủ): lúc render, màn hình
+ * chờ trước vẫn còn trong DOM (React chỉ gỡ khi gắn xong), nên đọc được mốc bắt đầu của nó.
+ *  - còn khung HTML (index.html) → mốc = lúc mở trang;
+ *  - còn màn hình chờ React trước đó → dùng lại mốc của nó;
+ *  - không còn gì (chuyển trang trong app) → mốc mới, và cả nền lẫn nội dung chỉ hiện sau 0,6 giây (.rl-late) để tải nhanh
+ *    không chớp màn đen.
+ * Có mốc cũ: đã quá 0,6 giây thì hiện ngay (.rl-now), và đèn / thanh lửa / tàn lửa chạy tiếp đúng nhịp (--rl-t âm).
  */
-function handOff(): { now: boolean; style?: CSSProperties } {
-  if (typeof document === 'undefined' || !document.querySelector('#root > .rl:not([data-react])')) return { now: false };
-  const t = performance.now();
-  return { now: t > 600, style: { '--rl-t': `${-Math.round(t)}ms` } as CSSProperties };
+function startOf(): { epoch: number; fresh: boolean; now: boolean; style?: CSSProperties } {
+  const t = typeof performance === 'undefined' ? 0 : performance.now();
+  if (typeof document === 'undefined') return { epoch: t, fresh: true, now: false };
+  const prev = document.querySelector<HTMLElement>('#root .rl');
+  if (!prev) return { epoch: t, fresh: true, now: false };
+  const epoch = prev.hasAttribute('data-react') ? Number(prev.dataset.rlEpoch) || 0 : 0;
+  return { epoch, fresh: false, now: t - epoch > 600, style: { '--rl-t': `${-Math.round(t - epoch)}ms` } as CSSProperties };
 }
 
 export function PageLoader({ ground = 'auto' }: { ground?: 'coal' | 'auto' }) {
-  const [start] = useState(handOff);
+  const [start] = useState(startOf);
   return (
     <div
       data-react=""
-      className={`rl ${ground === 'coal' ? 'rl-coal' : 'rl-auto'}${start.now ? ' rl-now' : ''}`}
+      data-rl-epoch={Math.round(start.epoch)}
+      className={`rl ${ground === 'coal' ? 'rl-coal' : 'rl-auto'}${start.now ? ' rl-now' : ''}${start.fresh ? ' rl-late' : ''}`}
       style={start.style}
       role="status"
       aria-live="polite"

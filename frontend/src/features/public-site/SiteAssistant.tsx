@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { BookOpen, CalendarCheck, MapPin, MessageSquareText, RotateCcw, SendHorizontal, UtensilsCrossed, X } from 'lucide-react';
+import { BookOpen, CalendarCheck, MapPin, RotateCcw, SendHorizontal, UtensilsCrossed, X } from 'lucide-react';
 import { askSiteAssistant, getSiteAssistant } from '@/api/public-site';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -72,22 +72,33 @@ export function SiteAssistant() {
   const navigate = useNavigate();
   const location = useLocation();
   // Đang xem form đặt bàn (#dat-ban) → ẩn nút trợ lý để không che góc form.
+  // Khung chữ chạy tên món (đáy chặng Ra đĩa, .bt-ticker) đang hiện → nâng nút lên trên khung để không che chữ.
   const [inForm, setInForm] = useState(false);
+  const [overTicker, setOverTicker] = useState(false);
   useEffect(() => {
-    let io: IntersectionObserver | null = null;
-    let tries = 0;
-    const attach = () => {
-      const el = document.getElementById('dat-ban');
-      if (!el) return ++tries > 20;
-      io = new IntersectionObserver(([e]) => setInForm(e.isIntersecting), { threshold: 0.15 });
-      io.observe(el);
-      return true;
+    const ios: IntersectionObserver[] = [];
+    const watch = (find: () => Element | null, set: (on: boolean) => void, threshold: number) => {
+      let tries = 0;
+      const t = window.setInterval(() => {
+        const el = find();
+        if (el) {
+          const io = new IntersectionObserver(([e]) => set(e.isIntersecting), { threshold });
+          io.observe(el);
+          ios.push(io);
+        }
+        if (el || ++tries > 20) window.clearInterval(t);
+      }, 300);
+      return t;
     };
     setInForm(false);
-    const t = window.setInterval(() => attach() && window.clearInterval(t), 300);
+    setOverTicker(false);
+    const timers = [
+      watch(() => document.getElementById('dat-ban'), setInForm, 0.15),
+      watch(() => document.querySelector('.bt-ticker'), setOverTicker, 0),
+    ];
     return () => {
-      window.clearInterval(t);
-      io?.disconnect();
+      timers.forEach((t) => window.clearInterval(t));
+      ios.forEach((io) => io.disconnect());
     };
   }, [location.pathname]);
   const reduce = useReducedMotion();
@@ -179,12 +190,8 @@ export function SiteAssistant() {
   const chips = last.from === 'bot' ? last.chips : [];
   const onMenu = location.pathname.startsWith('/thuc-don');
   const avatar = (size: number) => (
-    <span
-      className="grid shrink-0 place-items-center rounded-[2px] bg-[var(--bt-on-coal)] text-[var(--bt-coal)]"
-      style={{ width: size, height: size, fontSize: size * 0.52 }}
-      aria-hidden
-    >
-      <MessageSquareText size={Math.round(size * 0.5)} strokeWidth={2} />
+    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--bt-coal)]" style={{ width: size, height: size }} aria-hidden>
+      <ChatBubbles size={Math.round(size * 0.58)} />
     </span>
   );
   const fade = reduce ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } : undefined;
@@ -202,12 +209,16 @@ export function SiteAssistant() {
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
             onClick={() => setOpen(true)}
             className={cn(
-              'site-assistant-fab fixed right-4 z-50 flex h-14 items-center gap-2.5 rounded-[2px] bg-[var(--bt-coal)] px-2 sm:pr-5 text-[15px] font-semibold text-[var(--bt-on-coal)] shadow-[0_14px_30px_-10px_rgba(0,0,0,0.55)] ring-1 ring-[rgba(237,230,218,0.28)] hover:bg-[#221c1a] sm:right-6',
-              onMenu ? 'bottom-4' : 'bottom-5 sm:bottom-6',
+              // Nút tròn 56px nền than, hai bong bóng chat tô đặc. Viền sáng 2px + bóng đổ đậm để tách khỏi mọi nền (kể cả nâu than).
+              // Rê chuột / tab tới: nhãn "Tư vấn món" hiện bên trái (nút giữ hình tròn, không kéo thành viên thuốc).
+              'site-assistant-fab group fixed right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-[var(--bt-coal)] shadow-[0_0_0_2px_rgba(237,230,218,0.6),0_16px_32px_-8px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.35)] transition-[bottom,transform] duration-300 hover:scale-105 sm:right-6',
+              overTicker ? 'bottom-16 sm:bottom-[80px]' : onMenu ? 'bottom-4' : 'bottom-5 sm:bottom-6',
             )}
           >
-            {avatar(40)}
-            <span className="hidden sm:inline">Tư vấn món</span>
+            <ChatBubbles size={30} />
+            <span className="pointer-events-none absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-[2px] bg-[var(--bt-coal)] px-3 py-2 text-[14px] font-semibold text-[var(--bt-on-coal)] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] ring-1 ring-[rgba(237,230,218,0.28)] transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+              Tư vấn món
+            </span>
           </motion.button>
         ) : null}
       </AnimatePresence>
@@ -368,5 +379,24 @@ export function SiteAssistant() {
         ) : null}
       </AnimatePresence>
     </>
+  );
+}
+
+/**
+ * Biểu tượng trợ lý: hai bong bóng chat tô đặc (bong bóng trước trắng ngà, bong bóng sau xám ấm), viền than tách hai bong bóng.
+ * Luôn đặt trên nền than (nút tròn / ảnh đại diện trong khung chat).
+ */
+function ChatBubbles({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path d="M11 8.5h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3.2l-3.6-3.2H11a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" fill="#a39a92" />
+      <path
+        d="M4 2.5h10a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H8.6L5 16.2V13H4a2 2 0 0 1-2-2V4.5a2 2 0 0 1 2-2z"
+        fill="var(--bt-on-coal)"
+        stroke="var(--bt-coal)"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

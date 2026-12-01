@@ -94,6 +94,17 @@ function LegacyManagerRedirect() {
   const location = useLocation();
   return <Navigate to={MANAGER_HOME + location.pathname + location.search + location.hash} replace />;
 }
+
+/**
+ * Chờ tải một trang website: màn hình chờ nền than (nối tiếp màn hình chờ trước nếu có) + khoảng trống cao bằng màn hình
+ * để chân trang (Liên hệ) không bị đẩy lên đầu trong lúc chờ.
+ */
+const SITE_WAIT = (
+  <>
+    <div className="min-h-[100svh]" aria-hidden />
+    <PageLoader ground="coal" />
+  </>
+);
 export function AppRoutes() {
   return (
     <Routes>
@@ -244,19 +255,19 @@ export function AppRoutes() {
 
       {/* Website khách hàng (công khai, không đăng nhập) — khung riêng PublicLayout, tải riêng như trang gọi món QR. */}
       <Route element={<Suspense fallback={<PageLoader ground="coal" />}><PublicLayout /></Suspense>}>
-        <Route path="/" element={<Suspense fallback={null}><SiteHomePage /></Suspense>} />
+        <Route path="/" element={<Suspense fallback={SITE_WAIT}><SiteHomePage /></Suspense>} />
         {/* Trang chủ dài một trang (E1): link cũ chuyển về đúng mục ở trang chủ. */}
         <Route path="/gioi-thieu" element={<Navigate to="/#gioi-thieu" replace />} />
         {/* Thực đơn dạng sách lật trang; dạng danh sách cũ giữ ở /thuc-don/danh-sach để có thể quay lại */}
-        <Route path="/thuc-don" element={<Suspense fallback={null}><SiteFlipMenuPage /></Suspense>} />
-        <Route path="/thuc-don/danh-sach" element={<Suspense fallback={null}><SiteMenuPage /></Suspense>} />
+        <Route path="/thuc-don" element={<Suspense fallback={SITE_WAIT}><SiteFlipMenuPage /></Suspense>} />
+        <Route path="/thuc-don/danh-sach" element={<Suspense fallback={SITE_WAIT}><SiteMenuPage /></Suspense>} />
         <Route path="/dat-ban" element={<Navigate to="/#dat-ban" replace />} />
         {/* Tin tức & Ưu đãi: bài đã xuất bản ở Quản lý bài viết */}
-        <Route path="/tin-tuc" element={<Suspense fallback={null}><SiteNewsPage /></Suspense>} />
-        <Route path="/tin-tuc/:slug" element={<Suspense fallback={null}><SiteNewsDetailPage /></Suspense>} />
+        <Route path="/tin-tuc" element={<Suspense fallback={SITE_WAIT}><SiteNewsPage /></Suspense>} />
+        <Route path="/tin-tuc/:slug" element={<Suspense fallback={SITE_WAIT}><SiteNewsDetailPage /></Suspense>} />
         <Route path="/album" element={<Navigate to="/" replace />} />
         <Route path="/lien-he" element={<Navigate to="/#lien-he" replace />} />
-        <Route path="*" element={<Suspense fallback={null}><SiteNotFoundPage /></Suspense>} />
+        <Route path="*" element={<Suspense fallback={SITE_WAIT}><SiteNotFoundPage /></Suspense>} />
       </Route>
     </Routes>
   );

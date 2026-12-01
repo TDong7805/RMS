@@ -4,10 +4,11 @@ import { motion, useTransform } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { BT_IMG, STAGES } from './stages';
 import { useStageScroll } from './useStageProgress';
+import { DishTicker } from './DishTicker';
 
 /**
  * Chặng 3 · Ra đĩa: nền nguội dần sang nâu than, miếng bò thái lát; lối sang thực đơn ngay lúc khách thèm nhất
- * (nút Xem thực đơn). Cùng bố cục với các chặng khác: tiêu đề · một câu · một nút.
+ * (nút Xem thực đơn). Cùng bố cục với các chặng khác: tiêu đề · một câu · một nút; đáy chặng có khung chữ chạy tên món.
  */
 export function StagePlate() {
   const ref = useRef<HTMLElement>(null);
@@ -21,7 +22,7 @@ export function StagePlate() {
   return (
     <section ref={ref} id={STAGES[2].anchor} data-stage="dia" className="bt-stage bt-plate" aria-labelledby="bt-plate-title">
       <div className="bt-sticky">
-        <div className="relative mx-auto grid h-full max-w-[1440px] grid-rows-[1fr_auto] items-center gap-8 pl-5 pr-11 pb-28 pt-24 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] md:grid-rows-1 md:pl-14 md:pr-36 md:pb-16">
+        <div className="relative mx-auto grid h-full max-w-[1440px] grid-rows-[1fr_auto] items-center gap-8 pl-5 pr-11 pb-28 pt-24 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] md:grid-rows-1 md:pl-14 md:pr-36 md:pb-24">
           <motion.div style={{ y: photoY, rotate: photoRotate }} className="bt-cutout aspect-square w-full max-w-[640px] justify-self-center">
             <img src={BT_IMG.dia} alt="Thăn bò nướng thái lát lộ lõi hồng" loading="lazy" />
           </motion.div>
@@ -39,6 +40,7 @@ export function StagePlate() {
             </Link>
           </div>
         </div>
+        <DishTicker />
       </div>
     </section>
   );

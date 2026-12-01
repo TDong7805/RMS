@@ -17,6 +17,7 @@ import { CalendarCheck, Menu, Phone, X } from 'lucide-react';
 import { useSite } from './queries';
 import { SiteError, SiteSkeleton, telHref } from './parts';
 import { SiteFooter } from './SiteFooter';
+import { PageLoader } from '@/components/common/PageLoader';
 import { useActiveSection, useScrollY } from './motion';
 import { SiteAssistant } from './SiteAssistant';
 import type { PublicSite } from '@/types';
@@ -71,12 +72,12 @@ export default function PublicLayout() {
           </div>
         ) : site.data ? (
           <Outlet context={site.data} />
-        ) : home ? (
-          <div className="site-ph h-[100svh]" aria-busy="true" aria-label="Đang tải" />
         ) : (
-          <div className="site-container space-y-6 py-10" aria-busy="true" aria-label="Đang tải">
-            <SiteSkeleton className="h-[420px]" />
-          </div>
+          // Đang tải dữ liệu quán: giữ màn hình chờ nối tiếp tới khi trang hiện (không để lộ chân trang Liên hệ trước).
+          <>
+            <div className="min-h-[100svh]" aria-hidden />
+            <PageLoader ground="coal" />
+          </>
         )}
       </main>
       {site.data ? <SiteFooter site={site.data} /> : null}
