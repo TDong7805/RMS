@@ -243,7 +243,7 @@ export function AppRoutes() {
       ))}
 
       {/* Website khách hàng (công khai, không đăng nhập) — khung riêng PublicLayout, tải riêng như trang gọi món QR. */}
-      <Route element={<Suspense fallback={<PageLoader />}><PublicLayout /></Suspense>}>
+      <Route element={<Suspense fallback={<PageLoader ground="coal" />}><PublicLayout /></Suspense>}>
         <Route path="/" element={<Suspense fallback={null}><SiteHomePage /></Suspense>} />
         {/* Trang chủ dài một trang (E1): link cũ chuyển về đúng mục ở trang chủ. */}
         <Route path="/gioi-thieu" element={<Navigate to="/#gioi-thieu" replace />} />
