@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <!-- Icon nằm trong dự án (public/favicon.svg): không phụ thuộc máy chủ ngoài. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Chữ "ROYAL BEEF" của màn hình chờ (Barlow Condensed 800, cùng chữ tiêu đề website), tải trước để kịp hiện. -->
+    <link rel="preload" href="/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Royal Beef — Quản lý nhà hàng</title>
     <meta name="description" content="Hệ thống quản lý nhà hàng Royal Beef." />
@@ -14,72 +16,118 @@
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
         document.documentElement.style.colorScheme = t;
+        // Website khách luôn mở đầu bằng nền than, nên màn hình chờ ở đó luôn nền than (không theo sáng / tối).
+        if (/^\/(thuc-don|tin-tuc|gioi-thieu|album|dat-ban)?(\/|$)/.test(location.pathname))
+          document.documentElement.setAttribute('data-loader', 'coal');
       } catch (e) {}
     </script>
     <style>
       /* Màn hình chờ (dùng chung cho lúc tải trang lần đầu và lúc kiểm tra đăng nhập — xem components/common/PageLoader.tsx).
-         Hình: thớt gỗ, miếng steak chín dần từ trái sang (thanh "độ chín"), dao nĩa vàng đồng, hương thảo, tiêu muối, khói bốc. Màu Royal Beef. */
+         Phong cách "Bếp than đêm" của website: tên quán chữ đứng đậm, đèn chụp treo bằng dây mềm từ chân chữ
+         (thả xuống nảy nhẹ, lắc nhỏ dần rồi đứng yên, lâu lâu chớp 2 cái), vệt sáng rọi xuống thanh lửa chạy như đang tải, tàn lửa bay.
+         Luôn chạy hiệu ứng, kể cả khi máy bật giảm chuyển động (quy tắc dự án: hiệu ứng luôn bật).
+         Chế độ tối: nền than. Chế độ sáng: nền khói sáng. Website khách luôn nền than: lần tải đầu theo data-loader="coal" (index.html), trong app theo lớp .rl-coal / .rl-auto
+         do PageLoader gắn theo trang (data-loader chỉ đúng cho lần mở đầu tiên).
+         --rl-t: React đặt số âm = thời gian đã trôi, để đèn, thanh lửa và tàn lửa chạy tiếp từ chỗ màn hình chờ HTML đang chạy. */
+      @font-face {
+        font-family: 'Barlow Condensed'; font-weight: 800; font-style: normal; font-display: block;
+        src: url('/fonts/barlow-condensed-latin-800-normal.woff2') format('woff2');
+      }
       .rl {
-        position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: clamp(14px, 4vw, 24px); padding: 24px; background: #faf6f0; color: #2a1f1a;
+        --rl-ground: #ede6da; --rl-ink: #1a1210; --rl-track: rgba(26, 18, 16, 0.12); --rl-glow: rgba(226, 88, 43, 0.25);
+        --rl-wire: #3a322e; --rl-shade: #241c18; --rl-shade-hi: rgba(237, 230, 218, 0.12); --rl-beam: #e2822b; --rl-beam-a: 0.32;
+        --rl-halo: rgba(226, 120, 40, 0.35);
+        position: fixed; inset: 0; z-index: 200; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: clamp(22px, 5vw, 30px); padding: 24px; background: var(--rl-ground); color: var(--rl-ink);
         font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       }
-      [data-theme='dark'] .rl { background: #17110e; color: #efe6dc; }
+      [data-theme='dark'] .rl, [data-loader='coal'] .rl:not(.rl-auto), .rl.rl-coal {
+        --rl-ground: #141110; --rl-ink: #ede6da; --rl-track: rgba(237, 230, 218, 0.12); --rl-glow: rgba(255, 122, 47, 0.5);
+        --rl-wire: #5a4f48; --rl-shade: #4a3f39; --rl-shade-hi: rgba(237, 230, 218, 0.14); --rl-beam: #ffc77a; --rl-beam-a: 0.42;
+        --rl-halo: rgba(255, 170, 80, 0.55);
+      }
       /* Chỉ hiện khi phải chờ quá 0,6 giây (tải nhanh thì không thấy, tránh nháy màn hình), rồi mờ dần lên.
          .rl-now: hiện ngay, không mờ dần — React dùng khi người dùng đã chờ quá 0,6 giây (nối tiếp màn hình chờ của HTML). */
-      .rl > * { opacity: 0; animation: rl-in 0.25s ease-out 0.6s forwards; }
+      .rl > * { opacity: 0; animation: rl-in 0.3s cubic-bezier(.16, 1, .3, 1) 0.6s forwards; }
       .rl.rl-now > * { opacity: 1; animation: none; }
+      /* .rl-late: màn hình chờ mở lúc chuyển trang trong app → nền cũng chỉ hiện sau 0,6 giây (tải nhanh không chớp màn đen). */
+      .rl.rl-late { animation: rl-bg 0.3s cubic-bezier(.16, 1, .3, 1) 0.6s both; }
+      @keyframes rl-bg { from { background-color: transparent; } }
       @keyframes rl-in { to { opacity: 1; } }
-      .rl-art { display: block; width: min(340px, 84vw); height: auto; overflow: visible; }
-      .rl-shadow { fill: rgba(60, 30, 15, 0.14); }
-      [data-theme='dark'] .rl-shadow { fill: rgba(0, 0, 0, 0.45); }
-      .rl-wood-a { stop-color: #c99766; } .rl-wood-b { stop-color: #a8734a; }
-      [data-theme='dark'] .rl-wood-a { stop-color: #8a5d3b; } [data-theme='dark'] .rl-wood-b { stop-color: #6b4329; }
-      .rl-board { stroke: rgba(70, 35, 15, 0.25); stroke-width: 1.5; }
-      .rl-hole { fill: #faf6f0; } [data-theme='dark'] .rl-hole { fill: #17110e; }
-      .rl-grain { fill: none; stroke: rgba(70, 35, 15, 0.18); stroke-width: 1.5; stroke-linecap: round; }
-      .rl-herb { fill: #5f7d4a; stroke: #4c6a3b; stroke-width: 1.6; stroke-linecap: round; }
-      .rl-raw { fill: #c23a44; }
-      .rl-cook { transform-box: fill-box; transform-origin: left center; transform: scaleX(0);
-        animation: rl-cook 3.6s cubic-bezier(.45, .05, .35, 1) infinite; }
-      @keyframes rl-cook {
-        0% { transform: scaleX(0); fill: #e0707a; opacity: 1; }
-        45% { fill: #c98a73; }
-        80% { transform: scaleX(1); fill: #8a5338; opacity: 1; }
-        92% { transform: scaleX(1); fill: #7a4630; opacity: 0; }
+      .rl-name {
+        margin: 0; font-family: 'Barlow Condensed', system-ui, sans-serif; font-weight: 800; line-height: 1.12;
+        font-size: clamp(46px, 13vw, 72px); letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap;
+      }
+      /* Đèn chụp: dây gắn chân chữ (khung che phần trên nên đèn như được thả từ chữ xuống). Dây 3 đoạn lắc lệch nhịp → dây cong
+         như dây mềm. Thả xuống nảy vài nhịp, lắc nhỏ dần rồi đứng yên; sau đó cứ 4,5 giây chớp tắt 2 cái (mép sáng + vệt sáng). */
+      .rl-lamp { position: relative; width: 170px; height: 150px; overflow: hidden;
+        margin: calc(-1 * clamp(22px, 5vw, 30px) - 10px) 0 calc(-1 * clamp(22px, 5vw, 30px) + 4px); }
+      .rl-lamp svg { display: block; width: 170px; height: 150px; overflow: visible;
+        animation: rl-drop 1.3s ease-out calc(var(--rl-t, 0s) + 0.6s) both; }
+      @keyframes rl-drop {
+        0% { transform: translateY(-96px); } 38% { transform: translateY(7px); } 56% { transform: translateY(-3px); }
+        72% { transform: translateY(1.5px); } 86% { transform: translateY(-0.5px); } 100% { transform: translateY(0); }
+      }
+      .rl-seg { transform-box: view-box; animation: rl-sway 3.2s cubic-bezier(.37, 0, .63, 1) both; }
+      .rl-s1 { transform-origin: 85px 0; --rl-a: 0.7; animation-delay: calc(var(--rl-t, 0s) + 1.15s); }
+      .rl-s2 { transform-origin: 85px 15px; --rl-a: 1; animation-delay: calc(var(--rl-t, 0s) + 1.32s); }
+      .rl-s3 { transform-origin: 85px 30px; --rl-a: 1.2; animation-delay: calc(var(--rl-t, 0s) + 1.5s); }
+      @keyframes rl-sway {
+        0%, 100% { transform: rotate(0deg); } 12% { transform: rotate(calc(var(--rl-a) * 3deg)); }
+        32% { transform: rotate(calc(var(--rl-a) * -2.2deg)); } 52% { transform: rotate(calc(var(--rl-a) * 1.3deg)); }
+        72% { transform: rotate(calc(var(--rl-a) * -0.6deg)); } 88% { transform: rotate(calc(var(--rl-a) * 0.25deg)); }
+      }
+      .rl-wire { stroke: var(--rl-wire); stroke-width: 2; stroke-linecap: round; }
+      .rl-shade { fill: var(--rl-shade); }
+      .rl-shade-hi { fill: var(--rl-shade-hi); }
+      .rl-rim { fill: #ffd9a0; }
+      .rl-halo { fill: var(--rl-halo); filter: blur(10px); }
+      .rl-beam-top { stop-color: var(--rl-beam); stop-opacity: var(--rl-beam-a); }
+      .rl-beam-end { stop-color: var(--rl-beam); stop-opacity: 0; }
+      .rl-light { animation: rl-blink 4.5s linear calc(var(--rl-t, 0s) + 4.6s) infinite; }
+      @keyframes rl-blink { 0%, 78% { opacity: 1; } 80% { opacity: 0.15; } 82% { opacity: 1; } 85% { opacity: 0.1; } 88%, 100% { opacity: 1; } }
+      /* Thanh lửa: chạy từ trái sang như đang tải, đầy thì tắt dần rồi chạy lại. */
+      .rl-bar { width: min(260px, 66vw); height: 4px; background: var(--rl-track); }
+      .rl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e2582b, #ff7a2f); transform-origin: left center;
+        box-shadow: 0 2px 12px var(--rl-glow); animation: rl-load 2.4s cubic-bezier(.45, .05, .35, 1) var(--rl-t, 0s) infinite; }
+      @keyframes rl-load {
+        0% { transform: scaleX(0); opacity: 1; }
+        78% { transform: scaleX(1); opacity: 1; }
         100% { transform: scaleX(1); opacity: 0; }
       }
-      .rl-marble { fill: none; stroke: rgba(255, 236, 220, 0.55); stroke-width: 2; stroke-linecap: round; }
-      .rl-fat { fill: none; stroke: #f3e2c6; stroke-width: 4; stroke-linecap: round; opacity: 0.85; }
-      .rl-sear { fill: none; stroke: rgba(50, 20, 10, 0.32); stroke-width: 3.5; stroke-linecap: round; }
-      .rl-crust { fill: none; stroke: #5a2a18; stroke-width: 4.5; stroke-linejoin: round; }
-      .rl-pepper { fill: #2e221c; } [data-theme='dark'] .rl-pepper { fill: #0e0907; }
-      .rl-salt { fill: #fffaf2; }
-      .rl-steam path { fill: none; stroke: #b8925a; stroke-width: 2.4; stroke-linecap: round; opacity: 0;
-        transform-box: fill-box; animation: rl-steam 2.4s ease-in-out infinite; }
-      [data-theme='dark'] .rl-steam path { stroke: #d9bb88; }
-      .rl-steam path:nth-child(2) { animation-delay: 0.8s; }
-      .rl-steam path:nth-child(3) { animation-delay: 1.6s; }
-      @keyframes rl-steam { 0% { opacity: 0; transform: translateY(8px); } 35% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-10px); } }
-      .rl-tool { fill: none; stroke: #b8925a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-      .rl-tool .rl-blade { fill: #d9bb88; stroke-width: 2.5; }
-      [data-theme='dark'] .rl-tool { stroke: #d9bb88; } [data-theme='dark'] .rl-tool .rl-blade { fill: #b8925a; }
-      .rl-text { margin: 0; font-size: clamp(16px, 4.4vw, 21px); font-weight: 600; letter-spacing: 0.2px; text-align: center; }
+      /* Chừa bên trái đúng bằng chỗ của dấu "..." bên phải để câu chữ nằm giữa. */
+      .rl-text { margin: 0; padding-left: 1.2em; font-size: clamp(16px, 4.4vw, 18px); font-weight: 600; text-align: center; }
       .rl-dots::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: rl-dots 1.2s steps(4, end) infinite; }
       @keyframes rl-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75%, 100% { content: '...'; } }
-      @media (prefers-reduced-motion: reduce) {
-        .rl-cook { animation: none; transform: scaleX(0.6); fill: #c98a73; }
-        .rl-steam path { animation: none; opacity: 0.5; }
-        .rl-dots::after { animation: none; content: '...'; }
+      /* Tàn lửa bay lên: chỉ có ở nền than. */
+      .rl-embers { position: absolute; inset: 0; pointer-events: none; display: none; }
+      [data-theme='dark'] .rl-embers, [data-loader='coal'] .rl:not(.rl-auto) .rl-embers, .rl.rl-coal .rl-embers { display: block; }
+      .rl-embers b {
+        position: absolute; bottom: -8px; width: 3px; height: 3px; border-radius: 50%; background: #ff7a2f;
+        opacity: 0; animation: rl-rise 7s linear var(--rl-t, 0s) infinite;
+      }
+      .rl-embers b:nth-child(1) { left: 12%; animation-delay: calc(var(--rl-t, 0s) + 0s); }
+      .rl-embers b:nth-child(2) { left: 27%; animation-delay: calc(var(--rl-t, 0s) + 2.6s); animation-duration: 8s; width: 2px; height: 2px; }
+      .rl-embers b:nth-child(3) { left: 41%; animation-delay: calc(var(--rl-t, 0s) + 5.1s); }
+      .rl-embers b:nth-child(4) { left: 58%; animation-delay: calc(var(--rl-t, 0s) + 1.3s); animation-duration: 9s; width: 2px; height: 2px; }
+      .rl-embers b:nth-child(5) { left: 71%; animation-delay: calc(var(--rl-t, 0s) + 3.8s); }
+      .rl-embers b:nth-child(6) { left: 86%; animation-delay: calc(var(--rl-t, 0s) + 6.2s); animation-duration: 8.5s; width: 2px; height: 2px; }
+      @keyframes rl-rise {
+        0% { opacity: 0; transform: translate(0, 0); }
+        10% { opacity: 0.85; }
+        100% { opacity: 0; transform: translate(14px, -70vh); }
       }
     </style>
   </head>
 
   <body>
     <div id="root">
-      <!-- Hiện ngay khi trang vừa mở; React thay thế khi đã tải xong. -->
+      <!-- Hiện ngay khi trang vừa mở; React thay thế khi đã tải xong. Sửa thì sửa cả components/common/PageLoader.tsx. -->
       <div class="rl" role="status" aria-live="polite">
-        <svg class="rl-art" viewBox="0 0 320 176" aria-hidden="true"><defs><clipPath id="rl-steak"><path d="M80 108c2-12 18-19 42-18 20 1 34-4 58-3 28 1 56 3 62 17 5 12-1 24-20 29-22 5-44 0-68 2-26 2-52 7-66-3-9-6-10-15-8-24z"/></clipPath><linearGradient id="rl-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rl-wood-a"/><stop offset="1" class="rl-wood-b"/></linearGradient></defs><ellipse cx="160" cy="160" rx="132" ry="9" class="rl-shadow"/><rect x="34" y="74" width="232" height="80" rx="24" fill="url(#rl-wood)" class="rl-board"/><rect x="258" y="100" width="40" height="28" rx="14" fill="url(#rl-wood)" class="rl-board"/><circle cx="285" cy="114" r="5" class="rl-hole"/><path d="M52 92c40-6 80 4 120-2s60-4 80 2M48 136c50 5 90-4 140 1s50 2 64-2" class="rl-grain"/><g class="rl-herb"><path d="M46 84l46 22"/><ellipse cx="54" cy="82" rx="6" ry="2.4" transform="rotate(-30 54 82)"/><ellipse cx="58" cy="94" rx="6" ry="2.4" transform="rotate(50 58 94)"/><ellipse cx="66" cy="87" rx="6" ry="2.4" transform="rotate(-30 66 87)"/><ellipse cx="70" cy="99" rx="6" ry="2.4" transform="rotate(50 70 99)"/><ellipse cx="78" cy="93" rx="6" ry="2.4" transform="rotate(-30 78 93)"/><ellipse cx="82" cy="105" rx="6" ry="2.4" transform="rotate(50 82 105)"/></g><path d="M80 108c2-12 18-19 42-18 20 1 34-4 58-3 28 1 56 3 62 17 5 12-1 24-20 29-22 5-44 0-68 2-26 2-52 7-66-3-9-6-10-15-8-24z" class="rl-raw"/><g clip-path="url(#rl-steak)"><rect x="76" y="86" width="170" height="56" class="rl-cook"/><path d="M96 104c10 3 16-2 26 1M150 122c12-3 18 2 30-1M196 106c8 2 14-1 22 1" class="rl-marble"/><path d="M104 88l-20 52M136 88l-20 52M168 88l-20 52M200 88l-20 52M232 88l-20 52M264 88l-20 52" class="rl-sear"/><path d="M90 102c10-8 26-9 40-8 22 1 36-4 58-3 22 1 40 1 52 8" class="rl-fat"/></g><path d="M80 108c2-12 18-19 42-18 20 1 34-4 58-3 28 1 56 3 62 17 5 12-1 24-20 29-22 5-44 0-68 2-26 2-52 7-66-3-9-6-10-15-8-24z" class="rl-crust"/><g class="rl-pepper"><circle cx="232" cy="146" r="2.6"/><circle cx="240" cy="142" r="2.2"/><circle cx="226" cy="140" r="2"/><circle cx="246" cy="148" r="2.4"/></g><g class="rl-salt"><rect x="214" y="146" width="3" height="3" rx=".6"/><rect x="252" y="140" width="2.6" height="2.6" rx=".6"/><rect x="220" y="150" width="2.4" height="2.4" rx=".6"/></g><g class="rl-steam"><path d="M124 84c-6-8 6-14 0-22s6-14 0-22"/><path d="M160 82c-6-8 6-14 0-22s6-14 0-22"/><path d="M196 84c-6-8 6-14 0-22s6-14 0-22"/></g><g class="rl-tool"><path d="M9 40v16a9 9 0 0 0 18 0V40"/><path d="M15 40v15M21 40v15"/><path d="M18 65v93"/></g><g class="rl-tool"><path d="M306 40c-8 10-10 26-6 40v6h6z" class="rl-blade"/><path d="M303 86v72"/></g></svg>
+        <div class="rl-embers" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <p class="rl-name" aria-hidden="true">Royal Beef</p>
+        <div class="rl-lamp" aria-hidden="true"><svg viewBox="-85 0 170 150"><defs><linearGradient id="rl-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rl-beam-top"/><stop offset="1" class="rl-beam-end"/></linearGradient></defs><g class="rl-seg rl-s1"><line class="rl-wire" x1="0" y1="0" x2="0" y2="15"/><g class="rl-seg rl-s2"><line class="rl-wire" x1="0" y1="15" x2="0" y2="30"/><g class="rl-seg rl-s3"><line class="rl-wire" x1="0" y1="30" x2="0" y2="44"/><path class="rl-light" fill="url(#rl-beam)" d="M-23 79L23 79L60 150L-60 150Z"/><rect class="rl-shade" x="-4" y="42" width="8" height="8" rx="1.2"/><path class="rl-shade" d="M-5 49L5 49L25 79L-25 79Z"/><path class="rl-shade-hi" d="M-5 49L-2 49L-19 79L-25 79Z"/><g class="rl-light"><ellipse class="rl-halo" cx="0" cy="80" rx="19" ry="4"/><rect class="rl-rim" x="-24" y="78" width="48" height="2.5" rx="1.2"/></g></g></g></g></svg></div>
+        <div class="rl-bar" aria-hidden="true"><i></i></div>
         <p class="rl-text"><span>Chờ chút, món ngon sắp lên</span><span class="rl-dots"></span></p>
       </div>
     </div>

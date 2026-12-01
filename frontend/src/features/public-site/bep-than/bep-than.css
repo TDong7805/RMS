@@ -1,0 +1,450 @@
+/*
+ * Trang chủ "Bếp than đêm" (docs/ke-hoach/2026-11-30-trang-chu-bep-than-dem-thiet-ke.md).
+ * Nền đổi theo nhiệt độ khi lướt: than nguội → lửa → nâu than → khói sáng ở chỗ đặt bàn.
+ * Cam hành động (--bt-cta) chỉ dành cho nút Đặt bàn và chấm chặng.
+ */
+@import '@fontsource/barlow-condensed/vietnamese-800.css';
+@import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource/barlow-condensed/latin-ext-800.css';
+
+.site-root {
+  --bt-coal: #141110;
+  --bt-fire-a: #e2582b;
+  --bt-fire-b: #ff7a2f;
+  --bt-brown-a: #3a1d12;
+  --bt-brown-b: #24140e;
+  --bt-ash: #3a322e; /* tro ấm: phần Giới thiệu (mốc Quán), giữa nâu than và khói sáng */
+  --bt-smoke: #ede6da;
+  --bt-cta: #ff6a1f;
+  --bt-cta-press: #f05a10;
+  --bt-ink-fire: #1a0d07;
+  --bt-ink-smoke: #1a1210;
+  --bt-on-coal: #ede6da;
+  --bt-on-coal-muted: #bdb4a8;
+  --bt-on-smoke-muted: #5f5148;
+  --bt-display: 'Barlow Condensed', 'Be Vietnam Pro', sans-serif;
+}
+
+.bt-root {
+  background: var(--bt-coal);
+  color: var(--bt-on-coal);
+}
+
+.bt-root ::selection {
+  background: var(--bt-cta);
+  color: var(--bt-ink-fire);
+}
+
+.bt-root :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Tiêu đề in hoa đậm dáng hẹp; line-height 1.12 để cả dấu trên (Ử, Ế) lẫn dấu dưới (Ạ, Ệ) không chạm dòng kề. */
+.bt-display {
+  font-family: var(--bt-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.bt-copy {
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.55;
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------ Nút */
+.bt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding-inline: 26px;
+  border-radius: 2px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background-color 160ms ease-out, color 160ms ease-out, transform 160ms ease-out;
+}
+.bt-btn:active {
+  transform: translateY(1px);
+}
+.bt-btn-cta {
+  background: var(--bt-cta);
+  color: var(--bt-ink-fire);
+}
+.bt-btn-cta:hover {
+  background: var(--bt-cta-press);
+}
+.bt-btn-line {
+  border: 1.5px solid currentColor;
+  color: inherit;
+}
+.bt-btn-line:hover {
+  background: rgba(237, 230, 218, 0.1);
+}
+
+/* ------------------------------------------------------------ Chặng dính */
+.bt-stage {
+  position: relative;
+  height: 180svh;
+}
+.bt-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+@media (max-width: 767px) {
+  .bt-stage {
+    height: 130svh;
+  }
+}
+
+/* Dải chuyển màu giữa hai chặng: nền đổi mượt thay vì cắt ngang. */
+.bt-blend {
+  height: 30svh;
+  margin-block: -1px;
+}
+
+.bt-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Ảnh món: khung chữ nhật thật, bóng có độ lệch và độ nhòe (ảnh tạm có nền; ảnh thật nền đen sẽ hòa vào nền than). */
+.bt-photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7), 0 12px 24px -12px rgba(0, 0, 0, 0.5);
+}
+.bt-photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Ảnh miếng bò đã tách nền (PNG trong suốt): không khung, bóng đổ theo đúng hình miếng bò. */
+.bt-cutout {
+  position: relative;
+}
+.bt-cutout > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35));
+}
+.bt-fire .bt-cutout > img {
+  filter: drop-shadow(0 30px 30px rgba(70, 20, 5, 0.55)) drop-shadow(0 6px 8px rgba(26, 13, 7, 0.45));
+}
+
+/* ------------------------------------------------------------ 1. Thịt sống */
+.bt-raw {
+  background: var(--bt-coal);
+}
+
+/* ------------------------------------------------------------ 2. Lửa than */
+.bt-fire {
+  /* Mép trên = --bt-fire-a, mép dưới = #b23a14 để khớp hai dải chuyển màu trước và sau. */
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 72%, #ffd08a 0%, var(--bt-fire-b) 38%, transparent 75%),
+    linear-gradient(180deg, var(--bt-fire-a), #b23a14);
+  color: var(--bt-ink-fire);
+}
+.bt-grate {
+  position: absolute;
+  inset: -10% -20%;
+  background: repeating-linear-gradient(90deg, rgba(26, 13, 7, 0.86) 0 22px, transparent 22px 96px);
+  pointer-events: none;
+  /* Thanh vỉ mờ dần ở phía chữ (tiêu đề, nhiệt độ) để chữ tối không bị thanh tối che. */
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 34%, #000 56%, #000 70%, transparent 79%);
+}
+@media (max-width: 767px) {
+  .bt-grate {
+    mask-image: linear-gradient(180deg, transparent 0%, transparent 38%, #000 48%, #000 68%, transparent 80%),
+      linear-gradient(90deg, #000 0%, #000 72%, transparent 79%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+.bt-temp {
+  font-family: var(--bt-display);
+  font-weight: 800;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ 3. Ra đĩa */
+.bt-plate {
+  background: linear-gradient(180deg, var(--bt-brown-a), var(--bt-brown-b));
+}
+
+/* Khung chữ chạy tên món ở đáy chặng Ra đĩa: nền than, chữ trắng ngà đứng đậm, chấm ngăn màu lửa (không dùng cam đặt bàn).
+ * Chạy đều liên tục, không dừng khi rê chuột. Tự cắt gọn trong bề ngang nên trang không bị lệch ngang. */
+.bt-ticker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  overflow: hidden;
+  background: var(--bt-coal);
+  border-top: 1px solid rgba(237, 230, 218, 0.12);
+}
+.bt-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: bt-ticker 48s linear infinite;
+}
+.bt-ticker-list {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-ticker-list li {
+  display: flex;
+  align-items: center;
+  font-family: 'Barlow Condensed', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1.12;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bt-on-coal);
+}
+.bt-ticker-list li::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 28px;
+  border-radius: 50%;
+  background: var(--bt-fire-b);
+}
+@keyframes bt-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 767px) {
+  .bt-ticker {
+    height: 52px;
+  }
+  .bt-ticker-list li {
+    font-size: 24px;
+  }
+  .bt-ticker-list li::after {
+    margin: 0 20px;
+  }
+}
+
+/* ------------------------------------------------------------ Giới thiệu quán (giữa Ra đĩa và Bàn của bạn) */
+.bt-about {
+  background: var(--bt-ash);
+  color: var(--bt-on-coal);
+}
+
+/* ------------------------------------------------------------ 4. Bàn của bạn */
+.bt-table {
+  /* Form dùng chung (cả khung "Đã gửi yêu cầu") đổi màu nhấn đỏ rượu → cam than, tiêu đề sang font của trang chủ. */
+  --site-display: var(--bt-display);
+  --site-primary: #b8410f;
+  --site-primary-press: #9a360c;
+  --site-primary-soft: #f6e2d6;
+  background: var(--bt-smoke);
+  color: var(--bt-ink-smoke);
+}
+.bt-table .bt-form-card {
+  background: #fffdf9;
+  border: 1.5px solid var(--bt-ink-smoke);
+  border-radius: 4px;
+  box-shadow: 0 30px 60px -36px rgba(26, 18, 16, 0.45);
+}
+/* Nút gửi của form dùng chung: đổi sang cam hành động ở trang chủ. */
+.bt-table .site-btn-primary {
+  background: var(--bt-cta);
+  color: var(--bt-ink-fire);
+}
+.bt-table .site-btn-primary:hover:not(:disabled) {
+  background: var(--bt-cta-press);
+}
+.bt-table :focus-visible {
+  outline-color: var(--bt-ink-smoke);
+}
+/* Ô nhập và nút của form dùng chung: góc vuông 2px như mọi nút của trang chủ. */
+.bt-table .site-input,
+.bt-table .site-btn {
+  border-radius: 2px;
+}
+.bt-table .site-btn {
+  min-height: 52px;
+}
+
+/* ------------------------------------------------------------ Thanh tiến trình */
+.bt-rail {
+  position: fixed;
+  right: clamp(14px, 2.4vw, 40px);
+  top: 50%;
+  z-index: 30;
+  transform: translateY(-50%);
+  color: var(--bt-on-coal-muted);
+  transition: opacity 240ms ease-out, color 240ms ease-out;
+}
+.bt-rail[data-hidden='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.bt-rail[data-on='lua'] {
+  color: var(--bt-ink-fire);
+}
+.bt-rail[data-on='ban'] {
+  color: var(--bt-ink-smoke);
+}
+.bt-rail ol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 7vh, 64px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bt-rail-line {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: 1.5px;
+  background: currentColor;
+  opacity: 0.5;
+}
+.bt-rail a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: inherit;
+}
+.bt-rail-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  transition: background-color 240ms ease-out, transform 240ms ease-out;
+}
+.bt-rail a.is-past .bt-rail-dot {
+  background: currentColor;
+}
+.bt-rail a[aria-current] .bt-rail-dot {
+  background: var(--bt-cta);
+  border-color: var(--bt-cta);
+  transform: scale(1.25);
+}
+.bt-rail[data-on='lua'] a[aria-current] .bt-rail-dot {
+  background: var(--bt-ink-fire);
+  border-color: var(--bt-ink-fire);
+}
+@media (max-width: 767px) {
+  .bt-rail {
+    right: 8px;
+  }
+  .bt-rail-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Điện thoại: ở chặng Bàn ẩn thanh mốc để form dùng trọn bề ngang. */
+  .bt-rail[data-on='ban'] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Điện thoại: mỗi mốc là vùng bấm 44×44px (chấm vẫn nhỏ). */
+  .bt-rail ol {
+    gap: 0;
+  }
+  .bt-rail a {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: flex-end;
+    padding-right: 4px;
+  }
+  .bt-rail-line {
+    left: auto;
+    right: 9px;
+    top: 22px;
+    bottom: 22px;
+  }
+}
+
+/* ------------------------------------------------------------ Thanh menu, nút nổi, chân trang (chỉ ở trang chủ) */
+.site-root .bt-topbar[data-solid='false'] {
+  background: linear-gradient(to bottom, rgba(20, 17, 16, 0.6), transparent);
+  border-color: transparent;
+}
+.site-root .bt-topbar[data-solid='true'] {
+  background: var(--bt-coal);
+  border-color: rgba(237, 230, 218, 0.12);
+  backdrop-filter: none;
+}
+.site-root .bt-topbar .site-display {
+  font-family: var(--bt-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.site-root .bt-topbar .site-btn-primary {
+  border-radius: 2px;
+  background: var(--bt-cta);
+  color: var(--bt-ink-fire);
+}
+.site-root .bt-topbar .site-btn-primary:hover {
+  background: var(--bt-cta-press);
+}
+
+/* Chân trang (SiteFooter.tsx) và form đặt bàn ("Thêm yêu cầu"): mũi tên xoay khi mở. */
+.bt-hours > summary::-webkit-details-marker,
+.bt-more > summary::-webkit-details-marker {
+  display: none;
+}
+.bt-more-chevron {
+  transition: transform 200ms ease-out;
+}
+.bt-more[open] .bt-more-chevron {
+  transform: rotate(180deg);
+}
+.bt-hours-chevron {
+  transition: transform 200ms ease-out;
+}
+.bt-hours[open] .bt-hours-chevron {
+  transform: rotate(180deg);
+}
+
+/* Trang chủ, màn hình đầu (thanh trên trong suốt): nút "Đặt bàn ngay" ở thanh trên để dạng viền, nút cam đặc duy nhất là
+ * nút "Đặt bàn" trong chặng Sống. Lướt qua màn hình đầu thì thanh trên đặc lại và nút thành cam đặc. */
+.site-root .bt-topbar[data-overlay='true'][data-solid='false'] .site-btn-primary {
+  background: transparent;
+  color: var(--bt-on-coal);
+  box-shadow: inset 0 0 0 1.5px rgba(237, 230, 218, 0.7);
+}
+.site-root .bt-topbar[data-overlay='true'][data-solid='false'] .site-btn-primary:hover {
+  background: rgba(237, 230, 218, 0.12);
+}

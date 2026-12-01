@@ -2,40 +2,38 @@ import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
-// Phông tiêu đề website: Cormorant Garamond (nhóm chọn 27/11/2026).
+// Cormorant Garamond: chỉ còn dùng bên trong sách thực đơn (flipbook.css giữ bộ màu cũ tới đợt ảnh món).
 import '@fontsource/cormorant-garamond/400.css';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/700.css';
-import '@fontsource-variable/dancing-script';
 import './site-theme.css';
 import './home.css';
+// Phong cách "Bếp than đêm" (DESIGN.md): font Barlow Condensed + biến --bt-*, dùng cho cả website.
+import './bep-than/bep-than.css';
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Award, CalendarCheck, Clock, ExternalLink, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
-import { cn } from '@/lib/cn';
+import { CalendarCheck, Menu, Phone, X } from 'lucide-react';
 import { useSite } from './queries';
-import { HoursList, SiteError, SiteSkeleton, SocialLinks, telHref, weekdayOf } from './parts';
-import { useActiveSection, useInView, useScrollY } from './motion';
+import { SiteError, SiteSkeleton, telHref } from './parts';
+import { SiteFooter } from './SiteFooter';
+import { PageLoader } from '@/components/common/PageLoader';
+import { useActiveSection, useScrollY } from './motion';
 import { SiteAssistant } from './SiteAssistant';
 import type { PublicSite } from '@/types';
 
 /**
- * Menu chính: các mục của trang chủ (cuộn tới) + trang Thực đơn (sách lật trang, trang riêng).
- * Link cũ /gioi-thieu, /album, /lien-he chuyển về đúng mục ở trang chủ (routes.tsx).
+ * Menu chính: trang Thực đơn (sách lật trang), Tin tức và Liên hệ (chân trang); nút Đặt bàn ngay ở cạnh menu.
+ * Link cũ /gioi-thieu, /album chuyển về đầu trang chủ, /lien-he về chân trang (routes.tsx).
  */
 export const SITE_NAV: { id?: string; to?: string; label: string }[] = [
-  { id: 'mon-dac-trung', label: 'Món đặc trưng' },
-  { id: 'trai-nghiem', label: 'Trải nghiệm' },
-  { id: 'khong-gian', label: 'Không gian' },
-  { id: 'gioi-thieu', label: 'Câu chuyện' },
   { to: '/thuc-don', label: 'Thực đơn' },
   { to: '/tin-tuc', label: 'Tin tức' },
   { id: 'lien-he', label: 'Liên hệ' },
 ];
 
 /** Mọi mục của trang chủ theo thứ tự (để biết đang xem mục nào; mục không có trên menu thì không tô mục nào). */
-const SECTION_IDS = ['luu-y', 'mon-dac-trung', 'trai-nghiem', 'khong-gian', 'gioi-thieu', 'bep-truong', 'dat-ban', 'lien-he'];
+const SECTION_IDS = ['dat-ban', 'lien-he'];
 
 /** Cuộn tới một mục ở trang chủ (chừa chỗ thanh trên nhờ scroll-margin-top). */
 export function scrollToSection(id: string) {
@@ -47,7 +45,7 @@ export function scrollToSection(id: string) {
 
 /**
  * Khung chung của website khách hàng: thanh trên (trang chủ: trong suốt đè lên ảnh, cuộn xuống thì có nền), nút nổi
- * "Đặt bàn ngay", chân trang (liên hệ, giờ mở cửa, mạng xã hội, tên quán chữ cực lớn). Tải thông tin nhà hàng một lần
+ * chân trang (liên hệ, giờ mở cửa, mạng xã hội, tên quán chữ cực lớn). Tải thông tin nhà hàng một lần
  * (GET /api/public/site) rồi truyền cho trang con qua Outlet context (useSiteData trong parts.tsx).
  */
 export default function PublicLayout() {
@@ -74,16 +72,15 @@ export default function PublicLayout() {
           </div>
         ) : site.data ? (
           <Outlet context={site.data} />
-        ) : home ? (
-          <div className="site-ph h-[100svh]" aria-busy="true" aria-label="Đang tải" />
         ) : (
-          <div className="site-container space-y-6 py-10" aria-busy="true" aria-label="Đang tải">
-            <SiteSkeleton className="h-[420px]" />
-          </div>
+          // Đang tải dữ liệu quán: giữ màn hình chờ nối tiếp tới khi trang hiện (không để lộ chân trang Liên hệ trước).
+          <>
+            <div className="min-h-[100svh]" aria-hidden />
+            <PageLoader ground="coal" />
+          </>
         )}
       </main>
       {site.data ? <SiteFooter site={site.data} /> : null}
-      {site.data && home ? <FloatingReserve /> : null}
       {site.data ? <SiteAssistant /> : null}
     </div>
   );
@@ -97,7 +94,8 @@ function SiteHeader({ site, home }: { site: PublicSite | undefined; home: boolea
   const y = useScrollY();
   const [open, setOpen] = useState(false);
   const active = useActiveSection(SECTION_IDS, home);
-  const solid = !home || y > 40 || open;
+  // Trang chủ: trong suốt ở màn hình đầu, lướt qua thì thành thanh đen than đặc (nút Đặt bàn luôn nổi ở mọi chặng).
+  const solid = !home || y > window.innerHeight * 0.8 || open;
 
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
   useEffect(() => {
@@ -122,7 +120,7 @@ function SiteHeader({ site, home }: { site: PublicSite | undefined; home: boolea
   const name = site?.brand.name ?? '';
 
   return (
-    <header className="site-topbar" data-overlay={home} data-solid={solid} data-open={open}>
+    <header className="site-topbar bt-topbar" data-overlay={home} data-solid={solid} data-open={open}>
       <a href="#noi-dung" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-black">
         Bỏ qua thanh điều hướng
       </a>
@@ -158,15 +156,13 @@ function SiteHeader({ site, home }: { site: PublicSite | undefined; home: boolea
         </nav>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          {/* Bọc ngoài để ẩn trên điện thoại (đã có nút nổi): .site-btn đặt display riêng nên lớp hidden đặt trên nút không ăn. */}
-          <span className="hidden sm:block">
-            <a href="/#dat-ban" onClick={go('dat-ban')} className="site-btn site-btn-primary h-10 px-5 text-[14px]">
-              <CalendarCheck size={16} aria-hidden /> Đặt bàn ngay
-            </a>
-          </span>
+          {/* Nút đặt bàn luôn có trên thanh trên ở mọi trang (không còn nút nổi); điện thoại rút gọn chữ thành "Đặt bàn". */}
+          <a href="/#dat-ban" onClick={go('dat-ban')} className="site-btn site-btn-primary h-11 px-4 text-[14px] sm:px-5">
+            <CalendarCheck size={16} aria-hidden /> <span className="sm:hidden">Đặt bàn</span><span className="hidden sm:inline">Đặt bàn ngay</span>
+          </a>
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/30 lg:hidden"
             aria-label={open ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={open}
             aria-controls="menu-di-dong"
@@ -203,91 +199,5 @@ function SiteHeader({ site, home }: { site: PublicSite | undefined; home: boolea
         </div>
       ) : null}
     </header>
-  );
-}
-
-/** Nút nổi "Đặt bàn ngay": hiện khi đã cuộn qua ảnh đầu trang, ẩn khi form đặt bàn đang trên màn hình. */
-function FloatingReserve() {
-  const y = useScrollY();
-  const formVisible = useInView('dat-ban', true);
-  const footerVisible = useInView('lien-he', true);
-  const show = y > window.innerHeight * 0.75 && !formVisible && !footerVisible;
-  return (
-    <button
-      type="button"
-      className="site-btn site-btn-primary site-float"
-      data-show={show}
-      tabIndex={show ? 0 : -1}
-      aria-hidden={!show}
-      onClick={() => scrollToSection('dat-ban')}
-    >
-      <CalendarCheck size={18} aria-hidden /> Đặt bàn ngay
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------ Chân trang (= mục Liên hệ) */
-
-/** Link nhúng bản đồ của Google (Chia sẻ → Nhúng bản đồ) thì vẽ khung bản đồ; link thường thì hiện nút chỉ đường. */
-const isEmbedMap = (url: string) => /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(url);
-
-function SiteFooter({ site }: { site: PublicSite }) {
-  const { brand, contact } = site;
-  const mapLink = contact.mapUrl && !isEmbedMap(contact.mapUrl)
-    ? contact.mapUrl
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contact.address)}`;
-  const heading = 'mb-4 text-[12px] font-medium uppercase tracking-[0.2em] text-[var(--site-gold)]';
-
-  return (
-    <footer id="lien-he" className="overflow-hidden bg-[var(--site-ink)] text-[var(--site-cream)]">
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 pb-12 pt-20 md:grid-cols-2 md:px-8 lg:grid-cols-[1.3fr_1fr_1fr_0.8fr]">
-        <div>
-          <p className={heading}>Liên hệ</p>
-          <ul className="space-y-3 text-[15px] text-[var(--site-cream)]/90">
-            <li className="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-[var(--site-gold)]" aria-hidden />{contact.address}</li>
-            <li className="flex gap-3">
-              <Phone size={18} className="mt-0.5 shrink-0 text-[var(--site-gold)]" aria-hidden />
-              <a href={telHref(contact.phone)} className="hover:underline">{contact.phone}</a>
-            </li>
-            <li className="flex gap-3">
-              <Mail size={18} className="mt-0.5 shrink-0 text-[var(--site-gold)]" aria-hidden />
-              <a href={`mailto:${contact.email}`} className="break-all hover:underline">{contact.email}</a>
-            </li>
-          </ul>
-          {contact.mapUrl && isEmbedMap(contact.mapUrl) ? (
-            <iframe title={`Bản đồ đường đến ${brand.name}`} src={contact.mapUrl} className="mt-5 h-[180px] w-full max-w-[420px] rounded-xl border border-white/10"
-              loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-          ) : null}
-          <a href={mapLink} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--site-gold)] hover:underline">
-            Chỉ đường trên Google Maps <ExternalLink size={14} aria-hidden />
-          </a>
-        </div>
-        <div>
-          <p className={cn(heading, 'flex items-center gap-2')}><Clock size={14} aria-hidden /> Giờ mở cửa</p>
-          <HoursList days={site.openingHours} today={weekdayOf(site.today)} dark />
-        </div>
-        <div>
-          <p className={heading}>Theo dõi</p>
-          <SocialLinks contact={contact} dark />
-          {brand.award ? (
-            <p className="mt-6 inline-flex items-center gap-2 text-[13px] text-[var(--site-on-dark-muted)]"><Award size={15} className="text-[var(--site-gold)]" aria-hidden /> {brand.award}</p>
-          ) : null}
-        </div>
-        <div>
-          <p className={heading}>{brand.name}</p>
-          <ul className="space-y-2.5 text-[14.5px] text-[var(--site-cream)]/85">
-            <li><Link to="/thuc-don" className="hover:underline">Thực đơn</Link></li>
-            <li><Link to="/tin-tuc" className="hover:underline">Tin tức & Ưu đãi</Link></li>
-            <li><a href="/#dat-ban" className="hover:underline">Đặt bàn</a></li>
-            <li><a href="/#khong-gian" className="hover:underline">Không gian</a></li>
-            <li><Link to="/dang-nhap" className="hover:underline">Đăng nhập nhân viên</Link></li>
-          </ul>
-        </div>
-      </div>
-      <div className="border-t border-[var(--site-ink-line)]">
-        <p className="site-giant select-none px-2 pt-6 text-center text-[var(--site-cream)]" aria-hidden>{brand.name}</p>
-        <p className="pb-6 pt-10 text-center text-[12.5px] text-[var(--site-on-dark-muted)]">© {site.today.slice(0, 4)} {brand.name}. Bảo lưu mọi quyền.</p>
-      </div>
-    </footer>
   );
 }

@@ -1114,3 +1114,125 @@
     max-width: 240px;
   }
 }
+
+/* ============================================================ "Bếp than đêm" (30/11/2026): khung quanh sách
+ * Website đã đổi sang bộ màu / font mới (site-theme.css, DESIGN.md). Đợt này chỉ đổi phần quanh sách: nền sân khấu,
+ * thanh mục lục, nút, bìa trước. Các trang bên trong sách (giấy, món, giá, mục lục, bìa sau) GIỮ bộ màu + font cũ tới đợt
+ * ảnh món, nên ghim lại các biến cũ ngay trên .fb-paper (trừ bìa trước). */
+.site-root .fb-paper:not(.fb-paper--cover) {
+  --site-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --site-primary: #8e1b22;
+  --site-primary-press: #74151b;
+  --site-primary-soft: #f6e7e3;
+  --site-gold: #c9a24a;
+  --site-gold-soft: #f4ead2;
+  --site-gold-line: rgba(201, 162, 74, 0.6);
+  --site-surface: #ffffff;
+  --site-surface-2: #f3ede6;
+  --site-border: #e8ddd1;
+  --site-text: #2a1f1a;
+  --site-muted: #85756a;
+  --site-dark: #1d1512;
+  --site-on-dark: #f6efe7;
+  --site-on-dark-muted: #bfae9f;
+}
+.site-root .fb-paper:not(.fb-paper--cover) .site-display {
+  font-weight: 500;
+}
+
+/* Sân khấu: nền khói sáng, đậm dần ra mép như đèn rọi xuống cuốn sách. Bìa sách tối nổi lên, và sân khấu tách hẳn
+ * khỏi chân trang màu than (nền than trùng màu bìa làm sách chìm). */
+.site-root .fb-stage {
+  background: radial-gradient(ellipse at 50% 42%, #f6f1e8 0%, var(--bt-smoke) 45%, #d9cfbf 100%);
+  border-bottom: 1px solid var(--site-border);
+  /* Chừa khoảng trên / dưới để cuốn sách không dính mép sân khấu và chân trang. */
+  padding-block: 20px 32px;
+}
+.site-root .fb-side {
+  background: var(--bt-coal);
+  color: var(--bt-on-coal);
+}
+.site-root .fb-side:hover:not(:disabled) {
+  color: #fff;
+}
+
+/* Thanh mục lục: chữ thường Be Vietnam Pro, mục đang xem gạch chân than liền (bỏ gạch vàng có hạt kim cương). */
+.site-root .fb-tabs__tab {
+  font-family: var(--site-font);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.site-root .fb-tabs__tab--on {
+  color: var(--site-text);
+  font-weight: 700;
+}
+.site-root .fb-tabs__tab--toc {
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.site-root .fb-tabs__ink {
+  height: 3px;
+  border-radius: 0;
+  background: var(--bt-coal);
+}
+.site-root .fb-tabs__ink::before,
+.site-root .fb-tabs__ink::after {
+  display: none;
+}
+
+/* Nút: góc vuông 2px như mọi nút của website. */
+.site-root .fb-icon-btn,
+.site-root .fb-side {
+  border-radius: 2px;
+}
+.site-root .fb-side {
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.6);
+}
+
+/* Bìa trước: tên quán in hoa Barlow Condensed, bỏ vòng tròn chữ cái và nhãn chữ nhỏ phía trên tên. */
+.site-root .fb-cover__inner {
+  border-radius: 2px;
+  border-color: rgba(237, 230, 218, 0.22);
+}
+.site-root .fb-cover__mono,
+.site-root .fb-cover__kicker {
+  display: none;
+}
+.site-root .fb-cover__name {
+  font-family: var(--bt-display);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.site-root .fb-paper--compact .fb-cover__name {
+  font-size: 34px;
+}
+.site-root .fb-cover__award {
+  border-radius: 2px;
+  letter-spacing: 0.04em;
+}
+
+/* Danh hiệu trên bìa: chữ kem, viền kem mảnh (cam chỉ dành cho nút Đặt bàn). Một lời hướng dẫn mở sách là đủ:
+ * thẻ bàn tay (FlipGuide) đã hướng dẫn, nên ẩn dòng nhắc trên bìa. Thẻ hướng dẫn góc vuông như cả website. */
+.site-root .fb-cover__award {
+  color: var(--bt-on-coal);
+  border-color: rgba(237, 230, 218, 0.4);
+}
+.site-root .fb-cover__hint {
+  display: none;
+}
+.site-root .fb-guide {
+  border-radius: 2px;
+}
+.site-root .fb-cover__award {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+/* Sân khấu có đệm dưới 32px: đẩy thẻ hướng dẫn lên tương ứng để luôn nằm trong mép dưới của bìa. */
+.site-root .fb-guide {
+  bottom: calc(32px + 8%);
+}

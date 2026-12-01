@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, CircleCheckBig } from 'lucide-react';
+import { CalendarCheck, ChevronDown, CircleCheckBig } from 'lucide-react';
 import { createPublicReservation } from '@/api/public-site';
-import { telHref, weekdayOf } from '@/features/public-site/parts';
+import { formatPhone, telHref, weekdayOf } from '@/features/public-site/parts';
 import { addDays, normalizePhone, restaurantNow, timeSlots, validateReservation } from '@/features/public-site/reservation';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { cn } from '@/lib/cn';
@@ -22,7 +22,7 @@ export function goToReservation(note?: string) {
 }
 
 /**
- * Form đặt bàn trực tuyến (dùng chung cho mục Đặt bàn ở trang chủ và trang /dat-ban): khách nhập họ tên, SĐT, số khách,
+ * Form đặt bàn trực tuyến (chặng "Bàn của bạn" cuối trang chủ; link /dat-ban chuyển về đây): khách nhập họ tên, SĐT, số khách,
  * ngày giờ, ghi chú → POST /api/public/reservations. Lỗi theo từng ô (máy chủ kiểm tra lại toàn bộ).
  * Lịch tạo ra hiện ở Thu ngân → Đặt bàn hôm nay và Quản lý → Đặt bàn, kèm thông báo.
  */
@@ -30,7 +30,16 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
   const cfg = site.reservation;
   const loadedAt = useRef(Date.now());
   const now = restaurantNow(site, loadedAt.current);
-  const [form, setForm] = useState<PublicReservationInput>({ ...EMPTY, guests: Math.max(cfg.minGuests, Math.min(2, cfg.maxGuests)) });
+  const todayOpen = timeSlots(site, now.date, now).length > 0;
+  const tomorrow = addDays(now.date, 1);
+  // Ngày chọn sẵn: hôm nay nếu còn giờ nhận đặt, không thì ngày mai (không để ô ngày trống).
+  const defaultDate = todayOpen ? now.date : cfg.maxDaysAhead >= 1 ? tomorrow : '';
+  const [form, setForm] = useState<PublicReservationInput>({
+    ...EMPTY,
+    guests: Math.max(cfg.minGuests, Math.min(2, cfg.maxGuests)),
+    date: defaultDate,
+  });
+  const [more, setMore] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<PublicReservationResult | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -85,11 +94,27 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
 
   const id = (k: string) => `${idPrefix}-${k}`;
   const showArea = cfg.allowAreaChoice && site.areas.length > 0;
+  // Các ô không bắt buộc gom vào mục "Thêm yêu cầu"; có lỗi ở đó thì tự mở ra.
+  const optionalErr = Boolean(errors.areaId || (!cfg.requireEmail && errors.email) || errors.note);
+  const moreOpen = more || optionalErr;
+  const quick = (d: string, label: string) => (
+    <button
+      type="button"
+      onClick={() => set('date', d)}
+      aria-pressed={form.date === d}
+      className={cn(
+        'inline-flex min-h-[40px] items-center rounded-[2px] border px-3.5 text-[14px] font-semibold transition-colors',
+        form.date === d ? 'border-[var(--bt-coal)] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]' : 'border-[var(--site-border)] hover:border-[var(--bt-coal)]',
+      )}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div ref={boxRef}>
       {done ? (
-        <Success result={done} phone={site.contact.phone} onAgain={() => { setDone(null); setForm({ ...form, date: '', time: '', note: '' }); }} />
+        <Success result={done} phone={site.contact.phone} onAgain={() => { setDone(null); setForm({ ...form, date: defaultDate, time: '', note: '' }); }} />
       ) : (
         <form
           ref={formRef}
@@ -115,6 +140,15 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
               value={form.guests ?? ''} aria-invalid={Boolean(errors.guests)} aria-describedby={errors.guests ? `${id('guests')}-err` : `${id('guests')}-hint`}
               onChange={(e) => set('guests', e.target.value === '' ? null : Number(e.target.value))} />
           </SiteField>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-2" role="group" aria-label="Chọn nhanh ngày">
+            {todayOpen ? quick(now.date, 'Hôm nay') : null}
+            {cfg.maxDaysAhead >= 1 ? quick(tomorrow, 'Ngày mai') : null}
+            {!todayOpen ? (
+              <p className="text-[13.5px] text-[var(--site-muted)] [text-wrap:pretty]">
+                Tối nay đã hết giờ đặt trên web.{site.contact.phone ? <> Gọi <a href={telHref(site.contact.phone)} className="font-semibold text-[var(--site-text)] underline underline-offset-2">{formatPhone(site.contact.phone)}</a> để hỏi bàn trống.</> : null}
+              </p>
+            ) : null}
+          </div>
           <SiteField
             label="Ngày"
             htmlFor={id('date')}
@@ -135,6 +169,17 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
               {slots.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </SiteField>
+          {cfg.requireEmail ? (
+            <SiteField label="Email" htmlFor={id('email')} required={cfg.requireEmail} error={errors.email} className="sm:col-span-2">
+            <input id={id('email')} name="email" type="email" autoComplete="email" className="site-input" maxLength={150} value={form.email}
+              aria-invalid={Boolean(errors.email)} onChange={(e) => set('email', e.target.value)} placeholder={cfg.requireEmail ? 'ban@email.com' : 'Không bắt buộc'} />
+          </SiteField>
+          ) : null}
+          <details className="bt-more sm:col-span-2" open={moreOpen} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-2 text-[14.5px] font-semibold underline-offset-4 hover:underline">
+              Thêm yêu cầu (không bắt buộc) <ChevronDown size={16} className="bt-more-chevron" aria-hidden />
+            </summary>
+            <div className={cn('mt-3 grid sm:grid-cols-2', compact ? 'gap-x-5 gap-y-4' : 'gap-5')}>
           {showArea ? (
             <SiteField label="Khu vực mong muốn" htmlFor={id('area')} error={errors.areaId}>
               <select id={id('area')} name="areaId" className="site-input" value={form.areaId} aria-invalid={Boolean(errors.areaId)}
@@ -144,16 +189,20 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
               </select>
             </SiteField>
           ) : null}
-          <SiteField label="Email" htmlFor={id('email')} required={cfg.requireEmail} error={errors.email} className={showArea ? undefined : 'sm:col-span-2'}>
+          {!cfg.requireEmail ? (
+            <SiteField label="Email" htmlFor={id('email')} required={cfg.requireEmail} error={errors.email} className={showArea ? undefined : 'sm:col-span-2'}>
             <input id={id('email')} name="email" type="email" autoComplete="email" className="site-input" maxLength={150} value={form.email}
               aria-invalid={Boolean(errors.email)} onChange={(e) => set('email', e.target.value)} placeholder={cfg.requireEmail ? 'ban@email.com' : 'Không bắt buộc'} />
           </SiteField>
+          ) : null}
           {cfg.allowNote ? (
             <SiteField label="Ghi chú" htmlFor={id('note')} error={errors.note} className="sm:col-span-2" hint={`${form.note.length}/300 — dịp đặc biệt, ghế trẻ em, dị ứng…`}>
               <textarea id={id('note')} name="note" className="site-input" rows={compact ? 2 : 3} maxLength={300} value={form.note}
                 aria-invalid={Boolean(errors.note)} onChange={(e) => set('note', e.target.value)} placeholder="VD: Tổ chức sinh nhật, cần 1 ghế trẻ em" />
             </SiteField>
           ) : null}
+            </div>
+          </details>
           <div className="sm:col-span-2">
             <button type="submit" className="site-btn site-btn-primary w-full" disabled={mutation.isPending}>
               <CalendarCheck size={17} aria-hidden /> {mutation.isPending ? 'Đang gửi…' : 'Gửi yêu cầu đặt bàn'}
@@ -203,16 +252,16 @@ function Success({ result, phone, onAgain }: { result: PublicReservationResult; 
   const confirmed = result.status === 'confirmed';
   return (
     <div className="site-fade-up py-4 text-center" role="status">
-      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--site-success-soft)] text-[var(--site-success)]">
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[2px] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]">
         <CircleCheckBig size={34} aria-hidden />
       </span>
-      <h3 className="site-display mt-5 text-[30px] font-semibold">{confirmed ? 'Đặt bàn thành công!' : 'Đã gửi yêu cầu đặt bàn!'}</h3>
+      <h3 className="site-display mt-5 text-[32px]">{confirmed ? 'Đặt bàn thành công!' : 'Đã gửi yêu cầu đặt bàn!'}</h3>
       <p className="mx-auto mt-2 max-w-[460px] text-[15px] text-[var(--site-muted)]">
         {confirmed
           ? 'Lịch của bạn đã được xác nhận. Hẹn gặp bạn tại nhà hàng!'
           : 'Nhà hàng sẽ gọi lại cho bạn để xác nhận trong thời gian sớm nhất.'}
       </p>
-      <dl className="mx-auto mt-6 grid max-w-[420px] gap-2 rounded-2xl bg-[var(--site-surface-2)] p-5 text-left text-[14.5px]">
+      <dl className="mx-auto mt-6 grid max-w-[420px] gap-2 rounded-[4px] bg-[var(--site-surface-2)] p-5 text-left text-[14.5px]">
         <Row label="Mã đặt bàn"><span className="font-bold text-[var(--site-primary)]">{result.code}</span></Row>
         <Row label="Khách">{result.customerName}</Row>
         <Row label="Thời gian">{formatDateTime(result.dateTime)}</Row>
@@ -223,11 +272,11 @@ function Success({ result, phone, onAgain }: { result: PublicReservationResult; 
         </Row>
       </dl>
       <p className="mt-4 text-[13.5px] text-[var(--site-muted)]">
-        Cần đổi hoặc hủy lịch? Gọi <a href={telHref(phone)} className="font-semibold text-[var(--site-primary)] hover:underline">{phone}</a> và đọc mã đặt bàn.
+        Cần đổi hoặc hủy lịch? Gọi <a href={telHref(phone)} className="font-semibold text-[var(--site-primary)] hover:underline">{formatPhone(phone)}</a> và đọc mã đặt bàn.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <button type="button" className="site-btn site-btn-ghost" onClick={onAgain}>Đặt thêm lịch khác</button>
-        <Link to="/thuc-don" className="site-btn site-btn-primary">Xem thực đơn</Link>
+        <button type="button" className="bt-btn bt-btn-line" onClick={onAgain}>Đặt thêm lịch khác</button>
+        <Link to="/thuc-don" className="bt-btn bt-btn-line">Xem thực đơn</Link>
       </div>
     </div>
   );

@@ -53,7 +53,7 @@ export function FlipGuide({ atCover }: { atCover: boolean }) {
         <Hand className="fb-guide__hand" size={34} strokeWidth={1.6} />
       </div>
       <p className="fb-guide__text">
-        {touch ? 'Vuốt sang trái hoặc kéo góc trang để lật sách' : 'Kéo góc trang sang trái, hoặc bấm phím → để lật sách'}
+        {touch ? 'Vuốt sang trái hoặc kéo góc trang để lật sách' : 'Kéo góc trang sang trái, hoặc bấm phím mũi tên phải để lật sách'}
       </p>
     </div>
   );

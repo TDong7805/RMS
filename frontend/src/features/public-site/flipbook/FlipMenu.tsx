@@ -71,7 +71,11 @@ export function FlipMenu({ menu, site, initialQuery, paper, focus }: {
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    // Trừ phần đệm trên / dưới của sân khấu (flipbook.css) để sách không dính mép sân khấu và chân trang.
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      setSize({ w: el.clientWidth, h: el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) });
+    };
     measure();
     let timer = 0;
     const later = () => {
