@@ -2,16 +2,15 @@ import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
-import '@fontsource-variable/playfair-display';
 import '@/features/ordering/qr-theme.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AnimatePresence, MotionConfig, motion, useScroll, useTransform } from 'motion/react';
-import { ArrowRight, BellRinging, BowlFood, CaretRight, MagnifyingGlass, ShoppingBagOpen, SlidersHorizontal, X } from '@phosphor-icons/react';
-import { callStaff, cancelQrItem, cancelQrRequest, getQrMenu, getQrTable, qrStreamUrl, requestPayment, sendQrOrder } from '@/api/ordering';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { BellRinging, CaretRight, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react';
+import { callStaff, cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, requestPayment, sendQrOrder } from '@/api/ordering';
 import {
   CategoryArc,
   DishRow,
@@ -152,9 +151,6 @@ function QrOrderView() {
   const { setTarget: setCartTarget, fly } = useFly();
   const bump = useFlyBump();
   // Ảnh bìa trôi chậm khi cuộn (parallax), kéo quá đầu trang thì phóng nhẹ.
-  const { scrollY } = useScroll();
-  const coverY = useTransform(scrollY, [0, 260], [0, 95]);
-  const coverScale = useTransform(scrollY, [-140, 0], [1.25, 1]);
 
   const openScreen = useCallback(
     (key: ScreenKey, value = '1') =>
@@ -201,6 +197,9 @@ function QrOrderView() {
   const cartCount = cart.reduce((s, l) => s + l.qty, 0);
   const cartTotal = cart.reduce((s, l) => s + l.price * l.qty, 0);
   const activeOrderCount = order ? order.items.filter((i) => i.status !== 'cancelled' && i.status !== 'served').length : 0;
+  // Trợ lý đang bật → nút tròn của trợ lý nằm cùng hàng, bên trái thanh giỏ (cùng khóa truy vấn với QrAssistant).
+  const assistantIntro = useQuery({ queryKey: ['qr', token, 'assistant'], queryFn: () => getAssistantIntro(token), staleTime: 5 * 60_000, retry: false });
+  const dockAssistant = Boolean(assistantIntro.data?.active);
 
   // Món trong giỏ vừa tạm hết / set không còn bán được → đánh dấu (theo khóa dòng) để khách xóa.
   useEffect(() => {
@@ -429,7 +428,9 @@ function QrOrderView() {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (visible) setActiveCat(visible.target.getAttribute('data-cat') ?? 'all');
       },
-      { rootMargin: `-${(chipBar.current?.offsetHeight ?? 120) + 10}px 0px -60% 0px` },
+      // Vạch dò mảnh ngay dưới dải danh mục dính: mục nào đang cắt qua vạch đó là mục đang xem (trước đây dải dò rộng 40%
+      // màn hình nên mục trên còn sáng dù mục dưới đã chiếm gần hết màn hình).
+      { rootMargin: `-${(chipBar.current?.offsetHeight ?? 64) + 8}px 0px -${Math.max(0, window.innerHeight - (chipBar.current?.offsetHeight ?? 64) - 24)}px 0px` },
     );
     Object.values(sectionRefs.current).forEach((el) => el && obs.observe(el));
     return () => obs.disconnect();
@@ -452,10 +453,10 @@ function QrOrderView() {
     return (
       <Shell mode={mode}>
         <div className="space-y-4 p-5 pt-6">
-          <div className="qr-skeleton h-10 w-48 rounded-2xl" />
-          <div className="qr-skeleton h-[200px] rounded-3xl" />
+          <div className="qr-skeleton h-10 w-48 rounded-[14px]" />
+          <div className="qr-skeleton h-[200px] rounded-[14px]" />
           <div className="flex justify-center gap-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="qr-skeleton h-[58px] w-[58px] rounded-full" />)}</div>
-          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="qr-skeleton h-[116px] rounded-[20px]" />)}
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="qr-skeleton h-[116px] rounded-[14px]" />)}
         </div>
       </Shell>
     );
@@ -498,6 +499,8 @@ function QrOrderView() {
   const sets = menu.data?.sets ?? [];
   const openSet = openSetId ? sets.find((x) => x.id === openSetId) ?? null : null;
   const addonCategoryId = allCategories.find((c) => c.name === 'Gọi thêm')?.id;
+  /** Món gọi thêm gợi ý cho món đang mở; không có thì không vẽ khối "Gọi thêm cho món này" (tránh khung trống). */
+  const openAddons = openDish ? pickAddons(addonKeywords(catName(openDish), openDish.name), dishes, addonCategoryId) : [];
   /** Ghi chú khi thêm nhanh bằng nút +: bít tết ghi rõ độ chín và sốt mặc định. */
   const quickNote = (d: MenuDish) => defaultNote(catName(d), d.name);
   const openDishFrom = (d: MenuDish, from: HTMLElement | null) => {
@@ -586,21 +589,21 @@ function QrOrderView() {
 
   return (
     <Shell mode={mode}>
-      {/* Đầu trang: bàn đang ngồi, gọi nhân viên, món của tôi */}
-      <header className="flex items-center gap-2.5 px-5 pb-4 pt-5">
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[12.5px] text-[var(--qr-muted)]">Bạn đang ngồi tại · {t.areaName}</p>
-          <p className="truncate text-[19px] font-semibold">Bàn {t.tableCode}</p>
+      {/* Đầu trang: bàn (chữ đứng), khu vực ghi đủ; chuông gọi nhân viên + Món của tôi (nút viền, có số món đã gọi). */}
+      <header className="flex items-start gap-2 px-4 pb-3 pt-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="qr-display text-[30px]">Bàn {t.tableCode}</h1>
+          <p className="mt-0.5 text-[13px] text-[var(--qr-muted)]">{t.areaName}</p>
         </div>
-        <motion.button whileTap={{ scale: 0.88 }} type="button" aria-label={t.support ? 'Đang chờ nhân viên' : 'Gọi nhân viên'} onClick={() => setStaffOpen(true)} className={cn(Q.iconBtn, 'relative', t.support && 'text-[var(--qr-primary)]')}>
-          <span className={cn('inline-flex', t.support && 'qr-wiggle')}><BellRinging size={22} weight="duotone" /></span>
-          {t.support ? <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--qr-primary)]" /> : null}
+        <motion.button whileTap={{ scale: 0.92 }} type="button" aria-label={t.support ? 'Đang chờ nhân viên' : 'Gọi nhân viên'} onClick={() => setStaffOpen(true)} className={cn(Q.iconBtn, 'relative shrink-0', t.support && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
+          <span className={cn('inline-flex', t.support && 'qr-wiggle')}><BellRinging size={22} /></span>
+          {t.support ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--qr-fire)]" /> : null}
         </motion.button>
-        <motion.button whileTap={{ scale: 0.94 }} type="button" onClick={() => openScreen('don')} className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--qr-primary)] pl-3.5 pr-4 text-[14px] font-semibold text-white shadow-[0_6px_16px_var(--qr-primary-glow)]">
-          <BowlFood size={20} weight="duotone" />Món của tôi
+        <motion.button whileTap={{ scale: 0.96 }} type="button" onClick={() => openScreen('don')} className={cn(Q.btnGhost, 'shrink-0 px-3.5 text-[14px]')}>
+          Món của tôi
           <AnimatePresence>
             {activeOrderCount ? (
-              <motion.span key="n" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[11px] font-bold text-[var(--qr-primary)]">
+              <motion.span key="n" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} className="qr-display grid h-5 min-w-5 place-items-center rounded-full bg-[var(--qr-fire)] px-1 text-[13px] text-[var(--qr-on-fire)]">
                 <RollingNumber value={activeOrderCount} />
               </motion.span>
             ) : null}
@@ -608,89 +611,77 @@ function QrOrderView() {
         </motion.button>
       </header>
 
-      {/* Ảnh bìa + tìm kiếm + lọc */}
-      <div className="relative overflow-hidden">
-<LampSwitch on={mode === 'light'} onToggle={toggleMode} />
-        <motion.div style={{ y: coverY, scale: coverScale }} className="origin-top">
-          {t.coverImage ? (
-            // Có ảnh bìa (thường là biển hiệu có tên quán) → không hiện dòng chào để khỏi lặp tên.
-            <div className="relative h-[220px]">
-              <img src={t.coverImage} alt={t.restaurantName} className="h-full w-full object-cover" />
-            </div>
-          ) : (
-            <div className={cn('qr-pattern flex h-[220px] flex-col px-6 text-white', pills.length ? 'justify-start pt-[64px]' : 'justify-center')}>
-              <p className="text-[14px] opacity-90">Chào mừng đến với</p>
-              <p className="qr-display text-[30px] font-bold leading-tight">{t.restaurantName}</p>
-              {pills.length ? null : <p className="mt-1 text-[13px] opacity-85">Gọi món ngay tại bàn — bếp nhận tức thì</p>}
-            </div>
-          )}
-        </motion.div>
-        {/* Thông báo trạng thái dạng viên nhỏ trên ảnh bìa (ngoài giờ, hóa đơn chờ thanh toán) */}
-        <div className="absolute left-4 right-[64px] top-4 z-10 flex flex-col items-start gap-1.5">
-          <AnimatePresence initial={false}>
-            {pills.map((pl, i) => {
-              const body = (
-                <>
-                  <span className="truncate">{pl.text}</span>
-                  {pl.onClick ? <CaretRight size={13} weight="bold" className="shrink-0 opacity-80" /> : null}
-                </>
-              );
-              const cls = 'inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[12.5px] font-semibold text-white backdrop-blur-md';
-              return (
-                <motion.div key={pl.key} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ ...SPRING, delay: 0.1 + i * 0.06 }} className="max-w-full">
-                  {pl.onClick ? <button type="button" onClick={pl.onClick} className={cls}>{body}</button> : <div role="status" className={cls}>{body}</div>}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </div>
-        <div className="absolute inset-x-5 bottom-4 flex gap-2.5">
-          <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full bg-[var(--qr-surface)] px-4 py-3 shadow-lg">
-            <MagnifyingGlass size={19} weight="bold" className="shrink-0 text-[var(--qr-muted)]" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món ăn, đồ uống…" className="min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-[var(--qr-muted)]" />
-            <AnimatePresence>
-              {searching ? (
-                <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')}><X size={16} weight="bold" className="text-[var(--qr-muted)]" /></motion.button>
-              ) : null}
-            </AnimatePresence>
-          </label>
-          <motion.button whileTap={{ scale: 0.88 }} type="button" aria-label="Sắp xếp và lọc" onClick={() => setFilterOpen(true)} className="relative grid w-[50px] shrink-0 place-items-center rounded-full bg-[var(--qr-primary)] text-white shadow-lg">
-            <SlidersHorizontal size={21} weight="bold" />
-            <AnimatePresence>
-              {filtering ? <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[10.5px] font-bold text-[var(--qr-primary)] shadow">{filter.tags.length + (filter.sort !== 'default' ? 1 : 0)}</motion.span> : null}
-            </AnimatePresence>
-          </motion.button>
-        </div>
+      {/* Trạng thái bàn (ngoài giờ, chưa mở, chờ thanh toán, hóa đơn): khối chữ đầy đủ, xuống dòng, không cắt. */}
+      <AnimatePresence initial={false}>
+        {pills.map((pl) => {
+          const body = (
+            <>
+              <span className="min-w-0 flex-1">{pl.text}</span>
+              {pl.onClick ? <CaretRight size={16} weight="bold" className="shrink-0 text-[var(--qr-muted)]" /> : null}
+            </>
+          );
+          const cls = cn(Q.card, 'mx-4 mb-2 flex w-[calc(100%-32px)] items-center gap-2 px-3 py-2.5 text-left text-[14px] font-semibold text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]');
+          return (
+            <motion.div key={pl.key} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={SPRING}>
+              {pl.onClick ? <button type="button" onClick={pl.onClick} className={cls}>{body}</button> : <div role="status" className={cls}>{body}</div>}
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
+
+      {/* Ghi chú luồng (nói đúng luồng thật) + nút đèn đổi sáng / tối treo bên phải. */}
+      <div className="relative mx-4 mb-3">
+        <p className={cn(Q.card, 'py-2.5 pl-3 pr-16 text-[14px] leading-[1.45]')}>
+          <strong className="font-semibold">Gửi món xong, nhân viên xác nhận rồi chuyển xuống bếp.</strong> Thanh toán tại quầy khi dùng bữa xong.
+        </p>
+        <LampSwitch on={mode === 'light'} onToggle={toggleMode} className="right-1" />
       </div>
 
+      {/* Tìm kiếm + lọc */}
+      <div className="flex gap-2 px-4 pb-3">
+        <label className={cn(Q.input, 'flex min-w-0 flex-1 items-center gap-2.5 py-0')}>
+          <MagnifyingGlass size={19} className="shrink-0 text-[var(--qr-muted)]" />
+          <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món ăn, đồ uống" aria-label="Tìm món" className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--qr-muted)]" />
+          <AnimatePresence>
+            {searching ? (
+              <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')} className="grid h-11 w-9 place-items-center"><X size={16} weight="bold" className="text-[var(--qr-muted)]" /></motion.button>
+            ) : null}
+          </AnimatePresence>
+        </label>
+        <motion.button whileTap={{ scale: 0.92 }} type="button" aria-label="Sắp xếp và lọc" onClick={() => setFilterOpen(true)} className={cn(Q.iconBtn, 'relative shrink-0')}>
+          <SlidersHorizontal size={21} />
+          <AnimatePresence>
+            {filtering ? <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} className="qr-display absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--qr-fire)] px-1 text-[13px] text-[var(--qr-on-fire)]">{filter.tags.length + (filter.sort !== 'default' ? 1 : 0)}</motion.span> : null}
+          </AnimatePresence>
+        </motion.button>
+      </div>
 
       {/* Danh mục (dính đầu trang khi cuộn) */}
       <div ref={listTop} />
-      <div ref={chipBar} className="sticky top-0 z-20 bg-[var(--qr-bg)]">
+      <div ref={chipBar} className="sticky top-0 z-20 bg-[var(--qr-ground)]">
         <CategoryArc categories={categories} active={activeCat} onPick={pickCategory} />
       </div>
 
-      <main className="px-5 pb-40">
+      <main className="px-4 pb-36">
         {menu.isLoading ? (
-          <div className="space-y-3 pt-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="qr-skeleton h-[116px] rounded-[20px]" />)}</div>
+          <div className="space-y-3 pt-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="qr-skeleton h-[116px] rounded-[14px]" />)}</div>
         ) : dishes.length === 0 ? (
           <p className="py-16 text-center text-[14px] text-[var(--qr-muted)]">Thực đơn đang được cập nhật. Vui lòng liên hệ nhân viên.</p>
         ) : searching || filtering ? (
           <section className="pt-2">
-            <div className="mb-3 flex items-baseline justify-between">
+            <div className="flex items-baseline justify-between gap-3 pb-1 pt-3">
               <h2 className="text-[18px] font-semibold">
-                {searching ? <>Kết quả cho “<span className="text-[var(--qr-primary)]">{keyword}</span>”</> : 'Kết quả lọc'}
+                {searching ? <>Kết quả cho “{keyword}”</> : 'Kết quả lọc'}
               </h2>
-              <span className="text-[12.5px] text-[var(--qr-muted)]">{results.length} món</span>
+              <span className="shrink-0 text-[13px] text-[var(--qr-muted)]">{results.length} món</span>
             </div>
             {results.length === 0 ? (
               <div className="py-14 text-center">
-                <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[var(--qr-surface-2)] text-[var(--qr-muted)]"><MagnifyingGlass size={28} weight="duotone" /></span>
-                <p className="mt-3 text-[15px] font-semibold">Không có món phù hợp</p>
-                <button type="button" onClick={() => { setKeyword(''); setFilter(EMPTY_FILTER); }} className="mt-3 text-[14px] font-semibold text-[var(--qr-primary)]">Xem tất cả món</button>
+                <p className="text-[16px] font-semibold">Không có món phù hợp</p>
+                <button type="button" onClick={() => { setKeyword(''); setFilter(EMPTY_FILTER); }} className={cn(Q.btnGhost, 'mt-3')}>Xem tất cả món</button>
               </div>
             ) : (
-              <div className="space-y-3">{results.map(row)}</div>
+              <div>{results.map(row)}</div>
             )}
           </section>
         ) : (
@@ -710,32 +701,33 @@ function QrOrderView() {
               </section>
             ) : null}
             <SetSection sets={sets} onOpen={(x) => openScreen('set', x.id)} paused={Boolean(screen || openDishId || openSetId || groupPick || filterOpen)} />
-            <h2 className="mb-1 mt-4 text-[21px] font-bold">Tất cả món</h2>
-            {categories.map((c) => (
-              <section key={c.id} data-cat={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="pt-3">
-                <p className="qr-display mb-2 text-[16.5px] font-semibold">{c.name}</p>
-                <div className="space-y-3">{categoryCards(c.id)}</div>
-              </section>
-            ))}
+            {categories.map((c) => {
+              const cards = categoryCards(c.id);
+              return (
+                <section key={c.id} data-cat={c.id} ref={(el) => { sectionRefs.current[c.id] = el; }} className="pt-6">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="qr-display text-[26px]">{c.name}</h2>
+                    <span className="shrink-0 text-[13px] text-[var(--qr-muted)]">{cards.filter(Boolean).length} món</span>
+                  </div>
+                  <div>{cards}</div>
+                </section>
+              );
+            })}
           </>
         )}
       </main>
 
-      {/* Thanh nổi: số món trong giỏ + Xác nhận gọi món */}
+      {/* Thanh giỏ (cam = hành động gọi món): "Xem giỏ · n món" + tổng. Nút trợ lý nằm cùng hàng bên trái (QrAssistant). */}
       <AnimatePresence>
         {cartCount > 0 ? (
-          <motion.div key="cart-bar" initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={SPRING} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] px-5 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <motion.button whileTap={{ scale: 0.97 }} type="button" onClick={() => openScreen('gio')} className="flex w-full overflow-hidden rounded-full bg-[var(--qr-primary)] text-[14.5px] font-semibold text-white shadow-[0_10px_30px_var(--qr-primary-glow)]">
-              <span ref={setCartTarget} className="flex shrink-0 items-center bg-white/20 py-3 pl-5 pr-4" aria-label={`${cartCount} món`}>
-                <motion.span key={bump} animate={{ scale: [1, 1.4, 0.9, 1], rotate: [0, -14, 8, 0] }} transition={{ duration: 0.5 }} className="relative inline-flex">
-                  <ShoppingBagOpen size={26} weight="fill" />
-                  <span className="absolute -right-2.5 -top-2 grid h-[19px] min-w-[19px] place-items-center rounded-full bg-white px-1 text-[11px] font-bold text-[var(--qr-primary)]"><RollingNumber value={cartCount} /></span>
-                </motion.span>
+          <motion.div key="cart-bar" initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={SPRING} className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] pb-[max(16px,env(safe-area-inset-bottom))] pr-4', dockAssistant ? 'pl-[84px]' : 'pl-4')}>
+            <motion.button whileTap={{ scale: 0.98 }} type="button" onClick={() => openScreen('gio')} className={cn(Q.cta, 'w-full justify-between shadow-[0_12px_26px_-10px_rgba(255,106,31,0.55)]')}>
+              <span ref={setCartTarget} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+                <motion.span key={bump} animate={{ scale: [1, 1.18, 0.96, 1] }} transition={{ duration: 0.45 }} className="inline-flex">Xem giỏ</motion.span>
+                <span aria-hidden>·</span>
+                <span><RollingNumber value={cartCount} /> món</span>
               </span>
-              <span className="flex min-w-0 flex-1 items-center justify-between gap-2 whitespace-nowrap py-4 pl-4 pr-5">
-                <span className="truncate">Xác nhận gọi món</span>
-                <span className="inline-flex items-center gap-1.5 font-bold"><AnimatedNumber value={cartTotal} format={vnd} /><ArrowRight size={17} weight="bold" /></span>
-              </span>
+              <span className={cn(Q.price, 'text-[22px]')}><AnimatedNumber value={cartTotal} format={vnd} /></span>
             </motion.button>
           </motion.div>
         ) : null}
@@ -759,7 +751,7 @@ function QrOrderView() {
         />
       ) : null}
 
-      <FilterSheet open={filterOpen} value={filter} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setFilterOpen(false); }} />
+      <FilterSheet open={filterOpen} value={filter} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setFilterOpen(false); }} countFor={(f) => applyMenuFilter(scoped, f, rankOf).length} />
 
       <AnimatePresence onExitComplete={flyPending}>
       {openDish ? (
@@ -774,14 +766,15 @@ function QrOrderView() {
             pendingFly.current = d;
             closeScreen();
           }}
-          addonSlot={
+          addonSlot={openAddons.length ? (
             <AddonStrip
-              addons={pickAddons(addonKeywords(catName(openDish), openDish.name), dishes, addonCategoryId)}
+              addons={openAddons}
               categoryOf={(id) => { const d = byId.get(id); return d ? catName(d) : undefined; }}
               qtyOf={qtyOf}
               onAdd={(a) => { addToCart(a, 1, ''); toast.success(`Đã thêm ${a.name}`); }}
+              onChangeQty={(a, q) => setPlainQty(a, q, '')}
             />
-          }
+          ) : undefined}
         />
       ) : null}
       </AnimatePresence>
@@ -869,37 +862,37 @@ function QrOrderView() {
         {sent ? <SentScreen key="sent" count={sent.count} total={sent.total} lines={sent.lines} onMenu={() => setSent(null)} onTrack={() => { setSent(null); openScreen('don'); }} /> : null}
       </AnimatePresence>
 
-      <Sheet open={unsentPay} onClose={() => setUnsentPay(false)} title="Giỏ còn món chưa gửi bếp">
-        <div className="space-y-4 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
-          <p className="text-[14.5px] text-[var(--qr-muted)]">Giỏ của bạn còn <b className="text-[var(--qr-text)]">{cartCount} món</b> chưa gửi tới bếp. Các món này chưa được tính vào hóa đơn.</p>
+      <Sheet open={unsentPay} onClose={() => setUnsentPay(false)} title="Giỏ còn món chưa gửi">
+        <div className="space-y-4 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
+          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">Giỏ của bạn còn <b className="text-[var(--qr-text)]">{cartCount} món</b> chưa gửi. Các món này chưa được tính vào hóa đơn.</p>
           <div className="flex flex-col gap-2.5">
-            <button type="button" onClick={() => { setUnsentPay(false); setConfirmSend(true); }} className={cn(Q.btn, 'w-full')}>Gửi bếp các món này</button>
+            <button type="button" onClick={() => { setUnsentPay(false); setConfirmSend(true); }} className={cn(Q.cta, 'w-full')}>Gửi {cartCount} món này</button>
             <button type="button" onClick={() => { setUnsentPay(false); setCart([]); openPayment(true); }} className={cn(Q.btnGhost, 'w-full')}>Bỏ các món này, thanh toán luôn</button>
-            <button type="button" onClick={() => setUnsentPay(false)} className="py-2 text-[14px] font-semibold text-[var(--qr-muted)]">Quay lại</button>
+            <button type="button" onClick={() => setUnsentPay(false)} className="min-h-11 text-[14px] font-semibold text-[var(--qr-muted)]">Quay lại</button>
           </div>
         </div>
       </Sheet>
-      <Sheet open={confirmClear} onClose={() => setConfirmClear(false)} title="Xóa hết giỏ món?">
-        <div className="space-y-4 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
-          <p className="text-[14.5px] text-[var(--qr-muted)]">Tất cả {cartCount} món trong giỏ sẽ bị xóa (chưa gửi tới bếp).</p>
+      <Sheet open={confirmClear} onClose={() => setConfirmClear(false)} title="Xóa hết giỏ?">
+        <div className="space-y-4 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
+          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">Tất cả {cartCount} món trong giỏ (chưa gửi) sẽ bị xóa.</p>
           <div className="flex gap-3">
             <button type="button" onClick={() => setConfirmClear(false)} className={cn(Q.btnGhost, 'flex-1')}>Giữ lại</button>
             <button type="button" onClick={() => { setCart([]); setConfirmClear(false); }} className={cn(Q.btnDanger, 'flex-1')}>Xóa hết</button>
           </div>
         </div>
       </Sheet>
-      <Sheet open={confirmSend} onClose={() => setConfirmSend(false)} title="Gửi gọi món?">
-        <div className="space-y-4 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
-          <p className="text-[14.5px] text-[var(--qr-muted)]">{cartCount} món · tạm tính <b className="text-[var(--qr-primary)]">{vnd(cartTotal)}</b>. Món đã gửi chỉ hủy được khi bếp chưa bắt đầu chế biến.</p>
+      <Sheet open={confirmSend} onClose={() => setConfirmSend(false)} title={`Gửi ${cartCount} món?`}>
+        <div className="space-y-4 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
+          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">Tạm tính <b className="text-[var(--qr-text)]">{vnd(cartTotal)}</b>. Nhân viên sẽ xác nhận rồi chuyển xuống bếp. Bạn theo dõi ở “Món của tôi”.</p>
           <div className="flex gap-3">
-            <button type="button" onClick={() => setConfirmSend(false)} className={cn(Q.btnGhost, 'flex-1')}>Xem lại</button>
-            <button type="button" disabled={send.isPending} onClick={() => send.mutate()} className={cn(Q.btn, 'flex-1')}>{send.isPending ? 'Đang gửi…' : 'Gửi'}</button>
+            <button type="button" onClick={() => setConfirmSend(false)} className={cn(Q.btnGhost, 'min-h-14 flex-1')}>Xem lại</button>
+            <button type="button" disabled={send.isPending} onClick={() => send.mutate()} className={cn(Q.cta, 'flex-1')}>{send.isPending ? 'Đang gửi…' : `Gửi ${cartCount} món`}</button>
           </div>
         </div>
       </Sheet>
       <Sheet open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} title="Hủy món?">
-        <div className="space-y-4 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
-          <p className="text-[14.5px] text-[var(--qr-muted)]">{cancelTarget ? (cancelTarget.setName ? `Món trong set chỉ hủy được cả set: toàn bộ ${cancelTarget.setName} sẽ bị hủy.` : `${cancelTarget.name} × ${cancelTarget.qty} sẽ bị hủy.`) : ''}</p>
+        <div className="space-y-4 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
+          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">{cancelTarget ? (cancelTarget.setName ? `Món trong set chỉ hủy được cả set: toàn bộ ${cancelTarget.setName} sẽ bị hủy.` : `${cancelTarget.name} × ${cancelTarget.qty} sẽ bị hủy.`) : ''}</p>
           <div className="flex gap-3">
             <button type="button" onClick={() => setCancelTarget(null)} className={cn(Q.btnGhost, 'flex-1')}>Đóng</button>
             <button type="button" disabled={cancel.isPending} onClick={() => cancelTarget && cancel.mutate(cancelTarget)} className={cn(Q.btnDanger, 'flex-1')}>Hủy món</button>
@@ -954,8 +947,8 @@ function reopenText(iso: string): string {
 /** Khung trang: cột giữa rộng tối đa như màn hình điện thoại; bộ màu / phông riêng (.qr-theme), sáng hoặc tối. */
 function Shell({ children, mode }: { children: ReactNode; mode: 'light' | 'dark' }) {
   return (
-    <div className="qr-theme min-h-dvh bg-[var(--qr-page)]" data-qr-mode={mode}>
-      <div className="relative mx-auto min-h-dvh max-w-[480px] bg-[var(--qr-bg)]">{children}</div>
+    <div className="qr-theme min-h-dvh bg-[var(--qr-ground)]" data-qr-mode={mode}>
+      <div className="relative mx-auto min-h-dvh max-w-[480px] bg-[var(--qr-ground)]">{children}</div>
     </div>
   );
 }

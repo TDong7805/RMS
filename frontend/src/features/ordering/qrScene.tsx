@@ -38,7 +38,7 @@ export function StageLottie({ name, className, compact, size = 180 }: { name: St
         transition={fx ? { opacity: { duration: 0.35 }, scale: { type: 'spring', stiffness: 260, damping: 20 }, y: { duration: 5, repeat: Infinity, ease: 'easeInOut' } } : { duration: 0.3 }}
         className={cn(
           'relative overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_40%,#fffaf3,#f1e4d2)]',
-          compact ? 'ring-2 ring-[#c9a26b]/50' : 'shadow-[0_14px_34px_-12px_rgba(60,25,15,0.55)] ring-[5px] ring-[#c9a26b]/45',
+          compact ? 'ring-2 ring-[var(--qr-line)]' : 'shadow-[0_14px_34px_-12px_rgba(20,12,8,0.5)] ring-[5px] ring-[var(--qr-line)]',
         )}
         style={box(1)}
       >

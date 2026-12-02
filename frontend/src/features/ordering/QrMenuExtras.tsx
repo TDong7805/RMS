@@ -58,15 +58,15 @@ export function GroupPickSheet({ group, members, categoryName, qtyOf, onApply, o
     <Sheet open={Boolean(group)} onClose={onClose} title={group?.name}>
       {/* Danh sách cuộn được; nút xác nhận luôn dính đáy bảng */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3">
-        {group?.description ? <p className="-mt-1 text-[13.5px] text-[var(--qr-muted)]">{group.description}</p> : null}
-        <ul className="mt-3 divide-y divide-[var(--qr-border)]">
+        {group?.description ? <p className="-mt-1 text-[14px] text-[var(--qr-muted)]">{group.description}</p> : null}
+        <ul className="mt-3 divide-y divide-[var(--qr-line)]">
           {members.map((m) => (
             <li key={m.id} className={cn('flex items-center gap-3 py-2.5', m.soldOut && 'opacity-55')}>
               <button type="button" onClick={() => onOpenDish(m)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`Xem ${m.variantLabel ?? m.name}`}>
                 <DishImage dish={m} categoryName={categoryName} soldOut={m.soldOut} className="h-[54px] w-[54px] shrink-0 rounded-[14px]" emojiSize={28} />
                 <span className="min-w-0">
-                  <span className="line-clamp-1 block text-[14.5px] font-semibold">{m.variantLabel ?? m.name}</span>
-                  <span className="block text-[13px] font-bold text-[var(--qr-primary)]">{m.soldOut ? <span className="font-semibold text-[var(--qr-muted)]">Tạm hết</span> : vnd(m.price)}</span>
+                  <span className="line-clamp-1 block text-[15px] font-semibold">{m.variantLabel ?? m.name}</span>
+                  <span className="block text-[13px] font-bold text-[var(--qr-fire)]">{m.soldOut ? <span className="font-semibold text-[var(--qr-muted)]">Tạm hết</span> : vnd(m.price)}</span>
                 </span>
               </button>
               {m.soldOut && !q(m) ? null : (
@@ -80,19 +80,19 @@ export function GroupPickSheet({ group, members, categoryName, qtyOf, onApply, o
             <p className="mb-2 text-[13px] font-semibold text-[var(--qr-muted)]">Ghi chú cho phần thêm mới (tùy chọn)</p>
             <div className="flex flex-wrap gap-2">
               {notes.map((n) => (
-                <button key={n} type="button" aria-pressed={picked.includes(n)} onClick={() => toggle(n)} className={cn('rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors', picked.includes(n) ? 'border-transparent bg-[var(--qr-primary)] text-white' : 'border-[var(--qr-border)]')}>{n}</button>
+                <button key={n} type="button" aria-pressed={picked.includes(n)} onClick={() => toggle(n)} className={cn('min-h-11 rounded-[12px] px-3.5 text-[14px] transition-shadow', picked.includes(n) ? 'font-semibold shadow-[inset_0_0_0_1.5px_var(--qr-text)]' : 'font-medium shadow-[inset_0_0_0_1px_var(--qr-line)]')}>{n}</button>
               ))}
             </div>
           </div>
         ) : null}
       </div>
-      <div className="shrink-0 border-t border-[var(--qr-border)] px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+      <div className="shrink-0 border-t border-[var(--qr-line)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
         <motion.button
           whileTap={{ scale: 0.97 }}
           type="button"
           disabled={!changed.length}
           onClick={() => onApply(changed.map((m) => ({ dish: m, qty: q(m) })), picked.join(', '))}
-          className="w-full rounded-full bg-[var(--qr-primary)] py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_24px_var(--qr-primary-glow)] disabled:bg-[var(--qr-surface-2)] disabled:text-[var(--qr-muted)] disabled:shadow-none"
+          className={cn(Q.cta, 'w-full disabled:bg-[var(--qr-surface-2)] disabled:text-[var(--qr-muted)] disabled:opacity-100')}
         >
           {label}
         </motion.button>
@@ -101,14 +101,8 @@ export function GroupPickSheet({ group, members, categoryName, qtyOf, onApply, o
   );
 }
 
-/* ---------------------------------------------------------------- Set menu: khung trượt kiểu tờ thực đơn in */
+/* ---------------------------------------------------------------- Set menu: khung trượt, mỗi lần một set */
 
-/** Màu cố định (không theo sáng / tối): tờ thực đơn giấy kem nổi trên nền trang. */
-const PAPER = 'bg-[#fbf5ea] text-[#2a1f1a]';
-const GOLD = '#b8925a';
-/** Viền khung Set: vàng đồng đậm hơn để vẫn rõ khi giấy kem nằm trên nền trang sáng. */
-const GOLD_DEEP = '#a47a3f';
-const WINE = '#8e1b22';
 /** Thời gian mỗi set đứng yên trước khi tự sang set kế. */
 const SLIDE_MS = 9000;
 
@@ -121,7 +115,7 @@ const savePercent = (s: MenuSet) => {
 };
 
 /**
- * Khu Set menu: một khung giấy kem viền đôi vàng đồng, mỗi lần hiện trọn một set.
+ * Khu Set menu: thẻ nổi bật (bo 20px, viền màu lửa, ảnh bo 14px, ruy băng "GIẢM n%" treo từ mép trên), mỗi lần trọn một set.
  * Vuốt ngang để đổi set (hít đúng trang); tự sang set kế sau ~9 giây, tới set cuối thì chạy ngược lại.
  * Hàng chấm ở đáy chỉ báo có mấy set và đang ở set nào. Dừng tự chạy khi đang mở màn khác / ra khỏi màn hình / giảm chuyển động.
  */
@@ -175,23 +169,21 @@ export function SetSection({ sets, onOpen, paused }: { sets: MenuSet[]; onOpen: 
   if (!n) return null;
   const best = Math.max(...sets.map(savePercent));
   return (
-    <section className="pt-5">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="qr-display text-[21px] font-bold">Set menu</h2>
-        {best > 0 ? <span className="text-[12.5px] font-semibold" style={{ color: GOLD }}>Tiết kiệm đến {best}%</span> : null}
+    <section className="pt-6">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="qr-display text-[26px]">Set menu</h2>
+        {best > 0 ? <span className="shrink-0 text-[13px] font-semibold text-[var(--qr-fire)]">Tiết kiệm đến {best}%</span> : null}
       </div>
       <motion.div
-        initial={{ opacity: 0, y: 22 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={{ y: 14 }}
+        whileInView={{ y: 0 }}
         viewport={{ once: true, margin: '0px 0px -30px 0px' }}
         transition={SPRING}
-        className={cn(PAPER, 'relative rounded-[24px] p-[6px]')}
-        style={{ boxShadow: `inset 0 0 0 2px ${GOLD_DEEP}, 0 18px 36px -16px rgba(40,20,10,0.55), 0 2px 6px rgba(40,20,10,0.12)` }}
+        className="relative rounded-[20px] bg-[var(--qr-card)] p-2 shadow-[inset_0_0_0_1.5px_var(--qr-fire),0_18px_34px_-18px_rgba(26,18,16,0.55)]"
         aria-roledescription="carousel"
         aria-label="Set menu"
       >
-        {/* Viền đôi: đường chỉ vàng thứ hai bên trong */}
-        <div className="rounded-[19px] pb-3" style={{ boxShadow: `inset 0 0 0 1px ${GOLD_DEEP}cc` }}>
+        <div className="pb-3">
           <div
             ref={scroller}
             onPointerDown={() => setTouchedAt(Date.now())}
@@ -209,8 +201,7 @@ export function SetSection({ sets, onOpen, paused }: { sets: MenuSet[]; onOpen: 
               {sets.map((s, i) => (
                 <span
                   key={s.id}
-                  className="h-[7px] rounded-full transition-all duration-300"
-                  style={i === index ? { width: 20, background: WINE } : { width: 7, boxShadow: `inset 0 0 0 1.5px ${GOLD}` }}
+                  className={cn('h-1 rounded-[12px] transition-all duration-300', i === index ? 'w-5 bg-[var(--qr-fire)]' : 'w-2.5 bg-[var(--qr-line)]')}
                 />
               ))}
             </div>
@@ -227,25 +218,25 @@ function SetSlide({ set, onOpen }: { set: MenuSet; onOpen: () => void }) {
   return (
     <div className="flex h-full flex-col p-2">
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Xem ${set.name}`}>
-        <div className="relative overflow-hidden rounded-[16px]">
+        <div className="relative overflow-hidden rounded-[14px]">
           <DishImage dish={{ name: set.name, image: set.image }} className="aspect-[16/10] w-full" emojiSize={56} />
           {pct ? (
-            // Ruy-băng chéo góc trên trái
-            <span aria-label={`Giảm ${pct}%`} className="pointer-events-none absolute -left-[38px] top-[16px] w-[140px] -rotate-45 py-1.5 text-center text-[15px] font-extrabold tracking-wide text-white shadow-[0_4px_10px_rgba(0,0,0,0.35)]" style={{ background: `linear-gradient(180deg, #a8242c, ${WINE})`, borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}` }}>
-              -{pct}%
+            // Ruy băng treo (thẻ đánh dấu) từ mép trên, đuôi xẻ chữ V
+            <span aria-label={`Giảm ${pct}%`} className="qr-ribbon absolute right-4 top-0 w-12 pb-3.5 pt-2 text-center">
+              <span className="block text-[12px] font-bold leading-none">GIẢM</span>
+              <span className="qr-display block text-[19px] leading-[1.12]">{pct}%</span>
             </span>
           ) : null}
-          {set.sellFrom ? <span className="absolute right-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[11.5px] font-semibold text-white backdrop-blur">Bán {set.sellFrom.slice(0, 5)}–{set.sellTo?.slice(0, 5)}</span> : null}
+          {set.sellFrom ? <span className="absolute bottom-2 left-2 rounded-full bg-[rgba(20,17,16,0.72)] px-2.5 py-1 text-[12px] font-semibold text-[#ede6da]">Bán {set.sellFrom.slice(0, 5)}–{set.sellTo?.slice(0, 5)}</span> : null}
         </div>
-        <div className="px-2 pt-3">
-          <p className="qr-display text-center text-[19px] font-bold leading-tight tracking-wide">{set.name}</p>
-          <div className="mx-auto mt-2 h-px w-16" style={{ background: GOLD }} />
-          <ul className="mt-2.5 space-y-1">
+        <div className="px-1 pt-3">
+          <p className="text-[17px] font-bold leading-snug">{set.name}</p>
+          <ul className="mt-2 space-y-1">
             {set.items.map((it) => (
-              <li key={it.dishId} className="flex items-end gap-1.5 text-[13px] leading-snug">
+              <li key={it.dishId} className="flex items-baseline gap-1.5 text-[14px] leading-snug text-[var(--qr-muted)]">
                 <span className="line-clamp-1 shrink">{it.allowVariant ? 'Nước ngọt (chọn loại)' : it.name}</span>
-                <span aria-hidden className="mb-1 min-w-4 flex-1 border-b border-dotted" style={{ borderColor: `${GOLD}aa` }} />
-                <span className="shrink-0 font-semibold">×{it.qty}</span>
+                <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-[var(--qr-line)]" />
+                <span className="shrink-0 font-semibold text-[var(--qr-text)]">×{it.qty}</span>
               </li>
             ))}
           </ul>
@@ -253,16 +244,16 @@ function SetSlide({ set, onOpen }: { set: MenuSet; onOpen: () => void }) {
       </button>
       {/* Đệm giãn: các trang cao bằng nhau (theo set nhiều món nhất), dòng giá luôn nằm đáy */}
       <div className="min-h-3 flex-1" />
-      <div className="flex items-center justify-between border-t px-2 pt-2.5" style={{ borderColor: `${GOLD}55` }}>
+      <div className="flex items-center justify-between border-t border-[var(--qr-line)] px-1 pt-2.5">
         <span className="min-w-0">
           <span className="flex items-baseline gap-2">
-            <span className="text-[18px] font-bold" style={{ color: WINE }}>{vnd(set.price)}</span>
-            {save > 0 ? <span className="text-[12.5px] text-[#2a1f1a]/55 line-through">{vnd(set.originalPrice)}</span> : null}
+            <span className={cn(Q.price, 'text-[22px]')}>{vnd(set.price)}</span>
+            {save > 0 ? <span className="text-[13px] text-[var(--qr-muted)] line-through">{vnd(set.originalPrice)}</span> : null}
           </span>
-          {save > 0 ? <span className="block text-[12px] font-semibold" style={{ color: GOLD }}>Tiết kiệm {vnd(save)}</span> : null}
+          {save > 0 ? <span className="block text-[13px] font-semibold text-[var(--qr-fire)]">Tiết kiệm {vnd(save)}</span> : null}
         </span>
-        <motion.button whileTap={{ scale: 0.86 }} type="button" onClick={onOpen} aria-label={`Chọn ${set.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-[0_4px_12px_rgba(142,27,34,0.35)]" style={{ background: WINE }}>
-          <Plus size={17} weight="bold" />
+        <motion.button whileTap={{ scale: 0.88 }} type="button" onClick={onOpen} aria-label={`Chọn ${set.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[var(--qr-solid)] text-[var(--qr-on-solid)]">
+          <Plus size={20} weight="bold" />
         </motion.button>
       </div>
     </div>
@@ -322,34 +313,34 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
     <Screen label={set.name} onClose={onBack}>
       <ScreenHeader title="Set menu" onBack={onBack} />
       <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-32">
-        <div className="overflow-hidden rounded-[22px] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.5)]">
+        <div className="overflow-hidden rounded-[14px] ">
           <DishImage dish={{ name: set.name, image: set.image }} className="aspect-[4/3] w-full" emojiSize={80} />
         </div>
         <h1 className="qr-display mt-4 text-[24px] font-bold leading-tight">{set.name}</h1>
         <div className="mt-1 flex items-baseline gap-2.5">
-          <span className="text-[22px] font-bold text-[var(--qr-primary)]">{vnd(set.price)}</span>
+          <span className={cn(Q.price, 'text-[28px]')}>{vnd(set.price)}</span>
           {save > 0 ? <span className="text-[14px] text-[var(--qr-muted)] line-through">{vnd(set.originalPrice)}</span> : null}
-          {save > 0 ? <span className="rounded-full bg-[var(--qr-primary-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--qr-primary)]">−{vnd(save)}</span> : null}
+          {save > 0 ? <span className="rounded-full bg-[var(--qr-fire)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--qr-on-fire)]">−{vnd(save)}</span> : null}
         </div>
         {set.description ? <p className="mt-2 text-[14px] leading-relaxed text-[var(--qr-muted)]">{set.description}</p> : null}
         {set.sellFrom ? <p className="mt-1 text-[13px] font-semibold text-[var(--qr-warn-text)]">Chỉ bán {set.sellFrom.slice(0, 5)}–{set.sellTo?.slice(0, 5)}</p> : null}
 
-        <p className="mb-2 mt-5 text-[15.5px] font-semibold">Gồm {set.items.reduce((a, i) => a + i.qty, 0)} món</p>
+        <p className="mb-2 mt-5 text-[16px] font-semibold">Gồm {set.items.reduce((a, i) => a + i.qty, 0)} món</p>
         <div className="space-y-2.5">
           {set.items.map((it) => {
             const dish = dishById.get(it.dishId);
             const groups = dishOptions(categoryOf(it.dishId), it.name).groups;
             return (
-              <div key={it.dishId} className="rounded-[18px] border border-[var(--qr-border)] bg-[var(--qr-surface)] p-3">
+              <div key={it.dishId} className="rounded-[14px] bg-[var(--qr-card)] shadow-[inset_0_0_0_1px_var(--qr-line)] p-3">
                 <div className="flex items-center gap-3">
-                  <DishImage dish={dish ?? { name: it.name, image: null }} categoryName={categoryOf(it.dishId)} className="h-[52px] w-[52px] shrink-0 rounded-xl" emojiSize={28} />
-                  <p className="min-w-0 flex-1 text-[14.5px] font-semibold leading-snug">{it.allowVariant ? 'Nước ngọt có ga' : it.name}</p>
+                  <DishImage dish={dish ?? { name: it.name, image: null }} categoryName={categoryOf(it.dishId)} className="h-[52px] w-[52px] shrink-0 rounded-[14px]" emojiSize={28} />
+                  <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{it.allowVariant ? 'Nước ngọt có ga' : it.name}</p>
                   <span className="shrink-0 text-[14px] font-bold">×{it.qty}</span>
                 </div>
                 {groups.length && !it.allowVariant ? (
                   <div className="mt-3 space-y-3">
                     {(steak[it.dishId] ?? []).map((pick, k) => (
-                      <div key={k} className="rounded-xl bg-[var(--qr-surface-2)] p-2.5">
+                      <div key={k} className="rounded-[14px] bg-[var(--qr-surface-2)] p-2.5">
                         {it.qty > 1 ? <p className="mb-1.5 text-[12px] font-semibold text-[var(--qr-muted)]">Phần {k + 1}</p> : null}
                         {groups.map((g) => (
                           <div key={g.key} className="mt-1 first:mt-0">
@@ -358,7 +349,7 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
                               {g.options.map((o) => (
                                 <button key={o} type="button" aria-pressed={pick[g.key] === o}
                                   onClick={() => setSteak((s) => ({ ...s, [it.dishId]: s[it.dishId].map((p, i) => (i === k ? { ...p, [g.key]: o } : p)) }))}
-                                  className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors', pick[g.key] === o ? 'border-transparent bg-[var(--qr-primary)] text-white' : 'border-[var(--qr-border)] bg-[var(--qr-surface)]')}>
+                                  className={cn('min-h-11 rounded-[12px] px-3 text-[14px] font-semibold transition-colors', pick[g.key] === o ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'bg-[var(--qr-card)] shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
                                   {o}
                                 </button>
                               ))}
@@ -371,16 +362,16 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
                 ) : null}
                 {it.allowVariant ? (
                   <div className="mt-3">
-                    <p className={cn('mb-2 text-[12.5px] font-semibold', variantLeft(it) ? 'text-[var(--qr-warn-text)]' : 'text-[var(--qr-success)]')}>
+                    <p className={cn('mb-2 text-[13px] font-semibold', variantLeft(it) ? 'text-[var(--qr-fire)]' : 'text-[var(--qr-ok)]')}>
                       {variantLeft(it) > 0 ? `Chọn thêm ${variantLeft(it)} lon` : variantLeft(it) < 0 ? `Bớt ${-variantLeft(it)} lon` : 'Đã chọn đủ'}
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-2">
                       {members(it.groupId).map((m) => {
                         const q = variants[it.dishId]?.[m.id] ?? 0;
                         return (
-                          <div key={m.id} className={cn('flex items-center gap-2 rounded-xl border p-1.5', q ? 'border-[var(--qr-primary)]' : 'border-[var(--qr-border)]')}>
-                            <DishImage dish={m} className="h-9 w-9 shrink-0 rounded-lg" emojiSize={20} />
-                            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{m.variantLabel ?? m.name}</span>
+                          <div key={m.id} className={cn('flex items-center gap-2 rounded-[14px] p-1.5', q ? 'shadow-[inset_0_0_0_1.5px_var(--qr-text)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
+                            <DishImage dish={m} className="h-10 w-10 shrink-0 rounded-[10px]" emojiSize={20} />
+                            <span className="min-w-0 flex-1 text-[15px] font-medium">{m.variantLabel ?? m.name}</span>
                             <Stepper value={q} min={0} max={it.qty} size="sm" onChange={(v) => setVariants((s) => ({ ...s, [it.dishId]: { ...s[it.dishId], [m.id]: Math.max(0, v) } }))} />
                           </div>
                         );
@@ -393,9 +384,9 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
           })}
         </div>
       </div>
-      <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-[var(--qr-border)] bg-[var(--qr-bg)] px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+      <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-[var(--qr-line)] bg-[var(--qr-ground)] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
         <Stepper value={qty} onChange={setQty} min={1} />
-        <motion.button whileTap={{ scale: 0.96 }} type="button" disabled={!ready} onClick={add} className={cn(Q.btn, 'relative flex-1 overflow-hidden px-4 transition-colors', added && 'bg-[var(--qr-success)]')}>
+        <motion.button whileTap={{ scale: 0.96 }} type="button" disabled={!ready} onClick={add} className={cn(Q.cta, 'relative flex-1 overflow-hidden whitespace-nowrap px-4 transition-colors', added && 'bg-[var(--qr-ok)] text-white')}>
           <AnimatePresence mode="wait" initial={false}>
             {added ? (
               <motion.span key="ok" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="inline-flex items-center gap-1.5"><Check size={18} weight="bold" />Đã thêm</motion.span>
@@ -411,35 +402,40 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
 
 /* ---------------------------------------------------------------- Gọi thêm trong chi tiết món */
 
-export function AddonStrip({ addons, categoryOf, qtyOf, onAdd }: {
+export function AddonStrip({ addons, categoryOf, qtyOf, onAdd, onChangeQty }: {
   addons: MenuDish[];
   categoryOf: (dishId: string) => string | undefined;
   qtyOf: (dishId: string) => number;
   onAdd: (d: MenuDish) => void;
+  /** Đổi số lượng món gọi thêm ngay tại đây (về 0 = bỏ khỏi giỏ), không phải ra giỏ. */
+  onChangeQty: (d: MenuDish, qty: number) => void;
 }) {
   if (!addons.length) return null;
   return (
-    <div className="rounded-[20px] border border-[var(--qr-border)] bg-[var(--qr-surface)] p-4">
+    <div>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[15.5px] font-semibold">Gọi thêm cho món này</p>
-        <span className="text-[12px] font-medium text-[var(--qr-muted)]">Tính tiền riêng</span>
+        <p className="text-[15px] font-semibold">Gọi thêm cho món này</p>
+        <span className="text-[13px] font-medium text-[var(--qr-muted)]">Tính tiền riêng</span>
       </div>
-      <div className="no-scrollbar -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1">
+      <div className="mt-2">
         {addons.map((a) => {
           const q = qtyOf(a.id);
           return (
-            <div key={a.id} className={cn('relative w-[118px] shrink-0 overflow-hidden rounded-2xl border bg-[var(--qr-bg)]', q ? 'border-[var(--qr-primary)]' : 'border-[var(--qr-border)]', a.soldOut && 'opacity-55')}>
-              <DishImage dish={a} categoryName={categoryOf(a.id)} soldOut={a.soldOut} className="aspect-[4/3] w-full" emojiSize={30} />
-              <div className="px-2 pb-2 pt-1.5">
-                <p className="line-clamp-2 min-h-[32px] text-[12.5px] font-semibold leading-tight">{a.name}</p>
-                <div className="mt-1 flex items-center justify-between">
-                  <span className="text-[12.5px] font-bold text-[var(--qr-primary)]">{vnd(a.price)}</span>
-                  <motion.button whileTap={{ scale: 0.85 }} type="button" disabled={a.soldOut} onClick={() => onAdd(a)} aria-label={`Gọi thêm ${a.name}`} className="relative grid h-7 w-7 place-items-center rounded-full bg-[var(--qr-primary)] text-white disabled:opacity-40">
-                    <Plus size={14} weight="bold" />
-                    {q ? <span className="absolute -right-1.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[var(--qr-text)] px-1 text-[10px] font-bold text-[var(--qr-bg)]">{q}</span> : null}
-                  </motion.button>
-                </div>
-              </div>
+            <div key={a.id} className="flex min-h-14 items-center gap-2.5 border-b border-[var(--qr-line)] py-1.5 last:border-0">
+              <DishImage dish={a} categoryName={categoryOf(a.id)} className={cn('h-10 w-10 shrink-0 rounded-[10px]', a.soldOut && 'opacity-60')} emojiSize={22} />
+              <span className="min-w-0 flex-1 leading-snug">
+                <span className="block text-[15px]">{a.name}</span>
+                <span className="block text-[13px] text-[var(--qr-muted)]">+{vnd(a.price)}</span>
+              </span>
+              {a.soldOut ? (
+                <span className="w-11 shrink-0 text-center text-[12px] font-semibold text-[var(--qr-muted)]">Hết</span>
+              ) : q > 0 ? (
+                <Stepper value={q} min={0} max={20} size="sm" onChange={(v) => onChangeQty(a, v)} />
+              ) : (
+                <motion.button whileTap={{ scale: 0.88 }} type="button" onClick={() => onAdd(a)} aria-label={`Gọi thêm ${a.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--qr-solid)] text-[var(--qr-on-solid)]">
+                  <Plus size={18} weight="bold" />
+                </motion.button>
+              )}
             </div>
           );
         })}

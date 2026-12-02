@@ -2,16 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, PaperPlaneRight, Plus, Sparkle, X } from '@phosphor-icons/react';
+import { Check, PaperPlaneRight, Plus, X } from '@phosphor-icons/react';
 import { askAssistant, getAssistantIntro, reportAssistantAdds, type AssistantIntro, type AssistantReply } from '@/api/ordering';
 import { DishImage, Q, SPRING, vnd } from '@/features/ordering/QrParts';
 import { cn } from '@/lib/cn';
+import { ChatBubbles } from '@/components/common/ChatBubbles';
 import type { MenuDish, MenuSet } from '@/types';
 
 /*
  * Trợ lý gọi món trên trang QR (dựa trên luật, chạy ở máy chủ — không dùng AI trả phí).
  * Khách hỏi bằng lời ("2 người dưới 500k", "món không cay cho bé"…) → trợ lý trả lời kèm thẻ món để bấm "Thêm".
- * Trợ lý KHÔNG tự thêm vào giỏ; giỏ vẫn phải bấm "Xác nhận gọi món" và được phục vụ xác nhận như thường.
+ * Trợ lý KHÔNG tự thêm vào giỏ; khách vẫn phải mở giỏ, bấm "Gửi n món" và được phục vụ xác nhận như thường.
  * Hội thoại lưu trong sessionStorage theo bàn (đóng tab là mất).
  */
 
@@ -137,17 +138,25 @@ export function QrAssistant({
           <motion.button
             key="fab"
             type="button"
-            aria-label="Trợ lý gọi món"
+            aria-label="Tư vấn món"
             initial={{ scale: 0 }}
-            animate={{ scale: 1, bottom: raised ? 92 : 20 }}
+            animate={{ scale: 1 }}
             exit={{ scale: 0 }}
             transition={SPRING}
-            whileTap={{ scale: 0.9 }}
+            whileTap={{ scale: 0.92 }}
             onClick={onOpen}
-            className="fixed right-[max(16px,calc(50vw-224px))] z-30 flex h-14 items-center gap-2 rounded-full bg-[var(--qr-surface)] pl-3.5 pr-4 text-[14px] font-semibold text-[var(--qr-text)] shadow-[0_8px_28px_rgba(0,0,0,0.22)] ring-1 ring-[var(--qr-border)]"
+            // Nút tròn 56px nền than (giống website). Giỏ có món: nằm cùng hàng, bên trái thanh giỏ; giỏ trống: góc phải.
+            className={cn(
+              'group fixed bottom-[max(16px,env(safe-area-inset-bottom))] z-30 grid h-14 w-14 place-items-center rounded-full bg-[#141110] shadow-[0_0_0_2px_rgba(237,230,218,0.6),0_16px_32px_-8px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.35)]',
+              raised ? 'left-[max(16px,calc(50vw-224px))]' : 'right-[max(16px,calc(50vw-224px))]',
+            )}
           >
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--qr-primary)] text-[20px] text-white">{bot.avatar || <Sparkle size={20} weight="fill" />}</span>
-            Tư vấn món
+            <ChatBubbles size={30} />
+            {raised ? null : (
+              <span className="pointer-events-none absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[12px] bg-[#141110] px-3 py-2 text-[14px] font-semibold text-[#ede6da] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                Tư vấn món
+              </span>
+            )}
           </motion.button>
         ) : null}
       </AnimatePresence>
@@ -157,32 +166,32 @@ export function QrAssistant({
           <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Trợ lý gọi món">
             <motion.button type="button" aria-label="Đóng" className="absolute inset-0 bg-[var(--qr-overlay)]" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
             <motion.div
-              className="relative flex h-[88dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--qr-bg)]"
+              className="relative flex h-[88dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[22px] bg-[var(--qr-ground)] shadow-[var(--qr-shadow-sheet)]"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={SPRING}
             >
-              <header className="flex items-center gap-3 border-b border-[var(--qr-border)] px-5 py-3.5">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-[var(--qr-primary)] text-[22px] text-white">{bot.avatar || <Sparkle size={22} weight="fill" />}</span>
+              <header className="flex items-center gap-3 border-b border-[var(--qr-line)] px-4 py-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#141110]"><ChatBubbles size={24} /></span>
                 <div className="min-w-0 flex-1 leading-tight">
-                  <p className="text-[16px] font-semibold">{bot.botName} · trợ lý gọi món</p>
-                  <p className="text-[12px] text-[var(--qr-muted)]">Gợi ý theo thực đơn hôm nay · bạn tự bấm thêm vào giỏ</p>
+                  <p className="text-[16px] font-semibold">{bot.botName} · tư vấn món</p>
+                  <p className="text-[13px] text-[var(--qr-muted)]">Gợi ý theo thực đơn hôm nay, bạn tự bấm thêm vào giỏ</p>
                 </div>
-                <button type="button" className={cn(Q.iconBtn, 'h-10 w-10')} aria-label="Đóng" onClick={onClose}><X size={20} /></button>
+                <button type="button" className={Q.iconBtn} aria-label="Đóng" onClick={onClose}><X size={20} /></button>
               </header>
 
               <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
                 {all.map((m, i) =>
                   m.from === 'me' ? (
                     <div key={i} className="flex justify-end">
-                      <p className="max-w-[80%] rounded-[18px] rounded-br-md bg-[var(--qr-primary)] px-3.5 py-2 text-[14.5px] text-white">{m.text}</p>
+                      <p className="max-w-[80%] rounded-[14px] bg-[var(--qr-solid)] px-3.5 py-2 text-[15px] text-[var(--qr-on-solid)]">{m.text}</p>
                     </div>
                   ) : (
                     <div key={i} className="space-y-2">
-                      <div className="max-w-[88%] rounded-[18px] rounded-bl-md bg-[var(--qr-surface)] px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[var(--qr-shadow)]">
+                      <div className={cn(Q.card, 'max-w-[88%] px-3.5 py-2.5 text-[15px] leading-relaxed')}>
                         {rich(m.text)}
-                        {m.source === 'ai' ? <span className="mt-1 block text-[11px] text-[var(--qr-muted)]">✨ Gemini AI · có thể chưa chính xác, hỏi nhân viên khi cần</span> : null}
+                        {m.source === 'ai' ? <span className="mt-1 block text-[12px] text-[var(--qr-muted)]">Gợi ý bằng AI, có thể chưa chính xác, hỏi nhân viên khi cần</span> : null}
                       </div>
                       {m.items.length ? (
                         <div className="space-y-2">
@@ -193,10 +202,10 @@ export function QrAssistant({
                               return (
                                 <div key={`s${it.id}`} className={cn(Q.card, 'flex items-center gap-3 p-2.5')}>
                                   <button type="button" onClick={() => onOpenSet(s)} className="min-w-0 flex-1 text-left">
-                                    <p className="truncate text-[14.5px] font-semibold">🍱 {s.name}</p>
+                                    <p className="truncate text-[15px] font-semibold">{s.name}</p>
                                     <p className="text-[13px] text-[var(--qr-muted)]">{vnd(s.price)}{it.note ? ` · ${it.note}` : ''}</p>
                                   </button>
-                                  <button type="button" onClick={() => onOpenSet(s)} className="rounded-full bg-[var(--qr-surface-2)] px-3.5 py-2 text-[13px] font-semibold">Xem set</button>
+                                  <button type="button" onClick={() => onOpenSet(s)} className={cn(Q.btnGhost, 'shrink-0 px-3.5 text-[14px]')}>Xem set</button>
                                 </div>
                               );
                             }
@@ -210,7 +219,7 @@ export function QrAssistant({
                                 </button>
                                 <button type="button" onClick={() => onOpenDish(d)} className="min-w-0 flex-1 text-left leading-tight">
                                   <p className="line-clamp-2 text-[14px] font-semibold">{d.name}</p>
-                                  <p className="mt-0.5 text-[12.5px] text-[var(--qr-muted)]">
+                                  <p className="mt-0.5 text-[13px] text-[var(--qr-muted)]">
                                     <b className="text-[var(--qr-text)]">{vnd(d.price)}</b>{it.qty > 1 ? ` × ${it.qty}` : ''}{it.note ? ` · ${it.note}` : ''}
                                   </p>
                                 </button>
@@ -219,7 +228,7 @@ export function QrAssistant({
                                   type="button"
                                   disabled={d.soldOut}
                                   onClick={() => addOne(i, d, it.qty)}
-                                  className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold disabled:opacity-40', done ? 'bg-[var(--qr-surface-2)] text-[var(--qr-text)]' : 'bg-[var(--qr-primary)] text-white')}
+                                  className={cn('inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[12px] px-3 text-[14px] font-semibold disabled:opacity-40', done ? 'text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-line)]' : 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]')}
                                 >
                                   {done ? <Check size={14} weight="bold" /> : <Plus size={14} weight="bold" />}{done ? 'Đã thêm' : it.qty > 1 ? `Thêm ${it.qty}` : 'Thêm'}
                                 </motion.button>
@@ -235,7 +244,7 @@ export function QrAssistant({
                               <button
                                 type="button"
                                 disabled={!rest.length}
-                                className={cn(Q.btn, 'w-full py-3 text-[14px]')}
+                                className={cn(Q.btn, 'w-full text-[14px]')}
                                 onClick={() => {
                                   rest.forEach(({ d, qty }) => addOne(i, d, qty, true));
                                   void reportAssistantAdds(token, sessionId, rest.map(({ d, qty }) => ({ kind: 'dish' as const, id: d.id, qty }))).catch(() => undefined);
@@ -252,7 +261,7 @@ export function QrAssistant({
                   ),
                 )}
                 {busy ? (
-                  <div className="flex w-16 items-center justify-center gap-1 rounded-[18px] bg-[var(--qr-surface)] px-3 py-3">
+                  <div className={cn(Q.card, 'flex w-16 items-center justify-center gap-1 px-3 py-3')}>
                     {[0, 1, 2].map((k) => <motion.span key={k} className="h-1.5 w-1.5 rounded-full bg-[var(--qr-muted)]" animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: k * 0.15 }} />)}
                   </div>
                 ) : null}
@@ -261,20 +270,20 @@ export function QrAssistant({
               {chips.length && !busy ? (
                 <div className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
                   {chips.map((c) => (
-                    <button key={c} type="button" onClick={() => void send(c)} className="shrink-0 rounded-full border border-[var(--qr-border)] bg-[var(--qr-surface)] px-3.5 py-1.5 text-[13px] font-medium">{c}</button>
+                    <button key={c} type="button" onClick={() => void send(c)} className="min-h-11 shrink-0 rounded-[12px] bg-[var(--qr-card)] px-3.5 text-[14px] font-medium shadow-[inset_0_0_0_1px_var(--qr-line)]">{c}</button>
                   ))}
                 </div>
               ) : null}
-              <form className="flex items-center gap-2 border-t border-[var(--qr-border)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+              <form className="flex items-center gap-2 border-t border-[var(--qr-line)] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   maxLength={300}
                   placeholder="VD: 2 người, dưới 500k, không cay"
-                  className={cn(Q.input, 'flex-1 rounded-full py-2.5')}
+                  className={cn(Q.input, 'flex-1')}
                   aria-label="Câu hỏi cho trợ lý"
                 />
-                <motion.button whileTap={{ scale: 0.9 }} type="submit" disabled={!input.trim() || busy} aria-label="Gửi" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--qr-primary)] text-white disabled:opacity-40">
+                <motion.button whileTap={{ scale: 0.9 }} type="submit" disabled={!input.trim() || busy} aria-label="Gửi" className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[var(--qr-solid)] text-[var(--qr-on-solid)] disabled:opacity-40">
                   <PaperPlaneRight size={20} weight="fill" />
                 </motion.button>
               </form>

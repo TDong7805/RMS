@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
-import { Check, Minus, Plus, X } from '@phosphor-icons/react';
+import { Check, Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
 import { cn } from '@/lib/cn';
 import { lockScroll } from './scrollLock';
 import type { MenuCategory, MenuDish, OrderView } from '@/types';
 import { Emoji, dishEmoji, useFly } from './qrMotion';
 import { StageLottie, type StageAnim } from './qrScene';
+import { shortDishName } from '@/lib/dishName';
 
 /*
- * Thành phần giao diện của trang đặt món cho khách (QR), theo thiết kế Figma của nhóm + hiệu ứng động.
+ * Thành phần giao diện của trang đặt món cho khách (QR), hệ "Bếp than đêm" chỉnh cho gọi món (từ 02/12/2026).
  * Màu / phông lấy từ biến --qr-* trong qr-theme.css (có bản sáng và tối).
  */
 
@@ -19,14 +20,21 @@ export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', {
 /** Lò xo dùng chung: nảy nhẹ, dừng nhanh. */
 export const SPRING = { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 } as const;
 
-/** Các lớp dùng chung. */
+/**
+ * Các lớp dùng chung (hệ "Bếp than đêm" cho trang QR, bo mềm cho màn điện thoại): nút 44px bo 12px, nút cam 14px,
+ * thẻ 16px, tấm trượt 22px; nút "+" / bộ đếm / nhãn nhỏ bo tròn hẳn.
+ * cta (cam) CHỈ cho hành động gọi món: Xem giỏ, Thêm vào giỏ, Gửi n món.
+ */
 export const Q = {
-  btn: 'inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--qr-primary)] px-5 py-3.5 text-[15px] font-semibold text-[var(--qr-on-primary)] transition-transform active:scale-[0.97] active:bg-[var(--qr-primary-press)] disabled:opacity-45',
-  btnGhost: 'inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--qr-surface-2)] px-5 py-3.5 text-[15px] font-semibold text-[var(--qr-text)] transition-transform active:scale-[0.97] disabled:opacity-45',
-  btnDanger: 'inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--qr-danger)] px-5 py-3.5 text-[15px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-45',
-  card: 'rounded-[20px] border border-[var(--qr-border)] bg-[var(--qr-surface)] shadow-[var(--qr-shadow)]',
-  input: 'w-full rounded-2xl border border-[var(--qr-border)] bg-[var(--qr-surface-2)] px-4 py-3 text-[14.5px] text-[var(--qr-text)] outline-none placeholder:text-[var(--qr-muted)] focus:border-[var(--qr-primary)]',
-  iconBtn: 'grid h-11 w-11 place-items-center rounded-full bg-[var(--qr-surface-2)] text-[var(--qr-text)] transition-transform active:scale-90',
+  btn: 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--qr-solid)] px-5 py-3 text-[15px] font-semibold text-[var(--qr-on-solid)] transition-transform active:scale-[0.97] disabled:opacity-45',
+  cta: 'inline-flex min-h-14 items-center justify-center gap-2 rounded-[14px] bg-[var(--qr-cta)] px-5 text-[15px] font-semibold text-[var(--qr-on-cta)] transition-transform active:scale-[0.98] active:bg-[var(--qr-cta-press)] disabled:opacity-45',
+  btnGhost: 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] bg-transparent px-5 py-3 text-[15px] font-semibold text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-line)] transition-transform active:scale-[0.97] disabled:opacity-45',
+  btnDanger: 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--qr-danger)] px-5 py-3 text-[15px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-45',
+  card: 'rounded-[16px] bg-[var(--qr-card)] shadow-[inset_0_0_0_1px_var(--qr-line)]',
+  input: 'min-h-11 w-full rounded-[12px] bg-[var(--qr-card)] px-4 py-3 text-[15px] text-[var(--qr-text)] shadow-[inset_0_0_0_1px_var(--qr-line)] outline-none placeholder:text-[var(--qr-muted)] focus:shadow-[inset_0_0_0_1.5px_var(--qr-text)]',
+  iconBtn: 'grid h-11 w-11 place-items-center rounded-[12px] bg-transparent text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-line)] transition-transform active:scale-90',
+  display: 'qr-display',
+  price: 'qr-display tracking-[0.01em]',
 };
 
 export const isVeg = (d: MenuDish) => d.tags.some((t) => /chay/i.test(t));
@@ -44,11 +52,8 @@ export function DishImage({ dish, categoryName, className, emojiSize = 44, boxRe
   soldOut?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
-  const stamp = soldOut ? (
-    <span className="absolute inset-0 grid place-items-center bg-black/25">
-      <span className="qr-stamp rounded-md border-[2.5px] border-white px-2 py-0.5 text-[13px] font-extrabold tracking-[0.2em] text-white">HẾT</span>
-    </span>
-  ) : null;
+  // Món hết: chỉ phủ tối nhẹ; chữ "Tạm hết" nằm ở chỗ nút thêm (không đóng dấu "HẾT" để khỏi báo hai lần).
+  const stamp = soldOut ? <span className="absolute inset-0 bg-black/20" aria-hidden /> : null;
   if (dish.image && !broken) {
     return (
       <div ref={boxRef} className={cn('relative overflow-hidden bg-[var(--qr-surface-2)]', className)}>
@@ -94,36 +99,37 @@ export function RollingNumber({ value, className }: { value: number; className?:
 }
 
 export function Stepper({ value, onChange, min = 0, max = 20, size = 'md' }: { value: number; onChange: (v: number) => void; min?: number; max?: number; size?: 'sm' | 'md' }) {
-  const btn = size === 'sm' ? 'h-8 w-8 rounded-full' : 'h-10 w-10 rounded-full';
+  // Nút tròn 44px (cả cỡ sm); số ở giữa chữ đứng.
+  const btn = 'h-11 w-11 rounded-full';
   return (
     <div className="inline-flex items-center gap-2">
-      <motion.button whileTap={{ scale: 0.85 }} type="button" aria-label="Giảm" disabled={value <= min} onClick={() => onChange(value - 1)} className={cn(btn, 'grid place-items-center bg-[var(--qr-primary-soft)] text-[var(--qr-primary)] disabled:opacity-35')}>
-        <Minus size={size === 'sm' ? 14 : 16} weight="bold" />
+      <motion.button whileTap={{ scale: 0.85 }} type="button" aria-label="Giảm" disabled={value <= min} onClick={() => onChange(value - 1)} className={cn(btn, 'grid place-items-center text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-line)] disabled:opacity-35')}>
+        <Minus size={18} weight="bold" />
       </motion.button>
-      <RollingNumber value={value} className={cn('min-w-[18px] font-semibold', size === 'sm' ? 'text-[14px]' : 'text-[16px]')} />
-      <motion.button whileTap={{ scale: 0.85 }} type="button" aria-label="Tăng" disabled={value >= max} onClick={() => onChange(value + 1)} className={cn(btn, 'grid place-items-center bg-[var(--qr-primary)] text-white disabled:opacity-35')}>
-        <Plus size={size === 'sm' ? 14 : 16} weight="bold" />
+      <RollingNumber value={value} className={cn('qr-display min-w-[22px] text-center', size === 'sm' ? 'text-[19px]' : 'text-[22px]')} />
+      <motion.button whileTap={{ scale: 0.85 }} type="button" aria-label="Tăng" disabled={value >= max} onClick={() => onChange(value + 1)} className={cn(btn, 'grid place-items-center bg-[var(--qr-solid)] text-[var(--qr-on-solid)] disabled:opacity-35')}>
+        <Plus size={18} weight="bold" />
       </motion.button>
     </div>
   );
 }
 
-/** Dòng nhãn nhỏ dưới tên món: độ cay (cam), chay (xanh) — chỉ hiện khi có. */
+/** Dòng nhãn nhỏ dưới tên món: độ cay, chay — chỉ hiện khi có (chữ 12px màu chữ phụ). */
 export function DishMeta({ dish }: { dish: MenuDish }) {
   const bits: ReactNode[] = [];
-  if (dish.spicyLevel) bits.push(<span key="s" className="font-medium text-[var(--qr-warn-text)]">{SPICY_TEXT[dish.spicyLevel]}</span>);
-  if (isVeg(dish)) bits.push(<span key="v" className="font-medium text-[var(--qr-success)]">Chay</span>);
+  if (dish.spicyLevel) bits.push(<span key="s">{SPICY_TEXT[dish.spicyLevel]}</span>);
+  if (isVeg(dish)) bits.push(<span key="v">Chay</span>);
   if (!bits.length) return null;
-  return <div className="flex h-4 items-center gap-2.5 text-[11.5px] text-[var(--qr-muted)]">{bits}</div>;
+  return <div className="flex items-center gap-2.5 text-[12px] font-medium text-[var(--qr-muted)]">{bits}</div>;
 }
 
-/** Nút "+" → biến thành bộ tăng giảm khi món đã vào giỏ. */
+/** Nút "+" (44px, màu solid) → biến thành bộ tăng giảm khi món đã vào giỏ. Món hết: chỉ chữ "Tạm hết". */
 function AddOrStepper({ dish, inCart, onAdd, onChangeQty }: { dish: MenuDish; inCart: number; onAdd: () => void; onChangeQty: (q: number) => void }) {
-  if (dish.soldOut) return <span className="rounded-full bg-[var(--qr-surface-2)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--qr-muted)]">Tạm hết</span>;
+  if (dish.soldOut) return <span className="text-[13px] font-semibold text-[var(--qr-muted)]">Tạm hết</span>;
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {inCart > 0 ? (
-        <motion.div key="stepper" initial={{ opacity: 0, scale: 0.6, x: 12 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.6 }} transition={SPRING}>
+        <motion.div key="stepper" initial={{ opacity: 0, scale: 0.8, x: 12 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={SPRING}>
           <Stepper value={inCart} onChange={onChangeQty} size="sm" />
         </motion.div>
       ) : (
@@ -132,136 +138,72 @@ function AddOrStepper({ dish, inCart, onAdd, onChangeQty }: { dish: MenuDish; in
           type="button"
           aria-label={`Thêm ${dish.name}`}
           onClick={onAdd}
-          initial={{ opacity: 0, scale: 0.6 }}
+          initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          whileTap={{ scale: 0.82 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          whileTap={{ scale: 0.88 }}
           transition={SPRING}
-          className="grid h-8 w-8 place-items-center rounded-full bg-[var(--qr-primary)] text-white shadow-[0_4px_12px_var(--qr-primary-glow)]"
+          className="grid h-11 w-11 place-items-center rounded-full bg-[var(--qr-solid)] text-[var(--qr-on-solid)]"
         >
-          <Plus size={16} weight="bold" />
+          <Plus size={20} weight="bold" />
         </motion.button>
       )}
     </AnimatePresence>
   );
 }
 
-/* ---------------------------------------------------------------- Danh mục: dải vòng tròn cong như bánh xe */
-
-const ARC_DROP = 18; // vòng tròn ở giữa hạ thấp hơn hai bên bao nhiêu px
+/* ---------------------------------------------------------------- Danh mục: dải ngang gọn dính đầu trang */
 
 /**
- * Dải danh mục cong: vòng tròn emoji 3D + tên bên dưới; mục ở giữa hạ thấp, to hơn, có vạch đỏ.
- * Vuốt ngang: bánh xe xoay, mục dừng ở giữa được chọn. Bấm một mục: xoay mục đó vào giữa. Mục đang xem (do cuộn trang) tự xoay vào giữa.
+ * Dải danh mục (cao ~64px, dính đầu trang): mỗi mục là viên bo tròn gồm ảnh món tách nền tròn 40px + tên; mục đang chọn
+ * tô đậm (màu solid). Bấm một mục: cuộn trang tới mục đó. Mục đang xem (do cuộn trang) tự trượt vào tầm nhìn.
  */
 export function CategoryArc({ categories, active, onPick }: { categories: MenuCategory[]; active: string; onPick: (id: string) => void }) {
   const items: MenuCategory[] = [{ id: 'all', name: 'Tất cả', image: null }, ...categories];
   const collage = categories.map((c) => c.image).filter((x): x is string => Boolean(x)).slice(0, 4);
   const scroller = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-  const quietUntil = useRef(0); // bỏ qua "dừng cuộn" do chính code cuộn
-  const settle = useRef<number>();
-  const frame = useRef<number>();
-  const pickRef = useRef(onPick);
-  const activeRef = useRef(active);
-  pickRef.current = onPick;
-  activeRef.current = active;
 
-  const layout = useCallback(() => {
-    const sc = scroller.current;
-    if (!sc) return;
-    const mid = sc.scrollLeft + sc.clientWidth / 2;
-    const radius = sc.clientWidth / 2;
-    sc.querySelectorAll<HTMLElement>('[data-chip]').forEach((el) => {
-      const c = el.offsetLeft + el.offsetWidth / 2;
-      const d = Math.max(-1.3, Math.min(1.3, (c - mid) / radius));
-      const k = Math.max(0, 1 - d * d);
-      el.style.transform = reduce ? '' : `translate3d(0, ${(ARC_DROP * k).toFixed(1)}px, 0) scale(${(0.9 + 0.16 * k).toFixed(3)})`;
-      el.style.opacity = reduce ? '' : String(0.55 + 0.45 * Math.max(0, 1 - Math.abs(d) * 0.8));
-    });
-  }, [reduce]);
-
-  const centerOn = useCallback((id: string, smooth: boolean) => {
+  const reveal = useCallback((id: string, smooth: boolean) => {
     const sc = scroller.current;
     const el = sc?.querySelector<HTMLElement>(`[data-chip="${id}"]`);
     if (!sc || !el) return;
-    quietUntil.current = Date.now() + 900;
-    sc.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - sc.clientWidth / 2, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    const left = el.offsetLeft - 16;
+    const right = el.offsetLeft + el.offsetWidth + 16 - sc.clientWidth;
+    const to = sc.scrollLeft > left ? left : sc.scrollLeft < right ? right : sc.scrollLeft;
+    if (to !== sc.scrollLeft) sc.scrollTo({ left: to, behavior: smooth && !reduce ? 'smooth' : 'auto' });
   }, [reduce]);
 
+  const first = useRef(true);
   useLayoutEffect(() => {
-    centerOn(activeRef.current, false);
-    layout();
-  }, [categories.length, centerOn, layout]);
-
-  useEffect(() => {
-    centerOn(active, true);
-  }, [active, centerOn]);
-
-  useEffect(() => {
-    const sc = scroller.current;
-    if (!sc) return;
-    const onScroll = () => {
-      if (frame.current) cancelAnimationFrame(frame.current);
-      frame.current = requestAnimationFrame(layout);
-      window.clearTimeout(settle.current);
-      settle.current = window.setTimeout(() => {
-        if (Date.now() < quietUntil.current) return;
-        // Khách tự vuốt dải danh mục: mục dừng ở giữa được chọn.
-        const mid = sc.scrollLeft + sc.clientWidth / 2;
-        let best: { id: string; dist: number } | null = null;
-        sc.querySelectorAll<HTMLElement>('[data-chip]').forEach((el) => {
-          const dist = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid);
-          if (!best || dist < best.dist) best = { id: el.dataset.chip ?? 'all', dist };
-        });
-        const picked = (best as { id: string } | null)?.id;
-        if (picked && picked !== activeRef.current) pickRef.current(picked);
-      }, 160);
-    };
-    const onResize = () => layout();
-    sc.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize);
-    return () => {
-      sc.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      window.clearTimeout(settle.current);
-    };
-  }, [layout]);
+    reveal(active, !first.current);
+    first.current = false;
+  }, [active, reveal, categories.length]);
 
   return (
-    <div className="relative" style={{ background: 'radial-gradient(ellipse 80% 95% at 50% 0%, var(--qr-arc) 0 62%, transparent 63%)' }}>
-      <div ref={scroller} className="qr-arc-scroller flex overflow-x-auto pb-5 pt-2" style={{ paddingInline: 'calc(50% - 41px)' }} role="tablist" aria-label="Danh mục món">
-        {items.map((c) => {
-          const on = active === c.id;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              data-chip={c.id}
-              aria-pressed={on}
-              aria-selected={on}
-              onClick={() => onPick(c.id)}
-              className="flex w-[82px] shrink-0 flex-col items-center gap-1.5 will-change-transform"
-            >
-              <span
-                className={cn(
-                  'grid h-[66px] w-[66px] place-items-center overflow-hidden rounded-full bg-white transition-shadow duration-300',
-                  on ? 'shadow-[0_8px_20px_rgba(60,35,20,0.22),0_0_0_2.5px_var(--qr-primary)]' : 'shadow-[0_3px_10px_rgba(60,20,10,0.12)]',
-                )}
-              >
-                <CategoryPicture category={c} collage={c.id === 'all' ? collage : undefined} />
-              </span>
-              <span className={cn('line-clamp-2 min-h-[30px] px-0.5 text-center text-[12px] leading-[15px] transition-colors', on ? 'font-semibold text-[var(--qr-primary)]' : 'text-[var(--qr-text)]')}>{c.name}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* Vạch chỉ mục đang chọn: cung xám, đoạn giữa đỏ */}
-      <svg aria-hidden width="56" height="12" viewBox="0 0 56 12" className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2">
-        <path d="M3 3 Q28 14 53 3" fill="none" stroke="var(--qr-border)" strokeWidth="3" strokeLinecap="round" />
-        <path d="M18 7.1 Q28 9.6 38 7.1" fill="none" stroke="var(--qr-primary)" strokeWidth="3.5" strokeLinecap="round" />
-      </svg>
+    <div ref={scroller} className="qr-arc-scroller flex gap-1.5 overflow-x-auto border-b border-[var(--qr-line)] px-4 py-2" role="tablist" aria-label="Danh mục món">
+      {items.map((c) => {
+        const on = active === c.id;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            data-chip={c.id}
+            aria-selected={on}
+            onClick={() => onPick(c.id)}
+            className={cn(
+              'flex h-12 shrink-0 items-center gap-2 rounded-full pl-1 pr-4 text-[14px] font-semibold transition-colors duration-200',
+              on ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'text-[var(--qr-muted)]',
+            )}
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white">
+              <CategoryPicture category={c} collage={c.id === 'all' ? collage : undefined} />
+            </span>
+            <span className="whitespace-nowrap">{c.name}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -274,16 +216,16 @@ function CategoryPicture({ category, collage }: { category: MenuCategory; collag
   const [broken, setBroken] = useState(false);
   if (collage && collage.length >= 4) {
     return (
-      <span className="grid h-full w-full grid-cols-2 gap-[1px] p-2" aria-hidden>
+      <span className="grid h-full w-full grid-cols-2 gap-px p-1" aria-hidden>
         {collage.map((src) => <img key={src} src={src} alt="" loading="lazy" className="h-full w-full object-contain" />)}
       </span>
     );
   }
   const src = category.image ?? collage?.[0];
   if (src && !broken) {
-    return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="h-full w-full object-contain p-1" />;
+    return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="h-full w-full object-contain p-0.5" />;
   }
-  return <span aria-hidden className="qr-display text-[26px] font-bold text-[#8e1b22]">{category.name.charAt(0)}</span>;
+  return <span aria-hidden className="qr-display text-[19px] text-[#1a1210]">{category.name.charAt(0)}</span>;
 }
 
 /* ---------------------------------------------------------------- Thẻ món */
@@ -314,73 +256,62 @@ function useCardAdd(dish: MenuDish, categoryName: string | undefined, onAdd: () 
   };
 }
 
-/** Thẻ dọc (mục "Bán chạy"): ảnh, hạng, tên, nhãn, giá, nút +. */
-/** big: thẻ to trong băng chuyền Bán chạy (nền tối, nhãn vàng đồng "Bán chạy #n", đèn chiếu từ trên). */
-export function PopularCard({ dish, categoryName, rank, inCart, onOpen, onAdd, onChangeQty, index = 0, big, priceLabel, noFly }: CardProps & { rank?: number; index?: number; big?: boolean }) {
+/**
+ * Đĩa món trên băng chuyền "Bán chạy": thẻ kem bo tròn (luôn nền sáng, kể cả chế độ tối — vùng .qr-theme lồng bên trong lấy lại
+ * bộ màu sáng), ảnh 4:3, hạng "#n" chữ đứng màu lửa, tên gọn, giá chữ đứng, nút + tròn. Cũng dùng ở gợi ý khi giỏ trống.
+ */
+export function PopularCard({ dish, categoryName, rank, inCart, onOpen, onAdd, onChangeQty, priceLabel, noFly }: CardProps & { rank?: number; index?: number; big?: boolean }) {
   const { img, add } = useCardAdd(dish, categoryName, onAdd, noFly);
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px -20px' }}
-      transition={{ ...SPRING, delay: Math.min(index, 6) * 0.05 }}
-      className={cn(Q.card, 'relative flex shrink-0 flex-col overflow-hidden pb-2.5', big ? 'w-[212px] shadow-[0_18px_36px_-14px_rgba(0,0,0,0.8)]' : 'w-[168px]', dish.soldOut && 'opacity-70')}
-    >
+    <div className="qr-theme relative flex w-[176px] shrink-0 flex-col rounded-[16px] bg-[#f8f4ee] p-[7px] text-[#1a1210] shadow-[0_12px_18px_-10px_rgba(0,0,0,0.75)]">
       <button type="button" onClick={() => onOpen(img.current)} className="relative block" aria-label={`Xem ${dish.name}`}>
-        <DishImage dish={dish} categoryName={categoryName} boxRef={img} soldOut={dish.soldOut} className={big ? 'h-[176px] w-full' : 'h-[148px] w-full'} emojiSize={56} />
-        {big ? <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_50%_0%,rgba(255,214,150,0.35),transparent_70%)]" /> : null}
-        {dish.image ? <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/35 to-transparent" /> : null}
-        {rank ? (
-          big ? (
-            <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#e6c88f] to-[#c9a26b] px-2.5 py-1 text-[11.5px] font-bold text-[#2a1f1a] shadow-md">Bán chạy #{rank}</span>
-          ) : (
-            <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-[#8e1b22] shadow-sm">#{rank}</span>
-          )
+        <DishImage dish={dish} categoryName={categoryName} boxRef={img} soldOut={dish.soldOut} className={cn('aspect-[4/3] w-full rounded-[11px]', dish.soldOut && 'opacity-60')} emojiSize={52} />
+        {rank ? <span className="qr-display absolute left-1.5 top-1.5 rounded-full bg-[var(--qr-fire)] px-2 py-0.5 text-[15px] text-[var(--qr-on-fire)]">#{rank}</span> : null}
+      </button>
+      {/* Đã có trong giỏ: bộ đếm nổi ở góc dưới ảnh (đĩa hẹp, đặt cạnh giá sẽ tràn sang đĩa bên cạnh) */}
+      <AnimatePresence>
+        {inCart > 0 && !dish.soldOut ? (
+          <motion.div key="step" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={SPRING} className="absolute right-[11px] top-[calc(7px+(162px*0.75)-50px)] rounded-full bg-[#f8f4ee] p-0.5 shadow-[0_6px_14px_-6px_rgba(0,0,0,0.6)]">
+            <Stepper value={inCart} onChange={onChangeQty} size="sm" />
+          </motion.div>
         ) : null}
+      </AnimatePresence>
+      <button type="button" onClick={() => onOpen(img.current)} className="mt-2 px-1 text-left">
+        <p className="line-clamp-1 text-[14px] font-semibold">{shortDishName(dish.name)}</p>
       </button>
-      <button type="button" onClick={() => onOpen(img.current)} className="mt-2.5 px-3 text-left">
-        <p className="line-clamp-1 text-[14.5px] font-semibold">{dish.name}</p>
-      </button>
-      <div className="mt-0.5 h-4 px-3"><DishMeta dish={dish} /></div>
-      <div className="mt-2 flex items-center justify-between px-3">
-        <span className="text-[15px] font-bold text-[var(--qr-primary)]">{priceLabel ?? vnd(dish.price)}</span>
-        <AddOrStepper dish={dish} inCart={inCart} onAdd={add} onChangeQty={onChangeQty} />
+      <div className="mt-0.5 flex min-h-11 items-center justify-between gap-1 px-1">
+        <span className={cn(Q.price, 'text-[19px]')}>{priceLabel ?? vnd(dish.price)}</span>
+        {inCart > 0 && !dish.soldOut ? null : <AddOrStepper dish={dish} inCart={0} onAdd={add} onChangeQty={onChangeQty} />}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
-/** Dòng món (mục "Tất cả món"): ảnh trái, tên + mô tả + nhãn, giá, nút +. Hiện dần khi cuộn tới. */
+/** Dòng món (theo danh mục), đứng yên khi cuộn (không trượt lên): ảnh 92px trái, tên gọn + nhãn Bán chạy, mô tả 2 dòng, giá chữ đứng, nút +. Kẻ nhạt giữa các dòng. */
 /** groupName: món thuộc nhóm hiện riêng (kết quả tìm kiếm) → dòng nhỏ cho biết thuộc nhóm nào. */
 export function DishRow({ dish, categoryName, best, inCart, onOpen, onAdd, onChangeQty, priceLabel, noFly, groupName }: CardProps & { best?: boolean; groupName?: string }) {
   const { img, add } = useCardAdd(dish, categoryName, onAdd, noFly);
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 22 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -30px 0px' }}
-      transition={SPRING}
-      className={cn(Q.card, 'flex gap-3 p-2.5', dish.soldOut && 'opacity-70')}
-    >
+    <div className="flex gap-3 border-b border-[var(--qr-line)] py-3">
       <button type="button" onClick={() => onOpen(img.current)} className="relative shrink-0" aria-label={`Xem ${dish.name}`}>
-        <DishImage dish={dish} categoryName={categoryName} boxRef={img} soldOut={dish.soldOut} className="h-[104px] w-[104px] rounded-[16px] shadow-[0_6px_14px_rgba(60,35,20,0.18)]" emojiSize={48} />
-        {best ? (
-          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#8e1b22] shadow-sm">Bán chạy</span>
-        ) : null}
+        <DishImage dish={dish} categoryName={categoryName} boxRef={img} soldOut={dish.soldOut} className={cn('h-[92px] w-[92px] rounded-[14px]', dish.soldOut && 'opacity-60')} emojiSize={44} />
       </button>
-      <div className="flex min-w-0 flex-1 flex-col py-0.5">
+      <div className="flex min-w-0 flex-1 flex-col">
         <button type="button" onClick={() => onOpen(img.current)} className="text-left">
-          <p className="line-clamp-1 text-[15px] font-semibold">{dish.name}</p>
-          {groupName ? <p className="text-[12px] font-semibold text-[var(--qr-primary)]">{groupName}</p> : null}
-          {dish.description ? <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-[var(--qr-muted)]">{dish.description}</p> : null}
+          <p className="text-[16px] font-semibold leading-snug">
+            {shortDishName(dish.name)}
+            {best ? <span className="ml-2 text-[12px] font-semibold text-[var(--qr-fire)]">Bán chạy</span> : null}
+          </p>
+          {groupName ? <p className="text-[13px] font-semibold text-[var(--qr-fire)]">{groupName}</p> : null}
+          {dish.description ? <p className="mt-0.5 line-clamp-2 text-[14px] leading-[1.45] text-[var(--qr-muted)] [text-wrap:pretty]">{dish.description}</p> : null}
         </button>
         <div className="mt-1"><DishMeta dish={dish} /></div>
-        <div className="mt-auto flex items-center justify-between pt-1.5">
-          <span className="text-[15px] font-bold text-[var(--qr-primary)]">{priceLabel ?? vnd(dish.price)}</span>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+          <span className={cn(Q.price, 'text-[20px]')}>{priceLabel ?? vnd(dish.price)}</span>
           <AddOrStepper dish={dish} inCart={inCart} onAdd={add} onChangeQty={onChangeQty} />
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -412,7 +343,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
             exit={{ opacity: 0 }}
           />
           <motion.div
-            className="relative flex max-h-[90dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--qr-bg)]"
+            className="relative flex max-h-[90dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[22px] bg-[var(--qr-ground)] shadow-[var(--qr-shadow-sheet)]"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -425,11 +356,11 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
             onDragEnd={(_, i) => (i.offset.y > 90 || i.velocity.y > 500) && onClose()}
           >
             <div onPointerDown={(e) => drag.start(e)} className="shrink-0 cursor-grab touch-none">
-              <span className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-[var(--qr-border)]" aria-hidden />
+              <span className="mx-auto mt-2.5 block h-1 w-10 rounded-[12px] bg-[var(--qr-line)]" aria-hidden />
               {title ? (
-                <div className="flex items-center justify-between px-5 pb-2 pt-3">
-                  <p className="text-[18px] font-semibold">{title}</p>
-                  <button type="button" aria-label="Đóng" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--qr-surface-2)]"><X size={16} weight="bold" /></button>
+                <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3">
+                  <p className="qr-display text-[26px]">{title}</p>
+                  <button type="button" aria-label="Đóng" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} className={Q.iconBtn}><X size={18} weight="bold" /></button>
                 </div>
               ) : <div className="h-2" />}
             </div>
@@ -451,11 +382,11 @@ export interface MenuFilter {
 }
 export const EMPTY_FILTER: MenuFilter = { sort: 'default', tags: [] };
 
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'default', label: 'Mặc định (theo thực đơn)' },
-  { key: 'best', label: 'Bán chạy nhất' },
-  { key: 'priceAsc', label: 'Giá: thấp → cao' },
-  { key: 'priceDesc', label: 'Giá: cao → thấp' },
+const SORTS: { key: SortKey; label: string; icon: typeof ListBullets }[] = [
+  { key: 'default', label: 'Theo thực đơn', icon: ListBullets },
+  { key: 'best', label: 'Bán chạy nhất', icon: Fire },
+  { key: 'priceAsc', label: 'Giá thấp → cao', icon: SortAscending },
+  { key: 'priceDesc', label: 'Giá cao → thấp', icon: SortDescending },
 ];
 const TAGS: { key: FilterKey; label: string }[] = [
   { key: 'best', label: 'Bán chạy' },
@@ -477,46 +408,55 @@ export function applyMenuFilter(dishes: MenuDish[], f: MenuFilter, rankOf: Map<s
   return list;
 }
 
-export function FilterSheet({ open, value, onClose, onApply }: { open: boolean; value: MenuFilter; onClose: () => void; onApply: (f: MenuFilter) => void }) {
+/**
+ * Sắp xếp & lọc: sắp xếp là lưới 2×2 ô to có biểu tượng (chọn một chạm); lọc là các viên bo tròn (đang chọn viền màu lửa).
+ * Nút áp dụng ghi luôn số món sẽ thấy (countFor) để khách biết trước kết quả.
+ */
+export function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolean; value: MenuFilter; onClose: () => void; onApply: (f: MenuFilter) => void; countFor?: (f: MenuFilter) => number }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     if (open) setDraft(value);
   }, [open, value]);
   const toggle = (k: FilterKey) => setDraft((d) => ({ ...d, tags: d.tags.includes(k) ? d.tags.filter((x) => x !== k) : [...d.tags, k] }));
+  const count = countFor ? countFor(draft) : null;
   return (
     <Sheet open={open} onClose={onClose} title="Sắp xếp & lọc">
-      <div className="overflow-y-auto overscroll-contain px-5 pb-2">
-        <p className="mb-2 text-[13px] text-[var(--qr-muted)]">Sắp xếp</p>
-        <div className="space-y-2">
-          {SORTS.map((s) => {
-            const on = draft.sort === s.key;
+      <div className="overflow-y-auto overscroll-contain px-4 pb-2">
+        <p className="mb-2 text-[13px] font-semibold text-[var(--qr-muted)]">Sắp xếp</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sắp xếp">
+          {SORTS.map(({ key, label, icon: Icon }) => {
+            const on = draft.sort === key;
             return (
-              <button key={s.key} type="button" role="radio" aria-checked={on} onClick={() => setDraft((d) => ({ ...d, sort: s.key }))} className={cn('flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-[14.5px] transition-colors', on ? 'bg-[var(--qr-primary-soft)] font-semibold' : 'bg-[var(--qr-surface-2)]')}>
-                {s.label}
-                <AnimatePresence>
-                  {on ? (
-                    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} className="grid h-5 w-5 place-items-center rounded-full bg-[var(--qr-primary)] text-white"><Check size={12} weight="bold" /></motion.span>
-                  ) : null}
-                </AnimatePresence>
-              </button>
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setDraft((d) => ({ ...d, sort: key }))}
+                className={cn('flex min-h-14 items-center gap-2.5 rounded-[14px] px-3 text-left text-[14px] font-semibold transition-colors', on ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}
+              >
+                <Icon size={22} className="shrink-0" />
+                {label}
+              </motion.button>
             );
           })}
         </div>
-        <p className="mb-2 mt-5 text-[13px] text-[var(--qr-muted)]">Lọc theo</p>
+        <p className="mb-2 mt-5 text-[13px] font-semibold text-[var(--qr-muted)]">Lọc theo</p>
         <div className="flex flex-wrap gap-2">
           {TAGS.map((t) => {
             const on = draft.tags.includes(t.key);
             return (
-              <motion.button whileTap={{ scale: 0.92 }} key={t.key} type="button" aria-pressed={on} onClick={() => toggle(t.key)} className={cn('rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-colors', on ? 'bg-[var(--qr-primary)] text-white' : 'bg-[var(--qr-surface-2)] text-[var(--qr-text)]')}>
+              <motion.button whileTap={{ scale: 0.95 }} key={t.key} type="button" aria-pressed={on} onClick={() => toggle(t.key)} className={cn('min-h-11 rounded-full px-4 text-[14px] transition-shadow', on ? 'font-bold text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]' : 'font-medium shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
                 {t.label}
               </motion.button>
             );
           })}
         </div>
       </div>
-      <div className="flex gap-3 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-4">
-        <button type="button" onClick={() => setDraft(EMPTY_FILTER)} className={cn(Q.btnGhost, 'flex-1')}>Bỏ lọc</button>
-        <button type="button" onClick={() => onApply(draft)} className={cn(Q.btn, 'flex-1')}>Áp dụng</button>
+      <div className="flex gap-3 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-5">
+        <button type="button" onClick={() => setDraft(EMPTY_FILTER)} className={cn(Q.btnGhost, 'min-h-[52px] flex-1')}>Bỏ lọc</button>
+        <button type="button" disabled={count === 0} onClick={() => onApply(draft)} className={cn(Q.btn, 'min-h-[52px] flex-1')}>{count == null ? 'Áp dụng' : count === 0 ? 'Không có món' : `Xem ${count} món`}</button>
       </div>
     </Sheet>
   );
@@ -540,9 +480,9 @@ export function orderStage(order: OrderView | null): Stage | null {
 }
 
 export const STAGE_TEXT: Record<Stage, { title: string; sub: string; short: string }> = {
-  sent: { title: 'Đã gửi món!', sub: 'Nhân viên sẽ xác nhận với bạn rồi chuyển món xuống bếp.', short: 'Đã gửi' },
-  cooking: { title: 'Bếp đang chuẩn bị món', sub: 'Nhân viên sẽ mang món ra bàn khi xong.', short: 'Đang nấu' },
-  ready: { title: 'Món đã sẵn sàng', sub: 'Nhân viên đang mang món ra bàn của bạn.', short: 'Sẵn sàng' },
+  sent: { title: 'Đã gửi món!', sub: 'Nhân viên sẽ xác nhận rồi chuyển xuống bếp.', short: 'Chờ xác nhận' },
+  cooking: { title: 'Bếp đang làm món', sub: 'Nhân viên sẽ mang món ra bàn khi xong.', short: 'Bếp đang làm' },
+  ready: { title: 'Món đã xong', sub: 'Nhân viên đang mang món ra bàn của bạn.', short: 'Đã xong' },
   served: { title: 'Chúc ngon miệng!', sub: 'Tất cả món đã được mang ra. Cần thêm gì cứ gọi món nhé.', short: 'Đã mang ra' },
 };
 

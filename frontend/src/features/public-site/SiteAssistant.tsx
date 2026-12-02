@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BookOpen, CalendarCheck, MapPin, RotateCcw, SendHorizontal, UtensilsCrossed, X } from 'lucide-react';
+import { ChatBubbles } from '@/components/common/ChatBubbles';
 import { askSiteAssistant, getSiteAssistant } from '@/api/public-site';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -379,24 +380,5 @@ export function SiteAssistant() {
         ) : null}
       </AnimatePresence>
     </>
-  );
-}
-
-/**
- * Biểu tượng trợ lý: hai bong bóng chat tô đặc (bong bóng trước trắng ngà, bong bóng sau xám ấm), viền than tách hai bong bóng.
- * Luôn đặt trên nền than (nút tròn / ảnh đại diện trong khung chat).
- */
-function ChatBubbles({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M11 8.5h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3.2l-3.6-3.2H11a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" fill="#a39a92" />
-      <path
-        d="M4 2.5h10a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H8.6L5 16.2V13H4a2 2 0 0 1-2-2V4.5a2 2 0 0 1 2-2z"
-        fill="var(--bt-on-coal)"
-        stroke="var(--bt-coal)"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

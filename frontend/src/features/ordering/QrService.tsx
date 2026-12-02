@@ -13,7 +13,7 @@ import type { CustomerRequest, OrderView, QrInvoice } from '@/types';
 
 /** Gợi ý nhanh theo từng loại yêu cầu (bấm gợi ý chỉ điền nội dung, loại yêu cầu giữ nguyên). */
 const QUICK: Record<'support' | 'consult' | 'other', string[]> = {
-  support: ['Mở bàn giúp tôi', 'Thêm chén đũa', 'Thêm nước', 'Dọn bàn', 'Xin thêm khăn giấy'],
+  support: ['Mở bàn giúp tôi', 'Thêm chén đũa', 'Thêm nước', 'Dọn bàn'],
   consult: ['Món nào hợp 2 người?', 'Gợi ý món ít cay', 'Gợi ý đồ uống', 'Độ chín nào ngon?'],
   other: [],
 };
@@ -35,8 +35,8 @@ export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCanc
   return (
     <Sheet open={open} onClose={onClose} title="Gọi nhân viên">
       {waiting ? (
-        <div className={cn('space-y-4 px-5 pt-1', SAFE)}>
-          <div className="flex items-center gap-3 rounded-2xl bg-[var(--qr-primary-soft)] p-3">
+        <div className={cn('space-y-4 px-4 pt-1', SAFE)}>
+          <div className={cn(Q.card, 'flex items-center gap-3 p-3 shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
             <StageArt art="ready" compact size={64} className="h-16 w-16 shrink-0" />
             <div>
               <p className="text-[15px] font-semibold">
@@ -51,22 +51,22 @@ export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCanc
           </div>
         </div>
       ) : (
-        <div className={cn('space-y-4 px-5 pt-1', SAFE)}>
+        <div className={cn('space-y-4 px-4 pt-1', SAFE)}>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Loại yêu cầu">
             {(['support', 'consult', 'other'] as const).map((k) => (
-              <motion.button whileTap={{ scale: 0.94 }} key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); if (Object.values(QUICK).flat().includes(content)) setContent(''); }} className={cn('rounded-2xl px-2 py-3 text-[13.5px] font-medium transition-colors', type === k ? 'bg-[var(--qr-primary)] text-white' : 'bg-[var(--qr-surface-2)]')}>
+              <motion.button whileTap={{ scale: 0.94 }} key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); if (Object.values(QUICK).flat().includes(content)) setContent(''); }} className={cn('min-h-11 rounded-[12px] px-2 text-[14px] font-semibold transition-colors', type === k ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
                 {REQUEST_TYPE_LABEL[k]}
               </motion.button>
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
             {QUICK[type].map((q) => (
-              <button key={q} type="button" onClick={() => setContent(q)} className={cn('rounded-full px-3 py-1.5 text-[13px] transition-colors', content === q ? 'bg-[var(--qr-primary-soft)] font-semibold text-[var(--qr-primary)]' : 'bg-[var(--qr-surface-2)]')}>{q}</button>
+              <button key={q} type="button" onClick={() => setContent(q)} className={cn('min-h-11 rounded-[12px] px-3.5 text-[14px] transition-shadow', content === q ? 'font-semibold shadow-[inset_0_0_0_1.5px_var(--qr-text)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>{q}</button>
             ))}
           </div>
           <div>
             <textarea value={content} onChange={(e) => setContent(e.target.value.slice(0, 300))} rows={2} placeholder={type === 'other' ? 'Nội dung yêu cầu (bắt buộc)' : 'Nội dung (không bắt buộc)'} aria-label="Nội dung yêu cầu" className={cn(Q.input, 'resize-none')} />
-            {error ? <p className="mt-1 text-[12.5px] text-[var(--qr-danger)]">{error}</p> : null}
+            {error ? <p className="mt-1 text-[13px] text-[var(--qr-danger)]">{error}</p> : null}
           </div>
           <button type="button" disabled={sending} onClick={() => onSend(type, content)} className={cn(Q.btn, 'w-full')}>{sending ? 'Đang gửi…' : 'Gửi yêu cầu'}</button>
         </div>
@@ -104,21 +104,15 @@ export function PaymentScreen({ restaurant, table, area, order, waiting, sending
   const count = items.reduce((s, i) => s + i.qty, 0);
 
   return (
-    <Screen label="Thanh toán" onClose={onBack}>
-      <ScreenHeader title="Thanh toán" onBack={onBack} table={table} />
-      <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 pb-6">
-        <div className="qr-pattern flex items-center gap-3 rounded-2xl p-4 text-white">
-          <div className="min-w-0">
-            <p className="text-[11.5px] opacity-85">Đang dùng bữa tại</p>
-            <p className="truncate text-[15px] font-semibold">{restaurant} · Bàn {table}</p>
-            <p className="text-[12px] opacity-85">{area}</p>
-          </div>
-        </div>
+    <Screen label="Yêu cầu thanh toán" onClose={onBack}>
+      <ScreenHeader title="Yêu cầu thanh toán" onBack={onBack} table={table} />
+      <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
+        <p className="text-[14px] text-[var(--qr-muted)]">{restaurant} · Bàn {table} · {area}. Bạn thanh toán với nhân viên tại bàn hoặc tại quầy.</p>
 
         {waiting ? (
-          <div className="rounded-2xl bg-[var(--qr-success-soft)] p-4">
-            <p className="text-[15px] font-semibold text-[var(--qr-success)]">Đã gửi yêu cầu thanh toán</p>
-            <p className="mt-1 text-[13.5px] text-[var(--qr-muted)]">Nhân viên sẽ mang hóa đơn đến. Hình thức: {METHOD_LABEL[waiting.paymentMethod ?? 'cash']}.</p>
+          <div className={cn(Q.card, 'p-4 shadow-[inset_0_0_0_1.5px_var(--qr-ok)]')}>
+            <p className="text-[15px] font-semibold text-[var(--qr-ok)]">Đã gửi yêu cầu thanh toán</p>
+            <p className="mt-1 text-[14px] text-[var(--qr-muted)]">Nhân viên sẽ mang hóa đơn đến. Hình thức: {METHOD_LABEL[waiting.paymentMethod ?? 'cash']}.</p>
           </div>
         ) : null}
 
@@ -132,14 +126,12 @@ export function PaymentScreen({ restaurant, table, area, order, waiting, sending
               </li>
             ))}
           </ul>
-          {unfinished > 0 ? <p className="mt-3 rounded-xl bg-[var(--qr-warn-soft)] px-3 py-2 text-[12.5px] text-[var(--qr-warn-text)]">Còn {unfinished} món chưa xong. Bạn vẫn muốn thanh toán?</p> : null}
+          {unfinished > 0 ? <p className="mt-3 rounded-[14px] px-3 py-2 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--qr-fire)]">Còn {unfinished} món chưa xong. Bạn vẫn muốn thanh toán?</p> : null}
         </div>
 
         <div className={cn(Q.card, 'p-4')}>
-          <p className="mb-2 text-[15px] font-semibold">Chi tiết thanh toán</p>
-          <div className="flex justify-between text-[13.5px] text-[var(--qr-muted)]"><span>Tạm tính ({count} món)</span><span>{vnd(order?.subtotal ?? 0)}</span></div>
-          <div className="mt-2 flex items-baseline justify-between border-t border-[var(--qr-border)] pt-2.5"><span>Tổng cộng</span><span className="text-[19px] font-bold text-[var(--qr-primary)]">{vnd(order?.subtotal ?? 0)}</span></div>
-          <p className="mt-1.5 text-[11.5px] text-[var(--qr-muted)]">Giá đã gồm thuế. Thu ngân lập hóa đơn chính thức.</p>
+          <div className="flex items-baseline justify-between"><span className="text-[15px] font-semibold">Tổng {count} món</span><span className={cn(Q.price, 'text-[28px]')}>{vnd(order?.subtotal ?? 0)}</span></div>
+          <p className="mt-1.5 text-[13px] text-[var(--qr-muted)]">Giá đã gồm thuế. Thu ngân lập hóa đơn chính thức.</p>
         </div>
 
         {waiting ? null : (
@@ -148,30 +140,30 @@ export function PaymentScreen({ restaurant, table, area, order, waiting, sending
               <p className="mb-2.5 text-[15px] font-semibold">Hình thức thanh toán</p>
               <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Hình thức thanh toán">
                 {METHODS.map(({ key, label, icon: Icon }) => (
-                  <motion.button whileTap={{ scale: 0.94 }} key={key} type="button" role="radio" aria-checked={method === key} onClick={() => setMethod(key)} className={cn('flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-[13px] font-medium transition-colors', method === key ? 'border-[var(--qr-primary)] bg-[var(--qr-primary-soft)] text-[var(--qr-primary)]' : 'border-[var(--qr-border)]')}>
-                    <motion.span animate={{ scale: method === key ? [1, 1.25, 1] : 1 }} transition={{ duration: 0.3 }}><Icon size={26} weight="duotone" /></motion.span>{label}
+                  <motion.button whileTap={{ scale: 0.95 }} key={key} type="button" role="radio" aria-checked={method === key} onClick={() => setMethod(key)} className={cn('flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-[12px] px-2 text-[14px] font-semibold transition-colors', method === key ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
+                    <Icon size={24} />{label}
                   </motion.button>
                 ))}
               </div>
-              {errors.method ? <p className="mt-1 text-[12.5px] text-[var(--qr-danger)]">{errors.method}</p> : null}
-              <p className="mt-2 text-[12px] text-[var(--qr-muted)]">Thanh toán với nhân viên tại bàn / quầy. Chọn chuyển khoản sẽ có mã QR khi thu ngân lập hóa đơn.</p>
+              {errors.method ? <p className="mt-1 text-[13px] text-[var(--qr-danger)]">{errors.method}</p> : null}
+              <p className="mt-2 text-[13px] text-[var(--qr-muted)]">Chọn chuyển khoản sẽ có mã QR khi thu ngân lập hóa đơn.</p>
             </div>
             <div className={cn(Q.card, 'p-4')}>
               <label className="flex items-center justify-between text-[15px] font-semibold">
                 Xuất hóa đơn VAT
-                <input type="checkbox" checked={vat} onChange={(e) => setVat(e.target.checked)} className="h-5 w-5 accent-[var(--qr-primary)]" />
+                <input type="checkbox" checked={vat} onChange={(e) => setVat(e.target.checked)} className="h-6 w-6 accent-[var(--qr-fire)]" />
               </label>
               {vat ? (
                 <div className="mt-3 space-y-2.5">
                   <div>
-                    <p className="mb-1 text-[12.5px] text-[var(--qr-muted)]">Tên công ty</p>
+                    <p className="mb-1 text-[13px] text-[var(--qr-muted)]">Tên công ty</p>
                     <input value={company} onChange={(e) => setCompany(e.target.value.slice(0, 200))} aria-label="Tên công ty" className={Q.input} />
-                    {errors.vatCompany ? <p className="mt-1 text-[12.5px] text-[var(--qr-danger)]">{errors.vatCompany}</p> : null}
+                    {errors.vatCompany ? <p className="mt-1 text-[13px] text-[var(--qr-danger)]">{errors.vatCompany}</p> : null}
                   </div>
                   <div>
-                    <p className="mb-1 text-[12.5px] text-[var(--qr-muted)]">Mã số thuế</p>
+                    <p className="mb-1 text-[13px] text-[var(--qr-muted)]">Mã số thuế</p>
                     <input value={tax} onChange={(e) => setTax(e.target.value.slice(0, 14))} inputMode="numeric" aria-label="Mã số thuế" className={Q.input} />
-                    {errors.vatTaxCode ? <p className="mt-1 text-[12.5px] text-[var(--qr-danger)]">{errors.vatTaxCode}</p> : null}
+                    {errors.vatTaxCode ? <p className="mt-1 text-[13px] text-[var(--qr-danger)]">{errors.vatTaxCode}</p> : null}
                   </div>
                 </div>
               ) : null}
@@ -179,16 +171,16 @@ export function PaymentScreen({ restaurant, table, area, order, waiting, sending
           </>
         )}
       </div>
-      <div className="border-t border-[var(--qr-border)] px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+      <div className="border-t border-[var(--qr-line)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
         {waiting ? (
           <div className="flex gap-3">
             {waiting.status === 'new' ? <button type="button" disabled={sending} onClick={() => onCancel(waiting.id)} className={cn(Q.btnGhost, 'flex-1')}>Hủy yêu cầu</button> : null}
             <button type="button" onClick={onBack} className={cn(Q.btn, 'flex-1')}>Đóng</button>
           </div>
         ) : (
-          <button type="button" disabled={sending || items.length === 0} onClick={() => onSend({ method, vatCompany: vat ? company : '', vatTaxCode: vat ? tax : '' })} className={cn(Q.btn, 'w-full justify-between')}>
+          <button type="button" disabled={sending || items.length === 0} onClick={() => onSend({ method, vatCompany: vat ? company : '', vatTaxCode: vat ? tax : '' })} className={cn(Q.btn, 'min-h-14 w-full justify-between whitespace-nowrap')}>
             <span>{sending ? 'Đang gửi…' : 'Gửi yêu cầu thanh toán'}</span>
-            <span>{vnd(order?.subtotal ?? 0)}</span>
+            <span className={cn(Q.price, 'text-[22px]')}>{vnd(order?.subtotal ?? 0)}</span>
           </button>
         )}
       </div>
@@ -204,18 +196,18 @@ export function InvoiceScreen({ invoice, table, preferTransfer, onBack }: { invo
   return (
     <Screen label={`Hóa đơn ${invoice.code}`} onClose={onBack}>
       <ScreenHeader title="Hóa đơn" onBack={onBack} table={table} />
-      <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 pb-6">
+      <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
         <div className="text-center">
           <p className="text-[13px] text-[var(--qr-muted)]">Mã hóa đơn</p>
-          <p className="text-[26px] font-bold tracking-wide text-[var(--qr-primary)]">{invoice.code}</p>
+          <p className="qr-display text-[32px]">{invoice.code}</p>
         </div>
         {invoice.transfer && showQr ? (
           <TransferQrBox transfer={invoice.transfer} />
         ) : (
-          <div className="rounded-2xl bg-[var(--qr-surface-2)] p-4 text-center">
-            <Receipt size={32} weight="duotone" className="mx-auto text-[var(--qr-primary)]" />
-            <p className="mt-2 text-[14px] font-medium">Đưa mã hóa đơn cho nhân viên để thanh toán</p>
-            {invoice.transfer ? <button type="button" onClick={() => setShowQr(true)} className="mt-2 text-[13.5px] font-semibold text-[var(--qr-primary)]">Hiện mã QR chuyển khoản</button> : null}
+          <div className={cn(Q.card, 'p-4 text-center')}>
+            <Receipt size={30} className="mx-auto text-[var(--qr-text)]" />
+            <p className="mt-2 text-[15px] font-medium">Đưa mã hóa đơn cho nhân viên để thanh toán</p>
+            {invoice.transfer ? <button type="button" onClick={() => setShowQr(true)} className={cn(Q.btnGhost, 'mt-3')}>Hiện mã QR chuyển khoản</button> : null}
           </div>
         )}
         <div className={cn(Q.card, 'p-4')}>
@@ -225,7 +217,7 @@ export function InvoiceScreen({ invoice, table, preferTransfer, onBack }: { invo
               <li key={i} className="flex justify-between gap-3 text-[14px]">
                 <span>
                   {l.name} <span className="text-[var(--qr-muted)]">×{l.qty}</span>
-                  {l.detail ? <span className="block text-[12px] leading-snug text-[var(--qr-muted)]">{l.detail}</span> : null}
+                  {l.detail ? <span className="block text-[13px] leading-snug text-[var(--qr-muted)]">{l.detail}</span> : null}
                 </span>
                 <span className="font-medium">{vnd(l.amount)}</span>
               </li>
@@ -233,12 +225,11 @@ export function InvoiceScreen({ invoice, table, preferTransfer, onBack }: { invo
           </ul>
         </div>
         <div className={cn(Q.card, 'p-4')}>
-          <div className="flex justify-between text-[13.5px] text-[var(--qr-muted)]"><span>Tạm tính ({count} món)</span><span>{vnd(invoice.total)}</span></div>
-          <div className="mt-2 flex items-baseline justify-between border-t border-[var(--qr-border)] pt-2.5"><span>Tổng cộng</span><span className="text-[21px] font-bold text-[var(--qr-primary)]">{vnd(invoice.total)}</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-[15px] font-semibold">Tổng {count} món</span><span className={cn(Q.price, 'text-[28px]')}>{vnd(invoice.total)}</span></div>
         </div>
-        <p className="text-center text-[12.5px] text-[var(--qr-muted)]">{invoice.transfer ? 'Chuyển khoản xong, nhân viên sẽ kiểm tra và xác nhận.' : 'Thanh toán với nhân viên tại bàn hoặc quầy.'}</p>
+        <p className="text-center text-[13px] text-[var(--qr-muted)]">{invoice.transfer ? 'Chuyển khoản xong, nhân viên sẽ kiểm tra và xác nhận.' : 'Thanh toán với nhân viên tại bàn hoặc quầy.'}</p>
       </div>
-      <div className="border-t border-[var(--qr-border)] px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
+      <div className="border-t border-[var(--qr-line)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
         <button type="button" onClick={onBack} className={cn(Q.btn, 'w-full')}>Đóng</button>
       </div>
     </Screen>
@@ -252,9 +243,9 @@ export function ThanksScreen({ code, total, onClose }: { code: string; total: nu
     <Screen label="Cảm ơn quý khách">
       <StageArt art="served" size={200} className="mt-[max(16px,env(safe-area-inset-top))] h-[260px] w-full shrink-0" />
       <div className="flex flex-1 flex-col px-5 pt-2 text-center">
-        <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.15 }} className="text-[24px] font-bold">Cảm ơn quý khách!</motion.h1>
-        <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.22 }} className="mt-1 text-[14px] text-[var(--qr-muted)]">Hóa đơn <b className="text-[var(--qr-text)]">{code}</b> ({vnd(total)}) đã được thanh toán.</motion.p>
-        <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: 0.29 }} className="mt-1 text-[13.5px] text-[var(--qr-muted)]">Hẹn gặp lại quý khách!</motion.p>
+        <motion.h1 initial={{ y: 16 }} animate={{ y: 0 }} transition={{ ...SPRING, delay: 0.15 }} className="qr-display text-[30px]">Cảm ơn quý khách!</motion.h1>
+        <motion.p initial={{ y: 16 }} animate={{ y: 0 }} transition={{ ...SPRING, delay: 0.22 }} className="mt-1 text-[14px] text-[var(--qr-muted)]">Hóa đơn <b className="text-[var(--qr-text)]">{code}</b> ({vnd(total)}) đã được thanh toán.</motion.p>
+        <motion.p initial={{ y: 16 }} animate={{ y: 0 }} transition={{ ...SPRING, delay: 0.29 }} className="mt-1 text-[14px] text-[var(--qr-muted)]">Hẹn gặp lại quý khách!</motion.p>
         <div className="mt-auto pb-[max(20px,env(safe-area-inset-bottom))] pt-5">
           <button type="button" onClick={onClose} className={cn(Q.btn, 'w-full')}>Xem thực đơn</button>
         </div>

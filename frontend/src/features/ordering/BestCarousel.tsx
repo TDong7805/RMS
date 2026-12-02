@@ -1,73 +1,71 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useReducedMotion } from 'motion/react';
 
 /**
- * Băng chuyền "Bán chạy": khối nền nâu than tràn ngang (luôn tối, cả khi trang ở chế độ sáng) để tách hẳn khỏi phần
- * "Tất cả món"; đèn vàng chiếu xuống từng thẻ. Thẻ tự trượt chậm **qua lại** (1 → 10 rồi 10 → 1, dừng 1,5 giây ở mỗi đầu,
- * chậm dần khi gần mép); khách chạm / vuốt / rê chuột thì dừng, để yên 4 giây lại chạy tiếp theo chiều đang chạy.
- * Giảm chuyển động: không tự trượt.
+ * "Bán chạy" dạng băng chuyền món: dải nâu than (luôn tối, như chặng Ra đĩa của website), các đĩa món trôi chậm liên tục
+ * từ phải sang trái và lặp vòng; bên dưới là mặt băng cao su có gân chạy, 2 trục lăn ở 2 đầu.
+ * Khách chạm / vuốt / rê chuột / dùng phím thì băng dừng, để yên 3,5 giây lại chạy tiếp. Vuốt tay xem nhanh được (cuộn ngang
+ * thật, không chỉ là hiệu ứng). Danh sách được vẽ 2 lần nối nhau để vòng chạy liền mạch; bản thứ hai không nhận phím / trình đọc
+ * màn hình (inert) để khách không nghe / tab trùng.
  */
 export function BestCarousel({ title, children }: { title: string; children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const firstCopy = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scroller.current;
-    if (!el || reduce) return;
+    const copy = firstCopy.current;
+    if (!el || !copy) return;
     let raf = 0;
     let last = 0;
-    let pausedUntil = performance.now() + 2500;
+    let pausedUntil = performance.now() + 1500;
     let visible = true;
     let pos = el.scrollLeft;
-    let dir = 1;
-    const pause = (ms = 4000) => { pausedUntil = performance.now() + ms; pos = el.scrollLeft; };
+    const pause = (ms = 3500) => { pausedUntil = performance.now() + ms; };
     const step = (t: number) => {
       raf = requestAnimationFrame(step);
       const dt = last ? Math.min(64, t - last) : 16;
       last = t;
-      if (!visible || document.hidden || t < pausedUntil) return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 0) return;
-      // Chạy qua lại: tới mép thì dừng 1,5 giây rồi đổi chiều; gần mép chạy chậm dần, rời mép nhanh dần.
-      if ((dir > 0 && pos >= max - 0.5) || (dir < 0 && pos <= 0.5)) {
-        dir = -dir;
-        pause(1500);
+      const loop = copy.offsetWidth; // độ dài một vòng = độ rộng bản thứ nhất (kể cả khoảng cách)
+      if (loop <= 0) return;
+      // Khách tự cuộn: lấy lại vị trí thật, và quấn vòng nếu đã vượt qua bản thứ nhất.
+      if (t < pausedUntil || !visible || document.hidden) {
+        pos = el.scrollLeft;
+        if (pos >= loop) { pos -= loop; el.scrollLeft = pos; }
         return;
       }
-      const edge = dir > 0 ? max - pos : pos; // khoảng cách tới mép đang chạy tới
-      const from = dir > 0 ? pos : max - pos; // khoảng cách từ mép vừa rời
-      const ease = Math.max(0.35, Math.min(1, edge / 90, (from + 30) / 90));
-      pos = Math.max(0, Math.min(max, pos + dir * dt * 0.03 * ease)); // tối đa ~30px / giây
+      pos += dt * 0.028; // ~28px / giây
+      if (pos >= loop) pos -= loop;
       el.scrollLeft = pos;
     };
     const onUser = () => pause();
-    el.addEventListener('pointerdown', onUser, { passive: true });
-    el.addEventListener('touchstart', onUser, { passive: true });
-    el.addEventListener('wheel', onUser, { passive: true });
-    el.addEventListener('mouseenter', onUser);
-    el.addEventListener('focusin', onUser);
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; pos = el.scrollLeft; }, { threshold: 0.2 });
+    const evs = ['pointerdown', 'touchstart', 'wheel', 'mouseenter', 'focusin'] as const;
+    evs.forEach((e) => el.addEventListener(e, onUser, { passive: true }));
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.2 });
     io.observe(el);
     raf = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      el.removeEventListener('pointerdown', onUser);
-      el.removeEventListener('touchstart', onUser);
-      el.removeEventListener('wheel', onUser);
-      el.removeEventListener('mouseenter', onUser);
-      el.removeEventListener('focusin', onUser);
+      evs.forEach((e) => el.removeEventListener(e, onUser));
     };
-  }, [reduce]);
+  }, []);
 
   return (
-    <div className="qr-theme qr-best -mx-5 mt-1 overflow-hidden pb-5 pt-4" data-qr-mode="dark">
-      <div className="flex items-baseline justify-between px-5">
-        <h2 className="text-[22px] font-bold text-[#e6c88f]">{title}</h2>
-        <span className="text-[12px] text-[var(--qr-muted)]">Món được gọi nhiều nhất 7 ngày qua</span>
+    <section className="-mx-4 pt-6" aria-label={title}>
+      <div className="flex items-baseline justify-between gap-3 px-4">
+        <h2 className="qr-display text-[26px]">{title}</h2>
+        <span className="shrink-0 text-[13px] text-[var(--qr-muted)]">Chạm để dừng băng chuyền</span>
       </div>
-      <div ref={scroller} className="no-scrollbar mt-3 flex gap-4 overflow-x-auto px-5 pb-2 pt-3">
-        {children}
+      <div className="relative mt-2.5 overflow-hidden bg-[linear-gradient(180deg,#3a1d12,#24140e)] pt-4">
+        <div ref={scroller} className="no-scrollbar relative z-[1] flex overflow-x-auto pb-[26px] pl-4">
+          <div ref={firstCopy} className="flex shrink-0 gap-3.5 pr-3.5">{children}</div>
+          <div ref={(n) => n?.setAttribute('inert', '')} className="flex shrink-0 gap-3.5 pr-3.5" aria-hidden>{children}</div>
+        </div>
+        {/* Mặt băng: viền lửa mảnh + dải cao su có gân chạy + 2 trục lăn */}
+        <div aria-hidden className="absolute inset-x-0 bottom-[30px] h-[3px] bg-[#ff7a2f] opacity-85" />
+        <div aria-hidden className="qr-belt absolute inset-x-0 bottom-0 h-[30px]" />
+        <span aria-hidden className="qr-roller absolute -left-2 bottom-0.5" />
+        <span aria-hidden className="qr-roller absolute -right-2 bottom-0.5" />
       </div>
-    </div>
+    </section>
   );
 }

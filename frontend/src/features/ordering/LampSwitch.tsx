@@ -3,14 +3,14 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform, type P
 import { cn } from '@/lib/cn';
 
 /**
- * Nút sáng / tối dạng đèn thả chụp vàng đồng treo từ mép trên ảnh bìa, có sợi dây kéo.
+ * Nút sáng / tối dạng đèn chụp hình nón (cùng kiểu đèn của màn hình chờ), treo cạnh khối ghi chú đầu trang, có sợi dây kéo.
  * Kéo núm dây xuống rồi thả (hoặc bấm núm / bấm đèn / phím Enter) để bật – tắt: đèn sáng = nền sáng, tắt = nền tối.
  * Thả tay thì dây nảy lên, đèn đung đưa vài nhịp. onToggle nhận vị trí núm để màn hình đổi màu lan ra từ đó.
  */
 export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle: (origin: { x: number; y: number }) => void; className?: string }) {
   const reduce = useReducedMotion();
   const pull = useMotionValue(0);
-  const cordLen = useTransform(pull, (v) => 34 + Math.max(0, v));
+  const cordLen = useTransform(pull, (v) => 16 + Math.max(0, v));
   const swing = useMotionValue(0);
   const knob = useRef<HTMLButtonElement>(null);
 
@@ -27,35 +27,24 @@ export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle:
   return (
     <motion.div className={cn('pointer-events-none absolute right-5 top-0 z-10 flex w-14 flex-col items-center', className)} style={{ rotate: swing, transformOrigin: '50% 0%' }}>
       {/* Dây treo */}
-      <span aria-hidden className="h-6 w-[2px] bg-gradient-to-b from-black/50 to-[#7a5a32]" />
-      {/* Chụp đèn */}
-      <button type="button" onClick={fire} aria-label={on ? 'Tắt đèn – chuyển sang nền tối' : 'Bật đèn – chuyển sang nền sáng'} className="pointer-events-auto relative">
-        <svg width="46" height="30" viewBox="0 0 46 30" aria-hidden>
-          <defs>
-            <linearGradient id="lamp-shade" x1="0" x2="1">
-              <stop offset="0" stopColor="#8a6a3c" />
-              <stop offset="0.45" stopColor="#e6c88f" />
-              <stop offset="1" stopColor="#9b7742" />
-            </linearGradient>
-          </defs>
-          <rect x="19" y="0" width="8" height="5" rx="1.5" fill="#6b4f2b" />
-          <path d="M23 4 C10 6 4 16 2 27 L44 27 C42 16 36 6 23 4 Z" fill="url(#lamp-shade)" stroke="#5a4222" strokeWidth="1" />
-          <rect x="1" y="26" width="44" height="3" rx="1.5" fill="#5a4222" />
+      <span aria-hidden className="h-2 w-[2px] bg-[var(--qr-muted)]" />
+      {/* Chụp đèn hình nón (vùng bấm 44px) */}
+      <button type="button" onClick={fire} aria-label={on ? 'Tắt đèn – chuyển sang nền tối' : 'Bật đèn – chuyển sang nền sáng'} className="pointer-events-auto relative grid h-11 w-11 place-items-start justify-center">
+        <svg width="40" height="26" viewBox="0 0 40 26" aria-hidden>
+          <rect x="17" y="0" width="6" height="5" rx="1" fill="var(--qr-text)" />
+          <path d="M16.5 4.5 L23.5 4.5 L38 23 L2 23 Z" fill="var(--qr-text)" />
+          <path d="M16.5 4.5 L19 4.5 L7 23 L2 23 Z" fill="var(--qr-on-solid)" opacity="0.14" />
+          <rect x="1.5" y="22.5" width="37" height="2.5" rx="1.2" fill={on ? '#ffd9a0' : 'var(--qr-muted)'} />
         </svg>
-        {/* Bóng đèn */}
+        {/* Vệt sáng hắt xuống khi đèn bật */}
         <span
           aria-hidden
-          className={cn('absolute left-1/2 top-[25px] h-3 w-5 -translate-x-1/2 rounded-b-full transition-colors duration-300', on ? 'bg-[#fff1c9] shadow-[0_0_14px_6px_rgba(255,214,140,0.85)]' : 'bg-[#5b5048]')}
+          className={cn('pointer-events-none absolute left-1/2 top-[25px] h-[44px] w-[76px] -translate-x-1/2 transition-opacity duration-500', on ? 'opacity-100' : 'opacity-0')}
+          style={{ background: 'linear-gradient(rgba(226,130,43,0.32), transparent)', clipPath: 'polygon(25% 0, 75% 0, 100% 100%, 0 100%)' }}
         />
       </button>
-      {/* Vệt sáng hắt xuống ảnh bìa khi đèn bật */}
-      <span
-        aria-hidden
-        className={cn('absolute top-[50px] h-[130px] w-[150px] transition-opacity duration-500', on ? 'opacity-100' : 'opacity-0')}
-        style={{ background: 'radial-gradient(ellipse 50% 100% at 50% 0%, rgba(255,214,140,0.45), rgba(255,214,140,0.08) 60%, transparent 75%)', clipPath: 'polygon(36% 0, 64% 0, 100% 100%, 0 100%)', mixBlendMode: 'screen' }}
-      />
       {/* Dây kéo + núm */}
-      <motion.span aria-hidden className="mt-1 w-px bg-[#c9a26b]" style={{ height: cordLen }} />
+      <motion.span aria-hidden className="w-px bg-[var(--qr-muted)]" style={{ height: cordLen }} />
       <motion.button
         ref={knob}
         type="button"
@@ -66,8 +55,11 @@ export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle:
         onPanEnd={onDragEnd}
         onClick={fire}
         whileTap={{ scale: 1.15 }}
-        className="pointer-events-auto -mt-px h-[15px] w-[11px] touch-none rounded-full bg-gradient-to-b from-[#f0d9a8] to-[#a8823f] shadow-[0_2px_4px_rgba(0,0,0,0.4)]"
-      />
+        // Vùng chạm 44px (núm nhìn thấy chỉ 10×14px ở giữa) để kéo dây dễ.
+        className="pointer-events-auto relative z-10 -mt-[15px] grid h-11 w-11 touch-none place-items-center"
+      >
+        <span aria-hidden className="h-[14px] w-[10px] rounded-full bg-[var(--qr-fire)]" />
+      </motion.button>
     </motion.div>
   );
 }
