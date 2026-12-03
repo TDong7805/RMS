@@ -215,6 +215,33 @@ export function cancelInvoice(id: string, reason: string): Promise<Invoice> {
   return api.post<Invoice>(tn(`invoices/${enc(id)}/cancel`), { reason });
 }
 
+/** Người quản lý duyệt tại quầy (chọn tên + PIN). */
+export interface ManagerApproval {
+  managerId?: string;
+  managerPin?: string;
+}
+
+/**
+ * Giảm giá hóa đơn chưa thu (đợt Thu ngân). value = 0 để bỏ giảm giá. Trên 10% cần quản lý duyệt:
+ * thiếu → BusinessError 403; PIN sai → ValidationError (managerPin).
+ */
+export function discountInvoice(
+  id: string,
+  input: { kind: 'percent' | 'amount'; value: number; reason: string } & ManagerApproval,
+): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/discount`), input);
+}
+
+/** Hoàn tiền cả hóa đơn đã thu; luôn cần quản lý duyệt. */
+export function refundInvoice(id: string, input: { reason: string } & ManagerApproval): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/refund`), input);
+}
+
+/** Khách bỏ về không trả tiền; luôn cần quản lý duyệt. Đơn thành walked_out, bàn trống. */
+export function walkOutOrder(orderId: string, input: { note: string } & ManagerApproval): Promise<CashierOrderDetail> {
+  return api.post<CashierOrderDetail>(tn(`orders/${enc(orderId)}/walkout`), input);
+}
+
 /** UC-TN-06: yêu cầu thanh toán (từ V20 yêu cầu hỗ trợ do Nhân viên phục vụ xử lý — api/waiter.ts). */
 export function getRequests(status: 'waiting' | 'done' | 'cancelled'): Promise<RequestList> {
   return api.get<RequestList>(tn('requests'), { status });

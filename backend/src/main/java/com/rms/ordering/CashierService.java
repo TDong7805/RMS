@@ -1,6 +1,7 @@
 package com.rms.ordering;
 
 import com.rms.audit.AuditService;
+import com.rms.auth.PinService;
 import com.rms.common.BusinessException;
 import com.rms.common.CurrentUserService;
 import com.rms.common.Db;
@@ -96,9 +97,12 @@ public class CashierService {
     private final WarehouseCodes codes;
 
     private final TableService tablesService;
+    private final PinService pins;
 
     public CashierService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService) {
+                          ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService,
+                          PinService pins) {
+        this.pins = pins;
         this.codes = codes;
         this.tablesService = tablesService;
         this.jdbc = jdbc;
@@ -304,10 +308,64 @@ public class CashierService {
         String[] row = jdbc.sql("SELECT status, dish_name FROM order_items WHERE id = ? FOR UPDATE").param(itemId)
             .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single();
         if ("cancelled".equals(row[0])) throw new BusinessException("Món đã bị hủy");
-        if (!"pending".equals(row[0]) && !"unconfirmed".equals(row[0])) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
-        jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, currentUser.actorId(), Times.now(), itemId).update();
-        audit.log(module(), "Hủy món", "Hủy " + row[1] + " – đơn " + h.code() + ": " + reason, "order_items", itemId);
+        if ("served".equals(row[0])) throw new BusinessException("Món đã mang ra cho khách, không hủy được");
+        // Đợt Thu ngân (Việc 5): thu ngân hủy được cả món bếp đang làm / đã làm xong (ghi cờ để tính hao hụt);
+        // phục vụ vẫn chỉ hủy món chưa làm.
+        boolean afterCook = "cooking".equals(row[0]) || "done".equals(row[0]);
+        if (afterCook && "waiter".equals(module())) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
+        jdbc.sql("""
+                UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?,
+                       cancelled_after_cook = ? WHERE id = ?
+                """).params(reason, currentUser.actorId(), Times.now(), afterCook, itemId).update();
+        audit.log(module(), afterCook ? "Hủy món sau khi làm" : "Hủy món",
+            "Hủy " + row[1] + (afterCook ? " (bếp đã làm)" : "") + " – đơn " + h.code() + ": " + reason, "order_items", itemId);
+        live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
+        return detail(orderId);
+    }
+
+    public record WalkOutInput(String note, String managerId, String managerPin) {}
+
+    /**
+     * Khách bỏ về không trả tiền (đợt Thu ngân, Việc 8; Q1: cần quản lý duyệt bằng PIN). Món chưa làm bị hủy; món bếp đang
+     * làm / đã xong cũng hủy (để bếp dừng) và ghi là hủy sau khi làm; số tiền các món bếp đã làm + đã mang ra ghi vào
+     * orders.loss_amount. Hóa đơn chưa thu (nếu có) bị hủy. Bàn trả về trống, doanh thu không đổi.
+     */
+    @Transactional
+    public OrderDetail walkOut(String orderIdText, WalkOutInput in) {
+        long actor = currentUser.requireActor();
+        String note = Vi.collapse(in == null ? null : in.note());
+        if (note.length() > 200) throw new ValidationException("note", "Ghi chú tối đa 200 ký tự");
+        long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
+        OrderHead h = head(orderId);
+        core.lockTable(h.tableId());
+        String status = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(String.class).single();
+        if (!"open".equals(status)) throw new BusinessException("Đơn đã đóng");
+        long loss = jdbc.sql("""
+                SELECT COALESCE(SUM(unit_price * quantity), 0) FROM order_items
+                WHERE order_id = ? AND status IN ('cooking','done','served')
+                """).param(orderId).query(Long.class).single();
+        if (loss == 0) throw new BusinessException("Đơn chưa có món nào bếp đã làm, dùng Hủy đơn");
+        long approver = pins.requireManager(in.managerId(), in.managerPin());
+
+        LocalDateTime now = Times.now();
+        String reason = "Khách bỏ về" + (note.isEmpty() ? "" : ": " + note);
+        jdbc.sql("""
+                UPDATE order_items SET cancelled_after_cook = (status IN ('cooking','done')), status = 'cancelled', cancel_source = 'cashier',
+                       cancel_reason = ?, cancelled_by = ?, cancelled_at = ?
+                WHERE order_id = ? AND status IN ('unconfirmed','pending','cooking','done')
+                """).params(reason, actor, now, orderId).update();
+        jdbc.sql("""
+                UPDATE invoices SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?
+                WHERE order_id = ? AND status = 'unpaid'
+                """).params(reason, actor, now, orderId).update();
+        jdbc.sql("UPDATE orders SET status = 'walked_out', closed_at = ?, loss_amount = ?, loss_approved_by = ?, note = ? WHERE id = ?")
+            .params(now, loss, approver, reason, orderId).update();
+        jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(h.tableId()).update();
+        core.completeReservationOf(orderId);
+        requests.cancelAllOfTable(h.tableId());
+        String approverName = jdbc.sql("SELECT full_name FROM users WHERE id = ?").param(approver).query(String.class).single();
+        audit.log(module(), "Khách bỏ về", "Đơn " + h.code() + " – mất " + InvoiceService.vnd(loss) + " – duyệt: " + approverName
+            + (note.isEmpty() ? "" : " – " + note), "orders", orderId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
         return detail(orderId);
     }
@@ -534,15 +592,15 @@ public class CashierService {
 
     /* ------------------------------------------------------------------ UC-TN-02: tra cứu đơn */
 
-    /** status: "" (tất cả) | open (đang mở, chưa lập hóa đơn) | awaiting_payment | completed | cancelled. */
+    /** status: "" (tất cả) | open (đang mở, chưa lập hóa đơn) | awaiting_payment | completed | cancelled | walked_out (khách bỏ về). */
     public OrderList orders(String keyword, String status, String from, String to) {
         LocalDate[] range = InvoiceService.range(from, to);
         StringBuilder sql = new StringBuilder("""
             SELECT o.id, o.code, o.status, o.created_at, o.closed_at, t.code AS table_code, a.name AS area_name,
                    COALESCE(SUM(CASE WHEN oi.status <> 'cancelled' THEN oi.quantity END), 0) AS item_count,
                    COALESCE(SUM(CASE WHEN oi.status <> 'cancelled' THEN oi.unit_price * oi.quantity END), 0) AS total,
-                   (SELECT i.id FROM invoices i WHERE i.order_id = o.id AND i.status IN ('unpaid','paid') ORDER BY i.id DESC LIMIT 1) AS invoice_id,
-                   (SELECT i.code FROM invoices i WHERE i.order_id = o.id AND i.status IN ('unpaid','paid') ORDER BY i.id DESC LIMIT 1) AS invoice_code,
+                   (SELECT i.id FROM invoices i WHERE i.order_id = o.id AND i.status IN ('unpaid','paid','refunded') ORDER BY i.id DESC LIMIT 1) AS invoice_id,
+                   (SELECT i.code FROM invoices i WHERE i.order_id = o.id AND i.status IN ('unpaid','paid','refunded') ORDER BY i.id DESC LIMIT 1) AS invoice_code,
                    EXISTS (SELECT 1 FROM invoices i WHERE i.order_id = o.id AND i.status = 'unpaid') AS locked
             FROM orders o JOIN dining_tables t ON t.id = o.table_id JOIN areas a ON a.id = t.area_id
             LEFT JOIN order_items oi ON oi.order_id = o.id
@@ -554,7 +612,7 @@ public class CashierService {
         switch (st) {
             case "open" -> sql.append(" AND o.status = 'open' AND NOT ").append(unpaid);
             case "awaiting_payment" -> sql.append(" AND o.status = 'open' AND ").append(unpaid);
-            case "completed", "cancelled" -> {
+            case "completed", "cancelled", "walked_out" -> {
                 sql.append(" AND o.status = ?");
                 params.add(st);
             }

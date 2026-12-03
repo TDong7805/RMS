@@ -24,20 +24,28 @@ const uid = (u) => sql(`SELECT id FROM users WHERE username = '${u}'`);
 sql("UPDATE users SET pin_failed = 0, pin_locked_until = NULL WHERE username IN ('linh.tran','khoa.le','tuan.nguyen'); SELECT 1");
 await tn.del('/api/thu-ngan/operator');
 
-/** Mở một bàn trống, gọi `qtys.length` món (số lượng theo qtys) qua QR, bếp làm xong. Trả { tableId, orderId, items, dishes }. */
-async function servedOrder(qtys = [1]) {
+/** Mở một bàn trống, gọi món qua QR (số lượng theo qtys), CHƯA cho bếp làm. Trả { tableId, token, orderId, items, dishes }. */
+async function openOrder(qtys = [1]) {
   const t = sql(`SELECT t.id FROM dining_tables t WHERE t.status = 'available' AND t.qr_token IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.table_id = t.id AND o.status = 'open') ORDER BY t.id LIMIT 1`);
   const token = sql(`SELECT qr_token FROM dining_tables WHERE id = ${t}`);
   await tn.post(`/api/thu-ngan/tables/${t}/open`, {});
   const dishes = (await pub(token + '/menu')).body.dishes.filter((d) => !d.soldOut);
   const sent = await pub(token + '/orders', { items: qtys.map((qty, i) => ({ dishId: dishes[i].id, qty })) });
-  if (!sent.body?.items) throw new Error("gọi món lỗi: " + JSON.stringify(sent));
-  const ids = sent.body.items.map((i) => i.id);
-  await bep.post('/api/bep/items/start', { ids });
-  await bep.post('/api/bep/items/complete', { ids });
+  if (!sent.body?.items) throw new Error('gọi món lỗi: ' + JSON.stringify(sent));
   return { tableId: Number(t), token, orderId: sent.body.id, items: sent.body.items, dishes };
 }
+
+/** Như openOrder nhưng bếp đã làm xong mọi món. */
+async function servedOrder(qtys = [1]) {
+  const o = await openOrder(qtys);
+  const ids = o.items.map((i) => i.id);
+  await bep.post('/api/bep/items/start', { ids });
+  await bep.post('/api/bep/items/complete', { ids });
+  return o;
+}
+const invoiceOf = async (orderId) => (await tn.post(`/api/thu-ngan/orders/${orderId}/invoice`, { vatCompany: '', vatTaxCode: '' })).body;
+const revenueToday = async () => (await tn.get('/api/thu-ngan/floor')).body.revenueToday;
 
 /* ------------------------------------------------------------------ Việc 4: người đứng máy + mã PIN */
 {
@@ -95,6 +103,108 @@ await standAtCounter(tn.post);
   ok('pay: tiền đưa thiếu → 422 tại ô tiền khách đưa', r.status === 422 && r.body.fields?.['payments.0.cashGiven'], r);
   r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: inv.total, cashGiven: null }] });
   ok('pay: không nhập tiền đưa → coi như đưa vừa đủ → 200', r.status === 200 && r.body.status === 'paid', r);
+}
+
+/* ------------------------------------------------------------------ Việc 5: hủy món bếp đã làm */
+{
+  const o = await openOrder([1, 1, 1]);
+  const [cooking, done, served] = o.items;
+  await bep.post('/api/bep/items/start', { ids: [cooking.id, done.id, served.id] });
+  await bep.post('/api/bep/items/complete', { ids: [done.id, served.id] });
+  await bep.post('/api/bep/items/serve', { ids: [served.id] });
+  let r = await tn.post(`/api/thu-ngan/items/${cooking.id}/cancel`, { reason: 'wrong_order', note: '' });
+  ok('hủy món bếp đang làm → được, ghi là hủy sau khi làm', r.status === 200
+    && sql(`SELECT CONCAT(status, ',', cancelled_after_cook) FROM order_items WHERE id = ${cooking.id}`) === 'cancelled,1', r);
+  r = await tn.post(`/api/thu-ngan/items/${done.id}/cancel`, { reason: 'changed_mind', note: '' });
+  ok('hủy món bếp đã làm xong → được', r.status === 200 && sql(`SELECT cancelled_after_cook FROM order_items WHERE id = ${done.id}`) === '1', r);
+  ok('nhật ký ghi "Hủy món sau khi làm"', sql(`SELECT COUNT(*) FROM audit_logs WHERE action = 'Hủy món sau khi làm' AND ref_id IN (${cooking.id}, ${done.id})`) === '2');
+  r = await tn.post(`/api/thu-ngan/items/${served.id}/cancel`, { reason: 'wrong_order', note: '' });
+  ok('món đã mang ra → 409', r.status === 409 && /mang ra/.test(r.body.message), r);
+  const inv = await invoiceOf(o.orderId);
+  ok('hóa đơn chỉ còn món đã mang ra', inv.subtotal === o.items[2].price * o.items[2].qty && inv.lines.length === 1, inv);
+  await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: inv.total }] });
+}
+
+/* ------------------------------------------------------------------ Việc 6: giảm giá */
+const QL = uid('tuan.nguyen');
+let paidInv;
+{
+  const o = await servedOrder([2, 1]);
+  const inv = await invoiceOf(o.orderId);
+  const sub = inv.subtotal;
+  const ten = Math.floor((sub * 0.1) / 1000) * 1000;
+  let r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 10, reason: 'abc' });
+  ok('giảm giá: lý do dưới 5 ký tự → 422', r.status === 422 && r.body.fields?.reason, r);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 10, reason: 'Khách quen của quán' });
+  ok('giảm 10% → tự làm, làm tròn xuống 1.000đ', r.status === 200 && r.body.discount === ten && r.body.total === sub - ten
+    && r.body.discountReason === 'Khách quen của quán' && r.body.discountApprovedBy === null, r.body);
+  ok('mã QR chuyển khoản theo số sau giảm', r.body.transfer?.amount === sub - ten, r.body.transfer);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: sub }] });
+  ok('thu theo số cũ (chưa giảm) → 422 chưa khớp', r.status === 422 && /chưa khớp/.test(r.body.message), r);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 15, reason: 'Món ra chậm quá lâu' });
+  ok('giảm 15% không có quản lý → 403', r.status === 403 && /quản lý duyệt/.test(r.body.message), r);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 15, reason: 'Món ra chậm quá lâu', managerId: QL, managerPin: '0000' });
+  ok('giảm 15%, PIN quản lý sai → 422 tại ô PIN quản lý', r.status === 422 && r.body.fields?.managerPin, r);
+  sql("UPDATE users SET pin_failed = 0 WHERE username = 'tuan.nguyen'; SELECT 1");
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 15, reason: 'Món ra chậm quá lâu', managerId: QL, managerPin: '1234' });
+  ok('giảm 15% có quản lý duyệt → được, ghi tên người duyệt', r.status === 200 && r.body.discount === Math.floor((sub * 0.15) / 1000) * 1000
+    && r.body.discountApprovedBy === 'Nguyễn Anh Tuấn', r.body);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'amount', value: sub + 1000, reason: 'Thử giảm quá tay' });
+  ok('giảm theo số tiền lớn hơn tổng → 422', r.status === 422 && r.body.fields?.value, r);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'amount', value: 0, reason: '' });
+  ok('gửi 0 → bỏ giảm giá', r.status === 200 && r.body.discount === 0 && r.body.total === sub && r.body.discountReason === null, r.body);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'amount', value: 20000, reason: 'Bù món ra nguội' });
+  ok('giảm 20.000đ (dưới 10%) → tự làm', r.status === 200 && r.body.total === sub - 20000, r.body);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: sub - 20000 }] });
+  ok('thu theo số sau giảm → được', r.status === 200 && r.body.status === 'paid', r);
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { kind: 'percent', value: 5, reason: 'Giảm sau khi thu' });
+  ok('giảm giá hóa đơn đã thu → 409', r.status === 409, r);
+  paidInv = r.status === 409 ? (await tn.get(`/api/thu-ngan/invoices/${inv.id}`)).body : null;
+}
+
+/* ------------------------------------------------------------------ Việc 7: hoàn tiền */
+let pendingWalk;
+{
+  const o = await servedOrder([1, 1]);
+  const unpaid = await invoiceOf(o.orderId);
+  pendingWalk = { ...o, invoiceId: unpaid.id };
+  let r = await tn.post(`/api/thu-ngan/invoices/${unpaid.id}/refund`, { reason: 'Khách đổi ý không ăn', managerId: QL, managerPin: '1234' });
+  ok('hoàn tiền hóa đơn chưa thu → 409', r.status === 409 && /chưa thu/.test(r.body.message), r);
+
+  const before = await revenueToday();
+  r = await tn.post(`/api/thu-ngan/invoices/${paidInv.id}/refund`, { reason: 'Khách phàn nàn món', managerId: QL });
+  ok('hoàn tiền không có PIN quản lý → 422 tại ô PIN quản lý', r.status === 422 && r.body.fields?.managerPin, r);
+  r = await tn.post(`/api/thu-ngan/invoices/${paidInv.id}/refund`, { reason: 'Khách phàn nàn món', managerId: QL, managerPin: '1234' });
+  ok('hoàn tiền có quản lý duyệt → Đã hoàn tiền', r.status === 200 && r.body.status === 'refunded' && r.body.refundApprovedBy === 'Nguyễn Anh Tuấn'
+    && r.body.refundedBy === 'Trần Thùy Linh' && r.body.refundReason === 'Khách phàn nàn món', r.body);
+  ok('ghi một dòng tiền âm cùng hình thức, tổng tiền của hóa đơn về 0',
+    sql(`SELECT CONCAT(COUNT(*), ',', SUM(amount), ',', MIN(method)) FROM payments WHERE invoice_id = ${paidInv.id} AND amount < 0`) === `1,-${paidInv.total}.00,cash`
+    && Number(sql(`SELECT SUM(amount) FROM payments WHERE invoice_id = ${paidInv.id}`)) === 0);
+  ok('doanh thu hôm nay giảm đúng số đã hoàn', (await revenueToday()) === before - paidInv.total, [before, paidInv.total]);
+  r = await tn.post(`/api/thu-ngan/invoices/${paidInv.id}/refund`, { reason: 'Hoàn lần nữa', managerId: QL, managerPin: '1234' });
+  ok('hoàn lần nữa → 409', r.status === 409, r);
+  ok('danh sách hóa đơn lọc được "Đã hoàn tiền"', (await tn.get('/api/thu-ngan/invoices?status=refunded')).body.items.some((x) => x.id === paidInv.id));
+}
+
+/* ------------------------------------------------------------------ Việc 8: khách bỏ về */
+{
+  const o = pendingWalk;
+  const loss = o.items.reduce((s, i) => s + i.price * i.qty, 0);
+  const before = await revenueToday();
+  let r = await tn.post(`/api/thu-ngan/orders/${o.orderId}/walkout`, { note: 'Ra ngoài nghe điện thoại rồi đi luôn' });
+  ok('khách bỏ về không có quản lý duyệt → 422', r.status === 422 && r.body.fields?.managerId, r);
+  r = await tn.post(`/api/thu-ngan/orders/${o.orderId}/walkout`, { note: 'Ra ngoài nghe điện thoại rồi đi luôn', managerId: QL, managerPin: '1234' });
+  ok('khách bỏ về có quản lý duyệt → đơn "Khách bỏ về", ghi số tiền mất', r.status === 200
+    && sql(`SELECT CONCAT(status, ',', loss_amount, ',', loss_approved_by) FROM orders WHERE id = ${o.orderId}`) === `walked_out,${loss}.00,${QL}`, r);
+  ok('bàn trở về trống', sql(`SELECT status FROM dining_tables WHERE id = ${o.tableId}`) === 'available');
+  ok('hóa đơn chưa thu của đơn bị hủy, lý do "Khách bỏ về"', sql(`SELECT CONCAT(status, '|', cancel_reason) FROM invoices WHERE id = ${o.invoiceId}`).startsWith('cancelled|Khách bỏ về'));
+  ok('doanh thu không đổi', (await revenueToday()) === before);
+  ok('lịch sử đơn lọc được "Khách bỏ về"', (await tn.get('/api/thu-ngan/orders?status=walked_out')).body.items.some((x) => x.id === o.orderId));
+
+  const fresh = await openOrder([1]);
+  r = await tn.post(`/api/thu-ngan/orders/${fresh.orderId}/walkout`, { note: '', managerId: QL, managerPin: '1234' });
+  ok('đơn chưa có món bếp làm → 409, dùng Hủy đơn', r.status === 409 && /Hủy đơn/.test(r.body.message), r);
+  await tn.post(`/api/thu-ngan/orders/${fresh.orderId}/cancel`, { reason: 'left', note: '' });
 }
 
 fakeClockOut();

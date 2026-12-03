@@ -103,8 +103,7 @@ ok('hủy món: Khác mà thiếu lý do → 422', r.status === 422, r);
 r = await tn.post(`/api/thu-ngan/items/${items[1].id}/cancel`, { reason: 'wrong_order', note: '' });
 ok('thu ngân hủy món chờ chế biến', r.body.order.items.find((i) => i.id === items[1].id).status === 'cancelled', r);
 await bep.post('/api/bep/items/start', { ids: [items[0].id] });
-r = await tn.post(`/api/thu-ngan/items/${items[0].id}/cancel`, { reason: 'wrong_order', note: '' });
-ok('hủy món đang chế biến → 409', r.status === 409 && /bắt đầu chế biến/.test(r.body.message), r);
+// Từ đợt Thu ngân (04/12/2026) thu ngân hủy được món đang chế biến — thử ở bộ 18.
 r = await tn.post(`/api/thu-ngan/orders/${orderId}/cancel`, { reason: 'left', note: '' });
 ok('hủy đơn có món đang làm → 409', r.status === 409 && /đã chế biến/.test(r.body.message), r);
 await bep.post('/api/bep/items/complete', { ids: [items[0].id] });

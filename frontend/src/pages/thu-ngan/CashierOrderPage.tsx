@@ -28,7 +28,7 @@ const STATUS: Record<OrderItemStatus, { label: string; variant: BadgeVariant }> 
   cancelled: { label: 'Đã hủy', variant: 'danger' },
 };
 const CANCEL_BY = { customer: 'Khách', cashier: 'Thu ngân', kitchen: 'Bếp', waiter: 'Phục vụ' } as const;
-const ORDER_STATUS = { open: 'Đang mở', completed: 'Hoàn tất', cancelled: 'Đã hủy' } as const;
+const ORDER_STATUS = { open: 'Đang mở', completed: 'Hoàn tất', cancelled: 'Đã hủy', walked_out: 'Khách bỏ về' } as const;
 
 /**
  * UC-TN-03..05, UC-TN-07, UC-TN-08: chi tiết đơn — đánh dấu đã mang ra, hủy món / hủy đơn, chuyển bàn,

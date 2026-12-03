@@ -2,7 +2,7 @@
 
 /** unconfirmed = khách gửi qua QR, chờ nhân viên phục vụ xác nhận (bếp chưa thấy) — từ V22. */
 export type OrderItemStatus = 'unconfirmed' | 'pending' | 'cooking' | 'done' | 'served' | 'cancelled';
-export type OrderStatus = 'open' | 'completed' | 'cancelled';
+export type OrderStatus = 'open' | 'completed' | 'cancelled' | 'walked_out';
 export type CancelSource = 'customer' | 'cashier' | 'kitchen' | 'waiter';
 
 export interface OrderItem {
@@ -280,7 +280,7 @@ export interface CashierFloor {
 export type RequestType = 'support' | 'consult' | 'payment' | 'other';
 export type RequestStatus = 'new' | 'forwarded' | 'done' | 'cancelled';
 export type PayMethod = 'cash' | 'card' | 'transfer' | 'ewallet';
-export type InvoiceStatus = 'unpaid' | 'paid' | 'cancelled';
+export type InvoiceStatus = 'unpaid' | 'paid' | 'cancelled' | 'refunded';
 
 /** Mã QR chuyển khoản VietQR (payload dựng thành ảnh QR ở trình duyệt). */
 export interface TransferQr {
@@ -367,7 +367,7 @@ export interface MoveTarget {
   reservation: { id: string; time: string; customerName: string; guests: number } | null;
 }
 
-export type OrderListStatus = '' | 'open' | 'awaiting_payment' | 'completed' | 'cancelled';
+export type OrderListStatus = '' | 'open' | 'awaiting_payment' | 'completed' | 'cancelled' | 'walked_out';
 
 export interface OrderRow {
   id: string;
@@ -378,7 +378,7 @@ export interface OrderRow {
   closedAt: string | null;
   itemCount: number;
   total: number;
-  status: 'open' | 'awaiting_payment' | 'completed' | 'cancelled';
+  status: 'open' | 'awaiting_payment' | 'completed' | 'cancelled' | 'walked_out';
   invoiceId: string | null;
   invoiceCode: string | null;
 }
@@ -438,6 +438,14 @@ export interface Invoice {
   requestedMethod: PayMethod | null;
   transfer: TransferQr | null;
   restaurant: { name: string; address: string; phone: string; taxCode: string };
+  /** Đợt Thu ngân: lý do giảm giá, quản lý duyệt (khi giảm trên 10%). */
+  discountReason: string | null;
+  discountApprovedBy: string | null;
+  /** Hoàn tiền cả hóa đơn đã thu (status = refunded). */
+  refundReason: string | null;
+  refundedBy: string | null;
+  refundApprovedBy: string | null;
+  refundedAt: string | null;
 }
 
 export interface InvoiceRow {

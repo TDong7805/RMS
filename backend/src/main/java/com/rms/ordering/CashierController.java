@@ -137,6 +137,21 @@ public class CashierController {
         return invoices.pay(id, in);
     }
 
+    @PostMapping("/api/thu-ngan/invoices/{id}/discount")
+    public InvoiceService.Invoice discount(@PathVariable String id, @RequestBody InvoiceService.DiscountInput in) {
+        return invoices.discount(id, in);
+    }
+
+    @PostMapping("/api/thu-ngan/invoices/{id}/refund")
+    public InvoiceService.Invoice refund(@PathVariable String id, @RequestBody InvoiceService.RefundInput in) {
+        return invoices.refund(id, in);
+    }
+
+    @PostMapping("/api/thu-ngan/orders/{id}/walkout")
+    public CashierService.OrderDetail walkOut(@PathVariable String id, @RequestBody CashierService.WalkOutInput in) {
+        return service.walkOut(id, in);
+    }
+
     @PostMapping("/api/thu-ngan/invoices/{id}/cancel")
     public Invoice cancelInvoice(@PathVariable String id, @RequestBody InvoiceService.CancelInput in) {
         return invoices.cancel(id, in);

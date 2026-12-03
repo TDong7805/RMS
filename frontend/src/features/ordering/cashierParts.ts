@@ -24,12 +24,14 @@ export const ORDER_ROW_STATUS: Record<OrderRow['status'], { label: string; varia
   awaiting_payment: { label: 'Chờ thanh toán', variant: 'warning' },
   completed: { label: 'Hoàn tất', variant: 'info' },
   cancelled: { label: 'Đã hủy', variant: 'danger' },
+  walked_out: { label: 'Khách bỏ về', variant: 'danger' },
 };
 
 export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; variant: BadgeVariant }> = {
   unpaid: { label: 'Chưa thanh toán', variant: 'warning' },
   paid: { label: 'Đã thanh toán', variant: 'accent' },
   cancelled: { label: 'Đã hủy', variant: 'danger' },
+  refunded: { label: 'Đã hoàn tiền', variant: 'danger' },
 };
 
 export const REQUEST_STATUS: Record<RequestStatus, { label: string; variant: BadgeVariant }> = {
