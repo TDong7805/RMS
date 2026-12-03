@@ -120,7 +120,7 @@ public class ServiceRequestService {
         jdbc.sql("""
                 UPDATE service_requests SET status = 'done', done_at = ?, received_by = COALESCE(received_by, ?)
                 WHERE request_type = 'payment' AND status IN ('new','forwarded') AND (order_id = ? OR table_id = ?)
-                """).params(Times.now(), currentUser.get().id(), orderId, tableId).update();
+                """).params(Times.now(), currentUser.actorId(), orderId, tableId).update();
     }
 
     /** Hủy đơn: mọi yêu cầu đang chờ của bàn → Đã hủy. */
@@ -283,7 +283,7 @@ public class ServiceRequestService {
         if ("forwarded".equals(r.status())) return r;
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'forwarded', assigned_to = NULL, received_by = ?, forwarded_at = ? WHERE id = ?")
-            .params(currentUser.get().id(), Times.now(), id).update();
+            .params(currentUser.actorId(), Times.now(), id).update();
         audit.log("cashier", "Báo nhân viên", "Bàn " + r.tableCode() + " – " + TYPE_LABEL.get(r.type()), "service_requests", id);
         live.publish(LiveEvents.CASHIER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);
@@ -296,7 +296,7 @@ public class ServiceRequestService {
         if (SUPPORT_TYPES.contains(r.type())) throw new BusinessException(WAITER_ONLY);
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'done', done_at = ?, received_by = COALESCE(received_by, ?) WHERE id = ?")
-            .params(Times.now(), currentUser.get().id(), id).update();
+            .params(Times.now(), currentUser.actorId(), id).update();
         live.publish(LiveEvents.CASHIER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);
     }
@@ -307,7 +307,7 @@ public class ServiceRequestService {
         if (SUPPORT_TYPES.contains(r.type())) throw new BusinessException(WAITER_ONLY);
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ?, received_by = COALESCE(received_by, ?) WHERE id = ?")
-            .params(Times.now(), currentUser.get().id(), id).update();
+            .params(Times.now(), currentUser.actorId(), id).update();
         audit.log("cashier", "Hủy yêu cầu", "Bàn " + r.tableCode() + " – " + TYPE_LABEL.get(r.type()), "service_requests", id);
         live.publish(LiveEvents.CASHIER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);
@@ -326,7 +326,7 @@ public class ServiceRequestService {
      * Chỉ các khu vực phục vụ đang được xem (DutyService.visibleAreas).
      */
     public RequestList listForWaiter(String status) {
-        long me = currentUser.get().id();
+        long me = currentUser.actorId();
         Set<Long> areas = duty.visibleAreas(me, Times.now());
         String filter = " AND sr.request_type <> 'payment'" + areaFilter(areas);
         String s = status == null || status.isBlank() ? "waiting" : status;
@@ -345,7 +345,7 @@ public class ServiceRequestService {
     private Request lockForWaiter(String idText) {
         Request r = lockWaiting(idText);
         if ("payment".equals(r.type())) throw new BusinessException("Yêu cầu thanh toán do thu ngân xử lý");
-        Set<Long> areas = duty.visibleAreas(currentUser.get().id(), Times.now());
+        Set<Long> areas = duty.visibleAreas(currentUser.actorId(), Times.now());
         if (areas != null) {
             long areaId = jdbc.sql("SELECT area_id FROM dining_tables WHERE id = ?").param(Long.parseLong(r.tableId()))
                 .query(Long.class).single();
@@ -359,7 +359,7 @@ public class ServiceRequestService {
     public Request accept(String idText) {
         Request r = lockForWaiter(idText);
         long id = Long.parseLong(r.id());
-        long me = currentUser.get().id();
+        long me = currentUser.actorId();
         if ("forwarded".equals(r.status())) {
             Long owner = jdbc.sql("SELECT assigned_to FROM service_requests WHERE id = ?").param(id)
                 .query((rs, n) -> rs.getObject(1) == null ? null : rs.getLong(1)).single();
@@ -382,7 +382,7 @@ public class ServiceRequestService {
         Request r = lockForWaiter(idText);
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'done', done_at = ?, assigned_to = COALESCE(assigned_to, ?) WHERE id = ?")
-            .params(Times.now(), currentUser.get().id(), id).update();
+            .params(Times.now(), currentUser.actorId(), id).update();
         live.publish(LiveEvents.WAITER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);
     }
@@ -392,7 +392,7 @@ public class ServiceRequestService {
         Request r = lockForWaiter(idText);
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ?, assigned_to = COALESCE(assigned_to, ?) WHERE id = ?")
-            .params(Times.now(), currentUser.get().id(), id).update();
+            .params(Times.now(), currentUser.actorId(), id).update();
         audit.log("waiter", "Hủy yêu cầu", "Bàn " + r.tableCode() + " – " + TYPE_LABEL.get(r.type()), "service_requests", id);
         live.publish(LiveEvents.WAITER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);

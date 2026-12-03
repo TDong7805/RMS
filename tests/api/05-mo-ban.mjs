@@ -1,5 +1,5 @@
 // [05-mo-ban.mjs] A2b, B22–B25: mở bàn, đóng bàn, tự đóng, khách đặt trước đến
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, standAtCounter } from '../lib/env.mjs';
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -15,6 +15,7 @@ async function login(user) {
   return { get: call('GET'), post: call('POST'), put: call('PUT') };
 }
 const tn = await login('khu.thu.ngan');
+await standAtCounter(tn.post); // chọn người đứng máy (đợt Thu ngân)
 const ql = await login('tuan.nguyen');
 const table = (code) => ({ id: sql(`SELECT id FROM dining_tables WHERE code='${code}'`), token: sql(`SELECT qr_token FROM dining_tables WHERE code='${code}'`) });
 

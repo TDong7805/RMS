@@ -242,7 +242,7 @@ public class InvoiceService {
         if (lines.isEmpty()) throw new BusinessException("Đơn không có món để lập hóa đơn. Bạn có thể hủy đơn.");
         long total = lines.stream().mapToLong(Line::amount).sum();
         String code = codes.document("HD", Times.today());
-        long user = currentUser.get().id();
+        long user = currentUser.actorId();
         jdbc.sql("""
                 INSERT INTO invoices (code, order_id, subtotal, discount_amount, tax_amount, total_amount, status,
                                       vat_company_name, vat_tax_code, cashier_id, created_at)
@@ -272,6 +272,7 @@ public class InvoiceService {
 
     @Transactional
     public Invoice pay(String idText, PayInput in) {
+        currentUser.requireActor(); // màn dùng chung phải chọn người đứng máy
         List<PaymentLine> lines = in.payments() == null ? List.of() : in.payments();
         var v = new ValidationException.Collector();
         if (lines.isEmpty()) v.add("payments", "Chưa có khoản thu");
@@ -300,7 +301,7 @@ public class InvoiceService {
                 "Tổng tiền thu (" + vnd(sum) + ") chưa khớp tổng cộng (" + vnd(inv.total()) + ")");
         }
         LocalDateTime now = Times.now();
-        long user = currentUser.get().id();
+        long user = currentUser.actorId();
         for (PaymentLine p : lines) {
             String ref = Vi.trim(p.transactionRef());
             jdbc.sql("""
@@ -329,6 +330,7 @@ public class InvoiceService {
 
     @Transactional
     public Invoice cancel(String idText, CancelInput in) {
+        currentUser.requireActor(); // màn dùng chung phải chọn người đứng máy
         String reason = Vi.collapse(in.reason());
         if (reason.length() < 5) throw new ValidationException("reason", "Vui lòng nhập lý do hủy (ít nhất 5 ký tự)");
         if (reason.length() > 300) throw new ValidationException("reason", "Lý do tối đa 300 ký tự");
@@ -336,7 +338,7 @@ public class InvoiceService {
         if ("paid".equals(inv.status())) throw new BusinessException("Hóa đơn đã thanh toán, không thể hủy");
         if ("cancelled".equals(inv.status())) throw new BusinessException("Hóa đơn đã bị hủy");
         jdbc.sql("UPDATE invoices SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, currentUser.get().id(), Times.now(), inv.id()).update();
+            .params(reason, currentUser.actorId(), Times.now(), inv.id()).update();
         audit.log("cashier", "Hủy hóa đơn", inv.code() + ": " + reason, "invoices", inv.id());
         live.publish(LiveEvents.CASHIER, LiveEvents.table(inv.tableId()));
         return get(inv.id());

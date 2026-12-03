@@ -59,3 +59,13 @@ export function changePassword(input: ChangePasswordInput): Promise<AuthUser> {
 export async function logout(): Promise<void> {
   await api.post('/api/auth/logout');
 }
+
+/** GET /api/auth/pin — đã đặt mã PIN chưa (đợt Thu ngân). */
+export function getPinStatus(): Promise<{ hasPin: boolean }> {
+  return api.get<{ hasPin: boolean }>('/api/auth/pin');
+}
+
+/** PUT /api/auth/pin — tự đặt / đổi mã PIN 4 số; sai mật khẩu hoặc PIN sai dạng: ValidationError (currentPassword, pin). */
+export function setPin(input: { currentPassword: string; pin: string }): Promise<{ hasPin: boolean }> {
+  return api.put<{ hasPin: boolean }>('/api/auth/pin', input);
+}

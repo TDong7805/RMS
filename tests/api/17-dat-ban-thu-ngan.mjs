@@ -1,7 +1,7 @@
 // [17-dat-ban-thu-ngan.mjs] Đặt bàn ở màn POS thu ngân (B6 / D16, 26/11/2026): xem lịch trong ngày, thêm lịch (điện thoại / tại quầy),
 // sửa, xác nhận / hủy / không đến, khách đã đến → mở bàn; lịch website báo cả thu ngân; không còn khóa "chưa vào ca".
 // Tự dọn lịch tạo ra (tên khách bắt đầu "KT Đặt bàn") — chạy lại được.
-import { BASE, sql, fakeClockIn, fakeClockOut, openAllDayToday } from '../lib/env.mjs';
+import { BASE, sql, fakeClockIn, fakeClockOut, openAllDayToday, standAtCounter } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 300)}`); };
@@ -13,6 +13,7 @@ async function login(user) {
   return { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH') };
 }
 const tn = await login('khu.thu.ngan');
+await standAtCounter(tn.post); // chọn người đứng máy (đợt Thu ngân)
 const ql = await login('tuan.nguyen');
 const pv = await login('nam.hoang');
 

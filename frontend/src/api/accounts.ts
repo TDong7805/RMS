@@ -51,3 +51,8 @@ export async function resetAccountPassword(id: string): Promise<string> {
 export function deleteAccount(id: string): Promise<void> {
   return api.delete(`/api/accounts/${encodeURIComponent(id)}`);
 }
+
+/** DELETE /api/accounts/{id}/pin — quản lý xóa mã PIN của người quên mã (đợt Thu ngân). */
+export function clearAccountPin(id: string): Promise<void> {
+  return api.delete(`/api/accounts/${id}/pin`);
+}

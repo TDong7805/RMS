@@ -295,6 +295,7 @@ public class CashierService {
 
     @Transactional
     public OrderDetail cancelItem(String itemIdText, CancelInput in) {
+        currentUser.requireActor(); // màn dùng chung phải chọn người đứng máy
         String reason = reason(in);
         long itemId = Ids.parse(itemIdText, "Không tìm thấy món");
         long orderId = jdbc.sql("SELECT order_id FROM order_items WHERE id = ?").param(itemId).query(Long.class).optional()
@@ -305,7 +306,7 @@ public class CashierService {
         if ("cancelled".equals(row[0])) throw new BusinessException("Món đã bị hủy");
         if (!"pending".equals(row[0]) && !"unconfirmed".equals(row[0])) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, currentUser.get().id(), Times.now(), itemId).update();
+            .params(reason, currentUser.actorId(), Times.now(), itemId).update();
         audit.log(module(), "Hủy món", "Hủy " + row[1] + " – đơn " + h.code() + ": " + reason, "order_items", itemId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
         return detail(orderId);
@@ -313,6 +314,7 @@ public class CashierService {
 
     @Transactional
     public OrderDetail cancelOrder(String orderIdText, CancelInput in) {
+        currentUser.requireActor(); // màn dùng chung phải chọn người đứng máy
         String reason = reason(in);
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
         OrderHead h = lockEditable(orderId);
@@ -320,7 +322,7 @@ public class CashierService {
             .param(orderId).query(Integer.class).single();
         if (started > 0) throw new BusinessException("Đơn có món đã chế biến, không thể hủy. Hãy lập hóa đơn cho các món đã làm.");
         LocalDateTime now = Times.now();
-        long user = currentUser.get().id();
+        long user = currentUser.actorId();
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE order_id = ? AND status IN ('unconfirmed','pending')")
             .params(reason, user, now, orderId).update();
         String note = "Hủy: " + reason;
@@ -368,7 +370,7 @@ public class CashierService {
         }
         String orderCode = codes.document("DH", Times.today());
         jdbc.sql("INSERT INTO orders (code, table_id, reservation_id, guests, status, source, created_by) VALUES (?, ?, ?, ?, 'open', 'qr', ?)")
-            .params(orderCode, tableId, resId, guests, currentUser.get().id()).update();
+            .params(orderCode, tableId, resId, guests, currentUser.actorId()).update();
         long orderId = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         jdbc.sql("UPDATE dining_tables SET status = 'occupied' WHERE id = ?").param(tableId).update();
         audit.log(module(), "Mở bàn", "Bàn " + code + (guests == null ? "" : " · " + guests + " khách") + (resId == null ? "" : " · khách đặt trước"),

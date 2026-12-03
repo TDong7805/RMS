@@ -27,7 +27,7 @@ public class AuditService {
     }
 
     public void log(String module, String action, String detail, String refTable, Long refId) {
-        var user = currentUser.get();
+        var user = currentUser.actor(); // màn dùng chung: ghi tên người đứng máy
         jdbc.sql("""
                 INSERT INTO audit_logs (user_id, actor_name, actor_username, module, action, detail, ref_table, ref_id, ip_address)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -71,6 +71,12 @@ public class AccountController {
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(service.resetPassword(id));
     }
 
+    @DeleteMapping("/{id}/pin")
+    public ResponseEntity<Void> clearPin(@PathVariable String id) {
+        service.clearPin(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);

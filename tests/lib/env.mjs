@@ -74,3 +74,23 @@ export function openAllDayToday() {
   sql(`UPDATE opening_hours SET is_open = 1, open_time = '00:00:00', close_time = '23:59:59' WHERE day_of_week = ${dow}; SELECT 1`);
   return () => sql(`UPDATE opening_hours SET is_open = ${before[0]}, open_time = '${before[1]}', close_time = '${before[2]}' WHERE day_of_week = ${dow}; SELECT 1`);
 }
+
+/** Đặt mã PIN cho một tài khoản (đăng nhập bằng mật khẩu mẫu), mở khóa PIN nếu đang khóa. Trả id người đó. */
+export async function ensurePin(username, pin = '1234') {
+  const r = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'Rms@2026' }) });
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const s = await fetch(BASE + '/api/auth/pin', { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ currentPassword: 'Rms@2026', pin }) });
+  if (s.status !== 200) throw new Error(`Không đặt được PIN cho ${username}: ${s.status}`);
+  return sql(`SELECT id FROM users WHERE username = '${username}'`);
+}
+
+/**
+ * Màn thu ngân dùng chung phải chọn "người đứng máy" (PIN) trước khi thu tiền / hủy (đợt Thu ngân, V31).
+ * `post(path, body)` là hàm gọi POST bằng phiên của khu.thu.ngan. Mặc định chọn linh.tran.
+ */
+export async function standAtCounter(post, username = 'linh.tran') {
+  const id = await ensurePin(username);
+  const r = await post('/api/thu-ngan/operator', { userId: id, pin: '1234' });
+  if (r.status !== 200) throw new Error('Không chọn được người đứng máy: ' + JSON.stringify(r));
+  return id;
+}

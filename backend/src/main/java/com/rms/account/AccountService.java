@@ -200,6 +200,15 @@ public class AccountService {
         return new TempPassword(temp);
     }
 
+    /** Xóa mã PIN của người quên mã (đợt Thu ngân): người đó tự đặt lại ở trang Đổi mật khẩu. */
+    @Transactional
+    public void clearPin(String idText) {
+        long id = Ids.parse(idText, notFoundMessage());
+        Account current = find(id);
+        jdbc.sql("UPDATE users SET pin_hash = NULL, pin_failed = 0, pin_locked_until = NULL WHERE id = ?").param(id).update();
+        audit.log("account", "Xóa mã PIN", "Xóa mã PIN của " + current.username(), "users", id);
+    }
+
     /**
      * Xóa mềm: giữ dòng để lịch sử (ca làm, hóa đơn, nhật ký) không bị mất. Tên đăng nhập/email được đổi thành
      * dạng "ten~12" (ký tự ~ không hợp lệ khi nhập) để người mới dùng lại được tên cũ.

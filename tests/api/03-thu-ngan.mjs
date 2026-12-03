@@ -1,5 +1,5 @@
 // [03-thu-ngan.mjs] A, D1–D16: yêu cầu khách (từ V20 hỗ trợ do phục vụ nhận), hủy món / hủy đơn, chuyển bàn, hóa đơn, thanh toán
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, standAtCounter } from '../lib/env.mjs';
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -29,6 +29,7 @@ function crc16(s) {
 }
 
 const tn = await login('khu.thu.ngan');
+await standAtCounter(tn.post); // chọn người đứng máy (đợt Thu ngân)
 const waiter = await login('nam.hoang');
 const bep = await login('khu.bep');
 const ql = await login('tuan.nguyen');

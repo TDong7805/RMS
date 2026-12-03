@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CircleAlert, KeyRound, LockKeyhole, LogOut, ShieldCheck } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, CircleAlert, Grid3x3, KeyRound, LockKeyhole, LogOut, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { changePassword } from '@/api/auth';
+import { changePassword, getPinStatus, setPin } from '@/api/auth';
 import { AuthField } from '@/components/auth/AuthField';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/common/Button';
@@ -144,6 +144,8 @@ export default function ChangePasswordPage() {
           </Button>
         </form>
 
+        {!forced && user && !user.sharedScreen ? <PinSection username={user.username} /> : null}
+
         <div className="mt-4 flex justify-center">
           {forced ? (
             <Button
@@ -166,5 +168,99 @@ export default function ChangePasswordPage() {
         </div>
       </div>
     </AuthLayout>
+  );
+}
+
+const PIN_KEY = ['auth', 'pin'];
+
+/**
+ * Mã PIN 4 số (đợt Thu ngân): dùng để chọn mình là người đứng máy ở quầy, và để quản lý duyệt tại quầy
+ * (giảm giá lớn, hoàn tiền, khách bỏ về). Không hiện với màn hình dùng chung.
+ */
+function PinSection({ username }: { username: string }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: PIN_KEY, queryFn: getPinStatus });
+  const [password, setPassword] = useState('');
+  const [pin, setPinValue] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState('');
+  const hasPin = status.data?.hasPin ?? false;
+
+  const mutation = useMutation({
+    mutationFn: setPin,
+    onSuccess: (r) => {
+      queryClient.setQueryData(PIN_KEY, r);
+      setPassword('');
+      setPinValue('');
+      setErrors({});
+      toast.success(hasPin ? 'Đã đổi mã PIN.' : 'Đã đặt mã PIN.');
+    },
+    onError: (error) => {
+      if (isValidationError(error)) {
+        setErrors(error.fields);
+        setFormError('');
+      } else {
+        setFormError(error instanceof Error ? error.message : 'Không lưu được mã PIN, vui lòng thử lại.');
+      }
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const e: Record<string, string> = {};
+    if (!password) e.currentPassword = 'Vui lòng nhập mật khẩu hiện tại';
+    if (!/^[0-9]{4}$/.test(pin)) e.pin = 'Mã PIN phải gồm đúng 4 chữ số';
+    setErrors(e);
+    setFormError('');
+    if (Object.keys(e).length === 0) mutation.mutate({ currentPassword: password, pin });
+  };
+
+  return (
+    <section className="mt-8 border-t border-[var(--border)] pt-6" aria-labelledby="pin-title">
+      <h2 id="pin-title" className="text-[18px] font-bold text-[var(--text-primary)]">
+        Mã PIN 4 số
+      </h2>
+      <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
+        {status.isLoading
+          ? 'Đang kiểm tra…'
+          : hasPin
+            ? 'Bạn đã có mã PIN. Nhập mã mới bên dưới nếu muốn đổi.'
+            : 'Bạn chưa có mã PIN. Mã này dùng để nhận máy thu ngân ở quầy và để duyệt các thao tác cần quản lý.'}
+      </p>
+      {formError ? (
+        <p role="alert" className="mt-3 text-[13.5px] font-medium text-[var(--danger)]">
+          {formError}
+        </p>
+      ) : null}
+      <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+        <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
+        <AuthField
+          id="pinPassword"
+          label="Mật khẩu hiện tại"
+          password
+          icon={<LockKeyhole size={18} strokeWidth={1.75} />}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={errors.currentPassword}
+          autoComplete="current-password"
+        />
+        <AuthField
+          id="pin"
+          label={hasPin ? 'Mã PIN mới' : 'Mã PIN'}
+          password
+          icon={<Grid3x3 size={18} strokeWidth={1.75} />}
+          value={pin}
+          onChange={(e) => setPinValue(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+          error={errors.pin}
+          hint="Đúng 4 chữ số. Không dùng ngày sinh hay 1234."
+          inputMode="numeric"
+          maxLength={4}
+          autoComplete="off"
+        />
+        <Button type="submit" variant="secondary" loading={mutation.isPending} className="h-11 w-full text-[15px]">
+          {hasPin ? 'Đổi mã PIN' : 'Đặt mã PIN'}
+        </Button>
+      </form>
+    </section>
   );
 }

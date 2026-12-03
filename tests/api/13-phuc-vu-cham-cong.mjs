@@ -1,7 +1,7 @@
 // [13-phuc-vu-cham-cong.mjs] V20: Nhân viên phục vụ (khu vực, yêu cầu hỗ trợ, bàn, gọi món hộ, bưng món, ghép bàn,
 // sơ đồ cập nhật tức thời) và chấm công bằng khuôn mặt (đăng ký, duyệt, WiFi quán, vào ca / tan ca, ảnh không công khai).
 import { deflateSync } from 'node:zlib';
-import { BASE, sql } from '../lib/env.mjs';
+import { BASE, sql, standAtCounter } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 300)}`); };
@@ -38,6 +38,7 @@ const OTHER = FACE.map((v, i) => v + (i % 3 ? 0.09 : -0.09));          // ngư�
 
 const ql = await login('tuan.nguyen');
 const tn = await login('khu.thu.ngan');      // màn hình chung ở quầy (V30)
+await standAtCounter(tn.post); // chọn người đứng máy (đợt Thu ngân)
 const tnSelf = await login('linh.tran');     // tài khoản riêng thu ngân: chấm công của mình + việc văn phòng
 const pv = await login('nam.hoang');
 const pv2 = await login('vy.ngo');
