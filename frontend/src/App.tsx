@@ -25,7 +25,8 @@ const STAFF_PREFIXES = ['/quan-ly', '/thu-ngan', '/bep', '/kho', '/phuc-vu', '/d
  */
 function AppToaster() {
   const { pathname } = useLocation();
-  if (pathname.startsWith('/goi-mon')) return <Toaster position="bottom-center" richColors offset={150} mobileOffset={{ bottom: 150 }} />;
+  // Trang gọi món QR: thông báo ở trên cùng (không che tấm trượt / thanh giỏ ở đáy); tự tắt khi mở tấm hay màn chi tiết.
+  if (pathname.startsWith('/goi-mon')) return <Toaster position="top-center" richColors offset={16} mobileOffset={{ top: 16 }} />;
   if (!STAFF_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     return <Toaster position="top-center" richColors closeButton offset={84} />;
   }

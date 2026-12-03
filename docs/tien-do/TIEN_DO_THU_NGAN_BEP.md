@@ -449,3 +449,39 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - **Mở bàn** (18/11/2026, người dùng chốt A1–A8): mã QR chỉ gửi được món khi thu ngân đã mở bàn. Mở bàn = tạo đơn rỗng (người mở, số khách, phiếu đặt) — `POST /api/thu-ngan/tables/{id}/open`; đóng bàn chưa gọi món `POST /api/thu-ngan/orders/{id}/close` (có món thì dùng Hủy đơn); tự đóng bàn mở quá N phút chưa gọi món (tác vụ mỗi phút; Cấu hình hệ thống → Gọi món tại bàn, `GET/PUT /api/settings/ordering`, mặc định 30, 0 = tắt; migration V18); bàn đặt trước có nút "Khách đã đến – Mở bàn" (phiếu đặt → seated). Trang khách: bàn chưa mở thì viên "Bàn chưa mở" trên ảnh bìa, giỏ báo và khóa nút Gửi, gợi ý gọi nhân viên "Mở bàn giúp tôi"; bàn đóng / lượt khách mới thì xóa giỏ chưa gửi. Kiểm thử API 19/19 (`api-open.mjs`) + giao diện 9/9; các bộ cũ cập nhật thêm bước mở bàn: 25/25, 70/70, 55/55, kho 46/46. Đặc tả thêm UC-TN-14, UC-KH-03 ngoại lệ 7e; kịch bản test thêm A2b, B22–B25.
 - **Kiểm thử tự động mức API – đưa vào repo** (18/11/2026): 11 bộ trong `tests/api/`, chạy `node tests/run-all.mjs` (hướng dẫn: `tests/README.md`). Cấu hình chung `tests/lib/env.mjs` (mặc định backend 8080 + CSDL `rms_test`, từ chối `rms_db`), file mẫu chấm công ở `tests/fixtures/`. Đã viết lại các bộ còn dữ liệu Green Lotus (tài khoản, món ăn, chatbot) theo dữ liệu Royal Beef. Kết quả trên CSDL sạch: **437/437 bước đạt**.
 - **Khi nào làm kiểm thử đơn vị JUnit (mức c):** chưa làm. Bắt đầu khi **làm chức năng Đề xuất nhập hàng / dự báo** (sau buổi họp 21/11/2026 chốt phương pháp) — viết JUnit cho công thức dự báo ngay lúc viết công thức, vì sai số khó thấy bằng mắt. Sau đó bổ sung dần cho: tính tiền hóa đơn (giảm giá, VAT, làm tròn), giá vốn bình quân khi nhập kho, tính lương từ chấm công. Cũng viết JUnit **trước khi sửa lớn** (tách / gộp service) các phần trên để biết có làm hỏng không. Các phần còn lại (CRUD, phân quyền) đã có kiểm thử API phủ, không cần JUnit.
+
+
+## Làm lại giao diện trang gọi món QR theo "Bếp than đêm" (02–03/12/2026)
+- **Thiết kế và kế hoạch:**
+  - `docs/ke-hoach/2026-12-02-trang-qr-bep-than-thiet-ke.md`;
+  - `docs/ke-hoach/…-ke-hoach.md`;
+  - trang tham khảo `docs/thiet-ke/tham-khao/goi-mon-QR-trang-ban-dau/qr-ref.html`;
+  - quy tắc giao diện ở DESIGN.md, mục "Guest QR ordering page".
+- **Không đổi API và phần xử lý:** giỏ, cập nhật trực tiếp, nút Back, giỏ lưu theo bàn giữ nguyên. Đổi toàn bộ phần hiển thị:
+  - **Màu:** nền khói / than; cam chỉ cho hành động gọi món.
+  - **Chữ:** chữ đứng Barlow cho tiêu đề và giá; bỏ đỏ rượu, vàng đồng, Playfair.
+  - **Góc bo:** riêng của QR, mềm hơn website (nút 12px, thẻ 14–16px, set 20px, tấm trượt 22px).
+- **Câu chữ nói đúng luồng:**
+  - nhân viên xác nhận rồi mới xuống bếp;
+  - "Xem giỏ · n món", "Gửi n món", "Lần gọi thứ n", "Yêu cầu thanh toán";
+  - độ chín tiếng Việt (Tái / Tái vừa / Vừa / Chín vừa / Chín kỹ, mặc định Tái vừa; ghi chú gửi bếp cũng thành tiếng Việt).
+- **Thành phần mới:**
+  - băng chuyền "Bán chạy", có thanh bộ đếm trên đĩa;
+  - ruy băng thẻ treo cho set;
+  - khối lựa chọn ở chi tiết món; hàng 3 đặc điểm (khẩu phần, độ cay, dị ứng);
+  - tấm chọn nhanh độ chín khi bấm "+" ở bít tết (`QuickPickSheet`);
+  - "Ăn kèm" có bộ đếm (về 0 là bỏ khỏi giỏ);
+  - bộ lọc dạng lưới, có số món sẽ thấy;
+  - lỗi gửi món hiện ngay trong giỏ, kèm nút "Gửi lại";
+  - thông báo theo màu QR (`qrToast`);
+  - logo quán ở danh mục "Tất cả";
+  - nút trợ lý tròn luôn bên trái (dùng chung `ChatBubbles` với website).
+- **Logic dùng chung có test đơn vị:**
+  - file: `lib/dishName.ts`, `features/ordering/qrStatus.ts`;
+  - chạy test: `cd frontend && node --experimental-strip-types --test tests-unit/qr-logic.test.mjs`.
+- **Hiệu ứng luôn bật,** kể cả khi máy bật giảm chuyển động (quy tắc K3). Trước đây cả trang QR tự tắt hiệu ứng theo máy.
+- **Kiểm tra:**
+  - critique 27 → 28 → (lần 3, xem `.impeccable/critique/`);
+  - bộ dò lỗi Impeccable trên trang thật không còn lỗi tương phản / chữ nhỏ / bóng phát sáng;
+  - tsc, lint, build đạt.
+- **Để đợt sau:** bán món tự trừ kho và giới hạn số lượng theo kho (đã chốt hướng, làm trong đợt sửa quản lý / kho; xem `docs/ke-hoach/2026-12-02-qr-viec-mai.md` mục E).

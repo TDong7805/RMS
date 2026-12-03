@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotionConfig } from 'motion/react';
 import { Lottie, type LottieName } from './qrMotion';
 import { cn } from '@/lib/cn';
 
@@ -19,7 +19,7 @@ const ZOOM: Record<StageAnim, number> = { sent: 1.55, cooking: 1.35, ready: 1, s
 
 /** size: đường kính đĩa (px). */
 export function StageLottie({ name, className, compact, size = 180 }: { name: StageAnim; className?: string; compact?: boolean; size?: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const fx = !compact && !reduce;
   const box = (k: number) => ({ width: size * k, height: size * k });
   return (

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { animate, useReducedMotion } from 'motion/react';
+import { animate, useReducedMotionConfig } from 'motion/react';
 import type { AnimationItem } from 'lottie-web';
 import { cn } from '@/lib/cn';
 
@@ -76,7 +76,7 @@ const loadJson = (name: string) => {
 /** Phát tranh động (tải trình phát khi cần). Giảm chuyển động: dừng ở một khung hình đẹp. */
 export function Lottie({ name, loop = true, className, style }: { name: LottieName; loop?: boolean; className?: string; style?: CSSProperties }) {
   const box = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   useEffect(() => {
     let anim: AnimationItem | null = null;
     let cancelled = false;
@@ -122,7 +122,7 @@ export const useFlyBump = () => useContext(BumpContext);
 export function FlyProvider({ children }: { children: ReactNode }) {
   const target = useRef<HTMLElement | null>(null);
   const [bump, setBump] = useState(0);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
 
   const fly = useCallback<FlyApi['fly']>(
     (from, image, emoji) => {
@@ -179,7 +179,7 @@ export function FlyProvider({ children }: { children: ReactNode }) {
 export function AnimatedNumber({ value, format }: { value: number; format: (n: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const prev = useRef(value);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   useEffect(() => {
     const el = ref.current;
     const from = prev.current;

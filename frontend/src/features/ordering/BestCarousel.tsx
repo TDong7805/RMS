@@ -55,7 +55,7 @@ export function BestCarousel({ title, children }: { title: string; children: Rea
         <h2 className="qr-display text-[26px]">{title}</h2>
         <span className="shrink-0 text-[13px] text-[var(--qr-muted)]">Chạm để dừng băng chuyền</span>
       </div>
-      <div className="relative mt-2.5 overflow-hidden bg-[linear-gradient(180deg,#3a1d12,#24140e)] pt-4">
+      <div className="relative mt-2.5 overflow-hidden qr-belt-band pt-4">
         <div ref={scroller} className="no-scrollbar relative z-[1] flex overflow-x-auto pb-[26px] pl-4">
           <div ref={firstCopy} className="flex shrink-0 gap-3.5 pr-3.5">{children}</div>
           <div ref={(n) => n?.setAttribute('inert', '')} className="flex shrink-0 gap-3.5 pr-3.5" aria-hidden>{children}</div>
