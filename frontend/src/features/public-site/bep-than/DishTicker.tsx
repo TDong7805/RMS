@@ -1,17 +1,11 @@
 import { useMemo } from 'react';
 import { usePublicMenu } from '@/features/public-site/queries';
 import type { PublicMenu } from '@/types';
+import { shortDishName } from '@/lib/dishName';
 
 /** Cùng bộ lọc với sách thực đơn (/thuc-don) để dùng chung dữ liệu đã tải. */
 const ALL = { keyword: '', categoryId: '' };
 const LIMIT = 12;
-
-/** Tên gọn cho khung chạy: bỏ phần trong ngoặc và khối lượng / dung tích ("Ribeye bò Úc 300g" → "Ribeye bò Úc"). */
-const shortName = (name: string) =>
-  name
-    .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s+\d+([.,]\d+)?\s?(g|kg|ml|l)\b\+?/gi, '')
-    .trim();
 
 /**
  * Món nổi bật (bán chạy) trước; thiếu thì lấy lần lượt món đầu của từng nhóm, rồi món thứ hai… cho đủ 12.
@@ -28,7 +22,7 @@ function pickNames(menu: PublicMenu): string[] {
       if (i && !picked.includes(i) && picked.length < LIMIT) picked.push(i);
     }
   }
-  return [...new Set(picked.map((i) => shortName(i.name)).filter(Boolean))];
+  return [...new Set(picked.map((i) => shortDishName(i.name)).filter(Boolean))];
 }
 
 /**

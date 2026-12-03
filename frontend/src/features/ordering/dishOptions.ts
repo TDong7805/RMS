@@ -1,8 +1,8 @@
 /**
  * Tùy chọn cho bếp ở màn chi tiết món, tự chọn theo danh mục / tên món (miễn phí, không đổi giá).
- * Lựa chọn được ghép vào ghi chú của dòng món, vd. "Medium rare, Sốt tiêu đen, Không hành".
+ * Lựa chọn được ghép vào ghi chú của dòng món, vd. "Tái vừa, Sốt tiêu đen, Không hành".
  *
- *  - Bít tết (và món có tên phần thịt bít tết): chọn 1 "Độ chín" (mặc định Medium rare) + chọn 1 "Sốt kèm".
+ *  - Bít tết (và món có tên phần thịt bít tết): chọn 1 "Độ chín" (mặc định Tái vừa, cũng là mức bếp khuyên dùng) + chọn 1 "Sốt kèm".
  *  - Món khác: ghi chú nhanh hợp loại món (lẩu không có "Không đá", đồ uống không có "Không hành"…).
  */
 
@@ -14,7 +14,7 @@ export interface SingleGroup {
   initial: string;
   /** Tiền tố khi ghép vào ghi chú, vd. "Sốt " → "Sốt tiêu đen". */
   notePrefix?: string;
-  /** Vẽ dải màu độ chín dưới các lựa chọn. */
+  /** Nhóm độ chín: hiện dạng 5 ô và dòng "Bếp khuyên dùng …". */
   doneness?: boolean;
 }
 
@@ -23,7 +23,9 @@ export interface DishOptions {
   quickNotes: string[];
 }
 
-export const DONENESS = ['Tái', 'Medium rare', 'Medium', 'Medium well', 'Chín kỹ'];
+export const DONENESS = ['Tái', 'Tái vừa', 'Vừa', 'Chín vừa', 'Chín kỹ'];
+/** Mức độ chín bếp khuyên dùng cho bít tết (chung cho mọi món, dữ liệu không có khuyến nghị riêng từng món). */
+export const RECOMMENDED_DONENESS = 'Tái vừa';
 const SAUCES = ['Tiêu đen', 'Nấm', 'Vang đỏ', 'Không sốt'];
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -36,7 +38,7 @@ export function dishOptions(categoryName = '', dishName = ''): DishOptions {
   const name = norm(dishName);
 
   if (isSteak(cat, name)) {
-    const groups: SingleGroup[] = [{ key: 'doneness', title: 'Độ chín', options: DONENESS, initial: 'Medium rare', doneness: true }];
+    const groups: SingleGroup[] = [{ key: 'doneness', title: 'Độ chín', options: DONENESS, initial: RECOMMENDED_DONENESS, doneness: true }];
     // Bít tết chảo gang kiểu Việt đã có sốt riêng.
     if (!/chao gang/.test(name)) groups.push({ key: 'sauce', title: 'Sốt kèm', options: SAUCES, initial: 'Tiêu đen', notePrefix: 'Sốt ' });
     return { groups, quickNotes: ['Ít muối', 'Cắt sẵn', 'Không rau củ kèm'] };
