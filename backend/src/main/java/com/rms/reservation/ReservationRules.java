@@ -15,6 +15,8 @@ import com.rms.table.TableService.DiningTable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -124,6 +126,15 @@ public class ReservationRules {
         if (capacityChanged) {
             List<Overlap> others = overlapping(start, duration, original == null ? 0 : original.id());
             List<DiningTable> all = tables.tables();
+            Set<String> busy = new HashSet<>();
+            others.forEach(o -> { if (o.tableId() != null) busy.add(Long.toString(o.tableId())); });
+            // Bàn trống của khu trong khung giờ, rồi cho các lịch CHƯA xếp bàn cùng khu "giữ" trước (tham lam).
+            List<DiningTable> pool = new ArrayList<>(all.stream()
+                .filter(t -> t.areaId().equals(Long.toString(areaId)) && !"inactive".equals(t.status()) && !busy.contains(t.id()))
+                .sorted(Comparator.comparingInt(DiningTable::seats)).toList());
+            List<Overlap> unassigned = others.stream()
+                .filter(o -> o.tableId() == null && o.areaId() == areaId)
+                .sorted(Comparator.comparingInt(Overlap::guests).reversed()).toList();
             if (tableId != null) {
                 DiningTable table = all.stream().filter(t -> t.id().equals(Long.toString(tableId))).findFirst().orElse(null);
                 if (table == null || !table.areaId().equals(Long.toString(areaId))) {
@@ -133,16 +144,21 @@ public class ReservationRules {
                 } else if (table.seats() < guests) {
                     e.add("tableId", "Bàn " + table.code() + " chỉ có " + table.seats() + " ghế, không đủ cho " + guests + " khách");
                 } else {
-                    others.stream().filter(o -> tableId.equals(o.tableId())).findFirst().ifPresent(clash ->
+                    var clash = others.stream().filter(o -> tableId.equals(o.tableId())).findFirst().orElse(null);
+                    if (clash != null) {
                         e.add("tableId", "Bàn " + table.code() + " đã có lịch " + clash.code() + " lúc "
-                            + Times.hhmm(clash.start().toLocalTime()) + " — trùng khung giờ"));
+                            + Times.hhmm(clash.start().toLocalTime()) + " — trùng khung giờ");
+                    } else {
+                        List<DiningTable> rest = new ArrayList<>(pool);
+                        rest.removeIf(t -> t.id().equals(table.id()));
+                        if (!holdAll(rest, unassigned))
+                            e.add("tableId", "Bàn " + table.code() + " đang cần để giữ chỗ cho lịch chưa xếp bàn trong khung giờ này");
+                    }
                 }
             } else {
-                Set<String> busy = new HashSet<>();
-                others.forEach(o -> { if (o.tableId() != null) busy.add(Long.toString(o.tableId())); });
-                boolean free = all.stream().anyMatch(t -> t.areaId().equals(Long.toString(areaId))
-                    && !"inactive".equals(t.status()) && !busy.contains(t.id()) && t.seats() >= guests);
-                if (!free)
+                List<DiningTable> rest = new ArrayList<>(pool);
+                holdAll(rest, unassigned);
+                if (rest.stream().noneMatch(t -> t.seats() >= guests))
                     e.add("areaId", "Khu vực " + area.name() + " không còn bàn trống đủ " + guests + " chỗ trong khung giờ này");
             }
         }
@@ -151,18 +167,35 @@ public class ReservationRules {
         return new Valid(name, phone, guests, start, areaId, tableId, note, duration);
     }
 
-    private record Overlap(String code, LocalDateTime start, Long tableId) {}
+    private record Overlap(String code, LocalDateTime start, Long tableId, long areaId, int guests) {}
+
+    /**
+     * Cho từng lịch chưa xếp bàn (đã xếp số khách giảm dần) giữ bàn nhỏ nhất đủ ghế còn trong {@code pool}
+     * (pool xếp theo số ghế tăng dần); bàn đã giữ bị lấy khỏi pool. Trả false nếu có lịch không còn bàn để giữ.
+     */
+    private static boolean holdAll(List<DiningTable> pool, List<Overlap> unassigned) {
+        boolean all = true;
+        for (Overlap o : unassigned) {
+            var it = pool.iterator();
+            boolean held = false;
+            while (it.hasNext()) {
+                if (it.next().seats() >= o.guests()) { it.remove(); held = true; break; }
+            }
+            all &= held;
+        }
+        return all;
+    }
 
     /** Lịch còn hiệu lực chồng khung giờ [start, start + duration) — mỗi lịch dùng thời lượng đã lưu của nó. */
     private List<Overlap> overlapping(LocalDateTime start, int duration, long excludeId) {
         return jdbc.sql("""
-                SELECT code, reserved_at, table_id FROM reservations
+                SELECT code, reserved_at, table_id, area_id, guests FROM reservations
                 WHERE id <> ? AND status IN ('pending','confirmed','seated')
                   AND reserved_at < ? AND DATE_ADD(reserved_at, INTERVAL duration_minutes MINUTE) > ?
                 """)
             .params(excludeId, start.plusMinutes(duration), start)
             .query((rs, n) -> new Overlap(rs.getString("code"), Db.dateTime(rs, "reserved_at"),
-                (Long) rs.getObject("table_id", Long.class)))
+                (Long) rs.getObject("table_id", Long.class), rs.getLong("area_id"), rs.getInt("guests")))
             .list();
     }
 

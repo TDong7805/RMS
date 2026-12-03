@@ -1,7 +1,7 @@
 // [17-dat-ban-thu-ngan.mjs] Đặt bàn ở màn POS thu ngân (B6 / D16, 26/11/2026): xem lịch trong ngày, thêm lịch (điện thoại / tại quầy),
 // sửa, xác nhận / hủy / không đến, khách đã đến → mở bàn; lịch website báo cả thu ngân; không còn khóa "chưa vào ca".
 // Tự dọn lịch tạo ra (tên khách bắt đầu "KT Đặt bàn") — chạy lại được.
-import { BASE, sql } from '../lib/env.mjs';
+import { BASE, sql, fakeClockIn, fakeClockOut, openAllDayToday } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 300)}`); };
@@ -80,6 +80,54 @@ ok('lịch hôm nay hiện trên POS', r.body.some((x) => x.id === C), r.body.ma
 r = await tn.post(`/api/thu-ngan/tables/${freeT}/open`, { guests: null, reservationId: C });
 ok('khách đã đến → mở bàn (chưa vào ca vẫn được), lịch thành Đã đến', r.status === 200 && sql(`SELECT status FROM reservations WHERE id = ${C}`) === 'seated', r.body);
 if (r.status === 200) await tn.post(`/api/thu-ngan/orders/${r.body.order.id}/close`);
+ok('đóng bàn (khách chưa gọi món) → lịch Hoàn tất', sql(`SELECT status FROM reservations WHERE id = ${C}`) === 'completed');
+
+/* ------------------------------------------------------------------ Thu tiền xong → lịch Hoàn tất (kế hoạch thu ngân, Việc 3) */
+{
+  fakeClockIn(['kitchen']);
+  const restoreHours = openAllDayToday();
+  sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
+  const bep = await login('khu.bep');
+  const t = sql(`SELECT t.id FROM dining_tables t WHERE t.status = 'available' AND t.seats >= 2 AND t.qr_token IS NOT NULL AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.table_id = t.id AND o.status = 'open') LIMIT 1`);
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, duration_minutes, area_id, table_id, status, source)
+       SELECT 'DB-KT17D', 'KT Đặt bàn D', '0911111112', 2, NOW() + INTERVAL 10 MINUTE, 90, area_id, id, 'confirmed', 'phone' FROM dining_tables WHERE id = ${t}; SELECT 1`);
+  const D = sql(`SELECT id FROM reservations WHERE code = 'DB-KT17D'`);
+  const opened = await tn.post(`/api/thu-ngan/tables/${t}/open`, { guests: null, reservationId: D });
+  const token = sql(`SELECT qr_token FROM dining_tables WHERE id = ${t}`);
+  const dish = (await fetch(`${BASE}/api/public/qr/${token}/menu`).then((x) => x.json())).dishes.find((d) => !d.soldOut);
+  const sent = await fetch(`${BASE}/api/public/qr/${token}/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ dishId: dish.id, qty: 1 }] }) }).then(j);
+  const ids = sent.body.items.map((i) => i.id);
+  await bep.post('/api/bep/items/start', { ids });
+  await bep.post('/api/bep/items/complete', { ids });
+  const inv = (await tn.post(`/api/thu-ngan/orders/${opened.body.order.id}/invoice`, { vatCompany: '', vatTaxCode: '' })).body;
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: inv.total }] });
+  ok('thu tiền xong đơn của khách đặt bàn → lịch Hoàn tất', r.status === 200 && sql(`SELECT status FROM reservations WHERE id = ${D}`) === 'completed', [r.status, sql(`SELECT status FROM reservations WHERE id = ${D}`)]);
+  fakeClockOut();
+  restoreHours();
+}
+
+/* ------------------------------------------------------------------ Lịch chưa xếp bàn vẫn giữ chỗ trong khu (Việc 2) */
+{
+  // Khu ít bàn nhất (mọi bàn ≥2 ghế). Lấp đầy khu bằng lịch CHƯA xếp bàn cùng giờ, lịch thứ N+1 phải bị từ chối.
+  const zone = sql(`SELECT a.id FROM areas a JOIN dining_tables t ON t.area_id = a.id AND t.status <> 'inactive'
+    WHERE a.is_active = 1 GROUP BY a.id HAVING MIN(t.seats) >= 2 ORDER BY COUNT(*), a.id LIMIT 1`);
+  const n = Number(sql(`SELECT COUNT(*) FROM dining_tables WHERE area_id = ${zone} AND status <> 'inactive'`));
+  const someTable = sql(`SELECT id FROM dining_tables WHERE area_id = ${zone} AND status <> 'inactive' ORDER BY id LIMIT 1`);
+  sql(`UPDATE reservations SET status = 'cancelled' WHERE area_id = ${zone} AND DATE(reserved_at) = '${tomorrow}' AND status IN ('pending','confirmed'); SELECT 1`);
+  const hold = { ...base, guests: 2, time: '15:00', areaId: zone, tableId: '', note: '' };
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    const x = await tn.post('/api/thu-ngan/reservations', { ...hold, customerName: 'KT Đặt bàn giữ ' + i, phone: '090100000' + i });
+    if (x.status === 201) made++;
+  }
+  ok(`lấp ${n} bàn của khu bằng lịch chưa xếp bàn`, made === n, made);
+  r = await tn.post('/api/thu-ngan/reservations', { ...hold, customerName: 'KT Đặt bàn dư', phone: '0901999999' });
+  ok('khu đầy vì lịch chưa xếp bàn → 422 tại ô khu', r.status === 422 && r.body.fields?.areaId, r.body);
+  r = await tn.post('/api/thu-ngan/reservations', { ...hold, customerName: 'KT Đặt bàn dư', phone: '0901999999', tableId: someTable });
+  ok('chọn hẳn một bàn đang phải giữ cho lịch chưa xếp bàn → 422 tại ô bàn', r.status === 422 && /giữ chỗ/.test(r.body.fields?.tableId ?? ''), r.body);
+  r = await tn.post('/api/thu-ngan/reservations', { ...hold, customerName: 'KT Đặt bàn khác giờ', phone: '0901999998', time: '19:00' });
+  ok('cùng khu nhưng khác khung giờ → nhận', r.status === 201, r.body);
+}
 
 /* ------------------------------------------------------------------ Website báo cả thu ngân */
 const n0 = Number(sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id = nr.notification_id WHERE n.type_code = 'reservation' AND nr.user_id = (SELECT id FROM users WHERE username = 'khu.thu.ngan')`));

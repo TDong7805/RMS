@@ -173,4 +173,12 @@ public class OrderCore {
         return jdbc.sql("SELECT o.table_id FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.id = ?")
             .param(itemId).query(Long.class).optional().orElseThrow(() -> BusinessException.notFound("Không tìm thấy món"));
     }
+
+    /** Đơn đóng lại (thu xong, hủy, khách bỏ về…): lịch đặt bàn đã "Đã đến" của đơn thành "Hoàn tất". */
+    public void completeReservationOf(long orderId) {
+        jdbc.sql("""
+                UPDATE reservations r JOIN orders o ON o.reservation_id = r.id
+                SET r.status = 'completed' WHERE o.id = ? AND r.status = 'seated'
+                """).param(orderId).update();
+    }
 }

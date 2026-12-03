@@ -313,6 +313,7 @@ public class InvoiceService {
         jdbc.sql("UPDATE order_items SET status = 'served', served_at = ?, served_by = ? WHERE order_id = ? AND status = 'done'")
             .params(now, user, inv.orderId()).update();
         jdbc.sql("UPDATE orders SET status = 'completed', closed_at = ? WHERE id = ?").params(now, inv.orderId()).update();
+        core.completeReservationOf(inv.orderId());
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(inv.tableId()).update();
         requests.completePayment(inv.orderId(), inv.tableId());
         audit.log("cashier", "Thanh toán hóa đơn", inv.code() + " – " + vnd(inv.total()), "invoices", inv.id());

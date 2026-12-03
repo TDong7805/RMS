@@ -64,3 +64,13 @@ export function fakeClockIn(roles = ['cashier', 'kitchen']) {
 export function fakeClockOut() {
   sql("DELETE FROM attendances WHERE note = 'Vào ca (kiểm thử)'; SELECT 1");
 }
+
+/**
+ * Cho nhà hàng "đang mở cửa" cả ngày hôm nay (để chạy kiểm thử gọi món vào ban đêm). Trả hàm khôi phục giờ cũ — gọi ở cuối bộ.
+ */
+export function openAllDayToday() {
+  const dow = Number(sql('SELECT DAYOFWEEK(CURDATE()) - 1'));
+  const before = sql(`SELECT CONCAT(is_open, ',', open_time, ',', close_time) FROM opening_hours WHERE day_of_week = ${dow}`).split(',');
+  sql(`UPDATE opening_hours SET is_open = 1, open_time = '00:00:00', close_time = '23:59:59' WHERE day_of_week = ${dow}; SELECT 1`);
+  return () => sql(`UPDATE opening_hours SET is_open = ${before[0]}, open_time = '${before[1]}', close_time = '${before[2]}' WHERE day_of_week = ${dow}; SELECT 1`);
+}

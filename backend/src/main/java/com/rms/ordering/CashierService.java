@@ -327,6 +327,7 @@ public class CashierService {
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?")
             .params(now, note.length() > 300 ? note.substring(0, 300) : note, orderId).update();
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(h.tableId()).update();
+        core.completeReservationOf(orderId);
         requests.cancelAllOfTable(h.tableId());
         audit.log(module(), "Hủy đơn", "Hủy đơn " + h.code() + ": " + reason, "orders", orderId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
@@ -394,6 +395,7 @@ public class CashierService {
     private void closeEmpty(long orderId, long tableId, String note) {
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?").params(Times.now(), note, orderId).update();
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(tableId).update();
+        core.completeReservationOf(orderId);
         requests.cancelAllOfTable(tableId);
         live.publish(LiveEvents.CASHIER, LiveEvents.table(tableId));
     }

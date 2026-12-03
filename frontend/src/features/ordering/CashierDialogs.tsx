@@ -418,7 +418,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={remaining !== 0} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={remaining !== 0 || (change !== null && change < 0)} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
