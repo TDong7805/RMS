@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, useReducedMotionConfig } from 'motion/react';
 import { Check, Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { lockScroll } from './scrollLock';
 import type { MenuCategory, MenuDish, OrderView } from '@/types';
@@ -159,10 +160,10 @@ function AddOrStepper({ dish, inCart, onAdd, onChangeQty }: { dish: MenuDish; in
  * tô đậm (màu solid). Bấm một mục: cuộn trang tới mục đó. Mục đang xem (do cuộn trang) tự trượt vào tầm nhìn.
  */
 export function CategoryArc({ categories, active, onPick }: { categories: MenuCategory[]; active: string; onPick: (id: string) => void }) {
-  const items: MenuCategory[] = [{ id: 'all', name: 'Tất cả', image: null }, ...categories];
-  const collage = categories.map((c) => c.image).filter((x): x is string => Boolean(x)).slice(0, 4);
+  // "Tất cả" dùng logo quán (lò nướng + lửa + RB) thay cho ảnh ghép 4 danh mục.
+  const items: MenuCategory[] = [{ id: 'all', name: 'Tất cả', image: '/images/brand/logo-rb.png' }, ...categories];
   const scroller = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
 
   const reveal = useCallback((id: string, smooth: boolean) => {
     const sc = scroller.current;
@@ -198,7 +199,7 @@ export function CategoryArc({ categories, active, onPick }: { categories: MenuCa
             )}
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white">
-              <CategoryPicture category={c} collage={c.id === 'all' ? collage : undefined} />
+              <CategoryPicture category={c} />
             </span>
             <span className="whitespace-nowrap">{c.name}</span>
           </button>
@@ -268,20 +269,47 @@ export function PopularCard({ dish, categoryName, rank, inCart, onOpen, onAdd, o
         <DishImage dish={dish} categoryName={categoryName} boxRef={img} soldOut={dish.soldOut} className={cn('aspect-[4/3] w-full rounded-[11px]', dish.soldOut && 'opacity-60')} emojiSize={52} />
         {rank ? <span className="qr-display absolute left-1.5 top-1.5 rounded-full bg-[var(--qr-fire)] px-2 py-0.5 text-[15px] text-[var(--qr-on-fire)]">#{rank}</span> : null}
       </button>
-      {/* Đã có trong giỏ: bộ đếm nổi ở góc dưới ảnh (đĩa hẹp, đặt cạnh giá sẽ tràn sang đĩa bên cạnh) */}
-      <AnimatePresence>
-        {inCart > 0 && !dish.soldOut ? (
-          <motion.div key="step" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={SPRING} className="absolute right-[11px] top-[calc(7px+(162px*0.75)-50px)] rounded-full bg-[#f8f4ee] p-0.5 shadow-[0_6px_14px_-6px_rgba(0,0,0,0.6)]">
-            <Stepper value={inCart} onChange={onChangeQty} size="sm" />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
       <button type="button" onClick={() => onOpen(img.current)} className="mt-2 px-1 text-left">
         <p className="line-clamp-1 text-[14px] font-semibold">{shortDishName(dish.name)}</p>
       </button>
-      <div className="mt-0.5 flex min-h-11 items-center justify-between gap-1 px-1">
-        <span className={cn(Q.price, 'text-[19px]')}>{priceLabel ?? vnd(dish.price)}</span>
-        {inCart > 0 && !dish.soldOut ? null : <AddOrStepper dish={dish} inCart={0} onAdd={add} onChangeQty={onChangeQty} />}
+      {/* Hàng dưới: chưa có trong giỏ = giá + nút "+"; đã có = thanh bộ đếm rộng hết đĩa (− | n phần · tổng | +),
+          thanh trượt ra từ phải, hàng giá trượt sang trái (không chớp hiện). */}
+      <div className="relative mt-1 h-12 overflow-hidden">
+        <AnimatePresence initial={false} mode="popLayout">
+          {inCart > 0 && !dish.soldOut ? (
+            <motion.div
+              key="bar"
+              initial={{ x: 48, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 48, opacity: 0 }}
+              transition={SPRING}
+              className="absolute inset-0 flex items-center justify-between rounded-full bg-[#1a1210] p-0.5 text-[#ede6da]"
+            >
+              <motion.button whileTap={{ scale: 0.88 }} type="button" aria-label={`Bớt ${dish.name}`} onClick={() => onChangeQty(inCart - 1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full">
+                <Minus size={18} weight="bold" />
+              </motion.button>
+              <span className="min-w-0 text-center leading-[1.1]" aria-live="polite">
+                <span className="qr-display block text-[17px]"><RollingNumber value={inCart} /> phần</span>
+                <span className="block text-[12px] font-semibold opacity-80">{vnd(dish.price * inCart)}</span>
+              </span>
+              <motion.button whileTap={{ scale: 0.88 }} type="button" aria-label={`Thêm ${dish.name}`} disabled={inCart >= 20} onClick={() => onChangeQty(inCart + 1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--qr-cta)] text-[var(--qr-on-cta)] disabled:opacity-40">
+                <Plus size={18} weight="bold" />
+              </motion.button>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="price"
+              initial={{ x: -48, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -48, opacity: 0 }}
+              transition={SPRING}
+              className="absolute inset-0 flex items-center justify-between gap-1 px-1"
+            >
+              <span className={cn(Q.price, 'text-[19px]')}>{priceLabel ?? vnd(dish.price)}</span>
+              <AddOrStepper dish={dish} inCart={0} onAdd={add} onChangeQty={onChangeQty} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -320,6 +348,7 @@ export function DishRow({ dish, categoryName, best, inCart, onOpen, onAdd, onCha
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   useEffect(() => {
     if (!open) return;
+    toast.dismiss(); // thông báo đang hiện không che nút trong tấm
     const unlock = lockScroll();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);

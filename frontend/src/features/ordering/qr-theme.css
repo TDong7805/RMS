@@ -115,10 +115,6 @@
 .qr-arc-scroller::-webkit-scrollbar { display: none; }
 .qr-arc-scroller [data-chip] { scroll-snap-align: center; }
 
-@media (prefers-reduced-motion: reduce) {
-  .qr-skeleton, .qr-stamp, .qr-wiggle { animation: none; }
-  .qr-stamp { transform: rotate(-14deg); }
-}
 
 /* Tiêu đề lấy màu chữ của trang khách (globals.css tô màu tiêu đề theo trang quản lý — không đổi theo nền tối của trang này). */
 .qr-theme :is(h1, h2, h3) {
@@ -174,9 +170,6 @@
   animation: qr-twinkle 3s ease-in-out infinite;
 }
 @keyframes qr-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .qr-theme .qr-stage-glow, .qr-theme .qr-ring, .qr-theme .qr-ember, .qr-theme .qr-twinkle { animation: none; }
-}
 
 /* Đổi sáng / tối bằng đèn: màu mới lan ra theo vòng tròn (QrOrderPage useQrMode). */
 ::view-transition-old(root),
@@ -207,4 +200,21 @@
   color: var(--qr-on-fire);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.3));
+}
+
+/* Dải nền băng chuyền Bán chạy: nâu than như chặng Ra đĩa của website (luôn tối ở cả hai chế độ). */
+.qr-theme {
+  --qr-char-a: #3a1d12;
+  --qr-char-b: #24140e;
+}
+.qr-belt-band { background: linear-gradient(180deg, var(--qr-char-a), var(--qr-char-b)); }
+
+/* Thông báo nhỏ của trang QR (qrToast): nền than chữ khói ở cả hai chế độ, bo 14px. */
+[data-sonner-toast].qr-toast {
+  background: #1a1210 !important;
+  color: #ede6da !important;
+  border: 1px solid rgba(237, 230, 218, 0.16) !important;
+  border-radius: 14px !important;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 14px;
 }

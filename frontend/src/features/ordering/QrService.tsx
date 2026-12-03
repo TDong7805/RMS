@@ -21,7 +21,7 @@ const SAFE = 'pb-[max(20px,env(safe-area-inset-bottom))]';
 
 /* ---------------------------------------------------------------- Gọi nhân viên */
 
-export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCancel, error }: {
+export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCancel, error, tableOpen = false }: {
   open: boolean;
   onClose: () => void;
   waiting: CustomerRequest | null;
@@ -29,6 +29,8 @@ export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCanc
   onSend: (type: 'support' | 'consult' | 'other', content: string) => void;
   onCancel: (id: string) => void;
   error: string;
+  /** Bàn đã mở (có đơn) → không gợi ý "Mở bàn giúp tôi". */
+  tableOpen?: boolean;
 }) {
   const [type, setType] = useState<'support' | 'consult' | 'other'>('support');
   const [content, setContent] = useState('');
@@ -60,7 +62,7 @@ export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCanc
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            {QUICK[type].map((q) => (
+            {QUICK[type].filter((q) => !(tableOpen && q === 'Mở bàn giúp tôi')).map((q) => (
               <button key={q} type="button" onClick={() => setContent(q)} className={cn('min-h-11 rounded-[12px] px-3.5 text-[14px] transition-shadow', content === q ? 'font-semibold shadow-[inset_0_0_0_1.5px_var(--qr-text)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>{q}</button>
             ))}
           </div>

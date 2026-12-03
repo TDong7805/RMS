@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { Check, Plus } from '@phosphor-icons/react';
 import { DishImage, Q, SPRING, Sheet, Stepper, vnd } from '@/features/ordering/QrParts';
 import { Screen, ScreenHeader } from '@/features/ordering/QrScreens';
-import { buildNote, dishOptions } from '@/features/ordering/dishOptions';
+import { RECOMMENDED_DONENESS, buildNote, dishOptions } from '@/features/ordering/dishOptions';
+import { shortDishName } from '@/lib/dishName';
 import { AnimatedNumber } from '@/features/ordering/qrMotion';
 import { cn } from '@/lib/cn';
 import type { CartSetPart, MenuDish, QrMenuGroup, MenuSet } from '@/types';
@@ -121,7 +122,7 @@ const savePercent = (s: MenuSet) => {
  */
 export function SetSection({ sets, onOpen, paused }: { sets: MenuSet[]; onOpen: (s: MenuSet) => void; paused?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(false);
   const [touchedAt, setTouchedAt] = useState(0);
@@ -252,7 +253,7 @@ function SetSlide({ set, onOpen }: { set: MenuSet; onOpen: () => void }) {
           </span>
           {save > 0 ? <span className="block text-[13px] font-semibold text-[var(--qr-fire)]">Tiết kiệm {vnd(save)}</span> : null}
         </span>
-        <motion.button whileTap={{ scale: 0.88 }} type="button" onClick={onOpen} aria-label={`Chọn ${set.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[var(--qr-solid)] text-[var(--qr-on-solid)]">
+        <motion.button whileTap={{ scale: 0.88 }} type="button" onClick={onOpen} aria-label={`Chọn ${set.name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--qr-solid)] text-[var(--qr-on-solid)]">
           <Plus size={20} weight="bold" />
         </motion.button>
       </div>
@@ -345,11 +346,12 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
                         {groups.map((g) => (
                           <div key={g.key} className="mt-1 first:mt-0">
                             <p className="mb-1 text-[12px] text-[var(--qr-muted)]">{g.title}</p>
-                            <div className="flex flex-wrap gap-1.5">
+                            {/* Độ chín: 5 ô đều nhau một hàng (không xuống dòng); sốt: các viên tự xuống dòng. */}
+                            <div className={g.doneness ? 'grid grid-cols-5 gap-1' : 'flex flex-wrap gap-1.5'}>
                               {g.options.map((o) => (
                                 <button key={o} type="button" aria-pressed={pick[g.key] === o}
                                   onClick={() => setSteak((s) => ({ ...s, [it.dishId]: s[it.dishId].map((p, i) => (i === k ? { ...p, [g.key]: o } : p)) }))}
-                                  className={cn('min-h-11 rounded-[12px] px-3 text-[14px] font-semibold transition-colors', pick[g.key] === o ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'bg-[var(--qr-card)] shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
+                                  className={cn('min-h-11 rounded-[12px] font-semibold leading-tight transition-colors', g.doneness ? 'px-0.5 text-[13px]' : 'px-3 text-[14px]', pick[g.key] === o ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'bg-[var(--qr-card)] shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
                                   {o}
                                 </button>
                               ))}
@@ -414,7 +416,7 @@ export function AddonStrip({ addons, categoryOf, qtyOf, onAdd, onChangeQty }: {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[15px] font-semibold">Gọi thêm cho món này</p>
+        <p className="text-[15px] font-semibold">Ăn kèm cho món này</p>
         <span className="text-[13px] font-medium text-[var(--qr-muted)]">Tính tiền riêng</span>
       </div>
       <div className="mt-2">
@@ -441,5 +443,104 @@ export function AddonStrip({ addons, categoryOf, qtyOf, onAdd, onChangeQty }: {
         })}
       </div>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Chọn nhanh độ chín (bấm "+" ở món bít tết) */
+
+/** Món có nhóm "Độ chín" (bít tết) thì nút "+" ngoài danh sách mở tấm chọn nhanh thay vì tự chọn sẵn độ chín cho khách. */
+export const needsQuickPick = (categoryName: string | undefined, dishName: string) =>
+  dishOptions(categoryName, dishName).groups.some((g) => g.doneness);
+
+/**
+ * Tấm chọn nhanh trượt lên (không rời thực đơn): ảnh + tên + giá, 5 ô độ chín (chọn sẵn mức bếp khuyên), các viên chọn sốt,
+ * số phần và nút cam "Thêm vào giỏ · tổng". Cần ghi chú thì bấm "Xem chi tiết món". Mỗi lựa chọn khác nhau = một dòng riêng trong giỏ.
+ */
+export function QuickPickSheet({ dish, categoryName, onClose, onAdd, onMore }: {
+  dish: MenuDish | null;
+  categoryName?: string;
+  onClose: () => void;
+  onAdd: (dish: MenuDish, qty: number, note: string) => void;
+  onMore: (dish: MenuDish) => void;
+}) {
+  const opts = useMemo(() => dishOptions(categoryName, dish?.name ?? ''), [categoryName, dish?.name]);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [qty, setQty] = useState(1);
+  useEffect(() => {
+    if (!dish) return;
+    setChosen(Object.fromEntries(opts.groups.map((g) => [g.key, g.initial])));
+    setQty(1);
+  }, [dish, opts]);
+  return (
+    <Sheet open={Boolean(dish)} onClose={onClose}>
+      {dish ? (
+        <div className="px-4 pb-[max(18px,env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-3">
+            <DishImage dish={dish} categoryName={categoryName} className="h-16 w-16 shrink-0 rounded-[14px]" emojiSize={30} />
+            <div className="min-w-0">
+              <p className="text-[17px] font-bold leading-snug">{shortDishName(dish.name)}</p>
+              <p className={cn(Q.price, 'text-[22px]')}>{vnd(dish.price)}</p>
+            </div>
+          </div>
+          {opts.groups.map((g) => (
+            <div key={g.key} className="mt-4">
+              <div className="mb-2 flex items-baseline justify-between">
+                <p className="text-[14px] font-semibold">{g.title}</p>
+                <span className="text-[13px] text-[var(--qr-muted)]">Chọn 1</span>
+              </div>
+              {g.doneness ? (
+                <>
+                  <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={g.title}>
+                    {g.options.map((o) => {
+                      const on = chosen[g.key] === o;
+                      return (
+                        <button
+                          key={o}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setChosen((c) => ({ ...c, [g.key]: o }))}
+                          className={cn('relative grid h-12 place-items-center rounded-[12px] px-0.5 text-center text-[13px] font-semibold leading-tight transition-colors', on ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}
+                        >
+                          {o}
+                          {o === RECOMMENDED_DONENESS ? <span aria-hidden className="absolute -bottom-2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--qr-fire)]" /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 text-[13px] text-[var(--qr-muted)]"><span className="text-[var(--qr-fire)]" aria-hidden>● </span>Bếp khuyên dùng {RECOMMENDED_DONENESS}</p>
+                </>
+              ) : (
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={g.title}>
+                  {g.options.map((o) => {
+                    const on = chosen[g.key] === o;
+                    return (
+                      <button key={o} type="button" role="radio" aria-checked={on} onClick={() => setChosen((c) => ({ ...c, [g.key]: o }))} className={cn('min-h-11 rounded-full px-4 text-[14px] transition-colors', on ? 'bg-[var(--qr-solid)] font-semibold text-[var(--qr-on-solid)]' : 'font-medium shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
+                        {o}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+          <div className="mt-5 flex items-center gap-2.5">
+            <Stepper value={qty} onChange={setQty} min={1} />
+            <motion.button
+              whileTap={{ scale: 0.97 }}
+              type="button"
+              onClick={() => onAdd(dish, qty, buildNote(opts.groups, chosen, [], '').slice(0, 200))}
+              className={cn(Q.cta, 'flex-1 justify-between whitespace-nowrap px-4')}
+            >
+              <span>Thêm vào giỏ</span>
+              <span className={cn(Q.price, 'text-[22px]')}><AnimatedNumber value={dish.price * qty} format={vnd} /></span>
+            </motion.button>
+          </div>
+          <button type="button" onClick={() => onMore(dish)} className="mt-2 min-h-11 w-full text-center text-[14px] font-semibold text-[var(--qr-muted)] underline underline-offset-4">
+            Xem chi tiết món, ghi chú cho bếp
+          </button>
+        </div>
+      ) : null}
+    </Sheet>
   );
 }

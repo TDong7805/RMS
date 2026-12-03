@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { qrToast as toast } from '@/features/ordering/qrToast';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, PaperPlaneRight, Plus, X } from '@phosphor-icons/react';
 import { askAssistant, getAssistantIntro, reportAssistantAdds, type AssistantIntro, type AssistantReply } from '@/api/ordering';
@@ -148,12 +148,13 @@ export function QrAssistant({
             // Nút tròn 56px nền than (giống website). Giỏ có món: nằm cùng hàng, bên trái thanh giỏ; giỏ trống: góc phải.
             className={cn(
               'group fixed bottom-[max(16px,env(safe-area-inset-bottom))] z-30 grid h-14 w-14 place-items-center rounded-full bg-[#141110] shadow-[0_0_0_2px_rgba(237,230,218,0.6),0_16px_32px_-8px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.35)]',
-              raised ? 'left-[max(16px,calc(50vw-224px))]' : 'right-[max(16px,calc(50vw-224px))]',
+              // Luôn góc dưới bên trái (các nút "+" của món đều ở bên phải, không bị che).
+              'left-[max(16px,calc(50vw-224px))]',
             )}
           >
             <ChatBubbles size={30} />
             {raised ? null : (
-              <span className="pointer-events-none absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[12px] bg-[#141110] px-3 py-2 text-[14px] font-semibold text-[#ede6da] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+              <span className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[12px] bg-[#141110] px-3 py-2 text-[14px] font-semibold text-[#ede6da] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
                 Tư vấn món
               </span>
             )}

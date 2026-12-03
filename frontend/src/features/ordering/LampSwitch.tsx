@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'motion/react';
+import { animate, motion, useMotionValue, useReducedMotionConfig, useTransform, type PanInfo } from 'motion/react';
 import { cn } from '@/lib/cn';
 
 /**
@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
  * Thả tay thì dây nảy lên, đèn đung đưa vài nhịp. onToggle nhận vị trí núm để màn hình đổi màu lan ra từ đó.
  */
 export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle: (origin: { x: number; y: number }) => void; className?: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const pull = useMotionValue(0);
   const cordLen = useTransform(pull, (v) => 16 + Math.max(0, v));
   const swing = useMotionValue(0);

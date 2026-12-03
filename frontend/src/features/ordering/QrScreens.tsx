@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { AnimatePresence, motion, useDragControls, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, useReducedMotionConfig, useScroll, useTransform } from 'motion/react';
 import { ArrowLeft, BellRinging, Check, CornersOut, NotePencil, Pepper, Scales, WarningCircle, X } from '@phosphor-icons/react';
 import { DishImage, PopularCard, Q, SPICY_TEXT, SPRING, STAGES, STAGE_TEXT, StageArt, Stepper, isVeg, orderStage, hhmm, vnd, type Stage } from '@/features/ordering/QrParts';
 import { AnimatedNumber, Lottie } from '@/features/ordering/qrMotion';
 import { RECOMMENDED_DONENESS, buildNote, dishOptions } from '@/features/ordering/dishOptions';
 import { portionOf, shortDishName } from '@/lib/dishName';
 import { ITEM_STATUS, firstStepLabel } from '@/features/ordering/qrStatus';
+import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { lockScroll } from '@/features/ordering/scrollLock';
 import type { CartLine, CustomerRequest, MenuDish, OrderItem, OrderView } from '@/types';
@@ -20,6 +21,7 @@ const DragStart = createContext<((e: ReactPointerEvent) => void) | null>(null);
 /** Khung màn hình trượt từ dưới lên, phủ cột giữa như điện thoại; kéo phần đầu xuống để đóng. */
 export function Screen({ children, label, onClose }: { children: ReactNode; label: string; onClose?: () => void }) {
   useEffect(lockBody, []);
+  useEffect(() => { toast.dismiss(); }, []);
   const drag = useDragControls();
   const start = useCallback((e: ReactPointerEvent) => drag.start(e), [drag]);
   return (
@@ -82,7 +84,7 @@ export function DishDetailScreen({ dish, categoryName, best, onBack, onAdd, addo
   addonSlot?: ReactNode;
 }) {
   useEffect(lockBody, []);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const drag = useDragControls();
   const opts = useMemo(() => dishOptions(categoryName, dish.name), [categoryName, dish.name]);
   const [chosen, setChosen] = useState<Record<string, string>>(() => Object.fromEntries(opts.groups.map((g) => [g.key, g.initial])));
@@ -353,7 +355,7 @@ function ImageViewer({ src, alt, onClose }: { src: string; alt: string; onClose:
 
 /* ---------------------------------------------------------------- Giỏ món (UC-KH-03) */
 
-export function CartScreen({ table, lines, invalid, sending, suggestions, categoryOf, qtyOf, onBack, onChange, onRemove, onClear, onSend, onOpenDish, onAddDish, disabledReason }: {
+export function CartScreen({ table, lines, invalid, sending, suggestions, categoryOf, qtyOf, onBack, onChange, onRemove, onClear, onSend, onOpenDish, onAddDish, disabledReason, sendError }: {
   table: string;
   lines: CartLine[];
   invalid: Set<string>;
@@ -369,6 +371,8 @@ export function CartScreen({ table, lines, invalid, sending, suggestions, catego
   onOpenDish: (d: MenuDish, from: HTMLElement | null) => void;
   onAddDish: (d: MenuDish) => void;
   disabledReason: string | null;
+  /** Lỗi lần gửi trước (mất mạng…): hiện ngay trên nút, nút đổi thành "Gửi lại". */
+  sendError?: string | null;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -455,8 +459,9 @@ export function CartScreen({ table, lines, invalid, sending, suggestions, catego
       {lines.length ? (
         <div className="border-t border-[var(--qr-line)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
           {disabledReason ? <p className={cn(Q.card, 'mb-2 px-3 py-2.5 text-[14px] leading-[1.45] text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>{disabledReason}</p> : null}
+          {sendError && !disabledReason ? <p role="alert" className={cn(Q.card, 'mb-2 px-3 py-2.5 text-[14px] leading-[1.45] text-[var(--qr-text)] shadow-[inset_0_0_0_1.5px_var(--qr-danger)]')}>{sendError}</p> : null}
           <button type="button" disabled={sending || Boolean(disabledReason)} onClick={onSend} className={cn(Q.cta, 'w-full justify-between whitespace-nowrap')}>
-            <span>{sending ? 'Đang gửi…' : `Gửi ${count} món`}</span>
+            <span>{sending ? 'Đang gửi…' : `${sendError ? 'Gửi lại' : 'Gửi'} ${count} món`}</span>
             <span className={cn(Q.price, 'text-[22px]')}><AnimatedNumber value={total} format={vnd} /></span>
           </button>
         </div>
@@ -514,7 +519,7 @@ const TONE_CLS: Record<'muted' | 'fire' | 'ok' | 'cancel', string> = {
  */
 function StageTracker({ stage, first }: { stage: Stage; first: string }) {
   const at = STAGES.indexOf(stage);
-  const labels = [first, 'Bếp đang làm', 'Đã xong', 'Đã mang ra'];
+  const labels = [first, 'Đang làm', 'Đã xong', 'Đã mang ra'];
   return (
     <div className="mt-4 grid grid-cols-4 gap-2.5" aria-label={`Tiến độ: ${labels[at]}`}>
       {STAGES.map((s, i) => (
@@ -529,7 +534,7 @@ function StageTracker({ stage, first }: { stage: Stage; first: string }) {
   );
 }
 
-export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBack, onCancel, onStaff, onPayment }: {
+export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBack, onCancel, onStaff, onPayment, unsentCount = 0, onOpenCart }: {
   table: string;
   order: OrderView | null;
   support: CustomerRequest | null;
@@ -539,12 +544,17 @@ export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBa
   onCancel: (item: OrderItem) => void;
   onStaff: () => void;
   onPayment: () => void;
+  /** Số món còn trong giỏ chưa gửi (vd. lần gửi trước bị lỗi mạng): báo ở đầu màn, không để khách tưởng đã gửi. */
+  unsentCount?: number;
+  onOpenCart?: () => void;
 }) {
   const stage = orderStage(order);
   const live = (order?.items ?? []).filter((i) => i.status !== 'cancelled');
   const first = firstStepLabel(live);
   // Bước 1 khi mọi món đã được xác nhận (chỉ còn chờ bếp): nói đúng là đã xác nhận, không còn "chờ xác nhận".
-  const head = stage === 'sent' && first === 'Đã xác nhận' ? { title: 'Đã xác nhận', sub: 'Bếp sẽ bắt đầu làm món của bạn.' } : stage ? STAGE_TEXT[stage] : null;
+  const head = unsentCount > 0 && (stage === 'served' || stage === 'ready')
+    ? { title: 'Còn món chưa gửi', sub: 'Các món đã gửi đã xong. Giỏ còn món chưa gửi, bạn mở giỏ và bấm Gửi nhé.' }
+    : stage === 'sent' && first === 'Đã xác nhận' ? { title: 'Đã xác nhận', sub: 'Bếp sẽ bắt đầu làm món của bạn.' } : stage ? STAGE_TEXT[stage] : null;
   const batches = order ? [...new Set(order.items.map((i) => i.batchNo))].sort((a, b) => b - a) : [];
   const note = 'rounded-[14px] bg-[var(--qr-card)] px-3 py-2.5 text-[14px] leading-[1.45] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]';
   return (
@@ -565,6 +575,12 @@ export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBa
         ) : null}
 
         <div className="space-y-3 px-4 pt-5">
+          {unsentCount > 0 ? (
+            <div role="alert" className={cn(Q.card, 'flex items-center gap-3 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--qr-danger)]')}>
+              <p className="min-w-0 flex-1 text-[14px] leading-[1.45]"><b className="font-semibold">Còn {unsentCount} món chưa gửi.</b> Nhân viên chưa nhận các món này.</p>
+              {onOpenCart ? <button type="button" onClick={onOpenCart} className={cn(Q.cta, 'min-h-11 shrink-0 px-4 text-[14px]')}>Gửi ngay</button> : null}
+            </div>
+          ) : null}
           {order && order.unconfirmedCount > 0 ? (
             <p className={note}><b className="font-semibold">{order.unconfirmedCount} món đang chờ nhân viên xác nhận.</b> Nhân viên sẽ kiểm tra với bạn rồi chuyển món xuống bếp.</p>
           ) : null}
@@ -588,10 +604,13 @@ export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBa
               {/* Tóm tắt: mã đơn, tổng tạm tính (chỗ duy nhất khách thấy số tiền trước khi yêu cầu thanh toán) */}
               <div className={cn(Q.card, 'flex items-end justify-between gap-3 px-4 py-3.5')}>
                 <div>
-                  <p className="text-[13px] text-[var(--qr-muted)]">Đơn {order.code} · tạm tính</p>
+                  <p className="text-[13px] text-[var(--qr-muted)]">Tạm tính</p>
                   <p className={cn(Q.price, 'text-[28px]')}><AnimatedNumber value={order.subtotal} format={vnd} /></p>
                 </div>
-                <p className="pb-1 text-right text-[13px] font-semibold text-[var(--qr-muted)]">{order.pendingCount ? `${order.pendingCount} món đang chuẩn bị` : 'Đã chuẩn bị xong'}</p>
+                <p className="pb-1 text-right text-[13px] font-semibold text-[var(--qr-muted)]">
+                  {order.pendingCount ? `${order.pendingCount} món đang chuẩn bị` : live.length && live.every((i) => i.status === 'served') ? 'Đã mang ra hết' : 'Đã làm xong'}
+                  <span className="block text-[12px] font-medium">Mã đơn {order.code}</span>
+                </p>
               </div>
               {batches.map((b, bi) => {
                 const items = order.items.filter((i) => i.batchNo === b);

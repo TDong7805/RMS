@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { BellRinging, CaretRight, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react';
 import { callStaff, cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, requestPayment, sendQrOrder } from '@/api/ordering';
@@ -30,8 +29,9 @@ import { AnimatedNumber, FlyProvider, dishEmoji, useFly, useFlyBump } from '@/fe
 import { BestCarousel } from '@/features/ordering/BestCarousel';
 import { LampSwitch } from '@/features/ordering/LampSwitch';
 import { CartScreen, DishDetailScreen, MyOrderScreen, SentScreen } from '@/features/ordering/QrScreens';
-import { AddonStrip, GroupPickSheet, SetDetailScreen, SetSection } from '@/features/ordering/QrMenuExtras';
-import { addonKeywords, defaultNote, pickAddons } from '@/features/ordering/dishOptions';
+import { AddonStrip, GroupPickSheet, QuickPickSheet, SetDetailScreen, SetSection, needsQuickPick } from '@/features/ordering/QrMenuExtras';
+import { qrToast as toast } from '@/features/ordering/qrToast';
+import { addonKeywords, defaultNote, dishOptions, pickAddons } from '@/features/ordering/dishOptions';
 import { CallStaffSheet, InvoiceScreen, PaymentScreen, ThanksScreen } from '@/features/ordering/QrService';
 import { QrAssistant } from '@/features/ordering/QrAssistant';
 import { useLiveEvents } from '@/features/ordering/live';
@@ -75,7 +75,8 @@ function useQrMode() {
     const next = mode === 'dark' ? 'light' : 'dark';
     localStorage.setItem(MODE_KEY, next);
     const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
-    if (!origin || !doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Hiệu ứng luôn bật (quy tắc K3): màu mới lan theo vòng tròn kể cả khi máy bật giảm chuyển động.
+    if (!origin || !doc.startViewTransition) {
       setStored(next);
       return;
     }
@@ -101,7 +102,7 @@ function useQrMode() {
  */
 export default function QrOrderPage() {
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       <FlyProvider>
         <QrOrderView />
       </FlyProvider>
@@ -139,6 +140,10 @@ function QrOrderView() {
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
   const [staffOpen, setStaffOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  /** Món bít tết đang chọn nhanh độ chín (bấm "+" ngoài danh sách). */
+  const [quickPickId, setQuickPickId] = useState<string | null>(null);
+  /** Lỗi gửi món gần nhất (hiện ngay trong giỏ, kèm nút Gửi lại). */
+  const [sendError, setSendError] = useState<string | null>(null);
   const [staffError, setStaffError] = useState('');
   const [payErrors, setPayErrors] = useState<Record<string, string>>({});
   const [thanksSeen, setThanksSeen] = useState(() => sessionStorage.getItem(`rms-thanks-${token}`) ?? '');
@@ -191,7 +196,11 @@ function QrOrderView() {
 
   const order = info.data?.order ?? null;
   const dishes = useMemo(() => menu.data?.dishes ?? [], [menu.data]);
-  const categories = useMemo(() => (menu.data?.categories ?? []).filter((c) => dishes.some((d) => d.categoryId === c.id)), [menu.data, dishes]);
+  // Danh mục "Gọi thêm" hiện là "Món kèm & sốt" để khỏi trùng chữ với nút "Gọi thêm món" (chỉ đổi chữ hiển thị).
+  const categories = useMemo(
+    () => (menu.data?.categories ?? []).filter((c) => dishes.some((d) => d.categoryId === c.id)).map((c) => (c.name === 'Gọi thêm' ? { ...c, name: 'Món kèm & sốt' } : c)),
+    [menu.data, dishes],
+  );
   /** Số phần của món gọi lẻ trong giỏ (không tính món nằm trong set). */
   const qtyOf = (dishId: string) => cart.filter((l) => !l.setId && l.dishId === dishId).reduce((s, l) => s + l.qty, 0);
   const cartCount = cart.reduce((s, l) => s + l.qty, 0);
@@ -291,6 +300,7 @@ function QrOrderView() {
         ),
       ),
     onSuccess: (o) => {
+      setSendError(null);
       setSent({ count: cartCount, total: cartTotal, lines: cart.map((l) => ({ name: l.name, qty: l.qty, note: l.note })) });
       setCart([]);
       setConfirmSend(false);
@@ -300,10 +310,10 @@ function QrOrderView() {
     },
     onError: (e) => {
       setConfirmSend(false);
-      if (e instanceof ValidationError) {
-        void qc.invalidateQueries({ queryKey: keys.menu });
-        toast.error(e.message);
-      } else toast.error(e instanceof BusinessError ? e.message : 'Chưa gửi được món. Vui lòng thử lại.');
+      if (e instanceof ValidationError) void qc.invalidateQueries({ queryKey: keys.menu });
+      // Mất mạng / máy chủ không trả lời: nói bằng lời của khách, món vẫn còn trong giỏ để gửi lại.
+      const offline = !(e instanceof ValidationError) && (!(e instanceof BusinessError) || /kết nối được máy chủ/i.test(e.message));
+      setSendError(offline ? 'Mạng đang chập chờn, chưa gửi được. Món vẫn còn trong giỏ, bạn bấm Gửi lại nhé.' : e instanceof Error ? e.message : 'Chưa gửi được món. Bạn thử gửi lại nhé.');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
   });
@@ -433,7 +443,14 @@ function QrOrderView() {
       { rootMargin: `-${(chipBar.current?.offsetHeight ?? 64) + 8}px 0px -${Math.max(0, window.innerHeight - (chipBar.current?.offsetHeight ?? 64) - 24)}px 0px` },
     );
     Object.values(sectionRefs.current).forEach((el) => el && obs.observe(el));
-    return () => obs.disconnect();
+    // Cuộn lên trên các mục món (vùng Bán chạy / Set / đầu trang) → sáng lại "Tất cả".
+    const firstCat = Object.entries(sectionRefs.current).find(([k, el]) => k !== 'all' && el)?.[1];
+    const onTop = () => {
+      if (Date.now() < spyPausedUntil.current || !firstCat) return;
+      if (firstCat.getBoundingClientRect().top > (chipBar.current?.offsetHeight ?? 64) + 8) setActiveCat('all');
+    };
+    window.addEventListener('scroll', onTop, { passive: true });
+    return () => { obs.disconnect(); window.removeEventListener('scroll', onTop); };
   }, [browsing, menu.data]);
 
   /* ---------------- Trạng thái lỗi / đang tải */
@@ -500,7 +517,16 @@ function QrOrderView() {
   const openSet = openSetId ? sets.find((x) => x.id === openSetId) ?? null : null;
   const addonCategoryId = allCategories.find((c) => c.name === 'Gọi thêm')?.id;
   /** Món gọi thêm gợi ý cho món đang mở; không có thì không vẽ khối "Gọi thêm cho món này" (tránh khung trống). */
-  const openAddons = openDish ? pickAddons(addonKeywords(catName(openDish), openDish.name), dishes, addonCategoryId) : [];
+  const openAddons = openDish
+    ? pickAddons(addonKeywords(catName(openDish), openDish.name), dishes, addonCategoryId).filter(
+        // Món đã có phần chọn sốt miễn phí → không gợi ý thêm chén sốt tính tiền ngay bên dưới (dễ nhầm).
+        (a) => !(dishOptions(catName(openDish), openDish.name).groups.some((g) => g.key === 'sauce') && /^sốt/i.test(a.name)),
+      )
+    : [];
+  /** Bít tết: "+" mở tấm chọn nhanh độ chín; món khác thêm thẳng như cũ. */
+  const quickAdd = (d: MenuDish) => (needsQuickPick(catName(d), d.name) ? setQuickPickId(d.id) : addToCart(d, 1, quickNote(d)));
+  const quickQty = (d: MenuDish, q: number) => (q > qtyOf(d.id) && needsQuickPick(catName(d), d.name) ? setQuickPickId(d.id) : setPlainQty(d, q, quickNote(d)));
+  const quickPickDish = quickPickId ? byId.get(quickPickId) ?? null : null;
   /** Ghi chú khi thêm nhanh bằng nút +: bít tết ghi rõ độ chín và sốt mặc định. */
   const quickNote = (d: MenuDish) => defaultNote(catName(d), d.name);
   const openDishFrom = (d: MenuDish, from: HTMLElement | null) => {
@@ -531,8 +557,9 @@ function QrOrderView() {
       best={rankOf.has(d.id)}
       inCart={qtyOf(d.id)}
       onOpen={(el) => openDishFrom(d, el)}
-      onAdd={() => addToCart(d, 1, quickNote(d))}
-      onChangeQty={(q) => setPlainQty(d, q, quickNote(d))}
+      onAdd={() => quickAdd(d)}
+      onChangeQty={(q) => quickQty(d, q)}
+      noFly={needsQuickPick(catName(d), d.name)}
     />
   );
   /** Thẻ nhóm: bấm thẻ / nút + / tăng → mở bảng chọn loại; giảm khi chỉ có một loại trong giỏ thì bớt thẳng loại đó. */
@@ -631,7 +658,7 @@ function QrOrderView() {
 
       {/* Ghi chú luồng (nói đúng luồng thật) + nút đèn đổi sáng / tối treo bên phải. */}
       <div className="relative mx-4 mb-3">
-        <p className={cn(Q.card, 'py-2.5 pl-3 pr-16 text-[14px] leading-[1.45]')}>
+        <p className={cn(Q.card, 'min-h-[100px] py-2.5 pl-3 pr-16 text-[14px] leading-[1.45]')}>
           <strong className="font-semibold">Gửi món xong, nhân viên xác nhận rồi chuyển xuống bếp.</strong> Thanh toán tại quầy khi dùng bữa xong.
         </p>
         <LampSwitch on={mode === 'light'} onToggle={toggleMode} className="right-1" />
@@ -678,7 +705,10 @@ function QrOrderView() {
             {results.length === 0 ? (
               <div className="py-14 text-center">
                 <p className="text-[16px] font-semibold">Không có món phù hợp</p>
-                <button type="button" onClick={() => { setKeyword(''); setFilter(EMPTY_FILTER); }} className={cn(Q.btnGhost, 'mt-3')}>Xem tất cả món</button>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => { setKeyword(''); setFilter(EMPTY_FILTER); }} className={Q.btnGhost}>Xem tất cả món</button>
+                  {dockAssistant ? <button type="button" onClick={() => setAiOpen(true)} className={Q.btnGhost}>Hỏi trợ lý tư vấn món</button> : null}
+                </div>
               </div>
             ) : (
               <div>{results.map(row)}</div>
@@ -694,13 +724,15 @@ function QrOrderView() {
                     return g ? (
                       <PopularCard key={d.id} big index={i} dish={d} categoryName={catName(d)} rank={i + 1} inCart={groupQty(g)} priceLabel={groupPriceLabel(g)} noFly onOpen={() => setGroupPick(g.id)} onAdd={() => setGroupPick(g.id)} onChangeQty={() => setGroupPick(g.id)} />
                     ) : (
-                      <PopularCard key={d.id} big index={i} dish={d} categoryName={catName(d)} rank={i + 1} inCart={qtyOf(d.id)} onOpen={(el) => openDishFrom(d, el)} onAdd={() => addToCart(d, 1, quickNote(d))} onChangeQty={(q) => setPlainQty(d, q, quickNote(d))} />
+                      <PopularCard key={d.id} big index={i} dish={d} categoryName={catName(d)} rank={i + 1} inCart={qtyOf(d.id)} onOpen={(el) => openDishFrom(d, el)} onAdd={() => quickAdd(d)} onChangeQty={(q) => quickQty(d, q)} noFly={needsQuickPick(catName(d), d.name)} />
                     );
                   })}
                 </BestCarousel>
               </section>
             ) : null}
-            <SetSection sets={sets} onOpen={(x) => openScreen('set', x.id)} paused={Boolean(screen || openDishId || openSetId || groupPick || filterOpen)} />
+            <section data-cat="all" ref={(el) => { if (!best.length) sectionRefs.current.all = el; }}>
+              <SetSection sets={sets} onOpen={(x) => openScreen('set', x.id)} paused={Boolean(screen || openDishId || openSetId || groupPick || filterOpen)} />
+            </section>
             {categories.map((c) => {
               const cards = categoryCards(c.id);
               return (
@@ -721,7 +753,7 @@ function QrOrderView() {
       <AnimatePresence>
         {cartCount > 0 ? (
           <motion.div key="cart-bar" initial={{ y: 120 }} animate={{ y: 0 }} exit={{ y: 120 }} transition={SPRING} className={cn('fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] pb-[max(16px,env(safe-area-inset-bottom))] pr-4', dockAssistant ? 'pl-[84px]' : 'pl-4')}>
-            <motion.button whileTap={{ scale: 0.98 }} type="button" onClick={() => openScreen('gio')} className={cn(Q.cta, 'w-full justify-between shadow-[0_12px_26px_-10px_rgba(255,106,31,0.55)]')}>
+            <motion.button whileTap={{ scale: 0.98 }} type="button" onClick={() => openScreen('gio')} className={cn(Q.cta, 'w-full justify-between shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)]')}>
               <span ref={setCartTarget} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
                 <motion.span key={bump} animate={{ scale: [1, 1.18, 0.96, 1] }} transition={{ duration: 0.45 }} className="inline-flex">Xem giỏ</motion.span>
                 <span aria-hidden>·</span>
@@ -751,6 +783,13 @@ function QrOrderView() {
         />
       ) : null}
 
+      <QuickPickSheet
+        dish={quickPickDish}
+        categoryName={quickPickDish ? catName(quickPickDish) : undefined}
+        onClose={() => setQuickPickId(null)}
+        onAdd={(d, q, n) => { addToCart(d, q, n); setQuickPickId(null); toast.success(`Đã thêm ${q > 1 ? `${q} × ` : ''}${d.name}${n ? ` · ${n}` : ''}`); }}
+        onMore={(d) => { setQuickPickId(null); openDishFrom(d, null); }}
+      />
       <FilterSheet open={filterOpen} value={filter} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setFilterOpen(false); }} countFor={(f) => applyMenuFilter(scoped, f, rankOf).length} />
 
       <AnimatePresence onExitComplete={flyPending}>
@@ -822,6 +861,7 @@ function QrOrderView() {
           onRemove={(key) => setCart((prev) => prev.filter((l) => l.key !== key))}
           onClear={() => setConfirmClear(true)}
           onSend={() => setConfirmSend(true)}
+          sendError={sendError}
           onOpenDish={(d, el) => openDishFrom(d, el)}
           onAddDish={(d) => addToCart(d, 1, '')}
           disabledReason={sendBlocked}
@@ -839,6 +879,8 @@ function QrOrderView() {
           onCancel={setCancelTarget}
           onStaff={() => setStaffOpen(true)}
           onPayment={() => openPayment()}
+          unsentCount={cartCount}
+          onOpenCart={() => openScreen('gio')}
         />
       ) : null}
       {screen === 'tt' ? (
@@ -900,6 +942,7 @@ function QrOrderView() {
         </div>
       </Sheet>
       <CallStaffSheet
+        tableOpen={Boolean(order)}
         open={staffOpen}
         onClose={() => setStaffOpen(false)}
         waiting={t.support}
