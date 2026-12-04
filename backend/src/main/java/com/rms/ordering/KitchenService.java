@@ -56,15 +56,17 @@ public class KitchenService {
     private final AuditService audit;
     private final CurrentUserService currentUser;
     private final NotificationService notifications;
+    private final com.rms.shift.DutyService duty;
 
     public KitchenService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          NotificationService notifications) {
+                          NotificationService notifications, com.rms.shift.DutyService duty) {
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
         this.audit = audit;
         this.currentUser = currentUser;
         this.notifications = notifications;
+        this.duty = duty;
     }
 
     private static final String ITEM_SELECT = """
@@ -247,8 +249,13 @@ public class KitchenService {
             jdbc.sql("UPDATE dishes d JOIN order_items oi ON oi.dish_id = d.id SET d.sold_out_date = ?, d.sold_out_by = ? WHERE oi.id = ?")
                 .params(Times.today(), userId(), r.id()).update();
         }
-        notifications.sendToRoles("kitchen", "Bếp hủy món " + r.dishName() + " – bàn " + r.tableCode(), reason, "orders", r.orderId(),
-            List.of("cashier"));
+        String title = "Bếp hủy món " + r.dishName() + " – bàn " + r.tableCode();
+        notifications.sendToRoles("kitchen", title, reason, "orders", r.orderId(), List.of("cashier"));
+        // Phục vụ đang vào ca ở khu của bàn cũng cần biết để báo khách (#4).
+        long areaId = jdbc.sql("SELECT area_id FROM dining_tables WHERE id = ?").param(r.tableId()).query(Long.class).single();
+        for (long w : duty.waitersFor(areaId, Times.now())) {
+            notifications.sendToUser("kitchen", title, reason + " — báo lại cho khách", "orders", r.orderId(), w);
+        }
         audit.log("kitchen", "Hủy món", "Hủy " + r.dishName() + " – bàn " + r.tableCode() + ": " + reason, "order_items", r.id());
         publish(List.of(r));
         return queue();

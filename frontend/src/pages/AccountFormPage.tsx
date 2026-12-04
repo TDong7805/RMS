@@ -87,8 +87,8 @@ export function AccountFormPage() {
   const isSelf = Boolean(id) && id === me?.id;
   const needsPassword = !isEdit && (form.role === '' || canLogin(form.role));
   const originalRole = accountQuery.data?.role;
-  // Phục vụ → vai trò đăng nhập được: tài khoản chưa có mật khẩu dùng được, cần "Đặt lại mật khẩu" sau khi lưu.
-  const becomesLoginRole = isEdit && originalRole === 'waiter' && form.role !== '' && canLogin(form.role);
+  // Vai trò không đăng nhập → vai trò đăng nhập được: chưa có mật khẩu dùng được, cần "Đặt lại mật khẩu" sau khi lưu.
+  const becomesLoginRole = isEdit && Boolean(originalRole) && !canLogin(originalRole ?? '') && form.role !== '' && canLogin(form.role);
 
   return (
     <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Quản lý tài khoản' }}>
@@ -144,7 +144,7 @@ export function AccountFormPage() {
                   </Field>
                 ) : !isEdit ? (
                   <p className="rounded-item bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--text-secondary)]">
-                    Nhân viên phục vụ không đăng nhập hệ thống nên không cần mật khẩu. Tài khoản này dùng để xếp ca và tính lương.
+                    Vai trò này không đăng nhập hệ thống nên không cần mật khẩu. Tài khoản này dùng để xếp ca và tính lương.
                   </p>
                 ) : null}
               </div>

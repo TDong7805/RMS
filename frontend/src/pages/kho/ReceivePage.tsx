@@ -173,6 +173,10 @@ export function ReceivePage() {
           <BlockError message="Phiếu mua không còn ở trạng thái chờ nhận hàng" onRetry={() => navigate(`/kho/phieu-mua/${po.id}`)} />
         ) : (
           <>
+            {/* #10: đặt lên đầu — để cuối trang thì bị thanh lưu che mất. */}
+            <p className="rounded-item border border-[var(--warning)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]">
+              Đơn giá sai so với hóa đơn? Đừng nhập kho — <Link to={`/kho/phieu-mua/${po.id}`} className="font-semibold text-[var(--accent)] underline">hủy phiếu / kết thúc nhận hàng</Link> rồi lập phiếu mới đúng giá.
+            </p>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
                 <CardHeader title="Hàng nhận lần này" description="SL theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
@@ -243,9 +247,6 @@ export function ReceivePage() {
               </Field>
             </Card>
 
-            <p className="text-[12.5px] text-[var(--text-muted)]">
-              Đơn giá sai so với hóa đơn? Đừng nhập kho — <Link to={`/kho/phieu-mua/${po.id}`} className="text-[var(--accent)] hover:underline">hủy phiếu / kết thúc nhận hàng</Link> rồi lập phiếu mới đúng giá.
-            </p>
             <StickySaveBar
               dirty={dirty}
               idleText="Đã điền sẵn số lượng còn lại"

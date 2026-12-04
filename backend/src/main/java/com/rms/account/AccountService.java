@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  *  - Không có đăng ký: tài khoản do quản lý tạo, có must_change_password = 1 → người dùng đổi mật khẩu lần đầu.
  *  - Không thao tác khóa / đặt lại mật khẩu / xóa / đổi vai trò / đổi tên đăng nhập trên chính mình
  *    (luôn còn ít nhất người đang thao tác là quản lý, không tự khóa mình ra ngoài).
- *  - Nhân viên phục vụ (waiter) không đăng nhập: không cần mật khẩu.
+ *  - Vai trò không đăng nhập (StaffAreas.canLogin = false) không cần mật khẩu; phục vụ đăng nhập từ V20.
  *  - Xóa là xóa mềm (deleted_at) để giữ lịch sử ca làm, hóa đơn, nhật ký; tên đăng nhập và email được giải phóng;
  *    các ca làm việc từ hôm nay trở đi của người đó bị hủy.
  *  - Khóa / xóa / đổi vai trò / đặt lại mật khẩu có hiệu lực ngay: phiên đang mở của người đó bị hủy ở thao tác kế tiếp
@@ -119,7 +119,7 @@ public class AccountService {
             String pwError = Rules.passwordError(password);
             if (pwError != null) throw new ValidationException("password", pwError.replace("mật khẩu mới", "mật khẩu khởi tạo"));
         }
-        // Phục vụ không đăng nhập: lưu một mật khẩu ngẫu nhiên không ai biết (cột password_hash bắt buộc).
+        // Vai trò không đăng nhập: lưu một mật khẩu ngẫu nhiên không ai biết (cột password_hash bắt buộc).
         String hash = encoder.encode(canLogin ? password : generatePassword() + generatePassword());
 
         jdbc.sql("""
@@ -190,7 +190,7 @@ public class AccountService {
         Account current = find(id);
         assertNotSelf(id, "đặt lại mật khẩu");
         if (!StaffAreas.canLogin(current.role())) {
-            throw new BusinessException("Nhân viên phục vụ không đăng nhập hệ thống nên không cần mật khẩu.");
+            throw new BusinessException("Vai trò này không đăng nhập hệ thống nên không cần mật khẩu.");
         }
         String temp = generatePassword();
         jdbc.sql("UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?")

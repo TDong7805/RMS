@@ -228,6 +228,9 @@ public class PayrollService {
     public Detail updateLine(String idText, String userIdText, LineInput in) {
         long id = Ids.parse(idText, "Không tìm thấy kỳ lương");
         long userId = Ids.parse(userIdText, "Không tìm thấy nhân viên trong bảng lương");
+        // #12: không tự đặt phụ cấp / khấu trừ cho chính mình.
+        if (userId == currentUser.get().id())
+            throw new BusinessException("Không tự sửa dòng lương của chính mình — nhờ thu ngân khác hoặc quản lý");
         Period p = lockDraft(id);
         long allowance = in.allowance() == null ? 0 : in.allowance();
         long deduction = in.deduction() == null ? 0 : in.deduction();

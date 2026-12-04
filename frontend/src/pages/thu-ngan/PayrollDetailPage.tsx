@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth';
 import { AlertTriangle, ArrowLeft, Lock, Pencil, Printer, RefreshCw } from 'lucide-react';
 import { PORTAL_PATHS, StaffPortalShell } from '@/features/self/StaffPortalShell';
 import { Card } from '@/components/common/Card';
@@ -65,6 +66,7 @@ export default function PayrollDetailPage() {
   const d = q.data;
   const p = d?.period;
   const draft = p?.status === 'draft';
+  const { data: me } = useAuth();
   return (
     <StaffPortalShell wide>
       <div className="min-w-0 space-y-4">
@@ -125,7 +127,7 @@ export default function PayrollDetailPage() {
                       <Td className="text-right font-mono font-bold text-[var(--accent)]">{formatCurrency(l.total)}</Td>
                       <Td className="max-w-[180px] truncate text-[13px] text-[var(--text-secondary)]" title={l.note}>{l.note || '—'}</Td>
                       <Td className="whitespace-nowrap text-right">
-                        {draft ? <Button size="sm" variant="ghost" aria-label={`Phụ cấp / khấu trừ ${l.userName}`} onClick={() => setEditing(l)}><Pencil size={15} /></Button> : null}
+                        {draft && l.userId !== me?.id ? <Button size="sm" variant="ghost" aria-label={`Phụ cấp / khấu trừ ${l.userName}`} onClick={() => setEditing(l)}><Pencil size={15} /></Button> : null}
                         <Button size="sm" variant="ghost" aria-label={`In phiếu lương ${l.userName}`} loading={slip.isPending && slip.variables === l.userId} onClick={() => slip.mutate(l.userId)}><Printer size={15} /></Button>
                       </Td>
                     </tr>

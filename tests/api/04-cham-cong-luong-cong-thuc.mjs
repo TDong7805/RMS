@@ -18,7 +18,13 @@ async function login(user) {
 }
 const isXlsx = (buf) => buf instanceof ArrayBuffer && new Uint8Array(buf)[0] === 0x50 && new Uint8Array(buf)[1] === 0x4b;
 
-const tn = await login('linh.tran');
+// #12: thu ngân không tự sửa chấm công / lương của chính mình. File mẫu có dòng của linh.tran và khoa.le → thao tác bằng
+// thu ngân thứ ba (trang.phan, mẫu đang khóa: mở tạm trong rms_test, khóa lại ở cuối bộ); linh.tran dùng để thử chặn tự sửa.
+sql("UPDATE users SET status = 'active', must_change_password = 0 WHERE username = 'trang.phan'; SELECT 1");
+// Khóa lại như dữ liệu mẫu kể cả khi bộ dừng giữa chừng (bộ 10 cần trang.phan đang khóa).
+process.on('exit', () => sql("UPDATE users SET status = 'locked' WHERE username = 'trang.phan'; SELECT 1"));
+const tn = await login('trang.phan');
+const linh = await login('linh.tran');
 const bep = await login('khu.bep');
 const ql = await login('tuan.nguyen');
 
@@ -86,6 +92,16 @@ r = await tn.put(`/api/thu-ngan/attendance/${manual.id}`, { userId: khoa.id, dat
 ok('sửa chính dòng đó (không báo chồng với chính nó)', r.status === 200 && r.body.hours === 5, r.body);
 r = await tn.del(`/api/thu-ngan/attendance/${manual.id}`);
 ok('xóa dòng chấm công', r.status === 204, r.status);
+const linhId = emps.find((e) => e.username === 'linh.tran').id;
+r = await linh.post('/api/thu-ngan/attendance', { userId: linhId, date: '2026-09-14', checkIn: '08:00', checkOut: '12:00', note: 'Tự thêm' });
+ok('#12 thu ngân tự thêm chấm công cho mình → 422', r.status === 422 && /chính mình/.test(r.body.fields?.userId), r.body);
+const linhRow = sql(`SELECT id FROM attendances WHERE user_id = ${linhId} AND work_date = '2026-09-10' LIMIT 1`);
+r = await linh.put(`/api/thu-ngan/attendance/${linhRow}`, { userId: linhId, date: '2026-09-10', checkIn: '06:00', checkOut: '22:00', note: 'Tự sửa' });
+ok('#12 thu ngân tự sửa chấm công của mình → 409', r.status === 409 && /chính mình/.test(r.body.message), r.body);
+r = await linh.del(`/api/thu-ngan/attendance/${linhRow}`);
+ok('#12 thu ngân tự xóa chấm công của mình → 409', r.status === 409, r.body);
+r = await tn.put(`/api/thu-ngan/attendance/${linhRow}`, { userId: linhId, date: '2026-09-10', checkIn: '08:00', checkOut: '16:30', note: 'Thu ngân khác sửa' });
+ok('#12 thu ngân khác sửa được chấm công của linh.tran', r.status === 200, r.body);
 const octRow = sql("SELECT id FROM attendances WHERE work_date BETWEEN DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01') AND LAST_DAY(CURDATE() - INTERVAL 1 MONTH) LIMIT 1");
 r = await tn.del(`/api/thu-ngan/attendance/${octRow}`);
 ok('xóa dòng thuộc kỳ đã chốt → 409', r.status === 409 && /đã chốt/.test(r.body.message), r.body);
@@ -106,6 +122,8 @@ ok('phụ cấp thiếu ghi chú → 422', r.status === 422 && r.body.fields.not
 r = await tn.put(`/api/thu-ngan/payroll/${sep.period.id}/lines/${linhLine.userId}`, { allowance: 200000, deduction: 50000, note: 'Thưởng / đi trễ' });
 const linh2 = r.body.lines?.find((l) => l.userId === linhLine.userId);
 ok('phụ cấp / khấu trừ → thực lĩnh tính lại', linh2?.total === linhLine.total + 150000, linh2);
+r = await linh.put(`/api/thu-ngan/payroll/${sep.period.id}/lines/${linhLine.userId}`, { allowance: 999000, deduction: 0, note: 'Tự thưởng' });
+ok('#12 thu ngân tự sửa dòng lương của mình → 409', r.status === 409 && /chính mình/.test(r.body.message), r.body);
 r = await tn.post(`/api/thu-ngan/payroll/${sep.period.id}/close`);
 ok('chốt khi còn thiếu giờ ra → 409', r.status === 409 && /thiếu giờ ra/.test(r.body.message), r.body);
 const missRow = sql("SELECT id FROM attendances WHERE work_date='2026-09-11' AND check_out IS NULL");

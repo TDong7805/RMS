@@ -302,7 +302,17 @@ export default function KitchenDisplayPage() {
       <div className="flex min-h-0 flex-1">
         {/* Thẻ bàn / thẻ món */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {queue.isError ? (
+          {/* #24: mất mạng mà đã có dữ liệu → giữ bảng món cũ, báo rõ bằng dải đỏ thay vì làm trắng bảng. */}
+          {queue.data && (queue.isError || !connected) ? (
+            <div role="status" className="flex shrink-0 items-center gap-3 bg-[var(--k-danger-soft)] px-4 py-2.5 text-[16px] font-semibold text-[var(--k-danger)]">
+              <WifiOff size={22} aria-hidden />
+              <span className="min-w-0 flex-1">
+                Mất kết nối — đang hiện món lúc {new Date(queue.dataUpdatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, món mới có thể chưa hiện. Đang thử lại…
+              </span>
+              <button type="button" onClick={() => void queue.refetch()} className="shrink-0 rounded-lg bg-[var(--k-fill-2)] px-4 py-2 text-[15px] text-[var(--k-text)]">Tải lại</button>
+            </div>
+          ) : null}
+          {queue.isError && !queue.data ? (
             <div className="grid flex-1 place-items-center text-[18px] text-[var(--k-muted)]">
               <div className="text-center">Không tải được dữ liệu<br /><button type="button" onClick={() => void queue.refetch()} className="mt-3 rounded-lg bg-[var(--k-fill-2)] px-4 py-2 text-[15px] text-[var(--k-text)]">Tải lại</button></div>
             </div>

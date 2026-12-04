@@ -67,8 +67,9 @@ export function CancelDialog({
     onError: (e) => {
       if (e instanceof ValidationError) setErrors(e.fields);
       else {
+        // Giữ hộp mở, lý do đã chọn / nhập vẫn còn.
+        setErrors({ reason: errorText(e, 'Không hủy được — thử lại') });
         toast.error(errorText(e, 'Không hủy được'));
-        onClose();
       }
     },
   });
@@ -389,6 +390,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
         invoice!.id,
         lines.map((l) => ({ method: l.method, amount: num(l.amount), cashGiven: l.method === 'cash' && l.cashGiven ? num(l.cashGiven) : null, transactionRef: l.method === 'cash' ? '' : l.ref })),
       ),
+    onMutate: () => setFormError(''),
     onSuccess: (inv) => {
       toast.success(`Đã thanh toán hóa đơn ${inv.code}`);
       onPaid(inv);
@@ -398,8 +400,10 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
         setErrors(e.fields);
         setFormError(e.message);
       } else {
+        // #29: giữ hộp mở và số đã nhập — báo lỗi ngay trong hộp để thu ngân bấm lại.
+        setErrors({});
+        setFormError(errorText(e, 'Không thanh toán được — kiểm tra kết nối rồi bấm lại'));
         toast.error(errorText(e, 'Không thanh toán được'));
-        onClose();
       }
     },
   });
@@ -502,7 +506,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
                 </div>
               ) : null}
             </div>
-            {formError && !Object.keys(errors).some((k) => k.startsWith('payments.')) ? <p className="text-[13px] text-[var(--danger)]">{formError}</p> : null}
+            {formError && !Object.keys(errors).some((k) => k.startsWith('payments.')) ? <p role="alert" className="text-[13px] text-[var(--danger)]">{formError}</p> : null}
             {hasTransfer ? <p className="text-[12.5px] text-[var(--text-muted)]">Kiểm tra tiền đã về tài khoản trước khi xác nhận khoản chuyển khoản.</p> : null}
           </div>
           {hasTransfer && invoice.transfer ? (
@@ -536,8 +540,8 @@ export function CancelInvoiceDialog({ invoice, onClose, onDone }: { invoice: Inv
     onError: (e) => {
       if (e instanceof ValidationError) setError(e.fields.reason ?? e.message);
       else {
+        setError(errorText(e, 'Không hủy được hóa đơn — thử lại'));
         toast.error(errorText(e, 'Không hủy được hóa đơn'));
-        onClose();
       }
     },
   });

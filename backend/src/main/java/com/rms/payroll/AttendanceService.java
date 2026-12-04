@@ -153,6 +153,13 @@ public class AttendanceService {
 
     private record UserRef(long id, String name) {}
 
+    /** #12: thu ngân không tự thêm / sửa / xóa chấm công của chính mình — người khác (thu ngân khác, quản lý) làm. */
+    static final String SELF_EDIT = "Không tự sửa chấm công của chính mình — nhờ thu ngân khác hoặc quản lý";
+
+    private void assertNotSelf(String userIdText) {
+        if (String.valueOf(currentUser.get().id()).equals(userIdText)) throw new BusinessException(SELF_EDIT);
+    }
+
     private Map<String, UserRef> userIndex() {
         Map<String, UserRef> m = new HashMap<>();
         jdbc.sql("SELECT id, username, email, full_name FROM users WHERE deleted_at IS NULL").query((rs, n) -> {
@@ -193,6 +200,7 @@ public class AttendanceService {
     /** @param excludeId dòng đang sửa (không so chồng giờ với chính nó) */
     private List<Checked> check(List<RawLine> raws, Long excludeId) {
         Map<String, UserRef> users = userIndex();
+        long me = currentUser.get().id();
         Map<String, Optional<String>> closedCache = new HashMap<>();
         Map<Long, List<Interval>> dbCache = new HashMap<>();
         Map<Long, List<Checked>> accepted = new HashMap<>();
@@ -207,6 +215,7 @@ public class AttendanceService {
             String note = Vi.collapse(r.note());
             if (Vi.blank(r.user())) error = "Thiếu tên đăng nhập nhân viên";
             else if (u == null) error = "Không tìm thấy nhân viên \"" + Vi.trim(r.user()) + "\"";
+            else if (u.id() == me) error = SELF_EDIT;
             else if (date == null) error = "Ngày sai định dạng (dd/MM/yyyy)";
             else if (tin == null) error = "Giờ vào sai định dạng (HH:mm)";
             else if (!noOut && tout == null) error = "Giờ ra sai định dạng (HH:mm)";
@@ -527,6 +536,7 @@ public class AttendanceService {
         long id = Ids.parse(idText, "Không tìm thấy dòng chấm công");
         Row old = get(id);
         if (old.locked()) throw new BusinessException("Kỳ lương đã chốt, không sửa được chấm công");
+        assertNotSelf(old.userId());
         Checked c = checkManual(in, id);
         jdbc.sql("""
                 UPDATE attendances SET user_id = ?, work_date = ?, check_in = ?, check_out = ?, note = ?, source = 'manual',
@@ -543,6 +553,7 @@ public class AttendanceService {
         long id = Ids.parse(idText, "Không tìm thấy dòng chấm công");
         Row old = get(id);
         if (old.locked()) throw new BusinessException("Kỳ lương đã chốt, không sửa được chấm công");
+        assertNotSelf(old.userId());
         jdbc.sql("DELETE FROM attendances WHERE id = ?").param(id).update();
         audit.log("payroll", "Xóa chấm công", old.userName() + " " + LocalDate.parse(old.date()).format(DMY) + " " + old.checkIn() + "–"
             + (old.checkOut() == null ? "?" : old.checkOut()), "attendances", id);

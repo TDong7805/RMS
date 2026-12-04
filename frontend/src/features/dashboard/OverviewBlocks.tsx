@@ -55,8 +55,12 @@ function ChangePill({ change }: { change: number | null }) {
   );
 }
 
-function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note }: {
+function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note, emptyText, footnote }: {
   icon: LucideIcon; label: string; kpi: Kpi; format: (n: number) => string; compareLabel: string; note?: string;
+  /** Chưa có số liệu đo được (vd. chưa đơn nào ghi số khách): hiện chữ này thay cho số 0. */
+  emptyText?: string;
+  /** Dòng giải thích luôn hiện dưới số (không chỉ trong tooltip). */
+  footnote?: string;
 }) {
   return (
     <Card padded className="min-w-0">
@@ -72,12 +76,15 @@ function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note }: {
         ) : null}
       </div>
       <p className="mt-3 truncate font-mono text-[18px] font-semibold leading-tight tabular-nums text-[var(--text-primary)] sm:text-[26px]">
-        <CountUp value={kpi.value} format={format} />
+        {emptyText ? <span className="font-sans text-[var(--text-secondary)]">{emptyText}</span> : <CountUp value={kpi.value} format={format} />}
       </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <ChangePill change={kpi.change} />
-        <span className="hidden truncate text-[11.5px] text-[var(--text-muted)] sm:inline">{compareLabel}</span>
-      </div>
+      {emptyText ? null : (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ChangePill change={kpi.change} />
+          <span className="hidden truncate text-[11.5px] text-[var(--text-muted)] sm:inline">{compareLabel}</span>
+        </div>
+      )}
+      {footnote ? <p className="mt-1.5 text-[12px] leading-4 text-[var(--text-secondary)]">{footnote}</p> : null}
     </Card>
   );
 }
@@ -95,7 +102,11 @@ export function KpiRow({ data, period }: { data: OverviewResponse; period: Perio
         kpi={data.guests}
         format={formatNumber}
         compareLabel={cmp}
-        note={data.guests.value < data.orders.value ? 'Chỉ đếm bàn có ghi số khách lúc mở bàn.' : undefined}
+        note={data.guestsMissing > 0 ? 'Chỉ đếm đơn có ghi số khách (nhập khi mở bàn hoặc ở trang đơn của thu ngân).' : undefined}
+        emptyText={data.guestsMissing > 0 && data.guests.value === 0 ? 'Chưa ghi' : undefined}
+        footnote={data.guestsMissing > 0
+          ? `${formatNumber(data.guestsMissing)}/${formatNumber(data.orders.value)} đơn chưa ghi số khách`
+          : undefined}
       />
     </div>
   );

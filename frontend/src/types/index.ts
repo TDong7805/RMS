@@ -122,6 +122,8 @@ export interface OverviewResponse {
   orders: Kpi;
   avgOrder: Kpi;
   guests: Kpi;
+  /** Số đơn đã thanh toán trong kỳ chưa ghi số khách (bàn mở qua QR không hỏi số khách). */
+  guestsMissing: number;
   series: RevenuePoint[];
   byCategory: Slice[];
   byPayment: Slice[];

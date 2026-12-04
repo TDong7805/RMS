@@ -61,6 +61,12 @@ public class ReservationFormConfigService {
             e.add("maxDaysAhead", "Từ 1 đến 180 ngày");
         String notice = Vi.trim(in.notice());
         if (notice.length() > 500) e.add("notice", "Lưu ý tối đa 500 ký tự");
+        else if (in.maxGuests() != null) {
+            Integer said = noticeGuestLimit(notice);
+            if (said != null && !said.equals(in.maxGuests()))
+                e.add("notice", "Lưu ý ghi giới hạn " + said + " khách nhưng số khách tối đa đang là " + in.maxGuests()
+                    + " — sửa cho khớp");
+        }
         e.throwIfAny();
 
         jdbc.sql("""
@@ -76,5 +82,14 @@ public class ReservationFormConfigService {
         audit.log("reservation", "Cập nhật form đặt bàn", "Lượt " + in.durationMinutes() + " phút, " + in.minGuests()
             + "–" + in.maxGuests() + " khách, đặt trước tối đa " + in.maxDaysAhead() + " ngày");
         return get();
+    }
+
+    private static final java.util.regex.Pattern NOTICE_LIMIT =
+        java.util.regex.Pattern.compile("(?iu)(?:trên|hơn|quá|tối đa)\\s+(\\d{1,3})\\s+(?:khách|người)");
+
+    /** Số khách giới hạn mà lưu ý nhắc tới ("nhóm trên 12 khách", "tối đa 12 người"), null nếu không nhắc. */
+    static Integer noticeGuestLimit(String notice) {
+        var m = NOTICE_LIMIT.matcher(notice == null ? "" : notice);
+        return m.find() ? Integer.valueOf(m.group(1)) : null;
     }
 }

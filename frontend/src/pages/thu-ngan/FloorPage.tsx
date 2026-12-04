@@ -91,6 +91,8 @@ export default function FloorPage() {
     return c;
   }, [f]);
   const seated = (f?.tables ?? []).reduce((s, t) => s + (guestsOf(t) ?? 0), 0);
+  // Bàn đang có khách nhưng chưa ghi số khách (mở qua QR) — không để "0 khách" gây hiểu nhầm (#7).
+  const unknownGuests = (f?.tables ?? []).filter((t) => t.order && guestsOf(t) == null).length;
 
   return (
     <CashierShell fill>
@@ -155,8 +157,9 @@ export default function FloorPage() {
               </span>
             ))}
             <span className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-[10px] bg-[var(--bg-subtle)] py-1 pl-1 pr-3 text-[12.5px] font-medium" title="Tổng số khách đang ngồi (theo số khách đã nhập / phiếu đặt bàn)">
-              <span className="grid h-6 min-w-6 place-items-center rounded-md bg-[var(--text-primary)] px-1.5 font-mono text-[12.5px] font-bold text-white">{seated}</span>
+              <span className="grid h-6 min-w-6 place-items-center rounded-md bg-[var(--text-primary)] px-1.5 font-mono text-[12.5px] font-bold text-white">{seated === 0 && unknownGuests > 0 ? '?' : seated}</span>
               Khách đang ngồi
+              {unknownGuests > 0 ? <span className="font-normal text-[var(--text-secondary)]">· {unknownGuests} bàn chưa ghi số khách</span> : null}
             </span>
             <span className="inline-flex shrink-0 items-center gap-2 rounded-[10px] bg-[var(--accent-soft)] px-3 py-1 text-[12.5px] font-semibold text-[var(--accent)]">
               Đã thu hôm nay <b className="font-mono">{formatCurrency(f.revenueToday)}</b>

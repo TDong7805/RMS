@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useAuth } from '@/lib/auth';
 import { Camera, ClipboardCheck, FileSpreadsheet, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { StaffPortalShell } from '@/features/self/StaffPortalShell';
 import { Card, CardHeader } from '@/components/common/Card';
@@ -30,6 +31,7 @@ function rangeError(from: string, to: string) {
 /** UC-TN-11 (+ UC-TN-10): xem chấm công, tổng giờ theo nhân viên; thêm / sửa / xóa tay; nhập từ Excel. */
 export default function AttendancePage() {
   const qc = useQueryClient();
+  const { data: me } = useAuth();
   const [userId, setUserId] = useState('');
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(todayKey());
@@ -138,6 +140,8 @@ export default function AttendancePage() {
                             <Td className="whitespace-nowrap text-right">
                               {r.locked ? (
                                 <span className="inline-flex items-center gap-1 text-[12px] text-[var(--text-muted)]" title="Thuộc kỳ lương đã chốt"><Lock size={13} />Đã chốt</span>
+                              ) : r.userId === me?.id ? (
+                                <span className="text-[12px] text-[var(--text-secondary)]" title="Không tự sửa chấm công của chính mình — nhờ thu ngân khác hoặc quản lý">Của bạn</span>
                               ) : (
                                 <>
                                   <Button size="sm" variant="ghost" aria-label={`Sửa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setEditing(r)}><Pencil size={15} /></Button>
@@ -216,6 +220,7 @@ function AttendanceForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { data: me } = useAuth();
   const empty: AttendanceInput = { userId: '', date: todayKey(), checkIn: '', checkOut: '', note: '' };
   const [form, setForm] = useState<AttendanceInput>(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -261,7 +266,7 @@ function AttendanceForm({
             value={form.userId}
             onChange={(e) => set('userId', e.target.value)}
             placeholder="Chọn nhân viên"
-            options={employees.map((e) => ({ value: e.id, label: `${e.name} – ${e.roleName}${e.locked ? ' (đã khóa)' : ''}` }))}
+            options={employees.filter((e) => e.id !== me?.id).map((e) => ({ value: e.id, label: `${e.name} – ${e.roleName}${e.locked ? ' (đã khóa)' : ''}` }))}
             invalid={Boolean(errors.userId)}
           />
         </Field>
