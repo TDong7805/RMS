@@ -139,7 +139,7 @@ export function IssueDetailPage() {
             <Card className="overflow-hidden">
               <div className="p-5 pb-3"><CardHeader title="Nguyên liệu" /></div>
               <DataTable minWidth={720}>
-                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">SL</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th></tr></thead>
+                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Số lượng</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th></tr></thead>
                 <tbody>
                   {r.lines.map((l) => (
                     <tr key={l.id}>
@@ -236,7 +236,7 @@ export function IssueFormPage() {
       <div className="min-w-0 space-y-4">
         <SubPageHeader
           title="Tạo phiếu xuất"
-          description="Tồn giảm ngay khi lưu; giá trị xuất theo giá vốn bình quân tại thời điểm xuất."
+          description="Tồn giảm ngay khi lưu; giá trị xuất theo giá nhập trung bình tại thời điểm xuất."
           backTo="/kho/xuat-kho"
         />
         <Card padded>
@@ -257,7 +257,7 @@ export function IssueFormPage() {
         </Card>
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-            <CardHeader title="Nguyên liệu" description="SL theo đơn vị kho, không vượt tồn hiện tại. Xuất được cả nguyên liệu đã ngừng sử dụng còn tồn." />
+            <CardHeader title="Nguyên liệu" description="Số lượng theo đơn vị kho, không vượt tồn hiện tại. Xuất được cả nguyên liệu đã ngừng sử dụng còn tồn." />
             <Button size="sm" variant="outline" leadingIcon={<Plus size={15} />} onClick={() => setRows((p) => [...p, { key: ++seq, ingredientId: '', qty: '' }])}>Thêm nguyên liệu</Button>
           </div>
           {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
@@ -265,7 +265,7 @@ export function IssueFormPage() {
             <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có dòng nào.</p>
           ) : (
             <DataTable minWidth={880}>
-              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>SL xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th className="text-right"><span className="sr-only">Xóa</span></Th></tr></thead>
+              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>Số lượng xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th className="text-right"><span className="sr-only">Xóa</span></Th></tr></thead>
               <tbody>
                 {parsed.map(({ row, o, value }, i) => (
                   <tr key={row.key} className="align-top">
@@ -282,7 +282,7 @@ export function IssueFormPage() {
                     </Td>
                     <Td className="text-right font-mono">{o ? formatQty(o.onHand, o.unit) : '—'}</Td>
                     <Td className="w-[150px]">
-                      <TextInput aria-label={`SL xuất dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                      <TextInput aria-label={`Số lượng xuất dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                       {o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{o.unit}</p> : null}
                       <RowError text={errors[`lines.${i}.qty`]} />
                     </Td>

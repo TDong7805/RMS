@@ -8,17 +8,17 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, TableSkeleton, Td, Th } from '@/components/common/PageParts';
+import { Segmented } from '@/components/common/Segmented';
 import { RowActions } from '@/components/common/RowActions';
 import { Skeleton } from '@/components/common/Skeleton';
 import { deleteArea, deleteFloor, deleteTable } from '@/api/tables';
 import { FloorEditor } from '@/features/floorplan/FloorEditor';
 import { AreaModal, FloorModal, TableModal } from '@/features/floorplan/FloorModals';
 import { TableQrDialog } from '@/features/ordering/TableQrDialog';
-import { CELL, elapsed, FloorCanvas, floorWindow, guestsOf, hhmm, LEGEND, STATE, stateOf, type TableState } from '@/features/ordering/floorParts';
+import { CELL, elapsed, FloorCanvas, floorWindow, guestsOf, hhmm, SIMPLE_LEGEND, SIMPLE_OF, SIMPLE_STATE, STATE, stateOf, type SimpleState } from '@/features/ordering/floorParts';
 import { qk, useAreas, useFloors, useLiveFloor, useTables } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
-import { cn } from '@/lib/cn';
 import { TABLE_SHAPE, TABLE_STATUS } from '@/lib/labels';
 import type { Area, DiningTable, Floor } from '@/types';
 
@@ -109,24 +109,13 @@ export function TablesPage() {
           <>
             {/* Chọn tầng */}
             <div className="flex flex-wrap items-center gap-2">
-              <div role="tablist" aria-label="Chọn tầng" className="flex flex-wrap gap-1 rounded-[12px] bg-[var(--bg-subtle)] p-1">
-                {floors.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={f.id === floorId}
-                    onClick={() => go({ tang: f.id })}
-                    className={cn(
-                      'inline-flex h-9 items-center gap-2 rounded-[9px] px-3.5 text-[13.5px] font-semibold transition-colors',
-                      f.id === floorId ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {f.name}
-                    <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[12px] text-[var(--text-muted)]">{tableCount(f.id)}</span>
-                  </button>
-                ))}
-              </div>
+              {/* #42: chọn tầng dùng Segmented chung (kiểu "chọn một giá trị"); PageTabs chỉ dùng cho các phần của trang. */}
+              <Segmented<string>
+                ariaLabel="Chọn tầng"
+                value={floorId}
+                onChange={(id) => go({ tang: id })}
+                options={floors.map((f) => ({ value: f.id, label: f.name, count: tableCount(f.id) }))}
+              />
               <Button size="sm" variant="ghost" leadingIcon={<Plus size={14} />} onClick={() => setFloorModal({ open: true, floor: null })}>Thêm tầng</Button>
               {floor ? (
                 <RowActions
@@ -225,8 +214,8 @@ function LiveView({ floor, tables, onEditTable, onShowQr }: {
 
   const live = useMemo(() => (f ? f.tables.filter((t) => f.areas.some((a) => a.id === t.areaId && a.floorId === floor.id)) : []), [f, floor.id]);
   const counts = useMemo(() => {
-    const c = Object.fromEntries(LEGEND.map((k) => [k, 0])) as Record<TableState, number>;
-    live.forEach((t) => c[stateOf(t)]++);
+    const c = Object.fromEntries(SIMPLE_LEGEND.map((k) => [k, 0])) as Record<SimpleState, number>;
+    live.forEach((t) => c[SIMPLE_OF[stateOf(t)]]++);
     return c;
   }, [live]);
   const sel = live.find((t) => t.id === selected) ?? null;
@@ -247,13 +236,13 @@ function LiveView({ floor, tables, onEditTable, onShowQr }: {
           </div>
         </div>
         <div ref={boxRef} className="overflow-auto p-3" onClick={() => setSelected(null)}>
-          <FloorCanvas floor={f} floorId={floor.id} win={floorWindow(floor)} tables={live} zoom={zoom} selected={selected} onSelect={(id) => setSelected(id === selected ? null : id)} />
+          <FloorCanvas simple floor={f} floorId={floor.id} win={floorWindow(floor)} tables={live} zoom={zoom} selected={selected} onSelect={(id) => setSelected(id === selected ? null : id)} />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-[var(--border)] px-4 py-2.5">
-          {LEGEND.map((k) => (
+          {SIMPLE_LEGEND.map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-              <span className="h-3 w-3 rounded-[4px]" style={{ background: STATE[k].bg }} />
-              {STATE[k].label}
+              <span className="h-3 w-3 rounded-[4px]" style={{ background: SIMPLE_STATE[k].bg }} />
+              {SIMPLE_STATE[k].label}
               <b className="font-mono text-[var(--text-primary)]">{counts[k]}</b>
             </span>
           ))}

@@ -109,53 +109,65 @@ function WebsiteContentForm() {
 
   return (
     <div className="space-y-6">
-      <SettingsSection title="Đầu trang" description={query.data ? `Sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined}>
-        {text('slogan', 'Khẩu hiệu', { description: 'Câu ngắn dưới tên quán, góc phải phía dưới ảnh đầu trang.', placeholder: 'Bò Úc thượng hạng – nướng đúng độ chín', max: 200, wide: true })}
-        {text('award', 'Danh hiệu / giải thưởng', { description: 'Hiện nhỏ ở góc trái ảnh đầu trang. Để trống nếu không có.', placeholder: 'Michelin Selected 2026', max: 100 })}
-        {image('heroImage', 'Ảnh đầu trang', 'Ảnh ngang toàn màn hình, tên quán chữ lớn nằm đè nửa trên — nên chọn ảnh có nửa trên tối. Để trống thì dùng ảnh bìa ở mục Thông tin.', { wide: true, large: true })}
-      </SettingsSection>
-
-      <FeatureSection kind="signature" />
-      <FeatureSection kind="experience" />
-      <GalleryCard />
-
-      <SettingsSection title="Câu chuyện" description="Mục Câu chuyện của chúng tôi: nửa chữ, nửa ảnh. Đoạn đầu cũng hiện ở ảnh đầu trang.">
-        {text('aboutTitle', 'Tiêu đề', { placeholder: 'Câu chuyện Royal Beef', max: 150, wide: true })}
-        <SettingRow stacked label="Nội dung" description={`${form.aboutContent.length}/5000 · xuống dòng để sang đoạn mới.`} htmlFor="wc-aboutContent" error={errors.aboutContent}>
-          <TextArea id="wc-aboutContent" rows={6} maxLength={5000} value={form.aboutContent} invalid={Boolean(errors.aboutContent)}
-            onChange={(e) => set('aboutContent', e.target.value)} />
-        </SettingRow>
-        <SettingRow stacked label="Điểm nhấn" description="Mỗi dòng một điểm, tối đa 6 dòng. Hiện thành chữ in hoa nhỏ dưới đoạn văn." htmlFor="wc-aboutHighlights" error={errors.aboutHighlights}>
-          <TextArea id="wc-aboutHighlights" rows={4} value={form.aboutHighlights} invalid={Boolean(errors.aboutHighlights)}
-            placeholder={'Bò Úc nhập khẩu, ủ khô 21 ngày\nBếp mở – nướng than đá'} onChange={(e) => set('aboutHighlights', e.target.value)} />
-        </SettingRow>
-        {image('aboutImage', 'Ảnh', 'Ảnh dọc (4:5), ví dụ đầu bếp đang nướng ở bếp mở.')}
-      </SettingsSection>
-
-      <SettingsSection title="Lời từ bếp trưởng" description="Lá thư chữ viết tay kèm ảnh chân dung. Để trống lá thư thì website ẩn mục này.">
-        {text('chefName', 'Tên người viết', { placeholder: 'Trần Minh Khôi', max: 80 })}
-        {text('chefTitle', 'Chức danh', { placeholder: 'Bếp trưởng', max: 80 })}
-        <SettingRow stacked label="Lá thư" description={`${form.chefLetter.length}/2000 · xuống dòng để sang đoạn mới. Dòng đầu nên là lời chào, vd. "Thực khách thân mến,".`} htmlFor="wc-chefLetter" error={errors.chefLetter}>
-          <TextArea id="wc-chefLetter" rows={6} maxLength={2000} value={form.chefLetter} invalid={Boolean(errors.chefLetter)}
-            onChange={(e) => set('chefLetter', e.target.value)} />
-        </SettingRow>
-        {image('chefImage', 'Ảnh chân dung', 'Ảnh dọc (3:4), nửa người.')}
-      </SettingsSection>
-
-      <SettingsSection title="Đặt bàn" description="Mục Đặt bàn cuối trang chủ: nửa ảnh, nửa form. Cách nhận đặt bàn chỉnh ở Đặt bàn → Cập nhật form.">
-        {image('reserveImage', 'Ảnh cạnh form', 'Ảnh dọc (4:5), ví dụ phục vụ đang mang món ra bàn.')}
-      </SettingsSection>
-
-      <SettingsSection title="Mạng xã hội & bản đồ" description="Hiện ở chân trang. Để trống mục nào thì website không hiện mục đó.">
-        {text('facebookUrl', 'Facebook', { placeholder: 'https://facebook.com/…', wide: true })}
-        {text('instagramUrl', 'Instagram', { placeholder: 'https://instagram.com/…', wide: true })}
-        {text('tiktokUrl', 'TikTok', { placeholder: 'https://tiktok.com/@…', wide: true })}
-        {text('youtubeUrl', 'YouTube', { placeholder: 'https://youtube.com/@…', wide: true })}
-        {text('zaloPhone', 'Số Zalo', { placeholder: '0912345678', max: 15 })}
-        {text('mapUrl', 'Link Google Maps', { description: 'Dán link "Nhúng bản đồ" (…/maps/embed…) để hiện bản đồ nhỏ ở chân trang.', placeholder: 'https://maps.google.com/…', wide: true })}
+      {/* #40: website mới (giao diện "Bếp Than") chỉ dùng các mục ở đầu trang này; mục của giao diện cũ gom xuống dưới. */}
+      <SettingsSection title="Tiêu đề & bìa sách thực đơn" description={query.data ? `Website mới dùng các mục này · sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : 'Website mới dùng các mục này'}>
+        {text('slogan', 'Khẩu hiệu', { description: 'Hiện ở tiêu đề tab trình duyệt và bìa sách thực đơn.', placeholder: 'Bò Úc thượng hạng – nướng đúng độ chín', max: 200, wide: true })}
+        {text('award', 'Danh hiệu / giải thưởng', { description: 'Hiện nhỏ trên bìa sách thực đơn. Để trống nếu không có.', placeholder: 'Michelin Selected 2026', max: 100 })}
+        {image('heroImage', 'Ảnh bìa sách thực đơn', 'Ảnh ngang, tên quán chữ lớn nằm đè lên — nên chọn ảnh tối. Để trống thì dùng ảnh bìa ở Cấu hình → Thông tin (ảnh mẫu đỏ nhung là của giao diện cũ, nên thay).', { wide: true, large: true })}
       </SettingsSection>
 
       <MenuVisibilityCard />
+
+      <details className="rounded-item border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3">
+        <summary className="cursor-pointer text-[14px] font-semibold text-[var(--text-secondary)]">
+          Mục của giao diện website cũ — website hiện không hiển thị
+        </summary>
+        <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
+          Câu chuyện, lời bếp trưởng, món đặc trưng, trải nghiệm, album, ảnh cạnh form đặt bàn, mạng xã hội và bản đồ không còn hiện trên website mới.
+          Dữ liệu vẫn được giữ để dùng lại khi website có lại các mục này.
+        </p>
+        <div className="mt-4 space-y-6">
+          <FeatureSection kind="signature" />
+          <FeatureSection kind="experience" />
+          <GalleryCard />
+
+          <SettingsSection title="Câu chuyện" description="Mục Câu chuyện của chúng tôi: nửa chữ, nửa ảnh. Đoạn đầu cũng hiện ở ảnh đầu trang.">
+            {text('aboutTitle', 'Tiêu đề', { placeholder: 'Câu chuyện Royal Beef', max: 150, wide: true })}
+            <SettingRow stacked label="Nội dung" description={`${form.aboutContent.length}/5000 · xuống dòng để sang đoạn mới.`} htmlFor="wc-aboutContent" error={errors.aboutContent}>
+              <TextArea id="wc-aboutContent" rows={6} maxLength={5000} value={form.aboutContent} invalid={Boolean(errors.aboutContent)}
+                onChange={(e) => set('aboutContent', e.target.value)} />
+            </SettingRow>
+            <SettingRow stacked label="Điểm nhấn" description="Mỗi dòng một điểm, tối đa 6 dòng. Hiện thành chữ in hoa nhỏ dưới đoạn văn." htmlFor="wc-aboutHighlights" error={errors.aboutHighlights}>
+              <TextArea id="wc-aboutHighlights" rows={4} value={form.aboutHighlights} invalid={Boolean(errors.aboutHighlights)}
+                placeholder={'Bò Úc nhập khẩu, ủ khô 21 ngày\nBếp mở – nướng than đá'} onChange={(e) => set('aboutHighlights', e.target.value)} />
+            </SettingRow>
+            {image('aboutImage', 'Ảnh', 'Ảnh dọc (4:5), ví dụ đầu bếp đang nướng ở bếp mở.')}
+          </SettingsSection>
+
+          <SettingsSection title="Lời từ bếp trưởng" description="Lá thư chữ viết tay kèm ảnh chân dung. Để trống lá thư thì website ẩn mục này.">
+            {text('chefName', 'Tên người viết', { placeholder: 'Trần Minh Khôi', max: 80 })}
+            {text('chefTitle', 'Chức danh', { placeholder: 'Bếp trưởng', max: 80 })}
+            <SettingRow stacked label="Lá thư" description={`${form.chefLetter.length}/2000 · xuống dòng để sang đoạn mới. Dòng đầu nên là lời chào, vd. "Thực khách thân mến,".`} htmlFor="wc-chefLetter" error={errors.chefLetter}>
+              <TextArea id="wc-chefLetter" rows={6} maxLength={2000} value={form.chefLetter} invalid={Boolean(errors.chefLetter)}
+                onChange={(e) => set('chefLetter', e.target.value)} />
+            </SettingRow>
+            {image('chefImage', 'Ảnh chân dung', 'Ảnh dọc (3:4), nửa người.')}
+          </SettingsSection>
+
+          <SettingsSection title="Đặt bàn" description="Mục Đặt bàn cuối trang chủ: nửa ảnh, nửa form. Cách nhận đặt bàn chỉnh ở Đặt bàn → Cập nhật form.">
+            {image('reserveImage', 'Ảnh cạnh form', 'Ảnh dọc (4:5), ví dụ phục vụ đang mang món ra bàn.')}
+          </SettingsSection>
+
+          <SettingsSection title="Mạng xã hội & bản đồ" description="Hiện ở chân trang. Để trống mục nào thì website không hiện mục đó.">
+            {text('facebookUrl', 'Facebook', { placeholder: 'https://facebook.com/…', wide: true })}
+            {text('instagramUrl', 'Instagram', { placeholder: 'https://instagram.com/…', wide: true })}
+            {text('tiktokUrl', 'TikTok', { placeholder: 'https://tiktok.com/@…', wide: true })}
+            {text('youtubeUrl', 'YouTube', { placeholder: 'https://youtube.com/@…', wide: true })}
+            {text('zaloPhone', 'Số Zalo', { placeholder: '0912345678', max: 15 })}
+            {text('mapUrl', 'Link Google Maps', { description: 'Dán link "Nhúng bản đồ" (…/maps/embed…) để hiện bản đồ nhỏ ở chân trang.', placeholder: 'https://maps.google.com/…', wide: true })}
+          </SettingsSection>
+        </div>
+      </details>
 
       <SettingsSaveBar dirty={d.dirty} saving={mutation.isPending} errorCount={Object.values(errors).filter(Boolean).length}
         onSave={() => mutation.mutate(form)} onDiscard={() => { d.reset(); setErrors({}); }} />

@@ -1,38 +1,27 @@
 import type { PageSuggestion } from '@/types';
 
 export const pageSuggestions: PageSuggestion[] = [
-  { id: 'dashboard', label: 'Dashboard', context: 'Tổng quan', path: '/quan-ly' },
-  {
-    id: 'reservation-history',
-    label: 'Danh sách lịch sử đặt',
-    context: 'Quản lý đặt bàn',
-    path: '/quan-ly/dat-ban/lich-su',
-  },
-  {
-    id: 'reservation-update',
-    label: 'Cập nhật form đặt bàn',
-    context: 'Quản lý đặt bàn',
-    path: '/quan-ly/dat-ban/cap-nhat',
-  },
+  // #44: tên trùng với thanh bên (không còn "Quản lý…", "Danh sách…").
+  { id: 'dashboard', label: 'Tổng quan', context: 'Doanh thu, món bán chạy', path: '/quan-ly' },
+  { id: 'reservation-history', label: 'Lịch đặt bàn', context: 'Vận hành', path: '/quan-ly/dat-ban/lich-su' },
+  { id: 'reports', label: 'Xem số liệu', context: 'Hóa đơn, món hủy, chấm công, lương, tồn kho, phiếu mua', path: '/quan-ly/so-lieu' },
   { id: 'table-list', label: 'Sơ đồ bàn', context: 'Tầng, khu vực, bàn', path: '/quan-ly/khu-vuc-ban' },
   { id: 'dish-list', label: 'Món ăn', context: 'Thực đơn', path: '/quan-ly/mon-an' },
   { id: 'dish-sets', label: 'Set menu', context: 'Thực đơn', path: '/quan-ly/mon-an/set-menu' },
   { id: 'dish-categories', label: 'Danh mục món', context: 'Thực đơn', path: '/quan-ly/mon-an/danh-muc' },
   { id: 'dish-groups', label: 'Nhóm món', context: 'Thực đơn', path: '/quan-ly/mon-an/nhom-mon' },
   { id: 'dish-create', label: 'Thêm món ăn', context: 'Thực đơn', path: '/quan-ly/mon-an/them' },
-  {
-    id: 'staff-shifts',
-    label: 'Quản lý ca làm',
-    context: 'Quản lý nhân viên',
-    path: '/quan-ly/nhan-vien/ca-lam',
-  },
-  { id: 'post-list', label: 'Danh sách tin đăng', context: 'Quản lý bài viết', path: '/quan-ly/bai-viet' },
-  { id: 'post-create', label: 'Thêm bài viết', context: 'Quản lý bài viết', path: '/quan-ly/bai-viet/them' },
-  { id: 'account-list', label: 'Danh sách tài khoản', context: 'Quản lý tài khoản', path: '/quan-ly/tai-khoan' },
-  { id: 'account-create', label: 'Thêm tài khoản', context: 'Quản lý tài khoản', path: '/quan-ly/tai-khoan/them' },
+  { id: 'staff-shifts', label: 'Ca làm', context: 'Nhân viên', path: '/quan-ly/nhan-vien/ca-lam' },
+  { id: 'staff-faces', label: 'Khuôn mặt chấm công', context: 'Nhân viên', path: '/quan-ly/nhan-vien/khuon-mat' },
   { id: 'stocktake-approvals', label: 'Duyệt kiểm kê', context: 'Kho', path: '/quan-ly/kiem-ke' },
   { id: 'supplier-debts', label: 'Công nợ nhà cung cấp', context: 'Kho', path: '/quan-ly/cong-no' },
-  { id: 'chatbot', label: 'Quản lý Chatbot AI', context: 'Hệ thống', path: '/quan-ly/chatbot' },
+  { id: 'site-content', label: 'Nội dung trang', context: 'Website', path: '/quan-ly/website' },
+  { id: 'post-list', label: 'Bài viết', context: 'Website', path: '/quan-ly/bai-viet' },
+  { id: 'post-create', label: 'Thêm bài viết', context: 'Website', path: '/quan-ly/bai-viet/them' },
+  { id: 'reservation-update', label: 'Form đặt bàn', context: 'Website', path: '/quan-ly/dat-ban/cap-nhat' },
+  { id: 'account-list', label: 'Tài khoản', context: 'Hệ thống', path: '/quan-ly/tai-khoan' },
+  { id: 'account-create', label: 'Thêm tài khoản', context: 'Hệ thống', path: '/quan-ly/tai-khoan/them' },
+  { id: 'chatbot', label: 'Chatbot AI', context: 'Hệ thống', path: '/quan-ly/chatbot' },
   { id: 'notifications', label: 'Thông báo', context: 'Hệ thống', path: '/quan-ly/thong-bao' },
   { id: 'audit-log', label: 'Nhật ký', context: 'Hệ thống', path: '/quan-ly/nhat-ky' },
   { id: 'settings', label: 'Cấu hình hệ thống', context: 'Hệ thống', path: '/quan-ly/cai-dat' },
@@ -50,7 +39,7 @@ export const recentPagePaths: string[] = [
 
 /** [FAKE-DATA] Trang của khu Kho cho ô tìm kiếm (khớp warehouseMenuGroups). */
 export const warehousePageSuggestions: PageSuggestion[] = [
-  { id: 'kho-dashboard', label: 'Dashboard', context: 'Tổng quan kho', path: '/kho' },
+  { id: 'kho-dashboard', label: 'Tổng quan kho', context: 'Kho', path: '/kho' },
   { id: 'kho-ingredient-list', label: 'Nguyên liệu', context: 'Danh mục', path: '/kho/nguyen-lieu' },
   { id: 'kho-ingredient-create', label: 'Thêm nguyên liệu', context: 'Nguyên liệu', path: '/kho/nguyen-lieu/them' },
   { id: 'kho-supplier-list', label: 'Nhà cung cấp', context: 'Danh mục', path: '/kho/nha-cung-cap' },

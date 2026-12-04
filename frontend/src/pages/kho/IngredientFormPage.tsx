@@ -213,7 +213,7 @@ export function IngredientFormPage() {
                   <div className="mt-3 grid gap-3">
                     <InfoItem label="Mã nguyên liệu"><span className="font-mono font-semibold">{d.code}</span></InfoItem>
                     <InfoItem label="Tồn hiện tại"><span className="font-mono">{formatQty(d.onHand, d.unit)}</span></InfoItem>
-                    <InfoItem label="Giá vốn bình quân"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
+                    <InfoItem label="Giá nhập trung bình"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
                   </div>
               </Card>
             ) : null}

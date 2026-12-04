@@ -204,6 +204,8 @@ export function AppRoutes() {
 
         {/* Quản lý đặt bàn */}
         <Route path="/quan-ly/so-lieu" element={<ManagerReportsPage />} />
+        {/* #44: menu "Website → Nội dung trang" = tab Website của Cấu hình hệ thống. */}
+        <Route path="/quan-ly/website" element={<Navigate to="/quan-ly/cai-dat?tab=website" replace />} />
         <Route path="/quan-ly/dat-ban/lich-su" element={<ReservationsPage />} />
         <Route path="/quan-ly/dat-ban/cap-nhat" element={<ReservationFormPage />} />
 

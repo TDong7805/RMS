@@ -26,7 +26,7 @@ export const useIngredients = (f: IngredientFilter) =>
   useQuery({ queryKey: [...wk.ingredients, 'list', f], queryFn: () => getIngredients(f), placeholderData: keepPreviousData });
 export const useIngredient = (id: string | undefined) =>
   useQuery({ queryKey: [...wk.ingredients, 'detail', id], queryFn: () => getIngredient(id!), enabled: Boolean(id), retry: false });
-/** Nhiều nguyên liệu một lúc (vd. "Tạo phiếu mua" cho các nguyên liệu tick chọn ở Dashboard kho). */
+/** Nhiều nguyên liệu một lúc (vd. "Tạo phiếu mua" cho các nguyên liệu tick chọn ở Tổng quan kho). */
 export const useIngredientsByIds = (ids: string[]) =>
   useQueries({
     queries: ids.map((id) => ({ queryKey: [...wk.ingredients, 'detail', id], queryFn: () => getIngredient(id), retry: false })),

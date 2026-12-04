@@ -222,7 +222,7 @@ export function SetFormPage() {
               </Card>
               <Card padded className="space-y-3">
                 <ToggleRow title="Bán trên thực đơn" description="Khách thấy và gọi được qua mã QR" checked={form.onMenu} onChange={(v) => setForm({ ...form, onMenu: v })} />
-                <ToggleRow title="Đang áp dụng" description="Tắt: ẩn khỏi thực đơn và trợ lý AI" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+                <ToggleRow title="Đang bán" description="Tắt: ẩn khỏi thực đơn và trợ lý AI" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
               </Card>
             </div>
           </form>

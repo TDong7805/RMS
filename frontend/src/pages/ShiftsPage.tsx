@@ -39,9 +39,9 @@ function mondayOf(date: Date): Date {
 export function ShiftsPage() {
   const [tab, setTab] = useState<Tab>('schedule');
   return (
-    <AppShell meta={{ label: 'Quản lý ca làm', parent: 'Quản lý nhân viên' }}>
+    <AppShell meta={{ label: 'Ca làm', parent: 'Nhân viên' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Quản lý ca làm việc" description="Thiết lập ca làm việc và phân công nhân viên theo tuần, hệ thống tự kiểm tra trùng lịch." />
+        <PageHeader title="Ca làm" description="Thiết lập ca làm việc và phân công nhân viên theo tuần, hệ thống tự kiểm tra trùng lịch." />
         <PageTabs<Tab>
           ariaLabel="Chức năng ca làm việc"
           value={tab}
@@ -527,7 +527,6 @@ function AreaModal({ state, areas, onClose }: { state: { id: string; label: stri
 const ROLE_ORDER: RoleKey[] = ['waiter', 'kitchen', 'cashier', 'warehouse', 'manager'];
 const ROLE_SHORT: Record<RoleKey, string> = { waiter: 'Phục vụ', kitchen: 'Bếp', cashier: 'Thu ngân', warehouse: 'Kho', manager: 'Quản lý' };
 /** Chữ viết tắt trên chip tóm tắt đầu ô. */
-const ROLE_ABBR: Record<RoleKey, string> = { waiter: 'PV', kitchen: 'Bếp', cashier: 'TN', warehouse: 'Kho', manager: 'QL' };
 const ROLE_DOT: Record<RoleKey, string> = { waiter: '#0f7b5a', kitchen: '#dc2626', cashier: '#2563eb', warehouse: '#a16207', manager: '#7c3aed' };
 /** Bộ phận ca nào cũng phải có người; 0 người thì chip tóm tắt tô đỏ (chốt 26/11/2026). */
 const MAIN_ROLES: RoleKey[] = ['waiter', 'kitchen', 'cashier'];
@@ -556,7 +555,7 @@ function DayHead({ d, todayKey, corner }: { d: Date; todayKey: string; corner?: 
   );
 }
 
-/** Chip tóm tắt đầu ô: "PV 3 · Bếp 2 · TN 1"; bộ phận chính 0 người thì đỏ (chỉ với hôm nay / sau này). */
+/** Chip tóm tắt đầu ô: "Phục vụ 3 · Bếp 2 · Thu ngân 1"; bộ phận chính 0 người thì đỏ (chỉ với hôm nay / sau này). */
 function SummaryChips({ people, past }: { people: Person[]; past: boolean }) {
   const count = (r: RoleKey) => people.filter((p) => p.e.role === r).length;
   const roles = ROLE_ORDER.filter((r) => MAIN_ROLES.includes(r) || count(r) > 0);
@@ -574,7 +573,8 @@ function SummaryChips({ people, past }: { people: Person[]; past: boolean }) {
               missing ? 'bg-[var(--danger-soft)] text-[var(--danger)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
             )}
           >
-            {ROLE_ABBR[r]} {n}
+            {/* #43: ghi đủ tên bộ phận (trước "PV1", "TN0" khó hiểu); thiếu người thì nói thẳng. */}
+            {missing ? `Thiếu ${ROLE_SHORT[r].toLowerCase()}` : `${ROLE_SHORT[r]} ${n}`}
           </span>
         );
       })}
@@ -627,7 +627,7 @@ function PeopleGroups({ people, shift, d, past, areaName, onUnassign, onArea }: 
 
 /**
  * Hàng = ca, cột = ngày (docs/thiet-ke/QUY_TAC_GIAO_DIEN.md, mục B9). Đường kẻ dọc giữa các ngày, cột hôm nay tô nền nhạt,
- * dòng ngày và cột tên ca dính khi cuộn. Mỗi ô: chip tóm tắt "PV 3 · Bếp 2 · TN 1" (thiếu bộ phận chính tô đỏ), người chia
+ * dòng ngày và cột tên ca dính khi cuộn. Mỗi ô: chip tóm tắt "Phục vụ 3 · Bếp 2 · Thu ngân 1" (thiếu bộ phận chính tô đỏ), người chia
  * theo bộ phận trong khung có vạch màu; quá 4 người thì "+n", bấm mở danh sách đủ.
  */
 function ShiftGrid({

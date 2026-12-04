@@ -82,7 +82,7 @@ export default function StockCheckPage() {
     >
       <div className="mx-auto max-w-[1200px] space-y-4">
         <div>
-          <p className="text-[13.5px] text-[var(--k-muted)]">Tồn kho lấy từ phân hệ Kho. Số phần ước tính = tồn ÷ định lượng một phần (theo nguyên liệu thiếu nhất). Bán món không tự trừ kho.</p>
+          <p className="text-[13.5px] text-[var(--k-muted)]">Tồn kho lấy từ khu Kho. Số phần ước tính = tồn ÷ định lượng một phần (theo nguyên liệu thiếu nhất). Bán món không tự trừ kho.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg bg-[var(--k-fill-2)] p-0.5 text-[14px] font-semibold" role="tablist" aria-label="Cách xem">

@@ -212,8 +212,9 @@ function RestaurantInfoSection() {
         {text('website', 'Website', { placeholder: 'https://', wide: true })}
       </SettingsSection>
 
-      <SettingsSection title="Trang gọi món tại bàn">
-        <SettingRow stacked label="Ảnh bìa" description="Ảnh lớn đầu trang khách thấy khi quét mã QR tại bàn (mặt tiền, không gian quán). Nên dùng ảnh ngang 16:9.">
+      <SettingsSection title="Ảnh bìa">
+        {/* #40: trang QR mới không còn dùng ảnh này — chỉ còn làm bìa sách thực đơn trên website khi Website chưa có ảnh riêng. */}
+        <SettingRow stacked label="Ảnh bìa" description="Dùng làm bìa sách thực đơn trên website khi Cấu hình → Website chưa có ảnh riêng. Ảnh mẫu (biển nhung đỏ, chữ vàng) là của giao diện cũ — nên thay bằng ảnh hợp tông website mới. Ảnh ngang 16:9.">
           <div className="max-w-[420px]"><ImageUpload value={form.coverImage} onChange={(v) => d.set({ coverImage: v })} aspect="wide" label="Tải ảnh bìa" /></div>
         </SettingRow>
       </SettingsSection>

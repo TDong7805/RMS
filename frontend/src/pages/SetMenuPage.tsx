@@ -25,7 +25,7 @@ const comboInput = (c: Combo, patch: Partial<ComboInput> = {}): ComboInput => ({
 });
 
 function SetStatus({ c }: { c: Combo }) {
-  if (!c.active) return <Badge variant="neutral">Đang tắt</Badge>;
+  if (!c.active) return <Badge variant="neutral">Ngừng bán</Badge>;
   return c.onMenu ? <Badge variant="accent">Trên thực đơn</Badge> : <Badge variant="info">Chỉ AI gợi ý</Badge>;
 }
 
@@ -53,7 +53,7 @@ export function SetMenuPage() {
 
   const setActive = useApiMutation((c: Combo) => saveCombo(c.id, comboInput(c, { active: !c.active })), {
     invalidate: [[...qk.chatbot, 'combos']],
-    success: (c) => `${c.name}: ${c.active ? 'đã bật' : 'đã tắt'}`,
+    success: (c) => `${c.name}: ${c.active ? 'đang bán' : 'ngừng bán'}`,
   });
   const del = useApiMutation((c: Combo) => deleteCombo(c.id), {
     invalidate: [[...qk.chatbot, 'combos']],

@@ -36,6 +36,32 @@ export const ITEM_LABEL: Record<OrderItemStatus, string> = {
   cancelled: 'Đã hủy',
 };
 
+/**
+ * #43: sơ đồ của Quản lý (xem tổng quát) gom 9 trạng thái vận hành còn 5 màu: mọi việc cần nhân viên làm ngay
+ * (chờ xác nhận, gọi nhân viên, món chờ mang, chờ thanh toán, quá giờ) chung một màu "Cần xử lý".
+ * Màn thu ngân / phục vụ vẫn dùng đủ STATE để biết phải làm gì.
+ */
+export type SimpleState = 'available' | 'reserved' | 'occupied' | 'attention' | 'inactive';
+export const SIMPLE_OF: Record<TableState, SimpleState> = {
+  available: 'available',
+  reserved: 'reserved',
+  occupied: 'occupied',
+  confirm: 'attention',
+  calling: 'attention',
+  ready: 'attention',
+  payment: 'attention',
+  late: 'attention',
+  inactive: 'inactive',
+};
+export const SIMPLE_LEGEND: SimpleState[] = ['available', 'reserved', 'occupied', 'attention', 'inactive'];
+export const SIMPLE_STATE: Record<SimpleState, { label: string; bg: string; fg: string }> = {
+  available: STATE.available,
+  reserved: STATE.reserved,
+  occupied: STATE.occupied,
+  attention: { label: 'Cần xử lý', bg: '#f97316', fg: '#1c0a00' },
+  inactive: STATE.inactive,
+};
+
 export const LEGEND: TableState[] = ['available', 'reserved', 'occupied', 'confirm', 'ready', 'calling', 'payment', 'late', 'inactive'];
 export const SOON_MS = 2 * 60 * 60_000; // đặt bàn trong 2 giờ tới thì hiện trên bàn trống
 
@@ -180,7 +206,7 @@ export function PlanBackdrop({ win, cell, walls, zones, children }: { win: PlanW
 export const zonesOf = (areas: { id: string; name: string; floorId: string; zone: Zone | null }[], floorId: string): PlanZone[] =>
   areas.filter((a) => a.floorId === floorId && a.zone).map((a) => ({ id: a.id, name: a.name, zone: a.zone! }));
 
-export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1 }: {
+export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1, simple = false }: {
   floor: CashierFloor;
   floorId: string;
   win: PlanWindow;
@@ -189,6 +215,8 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
   selected: string | null;
   onSelect: (id: string) => void;
   showZoneNames?: boolean;
+  /** Tô theo 5 nhóm SIMPLE_STATE (sơ đồ xem tổng quát của Quản lý). */
+  simple?: boolean;
   /** Vẽ bàn to hơn so với ô lưới (màn POS thu ngân xem cả tầng); tối đa ~1,1 để bàn kề nhau không chạm. */
   tableScale?: number;
 }) {
@@ -203,7 +231,7 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
       {tables.length === 0 ? <p className="absolute inset-0 grid place-items-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p> : null}
       {tables.map((t) => (
         <div key={t.id} className="absolute grid place-items-center" style={{ left: (t.x - win.x) * cell, top: (t.y - win.y) * cell, width: cell, height: cell }}>
-          <TableShape t={t} zoom={zoom * tableScale} selected={selected === t.id} onClick={() => onSelect(t.id)} />
+          <TableShape t={t} zoom={zoom * tableScale} simple={simple} selected={selected === t.id} onClick={() => onSelect(t.id)} />
         </div>
       ))}
     </div>
@@ -241,9 +269,9 @@ export function chairs(shape: FloorTable['shape'], seats: number, w: number, h: 
 }
 
 /* #31: chữ trên sơ đồ tối thiểu 12px (mã bàn 14px) dù thu nhỏ — trước đây xuống tới 8,5px. */
-export function TableShape({ t, zoom, selected, onClick }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void }) {
+export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void; simple?: boolean }) {
   const st = stateOf(t);
-  const s = STATE[st];
+  const s = simple ? SIMPLE_STATE[SIMPLE_OF[st]] : STATE[st];
   const base = 78 * zoom;
   const w = t.shape === 'rect' ? base * 1.45 : base;
   const h = t.shape === 'rect' ? base * 0.85 : base;

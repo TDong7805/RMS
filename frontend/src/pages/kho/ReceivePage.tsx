@@ -91,7 +91,7 @@ export function ReceivePage() {
     return l && l.qtyOrdered !== null ? r3(l.qtyOrdered - l.qtyReceived) : 0;
   };
 
-  // SL nhận lần này điền sẵn bằng SL còn lại.
+  // Số lượng nhận lần này điền sẵn bằng Số lượng còn lại.
   useEffect(() => {
     if (!po || initialQty) return;
     const filled = Object.fromEntries(po.lines.map((l) => [l.id, String(l.qtyOrdered === null ? 0 : r3(l.qtyOrdered - l.qtyReceived))]));
@@ -180,7 +180,7 @@ export function ReceivePage() {
             </p>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Hàng nhận lần này" description="SL theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
+                <CardHeader title="Hàng nhận lần này" description="Số lượng theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, String(remainingOf(l.id))])))}>Nhận đủ tất cả</Button>
                   <Button size="sm" variant="ghost" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, '0'])))}>Đặt tất cả về 0</Button>
@@ -214,7 +214,7 @@ export function ReceivePage() {
                         </Td>
                         <Td className="w-[150px]">
                           <TextInput
-                            aria-label={`SL nhận ${l.ingredientName}`}
+                            aria-label={`Số lượng nhận ${l.ingredientName}`}
                             data-nav="qty"
                             onKeyDown={enterNext}
                             inputMode="decimal"

@@ -91,7 +91,7 @@ export function AccountFormPage() {
   const becomesLoginRole = isEdit && Boolean(originalRole) && !canLogin(originalRole ?? '') && form.role !== '' && canLogin(form.role);
 
   return (
-    <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Quản lý tài khoản' }}>
+    <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Tài khoản', parentTo: '/quan-ly/tai-khoan' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
           title={title}

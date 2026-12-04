@@ -175,7 +175,7 @@ export default function WaiterMenuPage() {
           {detail.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{detail.description}</p> : null}
           <dl className="mt-3 space-y-2 rounded-[16px] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
             <div><dt className="font-semibold">Thành phần</dt><dd className="text-[var(--text-secondary)]">{detail.ingredients || 'Chưa cập nhật'}</dd></div>
-            <div><dt className="font-semibold">Dị nguyên</dt><dd className={detail.allergens.length ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-secondary)]'}>{detail.allergens.length ? detail.allergens.join(', ') : 'Không có'}</dd></div>
+            <div><dt className="font-semibold">Chất gây dị ứng</dt><dd className={detail.allergens.length ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-secondary)]'}>{detail.allergens.length ? detail.allergens.join(', ') : 'Không có'}</dd></div>
             <div><dt className="font-semibold">Độ cay</dt><dd className="text-[var(--text-secondary)]">{['Không cay', 'Cay nhẹ', 'Cay vừa', 'Rất cay'][detail.spicyLevel] ?? '—'}</dd></div>
           </dl>
           {ordering && !detail.soldOut ? (

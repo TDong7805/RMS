@@ -271,7 +271,7 @@ export function SupplierFormPage() {
                         <Th>Đơn vị mua</Th>
                         <Th>Hệ số</Th>
                         <Th>Giá nhập (đ)</Th>
-                        <Th>SL tối thiểu</Th>
+                        <Th>Số lượng tối thiểu</Th>
                         <Th className="text-right"><span className="sr-only">Xóa dòng</span></Th>
                       </tr>
                     </thead>
@@ -320,7 +320,7 @@ export function SupplierFormPage() {
                               <RowError text={fieldError(i, 'price')} />
                             </Td>
                             <Td className="w-[120px]">
-                              <TextInput aria-label={`SL tối thiểu dòng ${i + 1}`} inputMode="decimal" value={r.minOrder} invalid={Boolean(fieldError(i, 'minOrder'))} onChange={(e) => setRow(i, 'minOrder', e.target.value)} placeholder="—" />
+                              <TextInput aria-label={`Số lượng tối thiểu dòng ${i + 1}`} inputMode="decimal" value={r.minOrder} invalid={Boolean(fieldError(i, 'minOrder'))} onChange={(e) => setRow(i, 'minOrder', e.target.value)} placeholder="—" />
                               <RowError text={fieldError(i, 'minOrder')} />
                             </Td>
                             <Td className="text-right">

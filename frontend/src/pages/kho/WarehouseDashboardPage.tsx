@@ -23,7 +23,7 @@ import type { IngredientGroup, WarehouseDashboard, WarehousePeriod, WarehouseRan
 type Tab = 'overview' | 'summary';
 const dayDiff = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 
-/** UC-KHO-01: Dashboard kho — trang đầu tiên của khu Kho. */
+/** UC-KHO-01: Tổng quan kho — trang đầu tiên của khu Kho. */
 export function WarehouseDashboardPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
@@ -45,10 +45,10 @@ export function WarehouseDashboardPage() {
   };
 
   return (
-    <AppShell meta={{ label: 'Dashboard' }}>
+    <AppShell meta={{ label: 'Tổng quan' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Dashboard kho"
+          title="Tổng quan kho"
           description="Tình hình kho hiện tại và nhập – xuất – hao hụt trong kỳ."
           actions={
             <div className="flex flex-wrap gap-2">
@@ -81,7 +81,7 @@ export function WarehouseDashboardPage() {
           ) : null}
           {rangeError ? <span className="text-[12.5px] text-[var(--danger)]">{rangeError}</span> : null}
         </div>
-        <PageTabs<Tab> ariaLabel="Dashboard kho" value={tab} onChange={setTab} items={[{ value: 'overview', label: 'Tổng quan' }, { value: 'summary', label: 'Nhập – xuất – tồn' }]} />
+        <PageTabs<Tab> ariaLabel="Tổng quan kho" value={tab} onChange={setTab} items={[{ value: 'overview', label: 'Tổng quan' }, { value: 'summary', label: 'Nhập – xuất – tồn' }]} />
         {tab === 'overview' ? <Overview range={range} /> : <Summary range={range} />}
       </div>
     </AppShell>
@@ -301,7 +301,7 @@ function Summary({ range }: { range: WarehouseRange }) {
       ) : (
         <div className={q.isFetching ? 'opacity-60 transition-opacity' : ''}>
           <DataTable minWidth={1080}>
-            <thead><tr><Th>Mã</Th><Th>Nguyên liệu</Th><Th className="text-right">Tồn đầu kỳ</Th><Th className="text-right">Nhập</Th><Th className="text-right">Xuất</Th><Th className="text-right">Điều chỉnh</Th><Th className="text-right">Tồn cuối kỳ</Th><Th className="text-right">Giá trị tồn cuối</Th></tr></thead>
+            <thead><tr><Th>Mã</Th><Th>Nguyên liệu</Th><Th className="text-right">Tồn lúc đầu</Th><Th className="text-right">Nhập</Th><Th className="text-right">Xuất</Th><Th className="text-right">Điều chỉnh</Th><Th className="text-right">Tồn cuối kỳ</Th><Th className="text-right">Giá trị tồn cuối</Th></tr></thead>
             <tbody>
               {q.data.items.map((r) => (
                 <tr key={r.id}>

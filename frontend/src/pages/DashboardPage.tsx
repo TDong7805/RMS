@@ -25,7 +25,7 @@ export function DashboardPage() {
   const switching = overview.isPlaceholderData;
 
   return (
-    <AppShell meta={{ label: 'Dashboard' }}>
+    <AppShell meta={{ label: 'Tổng quan' }}>
       <div className="min-w-0 space-y-4 sm:space-y-5">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">

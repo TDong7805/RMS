@@ -200,8 +200,8 @@ export function DishFormPage() {
                   <Field label="Thành phần chính" htmlFor="d-ing" error={errors.ingredients} hint="Liệt kê nguyên liệu, cách nhau bởi dấu phẩy">
                     <TextArea id="d-ing" rows={2} maxLength={500} value={form.ingredients} invalid={Boolean(errors.ingredients)} onChange={(e) => set('ingredients', e.target.value)} placeholder="Tôm, thịt ba chỉ, bún, rau sống…" />
                   </Field>
-                  <Field label="Dị nguyên đã khai báo" hint="AI luôn kèm cảnh báo nguy cơ nhiễm chéo khi khách hỏi về dị ứng">
-                    <ChipSelect ariaLabel="Chọn dị nguyên" options={allergenOptions} value={form.allergens} onChange={(v) => set('allergens', v)} />
+                  <Field label="Chất gây dị ứng" hint="AI luôn kèm cảnh báo nguy cơ nhiễm chéo khi khách hỏi về dị ứng">
+                    <ChipSelect ariaLabel="Chọn chất gây dị ứng" options={allergenOptions} value={form.allergens} onChange={(v) => set('allergens', v)} />
                   </Field>
                   <Field label="Mức cay">
                     <Segmented<string>

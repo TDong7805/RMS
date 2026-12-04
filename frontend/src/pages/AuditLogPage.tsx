@@ -46,7 +46,7 @@ export function AuditLogPage() {
       const rows = await exportAuditLogs(filter);
       const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
       const csv = [
-        ['Thời gian', 'Tài khoản', 'Tên đăng nhập', 'Phân hệ', 'Hành động', 'Chi tiết', 'IP'].join(','),
+        ['Thời gian', 'Tài khoản', 'Tên đăng nhập', 'Khu', 'Hành động', 'Chi tiết', 'Địa chỉ máy (IP)'].join(','),
         ...rows.map((r) => [formatDateTime(r.at), r.actor, r.actorUsername, AUDIT_MODULE[r.module], r.action, r.detail, r.ip].map(esc).join(',')),
       ].join('\n');
       downloadText(`nhat-ky-${toDateKey(new Date())}.csv`, String.fromCharCode(0xfeff) + csv, 'text/csv');
@@ -62,7 +62,7 @@ export function AuditLogPage() {
     <AppShell meta={{ label: 'Nhật ký', parent: 'Hệ thống' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Nhật ký hoạt động"
+          title="Nhật ký"
           description="Lịch sử thao tác của người dùng trên hệ thống quản lý, phục vụ kiểm tra an toàn vận hành."
           actions={<Button variant="outline" size="sm" leadingIcon={<Download size={15} />} loading={exporting} onClick={() => void exportCsv()}>Xuất CSV</Button>}
         />
@@ -70,7 +70,7 @@ export function AuditLogPage() {
           <Toolbar>
             <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm hành động, chi tiết…" className="w-full sm:w-[240px]" />
             <SelectInput aria-label="Lọc theo tài khoản" value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Mọi tài khoản" options={actors.map((a) => ({ value: a.username, label: `${a.name} (@${a.username})` }))} className="w-full sm:w-[220px]" />
-            <SelectInput aria-label="Lọc theo phân hệ" value={module === 'all' ? '' : module} onChange={(e) => setModule((e.target.value || 'all') as AuditModule | 'all')} placeholder="Mọi phân hệ" options={(Object.keys(AUDIT_MODULE) as AuditModule[]).map((m) => ({ value: m, label: AUDIT_MODULE[m] }))} className="w-full sm:w-[170px]" />
+            <SelectInput aria-label="Lọc theo khu" value={module === 'all' ? '' : module} onChange={(e) => setModule((e.target.value || 'all') as AuditModule | 'all')} placeholder="Mọi khu" options={(Object.keys(AUDIT_MODULE) as AuditModule[]).map((m) => ({ value: m, label: AUDIT_MODULE[m] }))} className="w-full sm:w-[170px]" />
             <div className="flex items-center gap-1.5">
               <TextInput type="date" aria-label="Từ ngày" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-[150px]" />
               <span className="text-[var(--text-muted)]">–</span>
@@ -91,10 +91,10 @@ export function AuditLogPage() {
                   <tr>
                     <Th>Thời gian</Th>
                     <Th>Tài khoản</Th>
-                    <Th>Phân hệ</Th>
+                    <Th>Khu</Th>
                     <Th>Hành động</Th>
                     <Th>Chi tiết</Th>
-                    <Th>IP</Th>
+                    <Th title="Địa chỉ IP của máy thao tác">Địa chỉ máy</Th>
                   </tr>
                 </thead>
                 <tbody>

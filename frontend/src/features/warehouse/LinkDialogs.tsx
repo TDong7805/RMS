@@ -37,7 +37,7 @@ interface FormState {
 
 const TITLES: Record<LinkDialogMode, string> = {
   add: 'Thêm nguyên liệu cung cấp',
-  edit: 'Sửa giá, quy cách hoặc SL tối thiểu',
+  edit: 'Sửa giá, quy cách hoặc Số lượng tối thiểu',
   reactivate: 'Kích hoạt lại liên kết',
 };
 
@@ -192,7 +192,7 @@ export function LinkFormDialog({ mode, open, supplierId, link, linkedIngredientI
           >
             <TextInput id="lk-price" inputMode="numeric" value={form.price} invalid={Boolean(errors.price)} onChange={(e) => set('price', e.target.value)} placeholder="VD: 240000" />
           </Field>
-          <Field label={`SL đặt tối thiểu (${form.purchaseUnit || 'đơn vị mua'})`} htmlFor="lk-min" error={errors.minOrder} hint="Để trống: không yêu cầu">
+          <Field label={`Số lượng đặt tối thiểu (${form.purchaseUnit || 'đơn vị mua'})`} htmlFor="lk-min" error={errors.minOrder} hint="Để trống: không yêu cầu">
             <TextInput id="lk-min" inputMode="decimal" value={form.minOrder} invalid={Boolean(errors.minOrder)} onChange={(e) => set('minOrder', e.target.value)} />
           </Field>
         </div>
@@ -258,7 +258,7 @@ export function PriceHistoryDialog({ link, onClose }: { link: SupplierLink | nul
               <tr>
                 <Th className="text-right">Giá nhập</Th>
                 <Th>Quy cách</Th>
-                <Th className="text-right">SL tối thiểu</Th>
+                <Th className="text-right">Số lượng tối thiểu</Th>
                 <Th>Áp dụng</Th>
                 <Th>Loại thay đổi</Th>
                 <Th>Người thực hiện</Th>

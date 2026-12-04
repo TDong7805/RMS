@@ -80,10 +80,10 @@ export function AccountsPage() {
   const hasFilter = Boolean(keyword || role !== 'all' || status !== 'all');
 
   return (
-    <AppShell meta={{ label: 'Danh sách tài khoản', parent: 'Quản lý tài khoản' }}>
+    <AppShell meta={{ label: 'Tài khoản', parent: 'Hệ thống' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Danh sách tài khoản"
+          title="Tài khoản"
           description="Quản lý tài khoản nhân viên, phân vai trò và quyền truy cập hệ thống."
           actions={
             <Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => navigate('/quan-ly/tai-khoan/them')}>

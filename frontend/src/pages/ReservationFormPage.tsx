@@ -88,10 +88,10 @@ export function ReservationFormPage() {
   );
 
   return (
-    <AppShell meta={{ label: 'Cập nhật form đặt bàn', parent: 'Quản lý đặt bàn' }}>
+    <AppShell meta={{ label: 'Form đặt bàn', parent: 'Website' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Cập nhật form đặt bàn"
+          title="Form đặt bàn"
           description={
             query.data
               ? `Thiết lập quy định cho form đặt bàn khách hàng sử dụng. Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}.`

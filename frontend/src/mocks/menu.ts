@@ -10,63 +10,26 @@ export const menuGroups: MenuGroup[] = [
   {
     id: 'root',
     label: null,
-    items: [
-      {
-        id: 'dashboard',
-        label: 'Dashboard',
-        icon: 'layout-dashboard',
-        path: '/quan-ly',
-      },
-    ],
+    items: [{ id: 'dashboard', label: 'Tổng quan', icon: 'layout-dashboard', path: '/quan-ly' }],
   },
   {
+    // #44: bỏ tiền tố "Quản lý…" lặp lại; bỏ mục con "Thêm…" (nút Thêm có sẵn ở trang danh sách).
     id: 'operations',
     label: 'VẬN HÀNH',
     items: [
-      {
-        id: 'reservations',
-        label: 'Quản lý đặt bàn',
-        icon: 'calendar-check',
-        children: [
-          {
-            id: 'reservation-history',
-            label: 'Danh sách lịch sử đặt',
-            path: '/quan-ly/dat-ban/lich-su',
-          },
-          {
-            id: 'reservation-update',
-            label: 'Cập nhật form đặt bàn',
-            path: '/quan-ly/dat-ban/cap-nhat',
-          },
-        ],
-      },
-      {
-        // #13: Quản lý chỉ xem hóa đơn, món hủy, chấm công, bảng lương, tồn kho, phiếu mua (trang có tab).
-        id: 'reports',
-        label: 'Xem số liệu',
-        icon: 'eye',
-        path: '/quan-ly/so-lieu',
-      },
-      {
-        // Một mục "Sơ đồ bàn": tầng, khu vực, bàn (QUY_TAC_GIAO_DIEN.md, mục B7).
-        id: 'tables',
-        label: 'Sơ đồ bàn',
-        icon: 'layout-grid',
-        path: '/quan-ly/khu-vuc-ban',
-      },
-      {
-        // Một mục "Thực đơn": trang có 4 tab Món ăn · Set menu · Danh mục · Nhóm món (QUY_TAC_GIAO_DIEN.md, mục B8).
-        id: 'dishes',
-        label: 'Thực đơn',
-        icon: 'utensils',
-        path: '/quan-ly/mon-an',
-      },
+      { id: 'reservations', label: 'Lịch đặt bàn', icon: 'calendar-check', path: '/quan-ly/dat-ban/lich-su' },
+      // #13: Quản lý chỉ xem hóa đơn, món hủy, chấm công, bảng lương, tồn kho, phiếu mua (trang có tab).
+      { id: 'reports', label: 'Xem số liệu', icon: 'eye', path: '/quan-ly/so-lieu' },
+      // Một mục "Sơ đồ bàn": tầng, khu vực, bàn (QUY_TAC_GIAO_DIEN.md, mục B7).
+      { id: 'tables', label: 'Sơ đồ bàn', icon: 'layout-grid', path: '/quan-ly/khu-vuc-ban' },
+      // Một mục "Thực đơn": trang có 4 tab Món ăn · Set menu · Danh mục · Nhóm món (QUY_TAC_GIAO_DIEN.md, mục B8).
+      { id: 'dishes', label: 'Thực đơn', icon: 'utensils', path: '/quan-ly/mon-an' },
       {
         id: 'staff',
-        label: 'Quản lý nhân viên',
+        label: 'Nhân viên',
         icon: 'users',
         children: [
-          { id: 'staff-shifts', label: 'Quản lý ca làm', path: '/quan-ly/nhan-vien/ca-lam' },
+          { id: 'staff-shifts', label: 'Ca làm', path: '/quan-ly/nhan-vien/ca-lam' },
           { id: 'staff-faces', label: 'Khuôn mặt chấm công', path: '/quan-ly/nhan-vien/khuon-mat' },
         ],
       },
@@ -82,16 +45,18 @@ export const menuGroups: MenuGroup[] = [
     ],
   },
   {
-    id: 'content',
-    label: 'NỘI DUNG & TƯƠNG TÁC',
+    // #44: mọi thứ khách thấy trên website gom một chỗ (trước rải ở Cấu hình, Bài viết, Đặt bàn).
+    id: 'website',
+    label: 'WEBSITE KHÁCH HÀNG',
     items: [
       {
-        id: 'posts',
-        label: 'Quản lý bài viết',
+        id: 'site',
+        label: 'Website',
         icon: 'newspaper',
         children: [
-          { id: 'post-list', label: 'Danh sách tin đăng', path: '/quan-ly/bai-viet' },
-          { id: 'post-create', label: 'Thêm bài viết', path: '/quan-ly/bai-viet/them' },
+          { id: 'site-content', label: 'Nội dung trang', path: '/quan-ly/website' },
+          { id: 'post-list', label: 'Bài viết', path: '/quan-ly/bai-viet' },
+          { id: 'reservation-update', label: 'Form đặt bàn', path: '/quan-ly/dat-ban/cap-nhat' },
         ],
       },
     ],
@@ -100,40 +65,11 @@ export const menuGroups: MenuGroup[] = [
     id: 'system',
     label: 'HỆ THỐNG',
     items: [
-      {
-        id: 'accounts',
-        label: 'Quản lý tài khoản',
-        icon: 'user-cog',
-        children: [
-          { id: 'account-list', label: 'Danh sách tài khoản', path: '/quan-ly/tai-khoan' },
-          { id: 'account-create', label: 'Thêm tài khoản', path: '/quan-ly/tai-khoan/them' },
-        ],
-      },
-      {
-        id: 'chatbot',
-        label: 'Quản lý Chatbot AI',
-        icon: 'bot',
-        path: '/quan-ly/chatbot',
-      },
-      {
-        id: 'notifications',
-        label: 'Thông báo',
-        icon: 'bell',
-        path: '/quan-ly/thong-bao',
-        badge: { source: 'notifications', variant: 'danger' },
-      },
-      {
-        id: 'audit-log',
-        label: 'Nhật ký',
-        icon: 'scroll-text',
-        path: '/quan-ly/nhat-ky',
-      },
-      {
-        id: 'settings',
-        label: 'Cấu hình hệ thống',
-        icon: 'settings',
-        path: '/quan-ly/cai-dat',
-      },
+      { id: 'accounts', label: 'Tài khoản', icon: 'user-cog', path: '/quan-ly/tai-khoan' },
+      { id: 'chatbot', label: 'Chatbot AI', icon: 'bot', path: '/quan-ly/chatbot' },
+      // Thông báo: dùng chuông ở đầu trang (có số chưa đọc) — không lặp ở thanh bên.
+      { id: 'audit-log', label: 'Nhật ký', icon: 'scroll-text', path: '/quan-ly/nhat-ky' },
+      { id: 'settings', label: 'Cấu hình hệ thống', icon: 'settings', path: '/quan-ly/cai-dat' },
     ],
   },
 ];
@@ -146,7 +82,7 @@ export const warehouseMenuGroups: MenuGroup[] = [
   {
     id: 'kho-root',
     label: null,
-    items: [{ id: 'kho-dashboard', label: 'Dashboard', icon: 'layout-dashboard', path: '/kho' }],
+    items: [{ id: 'kho-dashboard', label: 'Tổng quan', icon: 'layout-dashboard', path: '/kho' }],
   },
   {
     id: 'kho-catalog',

@@ -78,10 +78,10 @@ export function ReservationsPage() {
   };
 
   return (
-    <AppShell meta={{ label: 'Danh sách lịch sử đặt', parent: 'Quản lý đặt bàn' }}>
+    <AppShell meta={{ label: 'Lịch đặt bàn', parent: 'Vận hành' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Danh sách đặt bàn"
+          title="Lịch đặt bàn"
           description="Tra cứu, xem chi tiết và chỉnh sửa thông tin đặt bàn của khách hàng."
           actions={
             <Button variant="outline" size="sm" leadingIcon={<CalendarSearch size={15} />} onClick={() => setDate(toDateKey(new Date()))}>

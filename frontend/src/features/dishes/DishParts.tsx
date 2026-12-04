@@ -75,7 +75,7 @@ export function DishDetailModal({
       <dl>
         <DetailRow label="Mô tả">{dish.description || <Muted>Chưa có mô tả</Muted>}</DetailRow>
         <DetailRow label="Thành phần">{dish.ingredients || <Muted>Chưa khai báo — AI sẽ không khẳng định thành phần</Muted>}</DetailRow>
-        <DetailRow label="Dị nguyên">
+        <DetailRow label="Chất gây dị ứng">
           {dish.allergens.length ? (
             <span className="flex flex-wrap gap-1">{dish.allergens.map((a) => <Badge key={a} variant="warning">{a}</Badge>)}</span>
           ) : (

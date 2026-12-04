@@ -33,7 +33,7 @@ export function MenuCategoriesPage() {
   });
   const toggle = useApiMutation(saveCategory, {
     invalidate: [qk.categories, qk.dishes],
-    success: (c) => `${c.name}: ${c.active ? 'đang hoạt động' : 'ngừng hoạt động'}`,
+    success: (c) => `${c.name}: ${c.active ? 'đang bán' : 'ngừng bán'}`,
   });
 
   const open = (d: Draft) => {
@@ -83,7 +83,7 @@ export function MenuCategoriesPage() {
                         disabled={toggle.isPending}
                         onChange={(active) => toggle.mutate({ id: c.id, name: c.name, active })}
                       />
-                      <Badge variant={c.active ? 'accent' : 'neutral'}>{c.active ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Badge>
+                      <Badge variant={c.active ? 'accent' : 'neutral'}>{c.active ? 'Đang bán' : 'Ngừng bán'}</Badge>
                     </div>
                   </Td>
                   <Td className="text-right">

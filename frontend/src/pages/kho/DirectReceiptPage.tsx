@@ -192,7 +192,7 @@ export function DirectReceiptPage() {
           ) : (
             <DataTable minWidth={960}>
               <thead>
-                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>SL nhập</Th><Th>Đơn giá (đ)</Th><Th className="text-right">Thành tiền</Th><Th><span className="sr-only">Xóa</span></Th></tr>
+                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Số lượng nhập</Th><Th>Đơn giá (đ)</Th><Th className="text-right">Thành tiền</Th><Th><span className="sr-only">Xóa</span></Th></tr>
               </thead>
               <tbody>
                 {parsed.map(({ row: r, qty, price, factor }, i) => {
@@ -218,7 +218,7 @@ export function DirectReceiptPage() {
                         <RowError text={errors[`lines.${i}.unit`]} />
                       </Td>
                       <Td className="w-[130px]">
-                        <TextInput aria-label={`SL nhập dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                        <TextInput aria-label={`Số lượng nhập dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                         {qty > 0 && factor !== 1 && o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(qty * factor * 1000) / 1000, o.unit)}</p> : null}
                         <RowError text={errors[`lines.${i}.qty`]} />
                       </Td>

@@ -77,7 +77,7 @@ export function PurchaseOrderFormPage() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  // ?nl=12 hoặc ?nl=12,15,20 (tick chọn nhiều nguyên liệu ở Dashboard kho).
+  // ?nl=12 hoặc ?nl=12,15,20 (tick chọn nhiều nguyên liệu ở Tổng quan kho).
   const nlParam = isEdit ? '' : params.get('nl') ?? '';
   const presetIds = useMemo(() => [...new Set(nlParam.split(',').map((x) => x.trim()).filter(Boolean))], [nlParam]);
   const presetIngredient = presetIds.length > 0;
@@ -293,7 +293,7 @@ export function PurchaseOrderFormPage() {
     const input = buildInput(action);
     if (!input) return;
     if (action === 'order') {
-      // 9h: cảnh báo không chặn — SL dưới mức tối thiểu, đơn giá khác giá hiện hành.
+      // 9h: cảnh báo không chặn — Số lượng dưới mức tối thiểu, đơn giá khác giá hiện hành.
       const list: string[] = [];
       lines.forEach((l, i) => {
         const link = linkOf(l.ingredientId);
@@ -301,7 +301,7 @@ export function PurchaseOrderFormPage() {
         const price = input.lines[i].unitPrice ?? 0;
         if (!link) return;
         const { unit } = unitOf(l);
-        if (link.minOrder !== null && qty < link.minOrder) list.push(`${link.ingredientName}: SL đặt ${formatQty(qty, unit)} nhỏ hơn mức tối thiểu ${formatQty(link.minOrder, link.purchaseUnit)} của nhà cung cấp`);
+        if (link.minOrder !== null && qty < link.minOrder) list.push(`${link.ingredientName}: Số lượng đặt ${formatQty(qty, unit)} nhỏ hơn mức tối thiểu ${formatQty(link.minOrder, link.purchaseUnit)} của nhà cung cấp`);
         if (price !== link.price && unit === link.purchaseUnit) list.push(`${link.ingredientName}: đơn giá ${formatCurrency(price)} khác giá nhập hiện hành ${formatCurrency(link.price)}`);
       });
       if (list.length) {
@@ -374,7 +374,7 @@ export function PurchaseOrderFormPage() {
                   />
                 </Field>
                 <Field label="Tên phiếu" htmlFor="po-name" required error={errors.name}>
-                  <TextInput id="po-name" value={form.name} maxLength={150} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="Mua [Tên NCC] [dd/MM]" />
+                  <TextInput id="po-name" value={form.name} maxLength={150} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="Mua [tên nhà cung cấp] [dd/MM]" />
                 </Field>
                 {supplierInfo ? (
                   <div className="grid gap-3 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5 sm:col-span-2 sm:grid-cols-3">
@@ -397,7 +397,7 @@ export function PurchaseOrderFormPage() {
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Danh sách nguyên liệu" description="SL đặt và đơn giá theo đơn vị mua của nhà cung cấp; đơn giá tự điền giá nhập hiện hành." />
+                <CardHeader title="Danh sách nguyên liệu" description="Số lượng đặt và đơn giá theo đơn vị mua của nhà cung cấp; đơn giá tự điền giá nhập hiện hành." />
                 <Button
                   type="button"
                   size="sm"
@@ -421,7 +421,7 @@ export function PurchaseOrderFormPage() {
                       <Th>Nguyên liệu</Th>
                       <Th>Quy cách</Th>
                       <Th className="text-right">Tồn hiện tại</Th>
-                      <Th>SL đặt</Th>
+                      <Th>Số lượng đặt</Th>
                       <Th>Đơn giá (đ)</Th>
                       <Th className="text-right">Thành tiền</Th>
                       <Th className="text-right"><span className="sr-only">Xóa dòng</span></Th>
@@ -463,7 +463,7 @@ export function PurchaseOrderFormPage() {
                           </Td>
                           <Td className="text-right font-mono text-[13px]">{l.ingredientId ? formatQty(onHandOf(l.ingredientId), stockUnit) : '—'}</Td>
                           <Td className="w-[130px]">
-                            <TextInput aria-label={`SL đặt dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                            <TextInput aria-label={`Số lượng đặt dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
                             {qty > 0 && factor !== 1 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{formatQty(qty, unit)} = {formatQty(Math.round(qty * factor * 1000) / 1000, stockUnit)}</p> : null}
                             <RowError text={errors[`lines.${i}.qty`]} />
                           </Td>

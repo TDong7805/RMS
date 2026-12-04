@@ -178,7 +178,7 @@ function Body({
             <tr>
               <Th>Nguyên liệu</Th>
               <Th>Quy cách</Th>
-              <Th className="text-right">SL đặt</Th>
+              <Th className="text-right">Số lượng đặt</Th>
               <Th className="text-right">Đã nhận</Th>
               <Th className="text-right">Còn lại</Th>
               <Th className="text-right">Đơn giá</Th>
@@ -237,7 +237,7 @@ function Body({
                     <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
                     <Td className="text-[13px]">{r.by}</Td>
                     <Td className="whitespace-nowrap text-right font-mono">{formatCurrency(r.value)}</Td>
-                    <Td><Badge variant={r.status === 'posted' ? 'accent' : 'danger'}>{r.status === 'posted' ? 'Đã ghi sổ' : 'Đã hủy'}</Badge></Td>
+                    <Td><Badge variant={r.status === 'posted' ? 'accent' : 'danger'}>{r.status === 'posted' ? 'Đã nhập kho' : 'Đã hủy'}</Badge></Td>
                   </tr>
                 ))}
               </tbody>

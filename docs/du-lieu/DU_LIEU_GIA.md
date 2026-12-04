@@ -58,6 +58,8 @@ khi làm actor đó.
 | `V7_1__kho_mau.sql` | **Công thức định lượng** (`dish_ingredients`) cho **đủ 56 món** (đã gồm nước chấm đi kèm, sốt kèm steak mặc định Tiêu đen) — bảng chi tiết ở `docs/du-lieu/CONG_THUC_DINH_LUONG.md`; giá vốn trung bình khoảng 40% giá bán | **Bếp** (khai báo định lượng) | Bếp sửa / xóa ở trang **Công thức** (`/bep/cong-thuc`); khu Kho chỉ hiển thị |
 | `V7_1__kho_mau.sql` | **8 thông báo mẫu** (5 tồn kho gửi Kho + Quản lý, 3 đặt bàn gửi Quản lý) | Đặt bàn: **Khách hàng** (đặt qua website) | Thông báo kho đã sinh thật khi tồn giảm qua mức tối thiểu. Thông báo đặt bàn cũng đã sinh thật khi khách đặt trên website (`PublicReservationService`) |
 | `V4_1__chatbot_mau.sql` | **6 câu hỏi khách hay hỏi mà bot chưa trả lời được** | **Khách hàng** (chat với bot) | Bot ghi / cộng dồn `unanswered_questions` mỗi khi không trả lời được |
+| `V20_1__phuc_vu_khu_vuc_mau.sql` | **Gán khu vực phụ trách** cho các ca phục vụ đã phân ở V3_2: nam.hoang, vy.ngo → Tầng 1 (nay là Sảnh chính), phuc.do → Tầng 2 (nay là Khu gia đình), quynh.ly → Sân vườn, binh.vu → Phòng VIP | **Quản lý** (phân ca kèm khu) | Dùng thật: Quản lý → Quản lý ca làm, chọn khu khi phân ca. Khu không ai trong ca thì yêu cầu gọi nhân viên báo về quầy thu ngân |
+| `V30_1__tai_khoan_man_hinh_chung_mau.sql` | **2 tài khoản màn hình chung** (mật khẩu `Rms@2026`): `khu.thu.ngan` (máy POS quầy thu ngân), `khu.bep` (màn hình bếp) | — (demo) | Dùng thật: Quản lý → Tài khoản → Thêm, chọn vai trò Thu ngân / Nhân viên bếp và bật "Màn hình chung". Tài khoản riêng của thu ngân / bếp chỉ vào Cổng nhân viên |
 
 Dữ liệu mẫu tính ngày giờ theo **lúc tạo CSDL**. Muốn có lại lịch "hôm nay": xóa `rms_db` rồi chạy backend
 (xem `backend/database/README.md`).

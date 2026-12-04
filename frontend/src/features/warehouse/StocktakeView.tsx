@@ -127,7 +127,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
   );
 
   /* ---------------- Thao tác phiếu */
-  const matchAll = useApiMutation(() => matchAllStocktake(st.id), { invalidate: [wk.all], success: () => 'Đã điền SL thực tế bằng tồn sổ sách cho các dòng chưa đếm', onSuccess: putDetail });
+  const matchAll = useApiMutation(() => matchAllStocktake(st.id), { invalidate: [wk.all], success: () => 'Đã điền Số lượng thực tế bằng tồn sổ sách cho các dòng chưa đếm', onSuccess: putDetail });
   const submit = useApiMutation(() => submitStocktake(st.id), {
     invalidate: [wk.all],
     success: (d) => d.message ?? `Đã gửi duyệt phiếu kiểm kê ${d.code}`,
@@ -251,7 +251,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
           <CardHeader
             title={editable ? 'Đếm hàng' : 'Các dòng kiểm kê'}
-            description={editable ? 'Nhập SL thực tế ngay khi đếm — mỗi dòng tự lưu và chốt tồn sổ sách tại lúc nhập.' : 'Chênh lệch = Thực tế − Sổ sách lúc đếm.'}
+            description={editable ? 'Nhập Số lượng thực tế ngay khi đếm — mỗi dòng tự lưu và chốt tồn sổ sách tại lúc nhập.' : 'Chênh lệch = Thực tế − Sổ sách lúc đếm.'}
           />
           {editable ? (
             <Button size="sm" variant="outline" leadingIcon={<CheckCheck size={15} />} loading={matchAll.isPending} onClick={() => matchAll.mutate(undefined)}>
@@ -278,7 +278,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
             <tr>
               <Th>Nguyên liệu</Th>
               <Th className="text-right">Sổ sách</Th>
-              <Th>SL thực tế</Th>
+              <Th>Số lượng thực tế</Th>
               <Th className="text-right">Chênh lệch</Th>
               <Th className="text-right">Giá trị{valueLabel}</Th>
               <Th>Lý do</Th>
@@ -308,7 +308,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                         <>
                           <div className="flex gap-1">
                             <TextInput
-                              aria-label={`SL thực tế ${l.name}`}
+                              aria-label={`Số lượng thực tế ${l.name}`}
                               inputMode="decimal"
                               value={draft.qty ?? (l.actualQty === null ? '' : String(l.actualQty))}
                               invalid={Boolean(err('actualQty'))}

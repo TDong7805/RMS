@@ -53,21 +53,25 @@ export function AiModelCard() {
             <span>
               {d.keyPresent
                 ? <>Đã có khóa Gemini, trợ lý có thể dùng AI.</>
-                : <>Chưa có khóa Gemini nên trợ lý đang trả lời theo luật. Nhờ người cài đặt hệ thống thêm khóa (tên <b className="font-mono">{d.apiKeyRef}</b>) vào cấu hình máy chủ rồi khởi động lại. Không dán khóa vào trang này.</>}
+                : <>Chưa có khóa Gemini nên trợ lý đang trả lời theo luật. Nhờ người cài đặt hệ thống thêm khóa vào máy chủ rồi khởi động lại (xem "Thiết lập cho người cài đặt hệ thống" bên dưới). Không dán khóa vào trang này.</>}
             </span>
           </div>
           <ToggleRow title="Dùng Gemini cho trợ lý gọi món" description="Tắt: trợ lý chỉ trả lời theo luật (miễn phí, không cần mạng)." checked={f.enabled} onChange={(v) => set('enabled', v)} />
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Model" htmlFor="ai-model" error={errors.modelName} hint="vd. gemini-3.5-flash-lite (nhanh, có gói miễn phí)">
-              <TextInput id="ai-model" value={f.modelName} onChange={(e) => set('modelName', e.target.value)} invalid={Boolean(errors.modelName)} />
-            </Field>
-            <Field label="Độ sáng tạo (0–1)" htmlFor="ai-temp" error={errors.temperature} hint="Thấp = bám sát dữ liệu">
-              <TextInput id="ai-temp" inputMode="decimal" value={f.temperature} onChange={(e) => set('temperature', e.target.value)} invalid={Boolean(errors.temperature)} />
-            </Field>
-            <Field label="Biến môi trường chứa key" htmlFor="ai-ref" error={errors.apiKeyRef} hint="Chỉ ghi TÊN biến">
-              <TextInput id="ai-ref" value={f.apiKeyRef} onChange={(e) => set('apiKeyRef', e.target.value)} invalid={Boolean(errors.apiKeyRef)} className="font-mono" />
-            </Field>
-          </div>
+          <Field label="Mức tự do khi trả lời (0–1)" htmlFor="ai-temp" error={errors.temperature} hint="0 = chỉ nói đúng theo thực đơn và FAQ; càng gần 1 trợ lý diễn đạt càng thoải mái" className="sm:max-w-[320px]">
+            <TextInput id="ai-temp" inputMode="decimal" value={f.temperature} onChange={(e) => set('temperature', e.target.value)} invalid={Boolean(errors.temperature)} />
+          </Field>
+          {/* #41: thông số kỹ thuật gom lại, mặc định đóng — tự mở khi có lỗi ở đây. */}
+          <details className="rounded-item border border-[var(--border)] px-3 py-2" open={Boolean(errors.modelName || errors.apiKeyRef)}>
+            <summary className="cursor-pointer text-[13.5px] font-semibold text-[var(--text-secondary)]">Thiết lập cho người cài đặt hệ thống</summary>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Field label="Phiên bản AI" htmlFor="ai-model" error={errors.modelName} hint="vd. gemini-3.5-flash-lite (nhanh, có gói miễn phí)">
+                <TextInput id="ai-model" value={f.modelName} onChange={(e) => set('modelName', e.target.value)} invalid={Boolean(errors.modelName)} />
+              </Field>
+              <Field label="Tên khóa trên máy chủ" htmlFor="ai-ref" error={errors.apiKeyRef} hint="Chỉ ghi TÊN, không dán khóa">
+                <TextInput id="ai-ref" value={f.apiKeyRef} onChange={(e) => set('apiKeyRef', e.target.value)} invalid={Boolean(errors.apiKeyRef)} className="font-mono" />
+              </Field>
+            </div>
+          </details>
           <Field label="Hướng dẫn thêm cho AI (không bắt buộc)" htmlFor="ai-prompt" error={errors.systemPrompt} hint="vd. Ưu tiên giới thiệu set menu cho nhóm từ 4 người; không gợi ý rượu cho khách đi cùng trẻ em.">
             <TextArea id="ai-prompt" rows={3} maxLength={2000} value={f.systemPrompt} onChange={(e) => set('systemPrompt', e.target.value)} />
           </Field>
