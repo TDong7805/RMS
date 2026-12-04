@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import '@/features/ordering/pos-floor.css';
-import type { CashierFloor, Floor, FloorTable, Wall, WallKind, Zone } from '@/types';
+import type { CashierFloor, Floor, FloorTable, OrderItemStatus, Wall, WallKind, Zone } from '@/types';
 
 /*
  * Sơ đồ bàn kiểu POS dùng chung cho Thu ngân (pages/thu-ngan/FloorPage) và Nhân viên phục vụ (pages/phuc-vu):
@@ -26,6 +26,16 @@ export const STATE: Record<TableState, { label: string; bg: string; fg: string }
   late: { label: 'Quá giờ', bg: '#dc2626', fg: '#ffffff' },
   inactive: { label: 'Ngừng phục vụ', bg: '#9ca3af', fg: '#ffffff' },
 };
+/** Tên trạng thái món — dùng chung sơ đồ thu ngân, trang đơn, khu phục vụ (#30: trước mỗi nơi gọi một kiểu). */
+export const ITEM_LABEL: Record<OrderItemStatus, string> = {
+  unconfirmed: 'Chờ xác nhận',
+  pending: 'Chờ bếp',
+  cooking: 'Đang làm',
+  done: 'Xong – chờ mang ra',
+  served: 'Đã mang ra',
+  cancelled: 'Đã hủy',
+};
+
 export const LEGEND: TableState[] = ['available', 'reserved', 'occupied', 'confirm', 'ready', 'calling', 'payment', 'late', 'inactive'];
 export const SOON_MS = 2 * 60 * 60_000; // đặt bàn trong 2 giờ tới thì hiện trên bàn trống
 
@@ -44,6 +54,16 @@ export function soonReservation(t: FloorTable) {
 }
 
 /** Ưu tiên việc cần làm ngay: món chờ xác nhận > khách gọi > chờ thanh toán > quá giờ > món chờ mang ra > có khách. */
+/**
+ * Tên trạng thái của MỘT bàn (#30): "Chờ thanh toán" chỉ khi đã lập hóa đơn (khớp trang đơn / danh sách đơn);
+ * khách mới bấm gọi thanh toán, chưa có hóa đơn → "Khách gọi thanh toán" (đơn vẫn là "Đang mở").
+ */
+export function stateLabel(t: FloorTable): string {
+  const st = stateOf(t);
+  if (st === 'payment' && t.order && !t.order.locked) return 'Khách gọi thanh toán';
+  return STATE[st].label;
+}
+
 export function stateOf(t: FloorTable): TableState {
   if (t.status === 'inactive') return 'inactive';
   const o = t.order;
@@ -236,7 +256,7 @@ export function TableShape({ t, zoom, selected, onClick }: { t: FloorTable; zoom
         e.stopPropagation();
         onClick();
       }}
-      aria-label={`Bàn ${t.code}: ${s.label}`}
+      aria-label={`Bàn ${t.code}: ${stateLabel(t)}`}
       aria-pressed={selected}
       data-table={t.code}
       className="group relative flex flex-col items-center outline-none"

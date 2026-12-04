@@ -21,7 +21,9 @@ import {
   KDS_COLORS,
   MAX_THRESHOLDS,
   TEXT_SIZES,
+  isOverdue,
   thresholdFor,
+  waitLabel,
   useKdsSettings,
   type KdsColor,
   type KdsColumns,
@@ -412,7 +414,7 @@ export default function KitchenDisplayPage() {
 
 function StatusTab({ active, onClick, label, count, dot }: { active: boolean; onClick: () => void; label: string; count: number; dot?: string }) {
   return (
-    <button type="button" role="tab" aria-selected={active} onClick={onClick} className={cn('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5', active ? 'bg-[var(--k-surface)] shadow-sm' : 'text-[var(--k-muted)]')}>
+    <button type="button" role="tab" aria-selected={active} onClick={onClick} className={cn('inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5', active ? 'bg-[var(--k-surface)] shadow-sm' : 'text-[var(--k-muted)]')}>
       {dot ? <span className="h-2.5 w-2.5 rounded-full" style={{ background: dot }} /> : null}
       {label}<b className="font-mono">{count}</b>
     </button>
@@ -426,7 +428,7 @@ function CatTab({ active, onClick, label, count }: { active: boolean; onClick: (
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[13.5px] font-semibold', active ? 'border-transparent bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'border-[var(--k-line)] bg-[var(--k-surface)] text-[var(--k-text)]')}
+      className={cn('inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[14px] font-semibold', active ? 'border-transparent bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'border-[var(--k-line)] bg-[var(--k-surface)] text-[var(--k-text)]')}
     >
       {label}<span className={cn('rounded-full px-1.5 font-mono text-[12px]', active ? 'bg-[var(--k-surface)] text-[var(--k-text)]' : 'bg-[var(--k-fill-2)]')}>{count}</span>
     </button>
@@ -436,14 +438,15 @@ function CatTab({ active, onClick, label, count }: { active: boolean; onClick: (
 /** Ô đồng hồ chờ: tô theo mốc màu đã vượt. */
 function Clock({ minutes, thresholds, size = 'lg' }: { minutes: number; thresholds: KdsThreshold[]; size?: 'lg' | 'sm' }) {
   const t = thresholdFor(minutes, thresholds);
+  const overdue = isOverdue(minutes, thresholds);
   const style = t ? { background: KDS_COLORS[t.color].bg, color: KDS_COLORS[t.color].text } : undefined;
   return (
     <span
-      className={cn('shrink-0 rounded-md font-mono font-bold', size === 'lg' ? 'px-2 py-0.5 text-[18px]' : 'px-1.5 text-[13px]', !t && 'bg-[var(--k-fill-2)]')}
+      className={cn('shrink-0 rounded-md font-mono font-bold', size === 'lg' ? 'px-2 py-0.5 text-[18px]' : 'px-1.5 text-[13px]', !t && 'bg-[var(--k-fill-2)]', overdue && 'kds-overdue')}
       style={style}
-      title={`Đã chờ ${minutes} phút`}
+      title={`Đã chờ ${minutes} phút${overdue ? ' — trễ rất lâu' : ''}`}
     >
-      {minutes}′
+      {overdue ? '⚠ ' : ''}{waitLabel(minutes)}
     </span>
   );
 }
@@ -478,7 +481,7 @@ function TableCard({ ticket, index, now, thresholds, flash, selected, busy, onSe
       onClick={onSelect}
       aria-selected={selected}
       data-table={ticket.first.tableCode}
-      className={cn('flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 bg-[var(--k-surface)] shadow-[var(--k-shadow)]', !late && 'border-[var(--k-line)]', selected && 'outline outline-[3px] outline-offset-2 outline-[color:var(--k-invert-bg)]')}
+      className={cn('flex cursor-pointer flex-col overflow-hidden rounded-xl bg-[var(--k-surface)] shadow-[var(--k-shadow)]', isOverdue(mins, thresholds) ? 'border-[5px]' : 'border-2', !late && 'border-[var(--k-line)]', selected && 'outline outline-[3px] outline-offset-2 outline-[color:var(--k-invert-bg)]')}
       style={late ? { borderColor: KDS_COLORS[late.color].bg } : undefined}
     >
       <div className="h-1.5 shrink-0" style={{ background: pending ? 'var(--k-new)' : 'var(--k-cook)' }} />
@@ -510,7 +513,7 @@ function TableCard({ ticket, index, now, thresholds, flash, selected, busy, onSe
                     <div className="min-w-0 flex-1">
                       <p className="text-[16px] font-semibold text-[var(--k-danger)] line-through">{i.dishName}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-                        <span className="rounded bg-[var(--k-danger)] px-1.5 font-bold text-white">ĐÃ ĐỔI</span>
+                        <span className="rounded bg-[var(--k-danger)] px-1.5 font-bold text-[var(--k-danger-contrast)]">ĐÃ ĐỔI</span>
                         <span className="text-[var(--k-muted)]">{CANCEL_BY[i.cancelSource ?? ''] ?? 'Đã hủy'} lúc {hhmm(i.cancelledAt)} – không làm món này</span>
                       </p>
                     </div>
@@ -550,14 +553,16 @@ function ItemRow({ item: i, onStart, onComplete, onCancel }: { item: KitchenItem
           {i.note ? <span className="rounded bg-[var(--k-note-bg)] px-1.5 text-[13.5px] font-bold text-[var(--k-note-text)]">{i.note}</span> : null}
         </div>
       </div>
-      <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+      {/* #25: nút 44px, cách 8px; Hủy tách sang trái (có vạch ngăn) để không bấm nhầm với Xong khi tay ướt. */}
+      <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
         {!cooking ? (
-          <button type="button" aria-label={`Bắt đầu ${i.dishName}`} title="Bắt đầu món này" onClick={() => onStart([i.id])} className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--k-new-soft)] text-[var(--k-new)]"><Play size={16} fill="currentColor" /></button>
+          <>
+            <button type="button" aria-label={`Hủy ${i.dishName}`} title="Hủy món (hết nguyên liệu…)" onClick={() => onCancel(i)} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)]"><Ban size={18} /></button>
+            <span className="mx-1 h-8 w-px bg-[var(--k-line)]" aria-hidden />
+            <button type="button" aria-label={`Bắt đầu ${i.dishName}`} title="Bắt đầu món này" onClick={() => onStart([i.id])} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-new-soft)] text-[var(--k-new)]"><Play size={18} fill="currentColor" /></button>
+          </>
         ) : null}
-        <button type="button" aria-label={`Hoàn thành ${i.dishName}`} title="Xong món này" onClick={() => onComplete([i.id])} className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)]"><Check size={18} strokeWidth={3} /></button>
-        {!cooking ? (
-          <button type="button" aria-label={`Hủy ${i.dishName}`} title="Hủy món (hết nguyên liệu…)" onClick={() => onCancel(i)} className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)]"><Ban size={16} /></button>
-        ) : null}
+        <button type="button" aria-label={`Hoàn thành ${i.dishName}`} title="Xong món này" onClick={() => onComplete([i.id])} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)]"><Check size={20} strokeWidth={3} /></button>
       </div>
     </li>
   );
@@ -682,7 +687,7 @@ function ReadyList({ recent, now, onDone, onError }: { recent: KitchenItem[]; no
           <section key={list[0].orderId} data-ready={list[0].tableCode} className="overflow-hidden rounded-xl border-2 border-[var(--k-brand)] bg-[var(--k-surface)]">
             <header className="flex items-center gap-2 bg-[var(--k-brand-soft)] px-3 py-2">
               <p className="min-w-0 flex-1 truncate"><b className="text-[22px] leading-none">{list[0].tableCode}</b> <span className="text-[12.5px] text-[var(--k-muted)]">· {list[0].areaName}</span></p>
-              <span className={cn('rounded-md px-1.5 font-mono text-[14px] font-bold', wait >= 5 ? 'bg-[var(--k-danger)] text-white' : 'bg-[var(--k-fill-2)]')} title={`Đã xong ${wait} phút`}>{wait}′</span>
+              <span className={cn('rounded-md px-1.5 font-mono text-[14px] font-bold', wait >= 5 ? 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]' : 'bg-[var(--k-fill-2)]')} title={`Đã xong ${wait} phút`}>{wait}′</span>
             </header>
             <ul className="divide-y divide-[var(--k-line)]">
               {list.map((i) => (
@@ -693,10 +698,10 @@ function ReadyList({ recent, now, onDone, onError }: { recent: KitchenItem[]; no
                     {i.note ? <span className="ml-1 rounded bg-[var(--k-note-bg)] px-1 text-[12.5px] font-bold text-[var(--k-note-text)]">{i.note}</span> : null}
                   </span>
                   {canRecall(i) ? (
-                    <button type="button" disabled={busy} aria-label={`Trả lại ${i.dishName}`} title="Bấm xong nhầm — trả lại hàng chờ" onClick={() => void recall(i)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] disabled:opacity-50"><RotateCcw size={15} /></button>
+                    <button type="button" disabled={busy} aria-label={`Trả lại ${i.dishName}`} title="Bấm xong nhầm — trả lại hàng chờ" onClick={() => void recall(i)} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] disabled:opacity-50"><RotateCcw size={15} /></button>
                   ) : null}
                   {list.length > 1 ? (
-                    <button type="button" disabled={busy} aria-label={`Đã mang đi ${i.dishName}`} title="Món này đã mang đi" onClick={() => void serve([i])} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)] disabled:opacity-50"><Check size={18} strokeWidth={3} /></button>
+                    <button type="button" disabled={busy} aria-label={`Đã mang đi ${i.dishName}`} title="Món này đã mang đi" onClick={() => void serve([i])} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)] disabled:opacity-50"><Check size={18} strokeWidth={3} /></button>
                   ) : null}
                 </li>
               ))}
@@ -925,7 +930,7 @@ function SoldOutPanel({ onClose }: { onClose: () => void }) {
               aria-checked={!d.soldOut}
               aria-label={`${d.name}: ${d.soldOut ? 'Tạm hết' : 'Còn món'}`}
               onClick={() => toggle.mutate({ id: d.id, soldOut: !d.soldOut })}
-              className={cn('rounded-full px-3 py-1.5 text-[13px] font-bold', d.soldOut ? 'bg-[var(--k-danger)] text-white' : 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]')}
+              className={cn('rounded-full px-3 py-1.5 text-[13px] font-bold', d.soldOut ? 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]' : 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]')}
             >
               {d.soldOut ? 'Tạm hết' : 'Còn món'}
             </button>
@@ -1005,7 +1010,7 @@ function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: (
         </div>
         <div className="mt-5 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--k-fill-2)] py-3 text-[16px] font-semibold">Đóng</button>
-          <button type="button" disabled={m.isPending} onClick={() => (reason === 'other' && !note.trim() ? setError('Vui lòng nhập lý do') : m.mutate())} className="flex-1 rounded-lg bg-[var(--k-danger)] py-3 text-[16px] font-bold text-white disabled:opacity-60">Hủy món</button>
+          <button type="button" disabled={m.isPending} onClick={() => (reason === 'other' && !note.trim() ? setError('Vui lòng nhập lý do') : m.mutate())} className="flex-1 rounded-lg bg-[var(--k-danger)] py-3 text-[16px] font-bold text-[var(--k-danger-contrast)] disabled:opacity-60">Hủy món</button>
         </div>
       </div>
     </div>

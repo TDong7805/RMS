@@ -157,7 +157,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       >
         <PanelLeft size={18} strokeWidth={1.8} />
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10px] font-bold text-white ring-2 ring-[var(--bg-page)]">
+          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10px] font-bold text-[var(--danger-contrast)] ring-2 ring-[var(--bg-page)]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}

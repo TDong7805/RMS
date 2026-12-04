@@ -23,11 +23,11 @@ import {
 } from '@/api/waiter';
 import { WaiterShell } from '@/features/waiter/WaiterShell';
 import { MoveTableDialog } from '@/features/ordering/CashierDialogs';
-import { areaWindow, CELL, elapsed, FloorCanvas, guestsOf, hhmm, LEGEND, soonReservation, STATE, stateOf, type TableState } from '@/features/ordering/floorParts';
+import { areaWindow, CELL, elapsed, FloorCanvas, guestsOf, hhmm, LEGEND, soonReservation, STATE, stateLabel, stateOf, ITEM_LABEL, type TableState } from '@/features/ordering/floorParts';
 import { REQUEST_TYPE_LABEL } from '@/features/ordering/requestLabels';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import type { CashierFloor, CashierOrderDetail, FloorTable, OrderItemStatus } from '@/types';
+import type { CashierFloor, CashierOrderDetail, FloorTable } from '@/types';
 import { useWaiterLock } from '@/features/waiter/lock';
 
 const VIEW_KEY = 'rms-waiter-view';
@@ -124,7 +124,7 @@ export default function WaiterFloorPage() {
               </div>
             </div>
 
-            <div ref={boxRef} className="min-h-0 flex-1 overflow-auto p-3" onClick={() => view === 'map' && setSelected(null)}>
+            <div ref={boxRef} className="min-h-[55dvh] flex-1 overflow-auto p-3" onClick={() => view === 'map' && setSelected(null)}>
               {view === 'list' ? (
                 sorted.length === 0 ? (
                   <p className="py-16 text-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p>
@@ -181,7 +181,7 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Bàn ${t.code}: ${s.label}`}
+      aria-label={`Bàn ${t.code}: ${stateLabel(t)}`}
       data-table={t.code}
       className={cn('flex min-h-[92px] flex-col justify-between rounded-[18px] border-2 bg-[var(--bg-surface)] p-2.5 text-left shadow-sm transition-transform active:scale-[0.98]', selected ? 'border-[var(--text-primary)]' : 'border-transparent', st === 'confirm' || st === 'calling' ? 'pos-call' : '')}
       style={{ borderLeft: `6px solid ${s.bg}` }}
@@ -191,7 +191,7 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
         {o ? <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[11.5px] font-bold text-[var(--text-secondary)]">{elapsed(o.openedAt)}</span> : null}
       </span>
       <span>
-        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ background: s.bg, color: s.fg }}>{s.label}</span>
+        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ background: s.bg, color: s.fg }}>{stateLabel(t)}</span>
         <span className="mt-1 block truncate text-[12.5px] font-medium text-[var(--text-secondary)]">{line}</span>
       </span>
     </button>
@@ -200,7 +200,6 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
 
 /* ---------------------------------------------------------------- Bảng một bàn */
 
-const ITEM_STATE: Record<OrderItemStatus, string> = { unconfirmed: 'Chờ xác nhận', pending: 'Chờ bếp', cooking: 'Đang làm', done: 'Xong – lấy ở bếp', served: 'Đã mang', cancelled: 'Hủy' };
 
 function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: CashierFloor; onClose: () => void }) {
   const navigate = useNavigate();
@@ -256,7 +255,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
         <span className="grid h-11 min-w-11 place-items-center rounded-[12px] px-2 text-[17px] font-extrabold" style={{ background: st.bg, color: st.fg }}>{t.code}</span>
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-bold">Bàn {t.code}</p>
-          <p className="text-[12.5px] text-[var(--text-muted)]">{areaName} · {t.seats} ghế · <span className="font-semibold">{st.label}</span></p>
+          <p className="text-[12.5px] text-[var(--text-muted)]">{areaName} · {t.seats} ghế · <span className="font-semibold">{stateLabel(t)}</span></p>
         </div>
         <button type="button" aria-label="Đóng" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[var(--bg-hover)]"><X size={18} /></button>
       </div>
@@ -277,7 +276,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
               <div className="space-y-3 rounded-[12px] border border-[var(--border)] p-3">
                 <p className="text-[13px] text-[var(--text-secondary)]">Mở bàn khi khách đã ngồi — từ lúc này mã QR trên bàn mới gọi món được.</p>
                 {t.reservation ? (
-                  <Button className="w-full" loading={open.isPending && Boolean(open.variables?.reservationId)} onClick={() => open.mutate({ reservationId: t.reservation!.id, guests: null })}>
+                  <Button data-waiter-action className="w-full" loading={open.isPending && Boolean(open.variables?.reservationId)} onClick={() => open.mutate({ reservationId: t.reservation!.id, guests: null })}>
                     Khách đặt trước đã đến ({t.reservation.guests} khách)
                   </Button>
                 ) : null}
@@ -289,7 +288,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                     ))}
                   </div>
                 </div>
-                <Button variant={t.reservation ? 'outline' : 'primary'} className="h-12 w-full rounded-full text-[15px]" loading={open.isPending && !open.variables?.reservationId} onClick={() => open.mutate({ guests: guestsPick })}>
+                <Button data-waiter-action variant={t.reservation ? 'outline' : 'primary'} className="h-12 w-full rounded-full text-[15px]" loading={open.isPending && !open.variables?.reservationId} onClick={() => open.mutate({ guests: guestsPick })}>
                   {t.reservation ? 'Mở bàn cho khách khác' : 'Mở bàn'}
                 </Button>
               </div>
@@ -304,7 +303,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   {unconfirmed.map((i) => <li key={i.id}><b className="font-mono">{i.qty}×</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</li>)}
                 </ul>
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" className="flex-1" leadingIcon={<Check size={14} />} loading={confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận, chuyển bếp</Button>
+                  <Button data-waiter-action size="sm" className="flex-1" leadingIcon={<Check size={14} />} loading={confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận, chuyển bếp</Button>
                   <Button size="sm" variant="outline" onClick={() => navigate(`/phuc-vu/yeu-cau?order=${orderId}`)}>Bỏ bớt món…</Button>
                 </div>
               </div>
@@ -315,8 +314,8 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                 {r.content ? <p className="text-[var(--text-secondary)]">{r.content}</p> : null}
                 {r.status === 'forwarded' ? <p className="text-[12.5px] text-[var(--text-muted)]">{r.assignedName ?? 'Nhân viên'} đang đến</p> : null}
                 <div className="mt-2 flex gap-2">
-                  {r.status === 'new' ? <Button size="sm" variant="outline" loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button> : null}
-                  <Button size="sm" leadingIcon={<Check size={14} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
+                  {r.status === 'new' ? <Button data-waiter-action size="sm" variant="outline" loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button> : null}
+                  <Button data-waiter-action size="sm" leadingIcon={<Check size={14} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
                 </div>
               </div>
             ))}
@@ -337,7 +336,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
               <p className="mb-1.5 flex justify-between text-[12.5px] font-semibold">Số khách <span className="font-normal text-[var(--text-muted)]">{g ? `${g}/${t.seats} ghế` : guestsOf(t) ? `Theo phiếu đặt: ${guestsOf(t)}` : 'Chưa nhập'}</span></p>
               <div className="flex flex-wrap gap-1.5">
                 {Array.from({ length: Math.max(8, Math.min(12, t.seats)) }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" disabled={guests.isPending || o?.status !== 'open'} onClick={() => guests.mutate(n === g ? null : n)} aria-pressed={n === g} className={cn('h-9 w-9 rounded-[10px] font-mono text-[14px] font-bold disabled:opacity-50', n === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
+                  <button data-waiter-action key={n} type="button" disabled={guests.isPending || o?.status !== 'open'} onClick={() => guests.mutate(n === g ? null : n)} aria-pressed={n === g} className={cn('h-9 w-9 rounded-[10px] font-mono text-[14px] font-bold disabled:opacity-50', n === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
                 ))}
               </div>
             </div>
@@ -357,7 +356,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
                     </li>
                   ))}
                 </ul>
@@ -369,13 +368,13 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
 
       {t.order && o && o.status === 'open' ? (
         <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <Button className="col-span-2 h-12 rounded-full text-[15px]" leadingIcon={<ShoppingBag size={17} />} disabled={o.locked} onClick={() => navigate(`/phuc-vu/goi-mon/${t.id}`)}>
+          <Button data-waiter-action className="col-span-2 h-12 rounded-full text-[15px]" leadingIcon={<ShoppingBag size={17} />} disabled={o.locked} onClick={() => navigate(`/phuc-vu/goi-mon/${t.id}`)}>
             {o.locked ? 'Đang chờ thanh toán — không gọi thêm' : 'Gọi món cho khách'}
           </Button>
-          <Button variant="outline" className="rounded-full" leadingIcon={<ArrowRightLeft size={15} />} onClick={() => setMoveOpen('move')}>Chuyển bàn</Button>
-          <Button variant="outline" className="rounded-full" leadingIcon={<Merge size={15} />} disabled={o.locked} onClick={() => setMoveOpen('merge')}>Ghép bàn</Button>
+          <Button data-waiter-action variant="outline" className="rounded-full" leadingIcon={<ArrowRightLeft size={15} />} onClick={() => setMoveOpen('move')}>Chuyển bàn</Button>
+          <Button data-waiter-action variant="outline" className="rounded-full" leadingIcon={<Merge size={15} />} disabled={o.locked} onClick={() => setMoveOpen('merge')}>Ghép bàn</Button>
           {activeItems.length === 0 && !o.locked ? (
-            <Button variant="ghost" className="col-span-2" leadingIcon={<X size={15} />} loading={close.isPending} onClick={() => close.mutate(o.id)}>Đóng bàn (khách chưa gọi món)</Button>
+            <Button data-waiter-action variant="ghost" className="col-span-2" leadingIcon={<X size={15} />} loading={close.isPending} onClick={() => close.mutate(o.id)}>Đóng bàn (khách chưa gọi món)</Button>
           ) : null}
         </div>
       ) : null}

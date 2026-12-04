@@ -89,6 +89,14 @@ export function WaiterShell({ children, title, fill = false }: { children: React
     clock: floor.data && floor.data.onShift && !floor.data.clockedIn ? 1 : 0,
   };
   const f = floor.data;
+  // CSS chung khu phục vụ (globals.css): nút ≥44px, ô nhập 16px, nút thao tác mờ khi chưa vào ca (#19, #20, #22).
+  useEffect(() => {
+    document.body.classList.add('waiter-area');
+    return () => document.body.classList.remove('waiter-area', 'waiter-locked');
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle('waiter-locked', Boolean(f && !f.clockedIn));
+  }, [f]);
   const duty = !f ? '' : f.onShift ? f.dutyLabel : f.nextLabel ? `Ngoài ca · ca tới ${f.nextLabel}` : 'Ngoài ca';
   const onClockPage = pathname === '/phuc-vu/toi';
 
@@ -124,9 +132,10 @@ export function WaiterShell({ children, title, fill = false }: { children: React
       </header>
 
       {f && !f.clockedIn && !onClockPage ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--warning-soft)] px-3 py-2 text-[12.5px]">
-          <span className="min-w-0 flex-1 leading-snug">
-            <b>Chưa vào ca</b> — chỉ xem được, không nhận thông báo. Chấm công khuôn mặt (trong WiFi quán) để bắt đầu làm việc.
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--warning-soft)] px-3 py-1 text-[13px]">
+          {/* #23: một dòng — chi tiết (chấm công khuôn mặt trong WiFi quán) nằm ở trang Chấm công. */}
+          <span className="min-w-0 flex-1 truncate" title="Chưa vào ca — chỉ xem được, không nhận thông báo. Chấm công khuôn mặt (trong WiFi quán) để bắt đầu làm việc.">
+            <b>Chưa vào ca</b> · chỉ xem, không nhận thông báo
           </span>
           <button type="button" onClick={() => navigate('/phuc-vu/toi')} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-[13px] font-bold text-white">
             <ScanFace size={16} />Chấm công
@@ -134,7 +143,7 @@ export function WaiterShell({ children, title, fill = false }: { children: React
         </div>
       ) : null}
 
-      <main className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto p-3 sm:p-4')}>{children}</main>
+      <main className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-y-auto' : 'overflow-y-auto p-3 sm:p-4')}>{children}</main>
 
       <nav className="grid shrink-0 grid-cols-5 border-t border-[var(--border)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)]" aria-label="Khu phục vụ">
         {TABS.map(({ to, label, icon: Icon, end, badge }) => {
@@ -153,7 +162,7 @@ export function WaiterShell({ children, title, fill = false }: { children: React
               {label}
               {n && dot ? <span className="absolute left-1/2 top-2 ml-2 h-2.5 w-2.5 rounded-full bg-[var(--danger)]" aria-label="Chưa chấm công" /> : null}
               {n && !dot ? (
-                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10.5px] font-bold text-white">{n}</span>
+                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10.5px] font-bold text-[var(--danger-contrast)]">{n}</span>
               ) : null}
             </NavLink>
           );

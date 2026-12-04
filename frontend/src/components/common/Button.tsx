@@ -23,7 +23,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost:
     '!bg-transparent text-[var(--text-secondary)] border border-transparent hover:!bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
   danger:
-    'bg-[var(--danger)] text-white border border-transparent hover:opacity-90 active:opacity-95',
+    'bg-[var(--danger)] text-[var(--danger-contrast)] border border-transparent hover:opacity-90 active:opacity-95',
 };
 
 const SIZES: Record<ButtonSize, string> = {

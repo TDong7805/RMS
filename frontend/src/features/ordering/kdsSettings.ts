@@ -119,6 +119,17 @@ export function useKdsSettings(): [KdsSettings, (patch: Partial<KdsSettings>) =>
 }
 
 /** Mốc màu áp dụng cho số phút chờ (mốc lớn nhất đã vượt), chưa tới mốc nào thì null. */
+/** #26: đã trễ gấp đôi mốc cuối (vd. mốc cuối 15′ → từ 30′) — màu không đổi nữa nên cần dấu hiệu riêng. */
+export function isOverdue(minutes: number, thresholds: KdsThreshold[]): boolean {
+  const last = thresholds.reduce((m, t) => Math.max(m, t.minutes), 0);
+  return last > 0 && minutes >= last * 2;
+}
+
+/** Phút chờ dạng ngắn: 45′, 2g30′. */
+export function waitLabel(minutes: number): string {
+  return minutes < 60 ? `${minutes}′` : `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}′`;
+}
+
 export function thresholdFor(minutes: number, thresholds: KdsThreshold[]): KdsThreshold | null {
   let hit: KdsThreshold | null = null;
   for (const t of thresholds) if (minutes >= t.minutes) hit = t;

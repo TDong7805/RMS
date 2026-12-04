@@ -24,8 +24,9 @@
   --k-on-new: #ffffff;
   --k-cook: #d97706;
   --k-cook-soft: #fef3c7;
-  --k-on-cook: #ffffff;
+  --k-on-cook: #1a1305; /* #27: chữ trắng trên cam chỉ 3,2:1 */
   --k-danger: #dc2626;
+  --k-danger-contrast: #ffffff;
   --k-danger-soft: #fee2e2;
   --k-recall: #7c3aed;
   --k-recall-soft: #ede9fe;
@@ -61,6 +62,7 @@
   --k-cook-soft: rgba(245, 158, 11, 0.16);
   --k-on-cook: #1a1305;
   --k-danger: #f87171;
+  --k-danger-contrast: #2b0b0b;
   --k-danger-soft: rgba(239, 68, 68, 0.16);
   --k-recall: #c4b5fd;
   --k-recall-soft: rgba(139, 92, 246, 0.2);
@@ -78,4 +80,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .kds-flash { animation: none; box-shadow: 0 0 0 3px var(--k-brand); }
+}
+
+/* #26: món trễ gấp đôi mốc cuối — nhấp nháy để không lẫn với món vừa chạm mốc. */
+@keyframes kds-overdue {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+.kds-overdue {
+  animation: kds-overdue 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kds-overdue { animation: none; outline: 3px dashed #dc2626; outline-offset: 2px; }
 }

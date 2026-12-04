@@ -179,7 +179,7 @@ export function DirectReceiptPage() {
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
             <CardHeader title="Nguyên liệu" description="Mặc định đơn vị kho; nơi mua là nhà cung cấp có liên kết thì chọn được đơn vị mua." />
-            <Button size="sm" variant="outline" leadingIcon={<Plus size={15} />} disabled={!source} onClick={() => setRows((p) => [...p, { key: ++seq, ingredientId: '', unit: '', qty: '', price: '' }])}>
+            <Button size="sm" variant="outline" leadingIcon={<Plus size={15} />} disabled={!source} title={source ? undefined : 'Chọn nơi mua trước'} onClick={() => setRows((p) => [...p, { key: ++seq, ingredientId: '', unit: '', qty: '', price: '' }])}>
               Thêm nguyên liệu
             </Button>
           </div>
@@ -243,6 +243,7 @@ export function DirectReceiptPage() {
           saveLabel="Nhập kho"
           saveIcon={<PackagePlus size={15} />}
           canSave={rows.length > 0}
+          blockedText={!source ? 'Chọn nơi mua, rồi thêm nguyên liệu' : 'Thêm ít nhất một nguyên liệu'}
           onDiscard={discard}
           onSave={submit}
         />

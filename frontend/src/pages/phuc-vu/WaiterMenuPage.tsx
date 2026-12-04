@@ -239,6 +239,7 @@ export default function WaiterMenuPage() {
           <div className="mt-4 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-3 text-[17px] font-bold"><span>Tổng</span><span className="font-mono">{formatCurrency(total)}</span></div>
           <button
             type="button"
+            data-waiter-action
             disabled={!cart.length || send.isPending}
             onClick={() => send.mutate()}
             className="mt-3 flex h-14 w-full items-center gap-3 rounded-full bg-[var(--accent)] px-5 text-white shadow-lg disabled:opacity-60"

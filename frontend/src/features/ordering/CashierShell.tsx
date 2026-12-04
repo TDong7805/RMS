@@ -44,7 +44,7 @@ export function CashierShell({ children, fill = false }: { children: ReactNode; 
       <header className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-surface)] px-3">
         <button type="button" aria-label="Mở menu" title="Menu" onClick={() => setMenu(true)} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)]">
           <Menu size={22} />
-          {counts.requests + counts.unpaid ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[11px] font-bold text-white">{counts.requests + counts.unpaid}</span> : null}
+          {counts.requests + counts.unpaid ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[11px] font-bold text-[var(--danger-contrast)]">{counts.requests + counts.unpaid}</span> : null}
         </button>
         <button type="button" onClick={() => navigate('/thu-ngan')} className="flex items-center gap-2.5 pr-2">
           <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[var(--accent)] text-[15px] font-extrabold text-white">TN</span>
@@ -104,7 +104,7 @@ function CashierMenu({ counts, onClose, onLogout }: { counts: { requests: number
         className={cn('flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-[15px] font-semibold', active ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'hover:bg-[var(--bg-hover)]')}
       >
         <Icon size={19} className={active ? '' : 'text-[var(--text-muted)]'} />{label}
-        {badge ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[var(--danger)] px-1.5 font-mono text-[11px] font-bold text-white">{badge}</span> : null}
+        {badge ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[var(--danger)] px-1.5 font-mono text-[11px] font-bold text-[var(--danger-contrast)]">{badge}</span> : null}
       </button>
     );
   };

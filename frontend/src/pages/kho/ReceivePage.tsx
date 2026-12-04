@@ -255,6 +255,7 @@ export function ReceivePage() {
               saveLabel="Nhập kho"
               saveIcon={<PackageCheck size={15} />}
               canSave={count > 0}
+              blockedText="Nhập số lượng nhận cho ít nhất một nguyên liệu"
               onDiscard={discard}
               onSave={() => validate() && setConfirming(true)}
             />

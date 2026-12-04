@@ -18,14 +18,15 @@ import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import type { CashierOrderDetail, Invoice, OrderItemStatus } from '@/types';
 import { CASHIER_KEYS } from './FloorPage';
+import { ITEM_LABEL } from '@/features/ordering/floorParts';
 
 const STATUS: Record<OrderItemStatus, { label: string; variant: BadgeVariant }> = {
-  unconfirmed: { label: 'Chờ xác nhận', variant: 'warning' },
-  pending: { label: 'Chờ chế biến', variant: 'neutral' },
-  cooking: { label: 'Đang chế biến', variant: 'warning' },
-  done: { label: 'Đã xong', variant: 'accent' },
-  served: { label: 'Đã mang ra', variant: 'info' },
-  cancelled: { label: 'Đã hủy', variant: 'danger' },
+  unconfirmed: { label: ITEM_LABEL.unconfirmed, variant: 'warning' },
+  pending: { label: ITEM_LABEL.pending, variant: 'neutral' },
+  cooking: { label: ITEM_LABEL.cooking, variant: 'warning' },
+  done: { label: ITEM_LABEL.done, variant: 'accent' },
+  served: { label: ITEM_LABEL.served, variant: 'info' },
+  cancelled: { label: ITEM_LABEL.cancelled, variant: 'danger' },
 };
 const CANCEL_BY = { customer: 'Khách', cashier: 'Thu ngân', kitchen: 'Bếp', waiter: 'Phục vụ' } as const;
 const ORDER_STATUS = { open: 'Đang mở', completed: 'Hoàn tất', cancelled: 'Đã hủy' } as const;

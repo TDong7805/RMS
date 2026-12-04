@@ -105,7 +105,7 @@ export function KitchenMenu({ userName, soldOutCount = 0, onClose, onSoldOut, on
           {onSoldOut ? (
             <button type="button" className={item} onClick={onSoldOut}>
               <Ban size={20} className="text-[var(--k-muted)]" />Món tạm hết
-              {soldOutCount ? <span className="ml-auto rounded-full bg-[var(--k-danger)] px-2 font-mono text-[13px] text-white">{soldOutCount}</span> : null}
+              {soldOutCount ? <span className="ml-auto rounded-full bg-[var(--k-danger)] px-2 font-mono text-[13px] text-[var(--k-danger-contrast)]">{soldOutCount}</span> : null}
             </button>
           ) : null}
           {onSettings ? <button type="button" className={item} onClick={onSettings}><Settings size={20} className="text-[var(--k-muted)]" />Cài đặt màn hình</button> : null}
@@ -127,7 +127,7 @@ export function KitchenLogoutDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={<>
         <button type="button" onClick={onClose} className={kBtnGhost}>Ở lại</button>
-        <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className={`${kBtn} bg-[var(--k-danger)] text-white`}><LogOut size={15} />Đăng xuất</button>
+        <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className={`${kBtn} bg-[var(--k-danger)] text-[var(--k-danger-contrast)]`}><LogOut size={15} />Đăng xuất</button>
       </>}
     >
       Màn hình sẽ về trang đăng nhập và ngừng nhận món mới cho tới khi đăng nhập lại.

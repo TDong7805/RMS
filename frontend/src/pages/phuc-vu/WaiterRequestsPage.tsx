@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { BellRing, Check, ClipboardCheck, Footprints, X } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { ConfirmDialog } from '@/components/common/Modal';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
 import { acceptRequest, confirmOrder, dropRequest, finishRequest, getConfirmations, getWaiterRequests, WAITER_KEYS, type PendingConfirm } from '@/api/waiter';
@@ -48,7 +49,9 @@ export default function WaiterRequestsPage() {
   const { guard } = useWaiterLock();
   const accept = useMutation({ mutationFn: guard(acceptRequest), onSuccess: after('Đã nhận — khách thấy "Nhân viên đang đến"'), onError });
   const finish = useMutation({ mutationFn: guard(finishRequest), onSuccess: after('Đã hoàn thành yêu cầu'), onError });
-  const drop = useMutation({ mutationFn: guard(dropRequest), onSuccess: after('Đã hủy yêu cầu'), onError });
+  // #21: hủy yêu cầu phải hỏi lại (không hoàn tác được).
+  const [dropping, setDropping] = useState<{ id: string; tableCode: string; label: string } | null>(null);
+  const drop = useMutation({ mutationFn: guard(dropRequest), onSuccess: after('Đã hủy yêu cầu'), onError, onSettled: () => setDropping(null) });
   const confirms = useQuery({ queryKey: WAITER_KEYS.confirmations, queryFn: getConfirmations, refetchInterval: 15_000 });
   const focusOrder = params.get('order');
 
@@ -99,14 +102,16 @@ export default function WaiterRequestsPage() {
                       </p>
                       <div className="mt-1"><Badge variant={REQUEST_STATUS[r.status].variant}>{r.status === 'forwarded' ? `${mineReq ? 'Bạn' : r.assignedName ?? 'Nhân viên'} đang đến` : REQUEST_STATUS[r.status].label}</Badge></div>
                     </div>
+                    {tab === 'waiting' ? (
+                      <Button data-waiter-action variant="ghost" size="sm" className="-mr-1 -mt-1 shrink-0 text-[var(--text-secondary)]" aria-label={`Hủy yêu cầu bàn ${r.tableCode}`} onClick={() => setDropping({ id: r.id, tableCode: r.tableCode, label: REQUEST_TYPE_LABEL[r.type] })}><X size={18} /></Button>
+                    ) : null}
                   </div>
                   {tab === 'waiting' ? (
                     <div className="mt-3 flex gap-2">
                       {r.status === 'new' ? (
-                        <Button className="flex-1" leadingIcon={<Footprints size={16} />} loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button>
+                        <Button data-waiter-action className="flex-1" leadingIcon={<Footprints size={16} />} loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button>
                       ) : null}
-                      <Button className="flex-1" variant={r.status === 'new' ? 'outline' : 'primary'} leadingIcon={<Check size={16} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
-                      <Button variant="ghost" aria-label={`Hủy yêu cầu bàn ${r.tableCode}`} loading={drop.isPending && drop.variables === r.id} onClick={() => drop.mutate(r.id)}><X size={16} /></Button>
+                      <Button data-waiter-action className="flex-1" variant={r.status === 'new' ? 'outline' : 'primary'} leadingIcon={<Check size={16} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
                     </div>
                   ) : null}
                 </li>
@@ -115,6 +120,16 @@ export default function WaiterRequestsPage() {
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        open={Boolean(dropping)}
+        onOpenChange={(o) => !o && setDropping(null)}
+        title="Hủy yêu cầu này?"
+        description={dropping ? <>Yêu cầu <b>{dropping.label}</b> của bàn <b>{dropping.tableCode}</b> sẽ bị hủy, không hoàn tác được. Chỉ hủy khi khách đã thôi cần.</> : null}
+        cancelLabel="Giữ lại"
+        confirmLabel="Hủy yêu cầu"
+        loading={drop.isPending}
+        onConfirm={() => dropping && drop.mutate(dropping.id)}
+      />
     </WaiterShell>
   );
 }
@@ -172,7 +187,7 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
                   {i.setName ? <span className="text-[12px] text-[var(--accent)]"> · {i.setName}</span> : null}
                   {i.note ? <span className="block text-[12.5px] text-[var(--text-muted)]">“{i.note}”</span> : null}
                 </span>
-                <button type="button" onClick={() => toggle(i.itemId)} className={cn('shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold', off ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]' : 'border border-[var(--border)] text-[var(--danger)]')}>
+                <button data-waiter-action type="button" onClick={() => toggle(i.itemId)} className={cn('shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold', off ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]' : 'border border-[var(--border)] text-[var(--danger)]')}>
                   {off ? 'Giữ lại' : 'Bỏ món'}
                 </button>
               </div>
@@ -193,7 +208,7 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
           );
         })}
       </ul>
-      <Button className="mt-2 h-12 w-full rounded-full text-[15px]" leadingIcon={<Check size={17} />} loading={m.isPending} onClick={submit}>
+      <Button data-waiter-action className="mt-2 h-12 w-full rounded-full text-[15px]" leadingIcon={<Check size={17} />} loading={m.isPending} onClick={submit}>
         {kept ? `Xác nhận ${kept} món, chuyển bếp` : 'Bỏ tất cả món'}
       </Button>
     </div>

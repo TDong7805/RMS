@@ -302,6 +302,7 @@ export function IssueFormPage() {
           saveLabel="Xuất kho"
           saveIcon={<PackageMinus size={15} />}
           canSave={rows.length > 0}
+          blockedText="Thêm ít nhất một nguyên liệu cần xuất"
           onDiscard={discard}
           onSave={() => validate() && setConfirming(true)}
         />

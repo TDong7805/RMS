@@ -19,6 +19,8 @@ export interface StickySaveBarProps {
   saveIcon?: ReactNode;
   /** Cho bấm nút chính khi nào (mặc định: khi có thay đổi). Vd. phiếu nháp chưa sửa gì vẫn bấm "Đặt hàng" được. */
   canSave?: boolean;
+  /** #37: lý do nút chính đang mờ (vd. "Thêm ít nhất một nguyên liệu") — hiện cạnh nút, không để người dùng đoán. */
+  blockedText?: string;
   /** Nút phụ đứng trước nút chính (vd. "Lưu nháp"). */
   extraActions?: ReactNode;
   onSave: () => void;
@@ -26,8 +28,10 @@ export interface StickySaveBarProps {
   className?: string;
 }
 
-export function StickySaveBar({ dirty, saving, errorCount = 0, summary, idleText, saveLabel = 'Lưu', saveIcon, canSave, extraActions, onSave, onDiscard, className }: StickySaveBarProps) {
+export function StickySaveBar({ dirty, saving, errorCount = 0, summary, idleText, saveLabel = 'Lưu', saveIcon, canSave, blockedText, extraActions, onSave, onDiscard, className }: StickySaveBarProps) {
   if (!dirty && !summary && !idleText) return null;
+  const blocked = !(canSave ?? dirty);
+  const why = blocked ? blockedText ?? (dirty ? undefined : 'Chưa có thay đổi để lưu') : undefined;
   return (
     <div className={cn('sticky bottom-0 z-20 -mx-4 mt-6 border-t border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(15,26,20,0.18)] sm:-mx-6 sm:px-6', className)}>
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-3">
@@ -43,7 +47,8 @@ export function StickySaveBar({ dirty, saving, errorCount = 0, summary, idleText
         </div>
         {dirty && onDiscard ? <Button variant="ghost" onClick={onDiscard} disabled={saving}>Hủy thay đổi</Button> : null}
         {extraActions}
-        <Button onClick={onSave} loading={saving} disabled={!(canSave ?? dirty)} leadingIcon={saveIcon}>{saveLabel}</Button>
+        {why ? <span className="text-[13px] text-[var(--text-secondary)]" id="save-blocked-why">{why}</span> : null}
+        <Button onClick={onSave} loading={saving} disabled={blocked} title={why} aria-describedby={why ? 'save-blocked-why' : undefined} leadingIcon={saveIcon}>{saveLabel}</Button>
       </div>
     </div>
   );

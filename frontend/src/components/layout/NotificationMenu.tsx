@@ -46,7 +46,7 @@ export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
           <Bell size={18} strokeWidth={1.75} aria-hidden />
           {unreadCount > 0 ? (
             <span
-              className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--danger)] px-1 font-mono text-[10px] font-semibold leading-none text-white"
+              className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--danger)] px-1 font-mono text-[10px] font-semibold leading-none text-[var(--danger-contrast)]"
               aria-hidden
             >
               {formatBadgeCount(unreadCount)}

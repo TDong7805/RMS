@@ -12,8 +12,8 @@ import { CreateInvoiceDialog, MoveTableDialog, PaymentDialog, printInvoice, prin
 import { CashierReservationDialog, RES_STATUS, todayStr } from '@/features/ordering/CashierReservationDialog';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { CELL, elapsed, FloorCanvas, floorWindow, guestsOf, hhmm, LEGEND, soonReservation, STATE, stateOf, SOON_MS, type TableState } from '@/features/ordering/floorParts';
-import type { CashierFloor, CashierOrderDetail, FloorTable, Invoice, OrderItemStatus } from '@/types';
+import { CELL, elapsed, FloorCanvas, floorWindow, guestsOf, hhmm, LEGEND, soonReservation, stateLabel, ITEM_LABEL, STATE, stateOf, SOON_MS, type TableState } from '@/features/ordering/floorParts';
+import type { CashierFloor, CashierOrderDetail, FloorTable, Invoice } from '@/types';
 
 export const CASHIER_KEYS = { floor: CASHIER_FLOOR_KEY, order: (id: string) => ['thu-ngan', 'order', id] as const };
 
@@ -173,6 +173,9 @@ export default function FloorPage() {
   );
 }
 
+/** Nhà hàng giữ bàn 15 phút sau giờ hẹn (lưu ý mặc định của form đặt bàn). */
+const HOLD_MS = 15 * 60_000;
+
 type Stats = { busy: number; total: number; payment: number; calling: number };
 const floorStats = (tables: FloorTable[]): Stats => ({
   busy: tables.filter((t) => t.order).length,
@@ -220,7 +223,11 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
   const payment = floor.tables.filter((t) => stateOf(t) === 'payment');
   const busy = floor.tables.filter((t) => t.order).sort((a, b) => a.order!.openedAt.localeCompare(b.order!.openedAt));
   const areaName = (id: string) => floor.areas.find((a) => a.id === id)?.name ?? '';
-  const activeRes = (reservations ?? []).filter((r) => ['pending', 'confirmed'].includes(r.status));
+  // #33: quá giờ giữ bàn (15 phút) thì xếp xuống cuối, chữ xám — không tô đỏ cả loạt lịch trễ.
+  const pastHold = (r: { dateTime: string }) => Date.now() - new Date(r.dateTime).getTime() > HOLD_MS;
+  const activeRes = (reservations ?? [])
+    .filter((r) => ['pending', 'confirmed'].includes(r.status))
+    .sort((a, b) => Number(pastHold(a)) - Number(pastHold(b)));
   const doneRes = (reservations ?? []).filter((r) => !['pending', 'confirmed'].includes(r.status));
   const byCode = (code: string | null) => floor.tables.find((t) => t.code === code);
 
@@ -248,12 +255,12 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
           const diff = new Date(r.dateTime).getTime() - Date.now();
           const t = byCode(r.tableCode);
           return (
-            <Row key={r.id} onClick={() => onReservation(r)} accent={diff <= SOON_MS ? '#8b5cf6' : undefined} soft={diff <= SOON_MS}>
+            <Row key={r.id} onClick={() => onReservation(r)} accent={diff <= SOON_MS && -diff <= HOLD_MS ? '#8b5cf6' : undefined} soft={diff <= SOON_MS && -diff <= HOLD_MS}>
               <span className="font-mono text-[15px] font-bold">{hhmm(r.dateTime)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] font-semibold">{r.customerName} · {r.guests} khách</span>
-                <span className={cn('block truncate text-[12px]', diff < 0 ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]')}>
-                  {diff < 0 ? `Trễ ${dur(-diff)}` : diff <= SOON_MS ? `Còn ${dur(diff)}` : r.areaName}
+                <span className={cn('block truncate text-[12px]', diff < 0 && -diff <= HOLD_MS ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-muted)]')}>
+                  {diff < 0 ? (-diff <= HOLD_MS ? `Trễ ${dur(-diff)} · còn giữ bàn` : `Quá giờ giữ bàn · trễ ${dur(-diff)}`) : diff <= SOON_MS ? `Còn ${dur(diff)}` : r.areaName}
                   {r.status === 'pending' ? ' · chờ xác nhận' : ''}
                 </span>
               </span>
@@ -365,7 +372,6 @@ function OpenTableBox({ table, onOpened }: { table: FloorTable; onOpened: (d: Ca
 
 /* ---------------------------------------------------------------- Bảng bên phải: một bàn */
 
-const ITEM_STATE: Record<OrderItemStatus, string> = { unconfirmed: 'Chờ xác nhận', pending: 'Chờ', cooking: 'Đang làm', done: 'Chờ lấy', served: 'Đã mang', cancelled: 'Hủy' };
 
 function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: CashierFloor; onClose: () => void }) {
   const navigate = useNavigate();
@@ -410,7 +416,7 @@ function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: Ca
         <span className="grid h-12 min-w-12 place-items-center rounded-[12px] px-2 text-[18px] font-extrabold" style={{ background: st.bg, color: st.fg }}>{t.code}</span>
         <div className="min-w-0 flex-1">
           <p className="text-[17px] font-bold">Bàn {t.code}</p>
-          <p className="text-[12.5px] text-[var(--text-muted)]">{areaName} · {t.seats} ghế · <span className="font-semibold" style={{ color: st.bg === '#e9edf1' ? undefined : st.bg }}>{st.label}</span></p>
+          <p className="text-[12.5px] text-[var(--text-muted)]">{areaName} · {t.seats} ghế · <span className="font-semibold" style={{ color: st.bg === '#e9edf1' ? undefined : st.bg }}>{stateLabel(t)}</span></p>
         </div>
         <button type="button" aria-label="Đóng" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[var(--bg-hover)]"><X size={17} /></button>
       </div>
@@ -492,7 +498,7 @@ function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: Ca
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
                     </li>
                   ))}
                 </ul>

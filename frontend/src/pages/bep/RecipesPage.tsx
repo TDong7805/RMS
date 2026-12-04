@@ -106,7 +106,7 @@ export default function RecipesPage() {
           onClose={() => blocker.reset()}
           footer={<>
             <button type="button" className={kBtnGhost} onClick={() => blocker.reset()}>Ở lại</button>
-            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-white hover:bg-[var(--k-danger)]')} onClick={() => { setDirty(false); blocker.proceed(); }}>Bỏ thay đổi</button>
+            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)] hover:bg-[var(--k-danger)]')} onClick={() => { setDirty(false); blocker.proceed(); }}>Bỏ thay đổi</button>
           </>}
         >
           Công thức đang sửa chưa được lưu. Rời đi thì các thay đổi sẽ mất.
@@ -337,7 +337,7 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
           onClose={() => setConfirmClear(false)}
           footer={<>
             <button type="button" className={kBtnGhost} onClick={() => setConfirmClear(false)}>Hủy</button>
-            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-white hover:bg-[var(--k-danger)]')} disabled={save.isPending} onClick={() => save.mutate()}>Xóa công thức</button>
+            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)] hover:bg-[var(--k-danger)]')} disabled={save.isPending} onClick={() => save.mutate()}>Xóa công thức</button>
           </>}
         >
           Món <b className="text-[var(--k-text)]">{r.name}</b> sẽ trở về “Chưa có công thức” và không còn ước tính được số phần.

@@ -533,8 +533,9 @@ export function PurchaseOrderFormPage() {
             saveLabel="Đặt hàng"
             saveIcon={<Send size={15} />}
             canSave={lines.length > 0}
+            blockedText="Thêm ít nhất một nguyên liệu vào phiếu"
             extraActions={
-              <Button variant="outline" leadingIcon={<Save size={15} />} disabled={mutation.isPending || !dirty || !form.supplierId} onClick={() => save('draft')}>
+              <Button variant="outline" leadingIcon={<Save size={15} />} disabled={mutation.isPending || !dirty || !form.supplierId} title={!form.supplierId ? 'Chọn nhà cung cấp trước' : !dirty ? 'Chưa có thay đổi để lưu' : undefined} onClick={() => save('draft')}>
                 Lưu nháp
               </Button>
             }

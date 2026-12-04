@@ -1,12 +1,15 @@
 import {
   forwardRef,
+  useEffect,
   useRef,
+  useState,
+  type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { ChevronDown, ImagePlus, Search, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ImagePlus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { WIDE_SIDE, prepareImage } from '@/lib/image';
@@ -64,6 +67,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   { invalid, className, ...rest },
   ref,
 ) {
+  if (rest.type === 'date') return <DateInput ref={ref} invalid={invalid} className={className} {...rest} />;
   return (
     <input
       ref={ref}
@@ -71,6 +75,111 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       className={cn(controlClass(invalid), 'h-10 px-3', className)}
       {...rest}
     />
+  );
+});
+
+/* ------------------------------------------------------------------ Ô ngày dd/mm/yyyy (#16) */
+
+const isoToVi = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+
+/** "dd/mm/yyyy" → "yyyy-mm-dd" nếu là ngày có thật, ngược lại null. */
+function viToIso(text: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/** Gõ số → tự chèn dấu "/" sau ngày và tháng. */
+function maskVi(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+/**
+ * Ô ngày luôn hiện kiểu Việt Nam dd/mm/yyyy (ô type="date" gốc hiện theo ngôn ngữ trình duyệt — thường là mm/dd/yyyy).
+ * Giá trị vào / ra vẫn là "yyyy-mm-dd" như ô gốc: onChange nhận e.target.value, nên chỗ dùng TextInput type="date"
+ * không phải sửa. Nút lịch mở bộ chọn ngày gốc của trình duyệt.
+ */
+const DateInput = forwardRef<HTMLInputElement, TextInputProps>(function DateInput(
+  { invalid, className, value, onChange, min, max, disabled, placeholder, type: _type, onBlur, ...rest },
+  ref,
+) {
+  const iso = typeof value === 'string' ? value : '';
+  const [text, setText] = useState(isoToVi(iso));
+  const picker = useRef<HTMLInputElement>(null);
+  // Giá trị đổi từ ngoài (chọn trên lịch, nút "Hôm nay", xóa lọc…) → hiện lại.
+  useEffect(() => setText(isoToVi(iso)), [iso]);
+
+  const emit = (next: string) => {
+    if (next === iso) return;
+    onChange?.({ target: { value: next }, currentTarget: { value: next } } as unknown as ChangeEvent<HTMLInputElement>);
+  };
+  const inRange = (v: string) => (!min || v >= String(min)) && (!max || v <= String(max));
+
+  return (
+    <div className={cn('relative', className)}>
+      <input
+        ref={ref}
+        {...rest}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={10}
+        disabled={disabled}
+        placeholder={placeholder ?? 'dd/mm/yyyy'}
+        aria-invalid={invalid || undefined}
+        className={cn(controlClass(invalid), 'h-10 pl-3 pr-10 font-mono tabular-nums')}
+        value={text}
+        onChange={(e) => {
+          const next = maskVi(e.target.value);
+          setText(next);
+          if (next === '') emit('');
+          const parsed = viToIso(next);
+          if (parsed && inRange(parsed)) emit(parsed);
+        }}
+        onBlur={(e) => {
+          // Gõ dở / ngày không có thật / ngoài khoảng cho phép → trả về giá trị đang dùng.
+          const parsed = viToIso(text);
+          if (text !== '' && (!parsed || !inRange(parsed))) setText(isoToVi(iso));
+          onBlur?.(e);
+        }}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        disabled={disabled}
+        aria-label="Mở lịch chọn ngày"
+        onClick={() => {
+          const el = picker.current;
+          if (!el) return;
+          try {
+            el.showPicker();
+          } catch {
+            el.focus();
+          }
+        }}
+        className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+      >
+        <CalendarDays size={16} />
+      </button>
+      <input
+        ref={picker}
+        type="date"
+        tabIndex={-1}
+        aria-hidden
+        value={iso}
+        min={min}
+        max={max}
+        disabled={disabled}
+        onChange={(e) => emit(e.target.value)}
+        className="pointer-events-none absolute bottom-0 right-0 h-0 w-0 opacity-0"
+      />
+    </div>
   );
 });
 
