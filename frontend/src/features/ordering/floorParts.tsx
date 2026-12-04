@@ -278,6 +278,10 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
   const g = guestsOf(t);
   const soon = !t.order ? soonReservation(t) : null;
   const label = t.order ? formatCurrency(t.order.subtotal) : soon ? `${soon.customerName} · ${hhmm(soon.time)}` : null;
+  // Chữ tối thiểu 12px (#31) không co theo sơ đồ: khi thu nhỏ (< 60%) ẩn dòng dưới bàn để không đè bàn bên cạnh
+  // (vẫn xem được qua title / bấm bàn), và đẩy nhãn thời gian lên hẳn trên bàn để không che mã bàn.
+  const small = zoom < 0.6;
+  const badgeFs = Math.max(12, 10.5 * zoom);
   return (
     <button
       type="button"
@@ -286,6 +290,7 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
         onClick();
       }}
       aria-label={`Bàn ${t.code}: ${stateLabel(t)}`}
+      title={label ? `Bàn ${t.code} · ${label}` : undefined}
       aria-pressed={selected}
       data-table={t.code}
       className="group relative flex flex-col items-center outline-none"
@@ -312,7 +317,7 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
           </span>
         </span>
         {t.order ? (
-          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: -10 * zoom, fontSize: Math.max(12, 10.5 * zoom), color: st === 'late' ? '#dc2626' : 'var(--text-primary)' }}>
+          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: Math.min(-10 * zoom, -badgeFs), fontSize: badgeFs, color: st === 'late' ? '#dc2626' : 'var(--text-primary)' }}>
             {elapsed(t.order.openedAt)}
           </span>
         ) : null}
@@ -322,7 +327,11 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
           </span>
         ) : null}
       </span>
-      <span className={cn('mt-3 max-w-[140px] truncate text-center font-medium', soon ? 'text-[#7c3aed]' : 'text-[var(--text-secondary)]')} style={{ fontSize: Math.max(12, 11.5 * zoom), minHeight: 14 * zoom }}>{label ?? ''}</span>
+      {small ? (
+        <span aria-hidden style={{ minHeight: 14 * zoom }} />
+      ) : (
+        <span className={cn('mt-3 max-w-[140px] truncate text-center font-medium', soon ? 'text-[#7c3aed]' : 'text-[var(--text-secondary)]')} style={{ fontSize: Math.max(12, 11.5 * zoom), minHeight: 14 * zoom }}>{label ?? ''}</span>
+      )}
     </button>
   );
 }

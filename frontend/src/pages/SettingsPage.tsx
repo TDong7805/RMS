@@ -76,7 +76,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: 'Hệ thống',
     items: [
       { tab: 'backup', label: 'Sao lưu & phục hồi', icon: <DatabaseBackup size={15} />, keywords: 'sao lưu tự động phục hồi tải xuống' },
-      { tab: null, label: 'Nhật ký hoạt động', icon: <ScrollText size={15} />, keywords: 'nhật ký lịch sử thao tác', to: '/quan-ly/nhat-ky' },
+      { tab: null, label: 'Nhật ký', icon: <ScrollText size={15} />, keywords: 'nhật ký lịch sử thao tác', to: '/quan-ly/nhat-ky' },
     ],
   },
 ];
