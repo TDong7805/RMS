@@ -10,7 +10,7 @@ import { FilterChips } from '@/components/common/FilterChips';
 import { Field, SearchInput, TextArea, TextInput } from '@/components/common/Form';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { cancelReceipt } from '@/api/warehouse-receipts';
@@ -97,7 +97,7 @@ export function ReceiptsPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={r.id} {...rowLink(() => navigate(`/kho/nhap-kho/${r.id}`))}>
                       <Td><Link to={`/kho/nhap-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
                       <Td className="whitespace-nowrap">{RECEIPT_KIND[r.kind]}</Td>

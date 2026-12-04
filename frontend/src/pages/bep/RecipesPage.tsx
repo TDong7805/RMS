@@ -425,7 +425,7 @@ function IngredientPicker({ label, value, selected, options, used, invalid, onCh
                 onMouseEnter={() => setHi(i)}
                 className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5', i === hi && !taken && 'bg-[var(--k-fill)]', o.id === value && 'font-bold', taken && 'cursor-not-allowed opacity-45')}
               >
-                <span className="min-w-0 flex-1 truncate">{o.name} <span className="font-mono text-[11.5px] text-[var(--k-muted)]">{o.code}</span></span>
+                <span className="min-w-0 flex-1 truncate">{o.name} <span className="font-mono text-[12px] text-[var(--k-muted)]">{o.code}</span></span>
                 <span className="shrink-0 text-[12px] text-[var(--k-muted)]">{taken ? 'đã có ở dòng khác' : `tồn ${qtyStr(o.stock)} ${o.unit}`}</span>
               </li>
             );

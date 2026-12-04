@@ -103,7 +103,7 @@ export function AuditLogPage() {
                       <Td className="whitespace-nowrap font-mono text-[12.5px]">{formatDateTime(l.at)}</Td>
                       <Td>
                         <p className="font-semibold">{l.actor}</p>
-                        <p className="font-mono text-[11.5px] text-[var(--text-muted)]">@{l.actorUsername}</p>
+                        <p className="font-mono text-[12px] text-[var(--text-muted)]">@{l.actorUsername}</p>
                       </Td>
                       <Td><Badge variant="neutral">{AUDIT_MODULE[l.module]}</Badge></Td>
                       <Td className="whitespace-nowrap font-medium">{l.action}</Td>

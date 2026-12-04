@@ -17,7 +17,7 @@ export function BrandMark() {
       </span>
       <span className="min-w-0">
         <span className="block text-[15px] font-bold leading-5 text-[var(--text-primary)]">Royal Beef</span>
-        <span className="block text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        <span className="block text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
           Restaurant Manager
         </span>
       </span>

@@ -67,7 +67,7 @@ export default function AttendancePage() {
     <StaffPortalShell wide>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Chấm công"
+          title="Chấm công nhân viên"
           description="Dữ liệu chấm công dùng tính lương: nhân viên tự chấm bằng khuôn mặt, nhập từ file Excel hoặc thêm tay (vd. sửa lượt quên tan ca). Ngày thuộc kỳ lương đã chốt không sửa được."
           actions={
             <div className="flex flex-wrap gap-2">
@@ -123,11 +123,11 @@ export default function AttendancePage() {
                             <Td className="whitespace-nowrap font-mono text-[13px]">{dmy(r.date)}</Td>
                             <Td className="font-mono">
                               {r.checkIn}
-                              {r.lateMinutes ? <span className="block font-sans text-[11.5px] font-semibold text-[var(--danger)]">Trễ {r.lateMinutes}′</span> : null}
+                              {r.lateMinutes ? <span className="block font-sans text-[12px] font-semibold text-[var(--danger)]">Trễ {r.lateMinutes}′</span> : null}
                             </Td>
                             <Td className="font-mono">
-                              {r.checkOut ? <>{r.checkOut}{r.overnight ? <span className="ml-1 text-[11px] text-[var(--text-muted)]">(+1 ngày)</span> : null}</> : <Badge variant="warning">Thiếu giờ ra</Badge>}
-                              {r.earlyMinutes ? <span className="block font-sans text-[11.5px] font-semibold text-[var(--warning)]">Về sớm {r.earlyMinutes}′</span> : null}
+                              {r.checkOut ? <>{r.checkOut}{r.overnight ? <span className="ml-1 text-[12px] text-[var(--text-muted)]">(+1 ngày)</span> : null}</> : <Badge variant="warning">Thiếu giờ ra</Badge>}
+                              {r.earlyMinutes ? <span className="block font-sans text-[12px] font-semibold text-[var(--warning)]">Về sớm {r.earlyMinutes}′</span> : null}
                             </Td>
                             <Td className="text-right font-mono font-semibold">{hours(r.hours)}</Td>
                             <Td className="whitespace-nowrap">
@@ -145,7 +145,9 @@ export default function AttendancePage() {
                               ) : (
                                 <>
                                   <Button size="sm" variant="ghost" aria-label={`Sửa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setEditing(r)}><Pencil size={15} /></Button>
-                                  <Button size="sm" variant="ghost" aria-label={`Xóa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setDeleting(r)}><Trash2 size={15} /></Button>
+                                  {/* #35: xóa tách xa nút sửa, có vạch ngăn — tránh bấm nhầm. */}
+                                  <span className="mx-2 inline-block h-5 w-px bg-[var(--border)] align-middle" aria-hidden />
+                                  <Button size="sm" variant="ghost" className="text-[var(--danger)]" aria-label={`Xóa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setDeleting(r)}><Trash2 size={15} /></Button>
                                 </>
                               )}
                             </Td>

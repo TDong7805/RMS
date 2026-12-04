@@ -150,7 +150,7 @@ export function PlanBackdrop({ win, cell, walls, zones, children }: { win: PlanW
           />
           {z.name ? (() => {
             // Nhãn tên khu nằm trên đường viền vùng (không bị bàn ở góc vùng che).
-            const fs = Math.max(10.5, 13 * k);
+            const fs = Math.max(12, 13 * k);
             const h = fs + 8;
             const w = z.name.length * fs * 0.56 + 14;
             const lx = X(z.zone.x) + 14, ly = Y(z.zone.y) + 3 - h / 2;
@@ -240,6 +240,7 @@ export function chairs(shape: FloorTable['shape'], seats: number, w: number, h: 
   return out;
 }
 
+/* #31: chữ trên sơ đồ tối thiểu 12px (mã bàn 14px) dù thu nhỏ — trước đây xuống tới 8,5px. */
 export function TableShape({ t, zoom, selected, onClick }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void }) {
   const st = stateOf(t);
   const s = STATE[st];
@@ -278,22 +279,22 @@ export function TableShape({ t, zoom, selected, onClick }: { t: FloorTable; zoom
           }}
         >
           <span className="text-center leading-none">
-            <span className="block font-extrabold" style={{ fontSize: Math.max(11, 19 * zoom) }}>{t.code}</span>
-            <span className="mt-0.5 block font-mono font-semibold opacity-90" style={{ fontSize: Math.max(8.5, 10.5 * zoom) }}>{g ? `${g}/${t.seats}` : `${t.seats} ghế`}</span>
+            <span className="block font-extrabold" style={{ fontSize: Math.max(14, 19 * zoom) }}>{t.code}</span>
+            <span className="mt-0.5 block font-mono font-semibold opacity-90" style={{ fontSize: Math.max(12, 10.5 * zoom) }}>{g ? `${g}/${t.seats}` : `${t.seats} ghế`}</span>
           </span>
         </span>
         {t.order ? (
-          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: -10 * zoom, fontSize: Math.max(9, 10.5 * zoom), color: st === 'late' ? '#dc2626' : 'var(--text-primary)' }}>
+          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: -10 * zoom, fontSize: Math.max(12, 10.5 * zoom), color: st === 'late' ? '#dc2626' : 'var(--text-primary)' }}>
             {elapsed(t.order.openedAt)}
           </span>
         ) : null}
         {t.order?.readyCount ? (
-          <span className="absolute grid place-items-center rounded-full bg-[#16a34a] font-mono font-bold text-white ring-2 ring-white" style={{ right: -6 * zoom, bottom: -6 * zoom, width: 18 * zoom, height: 18 * zoom, fontSize: 10 * zoom }} title={`${t.order.readyCount} món chờ mang ra`}>
+          <span className="absolute grid place-items-center rounded-full bg-[#16a34a] font-mono font-bold text-white ring-2 ring-white" style={{ right: -6 * zoom, bottom: -6 * zoom, width: Math.max(20, 18 * zoom), height: Math.max(20, 18 * zoom), fontSize: Math.max(12, 10 * zoom) }} title={`${t.order.readyCount} món chờ mang ra`}>
             {t.order.readyCount}
           </span>
         ) : null}
       </span>
-      <span className={cn('mt-3 max-w-[140px] truncate text-center font-medium', soon ? 'text-[#7c3aed]' : 'text-[var(--text-secondary)]')} style={{ fontSize: Math.max(9, 11.5 * zoom), minHeight: 14 * zoom }}>{label ?? ''}</span>
+      <span className={cn('mt-3 max-w-[140px] truncate text-center font-medium', soon ? 'text-[#7c3aed]' : 'text-[var(--text-secondary)]')} style={{ fontSize: Math.max(12, 11.5 * zoom), minHeight: 14 * zoom }}>{label ?? ''}</span>
     </button>
   );
 }

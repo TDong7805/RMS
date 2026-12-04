@@ -21,6 +21,7 @@ import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
+import { enterNext } from '@/lib/enterNext';
 import type { PurchaseOrderInput, PurchaseOrderRow, SupplierLink } from '@/types';
 
 interface LineRow {
@@ -462,12 +463,12 @@ export function PurchaseOrderFormPage() {
                           </Td>
                           <Td className="text-right font-mono text-[13px]">{l.ingredientId ? formatQty(onHandOf(l.ingredientId), stockUnit) : '—'}</Td>
                           <Td className="w-[130px]">
-                            <TextInput aria-label={`SL đặt dòng ${i + 1}`} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                            <TextInput aria-label={`SL đặt dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
                             {qty > 0 && factor !== 1 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{formatQty(qty, unit)} = {formatQty(Math.round(qty * factor * 1000) / 1000, stockUnit)}</p> : null}
                             <RowError text={errors[`lines.${i}.qty`]} />
                           </Td>
                           <Td className="w-[150px]">
-                            <TextInput aria-label={`Đơn giá dòng ${i + 1}`} inputMode="numeric" value={l.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setLine(i, { price: e.target.value })} />
+                            <TextInput aria-label={`Đơn giá dòng ${i + 1}`} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={l.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setLine(i, { price: e.target.value })} />
                             {unit ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">/ {unit}</p> : null}
                             <RowError text={errors[`lines.${i}.unitPrice`]} />
                           </Td>

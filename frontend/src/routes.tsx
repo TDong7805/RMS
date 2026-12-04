@@ -20,6 +20,7 @@ const SiteNotFoundPage = lazy(() => import('@/pages/khach/NotFoundPage'));
 const SiteNewsPage = lazy(() => import('@/pages/khach/NewsPage'));
 const SiteNewsDetailPage = lazy(() => import('@/pages/khach/NewsDetailPage'));
 import ReservationsPage from '@/pages/ReservationsPage';
+import ManagerReportsPage from '@/pages/ManagerReportsPage';
 import ReservationFormPage from '@/pages/ReservationFormPage';
 import TablesPage from '@/pages/TablesPage';
 import DishesPage from '@/pages/DishesPage';
@@ -202,6 +203,7 @@ export function AppRoutes() {
         <Route path="/quan-ly/cong-no/:id" element={<DebtDetailPage manager />} />
 
         {/* Quản lý đặt bàn */}
+        <Route path="/quan-ly/so-lieu" element={<ManagerReportsPage />} />
         <Route path="/quan-ly/dat-ban/lich-su" element={<ReservationsPage />} />
         <Route path="/quan-ly/dat-ban/cap-nhat" element={<ReservationFormPage />} />
 

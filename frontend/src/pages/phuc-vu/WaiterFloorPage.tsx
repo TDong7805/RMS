@@ -112,7 +112,7 @@ export default function WaiterFloorPage() {
                       className={cn('relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-colors', on ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-secondary)]')}
                     >
                       {a.name}
-                      {my ? <span className={cn('rounded-full px-1.5 text-[10.5px] font-bold', on ? 'bg-white/25' : 'bg-[var(--accent-soft)] text-[var(--accent)]')}>Của tôi</span> : null}
+                      {my ? <span className={cn('rounded-full px-1.5 text-[12px] font-bold', on ? 'bg-white/25' : 'bg-[var(--accent-soft)] text-[var(--accent)]')}>Của tôi</span> : null}
                       {alert ? <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-[#db2777] ring-2 ring-[var(--bg-subtle)]" aria-label="Có bàn cần xử lý" /> : null}
                     </button>
                   );
@@ -139,7 +139,7 @@ export default function WaiterFloorPage() {
             </div>
             <footer className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5">
               {LEGEND.filter((k) => counts[k] || ['available', 'occupied'].includes(k)).map((k) => (
-                <span key={k} className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--bg-subtle)] py-0.5 pl-0.5 pr-2 text-[11.5px] font-medium">
+                <span key={k} className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--bg-subtle)] py-0.5 pl-0.5 pr-2 text-[12px] font-medium">
                   <span className="grid h-6 min-w-6 place-items-center rounded-md px-1 font-mono text-[12px] font-bold" style={{ background: STATE[k].bg, color: STATE[k].fg }}>{counts[k]}</span>
                   {STATE[k].label}
                 </span>
@@ -188,10 +188,10 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
     >
       <span className="flex items-start justify-between gap-1">
         <span className="text-[22px] font-extrabold leading-none">{t.code}</span>
-        {o ? <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[11.5px] font-bold text-[var(--text-secondary)]">{elapsed(o.openedAt)}</span> : null}
+        {o ? <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[12px] font-bold text-[var(--text-secondary)]">{elapsed(o.openedAt)}</span> : null}
       </span>
       <span>
-        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ background: s.bg, color: s.fg }}>{stateLabel(t)}</span>
+        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: s.bg, color: s.fg }}>{stateLabel(t)}</span>
         <span className="mt-1 block truncate text-[12.5px] font-medium text-[var(--text-secondary)]">{line}</span>
       </span>
     </button>
@@ -323,11 +323,11 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-[12px] bg-[var(--bg-subtle)] p-2.5">
-                <p className="text-[11.5px] text-[var(--text-muted)]">Giờ vào</p>
+                <p className="text-[12px] text-[var(--text-muted)]">Giờ vào</p>
                 <p className="font-mono text-[16px] font-bold">{hhmm(t.order.openedAt)} <span className="text-[12px] font-medium text-[var(--text-muted)]">· {elapsed(t.order.openedAt)}</span></p>
               </div>
               <div className="rounded-[12px] bg-[var(--bg-subtle)] p-2.5">
-                <p className="text-[11.5px] text-[var(--text-muted)]">Tạm tính</p>
+                <p className="text-[12px] text-[var(--text-muted)]">Tạm tính</p>
                 <p className="font-mono text-[16px] font-bold text-[var(--accent)]">{formatCurrency(o?.subtotal ?? t.order.subtotal)}</p>
               </div>
             </div>
@@ -356,7 +356,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
                     </li>
                   ))}
                 </ul>

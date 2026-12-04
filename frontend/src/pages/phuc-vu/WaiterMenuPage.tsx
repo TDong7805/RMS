@@ -273,9 +273,9 @@ function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action,
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col items-center text-center" aria-label={`Xem ${name}`}>
         <Thumb image={image} size={96} />
         <span className="mt-2 line-clamp-2 text-[14px] font-semibold leading-snug">{name}</span>
-        {sub ? <span className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">{sub}</span> : null}
+        {sub ? <span className="mt-0.5 text-[12px] text-[var(--text-muted)]">{sub}</span> : null}
         <span className="mt-1 flex items-center gap-1.5">
-          {soldOut ? <span className="rounded-full bg-[var(--danger-soft)] px-2 text-[11px] font-bold text-[var(--danger)]">Hết món</span> : null}
+          {soldOut ? <span className="rounded-full bg-[var(--danger-soft)] px-2 text-[12px] font-bold text-[var(--danger)]">Hết món</span> : null}
           {spicy > 0 ? <span className="inline-flex text-[#dc2626]">{Array.from({ length: spicy }, (_, i) => <Flame key={i} size={12} />)}</span> : null}
         </span>
       </button>
@@ -298,7 +298,7 @@ function RoundAdd({ count, label, disabled, onClick }: { count: number; label: s
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white shadow-md active:scale-95 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:shadow-none">
       <Plus size={19} />
-      {count ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[11px] font-bold text-white">{count}</span> : null}
+      {count ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[12px] font-bold text-white">{count}</span> : null}
     </button>
   );
 }

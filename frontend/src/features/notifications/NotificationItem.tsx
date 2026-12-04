@@ -99,7 +99,7 @@ export function NotificationItem({
           </span>
           <span
             className={cn(
-              'mt-0.5 block font-mono text-[11px]',
+              'mt-0.5 block font-mono text-[12px]',
               item.read ? 'text-[var(--text-muted)]' : 'font-medium text-[var(--accent)]',
             )}
           >
@@ -133,16 +133,16 @@ export function NotificationItem({
 
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="rounded-pill bg-[var(--bg-subtle)] px-2 py-[2px] text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+          <span className="rounded-pill bg-[var(--bg-subtle)] px-2 py-[2px] text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
             {meta.label}
           </span>
           {!item.read ? (
-            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--accent)]">
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden />
               Chưa đọc
             </span>
           ) : null}
-          <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+          <span className="ml-auto shrink-0 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
             {formatRelativeTime(item.createdAt)} · {formatTime(item.createdAt)}
           </span>
         </div>

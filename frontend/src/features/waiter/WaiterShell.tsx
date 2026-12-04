@@ -115,7 +115,7 @@ export function WaiterShell({ children, title, fill = false }: { children: React
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--accent)] text-[14px] font-extrabold text-white">PV</span>
           <span className="min-w-0 text-left leading-tight">
             <span className="block truncate text-[14px] font-extrabold">{title ?? 'PHỤC VỤ'}</span>
-            <span className="block truncate text-[11.5px] text-[var(--text-muted)]">{duty}</span>
+            <span className="block truncate text-[12px] text-[var(--text-muted)]">{duty}</span>
           </span>
         </button>
         <span className="ml-auto" />
@@ -155,14 +155,14 @@ export function WaiterShell({ children, title, fill = false }: { children: React
               to={to}
               end={end}
               className={({ isActive }) =>
-                cn('relative flex h-[58px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold', isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')
+                cn('relative flex h-[58px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold', isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')
               }
             >
               <Icon size={21} />
               {label}
               {n && dot ? <span className="absolute left-1/2 top-2 ml-2 h-2.5 w-2.5 rounded-full bg-[var(--danger)]" aria-label="Chưa chấm công" /> : null}
               {n && !dot ? (
-                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10.5px] font-bold text-[var(--danger-contrast)]">{n}</span>
+                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[12px] font-bold text-[var(--danger-contrast)]">{n}</span>
               ) : null}
             </NavLink>
           );

@@ -54,11 +54,51 @@ export function DataTable({ children, minWidth = 720 }: { children: ReactNode; m
   );
 }
 
+/**
+ * #38: cả dòng bấm được để mở chi tiết — dùng: <tr {...rowLink(() => navigate(url))}>. Bấm vào nút / link / ô nhập / menu
+ * bên trong dòng thì vẫn chạy việc riêng của nó. Bàn phím vẫn dùng link chính trong dòng.
+ */
+export function rowLink(go: () => void) {
+  return {
+    onClick: (e: { target: EventTarget }) => {
+      if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label, [role="menuitem"], [role="menu"]')) return;
+      go();
+    },
+    className: 'cursor-pointer hover:bg-[var(--bg-subtle)]',
+  };
+}
+
+/**
+ * #38: tiêu đề cột bấm để sắp xếp. sort dạng "field" (tăng) / "-field" (giảm); bấm lần nữa đảo chiều.
+ */
+export function SortTh({ field, sort, onSort, children, className }: {
+  field: string;
+  sort: string;
+  onSort: (next: string) => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const active = sort === field || sort === `-${field}`;
+  const desc = sort === `-${field}`;
+  return (
+    <Th className={className} aria-sort={active ? (desc ? 'descending' : 'ascending') : 'none'}>
+      <button
+        type="button"
+        onClick={() => onSort(active && !desc ? `-${field}` : field)}
+        className={cn('inline-flex items-center gap-1 hover:text-[var(--text-primary)]', active && 'text-[var(--text-primary)]')}
+      >
+        {children}
+        <span aria-hidden className="text-[12px]">{active ? (desc ? '▼' : '▲') : '↕'}</span>
+      </button>
+    </Th>
+  );
+}
+
 export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
+        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
         className,
       )}
       {...rest}

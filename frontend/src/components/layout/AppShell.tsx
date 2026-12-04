@@ -133,7 +133,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[14.5px] font-bold leading-5 text-[var(--text-primary)]">Royal Beef</span>
-        <span className="block truncate text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        <span className="block truncate text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
           {area === 'manager' ? 'Restaurant Manager' : AREA_LABEL[area]}
         </span>
       </span>
@@ -157,7 +157,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       >
         <PanelLeft size={18} strokeWidth={1.8} />
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10px] font-bold text-[var(--danger-contrast)] ring-2 ring-[var(--bg-page)]">
+          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[12px] font-bold text-[var(--danger-contrast)] ring-2 ring-[var(--bg-page)]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
@@ -292,8 +292,8 @@ export function AppShell({ meta, children }: AppShellProps) {
                   <>
                     <span className="min-w-0 flex-1 truncate text-[14px]">Tìm trang, lệnh…</span>
                     <span className="flex shrink-0 gap-1">
-                      <kbd className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10.5px]">Ctrl</kbd>
-                      <kbd className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10.5px]">K</kbd>
+                      <kbd className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[12px]">Ctrl</kbd>
+                      <kbd className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[12px]">K</kbd>
                     </span>
                   </>
                 )}

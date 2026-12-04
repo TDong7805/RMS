@@ -46,7 +46,7 @@ export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
           <Bell size={18} strokeWidth={1.75} aria-hidden />
           {unreadCount > 0 ? (
             <span
-              className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--danger)] px-1 font-mono text-[10px] font-semibold leading-none text-[var(--danger-contrast)]"
+              className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--danger)] px-1 font-mono text-[12px] font-semibold leading-none text-[var(--danger-contrast)]"
               aria-hidden
             >
               {formatBadgeCount(unreadCount)}
@@ -66,7 +66,7 @@ export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
             <div className="min-w-0">
               <p className="text-[14px] font-semibold text-[var(--text-primary)]">Thông báo</p>
-              <p className="font-mono text-[11.5px] text-[var(--text-muted)]">
+              <p className="font-mono text-[12px] text-[var(--text-muted)]">
                 {unreadCount > 0 ? `${unreadCount} chưa đọc` : 'Đã đọc tất cả'}
               </p>
             </div>
@@ -118,7 +118,7 @@ export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
                 ].map((tab) => (
                   <Tabs.Trigger key={tab.value} value={tab.value} className={TAB_CLASS}>
                     {tab.label}
-                    <span className="ml-1.5 font-mono text-[11px] font-medium">{tab.count}</span>
+                    <span className="ml-1.5 font-mono text-[12px] font-medium">{tab.count}</span>
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>

@@ -300,7 +300,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                     <Td className="min-w-[200px]">
                       <p className="font-semibold">{l.name}</p>
                       <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.code}</span> · {INGREDIENT_GROUPS[l.group]}{!l.active ? ' · ngừng sử dụng' : ''}</p>
-                      {l.countedAt ? <p className="text-[11.5px] text-[var(--text-muted)]">Đếm lúc {formatDateTime(l.countedAt)}</p> : null}
+                      {l.countedAt ? <p className="text-[12px] text-[var(--text-muted)]">Đếm lúc {formatDateTime(l.countedAt)}</p> : null}
                     </Td>
                     <Td className="text-right font-mono">{formatQty(l.bookQty ?? l.onHand, l.unit)}</Td>
                     <Td className="w-[150px]">
@@ -342,11 +342,11 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                                 if (t !== undefined) void saveLine(l, { estUnitCost: t.trim() ? parseMoney(t) : null });
                               }}
                             />
-                            <p className="mt-0.5 text-left text-[11.5px] text-[var(--text-muted)]">Chưa có giá vốn — đơn giá ước tính / {l.unit}</p>
+                            <p className="mt-0.5 text-left text-[12px] text-[var(--text-muted)]">Chưa có giá vốn — đơn giá ước tính / {l.unit}</p>
                             <RowError text={err('estUnitCost')} />
                           </div>
                         ) : l.estUnitCost ? (
-                          <p className="text-[11.5px] text-[var(--text-muted)]">Ước tính {formatCurrency(l.estUnitCost)} / {l.unit}</p>
+                          <p className="text-[12px] text-[var(--text-muted)]">Ước tính {formatCurrency(l.estUnitCost)} / {l.unit}</p>
                         ) : null
                       ) : null}
                     </Td>

@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
             {typeof option.count === 'number' ? (
               <span
                 className={cn(
-                  'font-mono text-[11px] tabular-nums',
+                  'font-mono text-[12px] tabular-nums',
                   selected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
                 )}
               >

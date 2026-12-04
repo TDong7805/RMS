@@ -17,6 +17,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  Eye,
   type LucideProps,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -40,6 +41,7 @@ export const iconMap: Record<string, ComponentType<LucideProps>> = {
   'package-minus': PackageMinus,
   'clipboard-check': ClipboardCheck,
   wallet: Wallet,
+  eye: Eye,
 };
 
 export function getMenuIcon(name: string): ComponentType<LucideProps> {

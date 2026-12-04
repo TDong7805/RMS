@@ -329,7 +329,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
                     className={cn('flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 text-left text-[13px]', zoneArea === a.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:bg-[var(--bg-subtle)]')}
                   >
                     <span className="truncate font-medium">{a.name}</span>
-                    <span className={cn('shrink-0 text-[11.5px]', draft.zones[a.id] ? 'text-[var(--accent)]' : 'text-[var(--warning)]')}>{draft.zones[a.id] ? 'Đã vẽ' : 'Chưa vẽ'}</span>
+                    <span className={cn('shrink-0 text-[12px]', draft.zones[a.id] ? 'text-[var(--accent)]' : 'text-[var(--warning)]')}>{draft.zones[a.id] ? 'Đã vẽ' : 'Chưa vẽ'}</span>
                   </button>
                 ))}
               </div>

@@ -20,6 +20,7 @@ import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
+import { enterNext } from '@/lib/enterNext';
 import type { ReceiveInput } from '@/types';
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -186,16 +187,12 @@ export function ReceivePage() {
                 </div>
               </div>
               {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
-              <DataTable minWidth={1120}>
+              <DataTable minWidth={860}>
                 <thead>
                   <tr>
-                    <Th>Nguyên liệu</Th>
-                    <Th>Quy cách</Th>
-                    <Th className="text-right">SL đặt</Th>
-                    <Th className="text-right">Đã nhận</Th>
-                    <Th className="text-right">Còn lại</Th>
-                    <Th>SL nhận lần này</Th>
-                    <Th className="text-right">Đơn giá</Th>
+                    <Th>Nguyên liệu · quy cách</Th>
+                    <Th className="text-right">Đặt · đã nhận · còn lại</Th>
+                    <Th>Số lượng nhận lần này</Th>
                     <Th className="text-right">Thành tiền</Th>
                     <Th>Ghi chú dòng</Th>
                   </tr>
@@ -206,17 +203,20 @@ export function ReceivePage() {
                     const err = errors[`${l.id}.qty`];
                     return (
                       <tr key={l.id} className="align-top">
+                        {/* #36: gộp 9 cột còn 5 để không tràn ở màn 1366px. */}
                         <Td>
                           <p className="font-semibold">{l.ingredientName}</p>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">{l.ingredientCode}</p>
+                          <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.ingredientCode}</span> · {formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</p>
                         </Td>
-                        <Td className="whitespace-nowrap text-[13px]">{formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</Td>
-                        <Td className="text-right font-mono">{l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)}</Td>
-                        <Td className="text-right font-mono">{formatQty(l.qtyReceived)}</Td>
-                        <Td className="text-right font-mono font-semibold">{formatQty(remaining, l.purchaseUnit)}</Td>
+                        <Td className="whitespace-nowrap text-right font-mono">
+                          <span className="text-[var(--text-secondary)]">{l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)} · {formatQty(l.qtyReceived)} · </span>
+                          <b>{formatQty(remaining, l.purchaseUnit)}</b>
+                        </Td>
                         <Td className="w-[150px]">
                           <TextInput
                             aria-label={`SL nhận ${l.ingredientName}`}
+                            data-nav="qty"
+                            onKeyDown={enterNext}
                             inputMode="decimal"
                             value={qty[l.id] ?? ''}
                             disabled={remaining <= 0}
@@ -229,8 +229,10 @@ export function ReceivePage() {
                           {value > 0 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(r3(value * l.factor), l.stockUnit)}</p> : null}
                           {err ? <p className="mt-1 text-[12px] text-[var(--danger)]">{err}</p> : null}
                         </Td>
-                        <Td className="text-right font-mono">{l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)}</Td>
-                        <Td className="text-right font-mono font-semibold">{value > 0 && l.unitPrice ? formatCurrency(Math.round(value * l.unitPrice)) : '—'}</Td>
+                        <Td className="text-right font-mono">
+                          <p className="font-semibold">{value > 0 && l.unitPrice ? formatCurrency(Math.round(value * l.unitPrice)) : '—'}</p>
+                          <p className="text-[12px] text-[var(--text-muted)]">đơn giá {l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)}</p>
+                        </Td>
                         <Td className="w-[200px]">
                           <TextInput aria-label={`Ghi chú ${l.ingredientName}`} maxLength={200} value={notes[l.id] ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [l.id]: e.target.value }))} placeholder="Hàng dập, giao thiếu…" />
                         </Td>

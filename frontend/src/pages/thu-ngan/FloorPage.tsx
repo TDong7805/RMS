@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowRightLeft, CalendarPlus, ChevronDown, ExternalLink, Minus, Plus, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarPlus, ChevronDown, ExternalLink, Minus, Plus, Printer, Receipt, Search, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -83,7 +83,7 @@ export default function FloorPage() {
     setSelected(t.id);
     if (shown.length === 1 && floorOf(t) !== shown[0].id) setView(floorOf(t));
   };
-  const zoom = Math.max(0.3, Math.min(1.4, +(fit + zoomAdj).toFixed(2)));
+  const zoom = Math.max(0.3, Math.min(2, +(fit + zoomAdj).toFixed(2))); // #31: phóng to tới 200%
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(LEGEND.map((k) => [k, 0])) as Record<TableState, number>;
@@ -116,10 +116,11 @@ export default function FloorPage() {
                     <FloorTab key={x.id} active={shown.length === 1 && shown[0].id === x.id} onClick={() => setView(x.id)} title={x.name} stats={floorStats(tablesOf(x.id))} />
                   ))}
                 </div>
+                <TableSearch tables={f.tables} onPick={pick} />
                 <div className="flex items-center gap-1 rounded-[10px] bg-[var(--bg-subtle)] p-1">
-                  <button type="button" aria-label="Thu nhỏ" onClick={() => setZoomAdj((z) => +(z - 0.1).toFixed(2))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Minus size={15} /></button>
+                  <button type="button" aria-label="Thu nhỏ" onClick={() => setZoomAdj((z) => +(z - 0.1).toFixed(2))} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Minus size={15} /></button>
                   <button type="button" onClick={() => setZoomAdj(0)} className="min-w-14 px-1 text-center font-mono text-[12.5px] font-semibold" title="Vừa khung">{zoomAdj ? `${Math.round(zoom * 100)}%` : 'Vừa khung'}</button>
-                  <button type="button" aria-label="Phóng to" onClick={() => setZoomAdj((z) => +(z + 0.1).toFixed(2))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Plus size={15} /></button>
+                  <button type="button" aria-label="Phóng to" onClick={() => setZoomAdj((z) => +(z + 0.1).toFixed(2))} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Plus size={15} /></button>
                 </div>
               </div>
               <div ref={boxRef} className="min-h-0 flex-1 overflow-auto bg-[var(--bg-page)] p-3" onClick={() => setSelected(null)}>
@@ -173,6 +174,48 @@ export default function FloorPage() {
   );
 }
 
+/**
+ * #32: gõ mã bàn rồi Enter để mở ngay bảng của bàn đó (phím "/" để nhảy vào ô tìm). Khớp đúng mã trước, rồi mã bắt đầu bằng.
+ */
+function TableSearch({ tables, onPick }: { tables: FloorTable[]; onPick: (t: FloorTable) => void }) {
+  const [q, setQ] = useState('');
+  const [miss, setMiss] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const go = () => {
+    const k = q.trim().toLowerCase();
+    if (!k) return;
+    const t = tables.find((x) => x.code.toLowerCase() === k) ?? tables.find((x) => x.code.toLowerCase().startsWith(k));
+    setMiss(!t);
+    if (t) { onPick(t); setQ(''); ref.current?.blur(); }
+  };
+  return (
+    <label className="relative flex items-center" title='Gõ mã bàn rồi Enter · phím tắt "/"'>
+      <Search size={15} className="pointer-events-none absolute left-2.5 text-[var(--text-muted)]" aria-hidden />
+      <input
+        ref={ref}
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setMiss(false); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { setQ(''); ref.current?.blur(); } }}
+        placeholder="Tìm bàn ( / )"
+        aria-label="Tìm bàn theo mã"
+        aria-invalid={miss || undefined}
+        className={cn('h-10 w-[150px] rounded-[10px] border bg-[var(--bg-surface)] pl-8 pr-2 text-[14px] focus:outline-none', miss ? 'border-[var(--danger)]' : 'border-[var(--border-strong)] focus:border-[var(--accent)]')}
+      />
+    </label>
+  );
+}
+
 /** Nhà hàng giữ bàn 15 phút sau giờ hẹn (lưu ý mặc định của form đặt bàn). */
 const HOLD_MS = 15 * 60_000;
 
@@ -196,7 +239,7 @@ function FloorTab({ active, onClick, title, stats }: { active: boolean; onClick:
     >
       <span className="leading-tight">
         <span className="block text-[14px] font-bold">{title}</span>
-        <span className={cn('block text-[11.5px]', active ? 'text-white/85' : 'text-[var(--text-muted)]')}>{stats.busy}/{stats.total} có khách</span>
+        <span className={cn('block text-[12px]', active ? 'text-white/85' : 'text-[var(--text-muted)]')}>{stats.busy}/{stats.total} có khách</span>
       </span>
       {stats.payment ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#eab308] px-1.5 font-mono text-[12px] font-bold text-[#422006]" title="Chờ thanh toán">{stats.payment}</span> : null}
       {stats.calling ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#f97316] px-1.5 font-mono text-[12px] font-bold text-white" title="Khách gọi">{stats.calling}</span> : null}
@@ -266,7 +309,7 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
               </span>
               {r.tableCode ? (
                 <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); if (t) onPick(t); }} onKeyDown={(e) => { if (e.key === 'Enter' && t) { e.stopPropagation(); onPick(t); } }} className="rounded-[8px] bg-[#8b5cf6] px-2 py-0.5 text-[12px] font-bold text-white">{r.tableCode}</span>
-              ) : <span className="rounded-[8px] border border-dashed border-[var(--border-strong)] px-1.5 py-0.5 text-[11.5px] text-[var(--text-muted)]">Chưa xếp</span>}
+              ) : <span className="rounded-[8px] border border-dashed border-[var(--border-strong)] px-1.5 py-0.5 text-[12px] text-[var(--text-muted)]">Chưa xếp</span>}
             </Row>
           );
         })}
@@ -279,7 +322,7 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
               <Row key={r.id} onClick={() => onReservation(r)}>
                 <span className="font-mono text-[13px] text-[var(--text-muted)]">{hhmm(r.dateTime)}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text-secondary)]">{r.customerName} · {r.guests}</span>
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', RES_STATUS[r.status].cls)}>{RES_STATUS[r.status].label}</span>
+                <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', RES_STATUS[r.status].cls)}>{RES_STATUS[r.status].label}</span>
               </Row>
             )) : null}
           </>
@@ -306,7 +349,7 @@ function Section({ title, count, open, onToggle, action, tone, children }: { k: 
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           <ChevronDown size={16} className={cn('shrink-0 text-[var(--text-muted)] transition-transform', !open && '-rotate-90')} />
           <span className="truncate text-[14px] font-bold">{title}</span>
-          <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[11.5px] font-bold', tone === 'warn' ? 'bg-[#eab308] text-[#422006]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{count}</span>
+          <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[12px] font-bold', tone === 'warn' ? 'bg-[#eab308] text-[#422006]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{count}</span>
         </button>
         {action}
       </div>
@@ -498,7 +541,7 @@ function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: Ca
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_LABEL[i.status]}</span>
                     </li>
                   ))}
                 </ul>

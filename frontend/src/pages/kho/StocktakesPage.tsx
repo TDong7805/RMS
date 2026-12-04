@@ -36,7 +36,7 @@ function Value({ row }: { row: StocktakeRow }) {
   return (
     <span className="font-mono text-[13px]">
       <span className="text-[var(--accent)]">+{formatCurrency(row.increaseValue)}</span> / <span className="text-[var(--danger)]">−{formatCurrency(row.decreaseValue)}</span>
-      {row.provisional ? <span className="block text-[11px] text-[var(--text-muted)]">tạm tính</span> : null}
+      {row.provisional ? <span className="block text-[12px] text-[var(--text-muted)]">tạm tính</span> : null}
     </span>
   );
 }

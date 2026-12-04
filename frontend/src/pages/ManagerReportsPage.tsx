@@ -1,0 +1,336 @@
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Eye } from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { Card } from '@/components/common/Card';
+import { Badge } from '@/components/common/Badge';
+import { BlockError, EmptyState } from '@/components/common/EmptyState';
+import { SearchInput, SelectInput, TextInput } from '@/components/common/Form';
+import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { getInvoices } from '@/api/ordering';
+import { getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
+import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
+import { getPurchaseOrders } from '@/api/warehouse-purchases';
+import { getCancelledItems } from '@/api/manager-reports';
+import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
+import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
+import { INGREDIENT_GROUPS, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
+import { useDebounced } from '@/hooks/use-debounced';
+import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatDateOnly, formatDateTime } from '@/lib/labels';
+import { toDateKey } from '@/lib/mock';
+
+type Tab = 'invoices' | 'cancelled' | 'attendance' | 'payroll' | 'stock' | 'purchases';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'invoices', label: 'Hóa đơn' },
+  { value: 'cancelled', label: 'Món hủy' },
+  { value: 'attendance', label: 'Chấm công' },
+  { value: 'payroll', label: 'Bảng lương' },
+  { value: 'stock', label: 'Tồn kho' },
+  { value: 'purchases', label: 'Phiếu mua' },
+];
+
+/**
+ * #13 — /quan-ly/so-lieu: Quản lý CHỈ XEM số liệu của thu ngân và kho (hóa đơn, món hủy, chấm công, bảng lương, tồn kho,
+ * phiếu mua). Không có nút thêm / sửa / xóa; máy chủ cũng chỉ mở GET cho Quản lý (SecurityConfig).
+ */
+export default function ManagerReportsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'invoices') as Tab;
+  return (
+    <AppShell meta={{ label: 'Xem số liệu', parent: 'Vận hành' }}>
+      <div className="min-w-0 space-y-4">
+        <PageHeader title="Xem số liệu" description="Chỉ xem — muốn sửa thì nhờ thu ngân (hóa đơn, chấm công, lương) hoặc quản lý kho (tồn kho, phiếu mua)." />
+        <PageTabs ariaLabel="Loại số liệu" items={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
+        {tab === 'invoices' ? <InvoicesTab /> : null}
+        {tab === 'cancelled' ? <CancelledTab /> : null}
+        {tab === 'attendance' ? <AttendanceTab /> : null}
+        {tab === 'payroll' ? <PayrollTab /> : null}
+        {tab === 'stock' ? <StockTab /> : null}
+        {tab === 'purchases' ? <PurchasesTab /> : null}
+      </div>
+    </AppShell>
+  );
+}
+
+/* ---------------------------------------------------------------- Khung chung */
+
+const daysAgo = (n: number) => toDateKey(new Date(Date.now() - n * 86_400_000));
+
+function useRange(days: number) {
+  const [from, setFrom] = useState(daysAgo(days - 1));
+  const [to, setTo] = useState(daysAgo(0));
+  const inputs = (
+    <>
+      <TextInput type="date" aria-label="Từ ngày" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="w-[150px]" />
+      <span className="text-[var(--text-secondary)]">–</span>
+      <TextInput type="date" aria-label="Đến ngày" value={to} min={from} max={daysAgo(0)} onChange={(e) => setTo(e.target.value)} className="w-[150px]" />
+    </>
+  );
+  return { from, to, inputs };
+}
+
+function Panel({ q, toolbar, summary, empty, cols, children }: {
+  q: { isError: boolean; data?: unknown; refetch: () => unknown; isFetching: boolean };
+  toolbar?: ReactNode;
+  summary?: ReactNode;
+  empty: boolean;
+  cols: number;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      {toolbar ? <Toolbar>{toolbar}</Toolbar> : null}
+      {summary ? <div className="border-b border-[var(--border)] px-5 py-2.5 text-[13.5px] text-[var(--text-secondary)]">{summary}</div> : null}
+      {q.isError ? (
+        <div className="p-5"><BlockError onRetry={() => void q.refetch()} retrying={q.isFetching} /></div>
+      ) : !q.data ? (
+        <TableSkeleton cols={cols} />
+      ) : empty ? (
+        <div className="p-5"><EmptyState icon={Eye} title="Không có dữ liệu trong khoảng này" /></div>
+      ) : (
+        children
+      )}
+    </Card>
+  );
+}
+
+const money = (n: number) => <span className="font-mono tabular-nums">{formatCurrency(n)}</span>;
+
+/* ---------------------------------------------------------------- Hóa đơn */
+
+function InvoicesTab() {
+  const { from, to, inputs } = useRange(7);
+  const [keyword, setKeyword] = useState('');
+  const kw = useDebounced(keyword, 300);
+  const q = useQuery({ queryKey: ['quan-ly', 'invoices', kw, from, to], queryFn: () => getInvoices({ keyword: kw, from, to }) });
+  const d = q.data;
+  return (
+    <Panel
+      q={q}
+      cols={7}
+      empty={!d?.items.length}
+      toolbar={<>{inputs}<SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm mã hóa đơn, bàn…" className="w-full sm:w-[260px]" /></>}
+      summary={d ? <>{formatNumber(d.count)} hóa đơn · đã thu <b className="text-[var(--text-primary)]">{formatCurrency(d.paidTotal)}</b></> : null}
+    >
+      <DataTable minWidth={860}>
+        <thead><tr><Th>Mã</Th><Th>Bàn · đơn</Th><Th>Lập lúc</Th><Th>Thu lúc</Th><Th>Hình thức</Th><Th>Thu ngân</Th><Th className="text-right">Tổng</Th><Th>Trạng thái</Th></tr></thead>
+        <tbody>
+          {d?.items.map((r) => (
+            <tr key={r.id}>
+              <Td className="font-mono">{r.code}</Td>
+              <Td>{r.tableCode} · <span className="font-mono text-[var(--text-secondary)]">{r.orderCode}</span></Td>
+              <Td>{formatDateTime(r.createdAt)}</Td>
+              <Td>{r.paidAt ? formatDateTime(r.paidAt) : '—'}</Td>
+              <Td>{r.methods.map((m) => PAY_METHOD_LABEL[m]).join(', ') || '—'}</Td>
+              <Td>{r.cashierName ?? '—'}</Td>
+              <Td className="text-right">{money(r.total)}</Td>
+              <Td><Badge variant={INVOICE_STATUS[r.status].variant}>{INVOICE_STATUS[r.status].label}</Badge></Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Món hủy */
+
+const CANCEL_SOURCE: Record<string, string> = { customer: 'Khách', cashier: 'Thu ngân', kitchen: 'Bếp', waiter: 'Phục vụ' };
+
+function CancelledTab() {
+  const { from, to, inputs } = useRange(7);
+  const q = useQuery({ queryKey: ['quan-ly', 'cancelled', from, to], queryFn: () => getCancelledItems({ from, to }) });
+  const d = q.data;
+  return (
+    <Panel
+      q={q}
+      cols={7}
+      empty={!d?.items.length}
+      toolbar={inputs}
+      summary={d ? <>{formatNumber(d.count)} món hủy · trị giá <b className="text-[var(--text-primary)]">{formatCurrency(d.totalAmount)}</b></> : null}
+    >
+      <DataTable minWidth={900}>
+        <thead><tr><Th>Hủy lúc</Th><Th>Bàn · đơn</Th><Th>Món</Th><Th className="text-right">SL</Th><Th className="text-right">Tiền</Th><Th>Ai hủy</Th><Th>Lý do</Th></tr></thead>
+        <tbody>
+          {d?.items.map((r) => (
+            <tr key={r.id}>
+              <Td className="whitespace-nowrap">{formatDateTime(r.cancelledAt)}</Td>
+              <Td>{r.tableCode} · <span className="font-mono text-[var(--text-secondary)]">{r.orderCode}</span></Td>
+              <Td className="font-medium">{r.dishName}</Td>
+              <Td className="text-right font-mono">{r.quantity}</Td>
+              <Td className="text-right">{money(r.amount)}</Td>
+              <Td>{CANCEL_SOURCE[r.source ?? ''] ?? '—'}{r.cancelledBy ? <span className="text-[var(--text-secondary)]"> · {r.cancelledBy}</span> : null}</Td>
+              <Td className="max-w-[280px] truncate" title={r.reason}>{r.reason || '—'}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Chấm công */
+
+function AttendanceTab() {
+  const { from, to, inputs } = useRange(7);
+  const q = useQuery({ queryKey: ['quan-ly', 'attendance', from, to], queryFn: () => getAttendance({ from, to }) });
+  const d = q.data;
+  return (
+    <Panel
+      q={q}
+      cols={6}
+      empty={!d?.items.length}
+      toolbar={inputs}
+      summary={d ? <>Tổng {formatNumber(d.totalHours)} giờ công{d.missingOutCount ? <span className="text-[var(--warning)]"> · {d.missingOutCount} lượt thiếu giờ ra</span> : null}</> : null}
+    >
+      <DataTable minWidth={820}>
+        <thead><tr><Th>Ngày</Th><Th>Nhân viên</Th><Th>Vào</Th><Th>Ra</Th><Th className="text-right">Giờ</Th><Th>Nguồn</Th><Th>Ghi chú</Th></tr></thead>
+        <tbody>
+          {d?.items.map((r) => (
+            <tr key={r.id}>
+              <Td>{formatDateOnly(r.date)}</Td>
+              <Td>{r.userName} <span className="text-[var(--text-secondary)]">· {r.roleName}</span></Td>
+              <Td className="font-mono">{r.checkIn}</Td>
+              <Td className="font-mono">{r.checkOut ?? <span className="text-[var(--warning)]">Thiếu</span>}</Td>
+              <Td className="text-right font-mono">{formatNumber(r.hours)}</Td>
+              <Td>{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'File Excel' : 'Nhập tay'}</Td>
+              <Td className="max-w-[240px] truncate" title={r.note}>{r.note || '—'}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Bảng lương */
+
+function PayrollTab() {
+  const periods = useQuery({ queryKey: ['quan-ly', 'payroll'], queryFn: getPayrollPeriods });
+  const [picked, setPicked] = useState('');
+  const id = picked || periods.data?.[0]?.id || '';
+  const q = useQuery({ queryKey: ['quan-ly', 'payroll', id], queryFn: () => getPayroll(id), enabled: Boolean(id) });
+  const d = q.data;
+  if (periods.data && periods.data.length === 0) {
+    return <Card padded><EmptyState icon={Eye} title="Chưa có kỳ lương nào" description="Thu ngân tạo kỳ lương ở Cổng nhân viên → Bảng lương." /></Card>;
+  }
+  return (
+    <Panel
+      q={periods.isError ? periods : { ...q, data: id ? q.data : undefined }}
+      cols={7}
+      empty={!d?.lines.length}
+      toolbar={
+        <SelectInput
+          aria-label="Kỳ lương"
+          value={id}
+          onChange={(e) => setPicked(e.target.value)}
+          options={(periods.data ?? []).map((p) => ({ value: p.id, label: `${p.name}${p.status === 'closed' ? ' · đã chốt' : ' · nháp'}` }))}
+          className="w-full sm:w-[280px]"
+        />
+      }
+      summary={d ? <>{d.lines.length} nhân viên · {formatNumber(d.totalHours)} giờ · thực lĩnh <b className="text-[var(--text-primary)]">{formatCurrency(d.total)}</b>{d.period.status === 'draft' ? <span className="text-[var(--warning)]"> · kỳ chưa chốt, số liệu có thể đổi</span> : null}</> : null}
+    >
+      <DataTable minWidth={860}>
+        <thead><tr><Th>Nhân viên</Th><Th className="text-right">Giờ</Th><Th className="text-right">Lương giờ</Th><Th className="text-right">Lương cơ bản</Th><Th className="text-right">Phụ cấp</Th><Th className="text-right">Khấu trừ</Th><Th className="text-right">Thực lĩnh</Th><Th>Ghi chú</Th></tr></thead>
+        <tbody>
+          {d?.lines.map((l) => (
+            <tr key={l.userId}>
+              <Td>{l.userName} <span className="text-[var(--text-secondary)]">· {l.roleName ?? '—'}</span></Td>
+              <Td className="text-right font-mono">{formatNumber(l.hours)}</Td>
+              <Td className="text-right">{money(l.hourlyRate)}</Td>
+              <Td className="text-right">{money(l.baseSalary)}</Td>
+              <Td className="text-right">{money(l.allowance)}</Td>
+              <Td className="text-right">{money(l.deduction)}</Td>
+              <Td className="text-right font-semibold">{money(l.total)}</Td>
+              <Td className="max-w-[220px] truncate" title={l.note}>{l.note || '—'}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Tồn kho */
+
+function StockTab() {
+  const [keyword, setKeyword] = useState('');
+  const [stock, setStock] = useState<'all' | 'low' | 'out'>('all');
+  const [page, setPage] = useState(1);
+  const kw = useDebounced(keyword, 300);
+  const q = useQuery({
+    queryKey: ['quan-ly', 'stock', kw, stock, page],
+    queryFn: () => getIngredients({ keyword: kw, group: '', status: 'active', stock, page }),
+  });
+  const d = q.data;
+  return (
+    <Panel
+      q={q}
+      cols={6}
+      empty={!d?.items.length}
+      toolbar={
+        <>
+          <SearchInput value={keyword} onChange={(v) => { setKeyword(v); setPage(1); }} placeholder="Tìm nguyên liệu…" className="w-full sm:w-[260px]" />
+          <SelectInput aria-label="Tình trạng tồn" value={stock} onChange={(e) => { setStock(e.target.value as typeof stock); setPage(1); }} options={[{ value: 'all', label: 'Mọi tình trạng' }, { value: 'low', label: 'Sắp hết' }, { value: 'out', label: 'Hết hàng' }]} className="w-full sm:w-[180px]" />
+        </>
+      }
+    >
+      <DataTable minWidth={760}>
+        <thead><tr><Th>Mã</Th><Th>Nguyên liệu</Th><Th>Nhóm</Th><Th className="text-right">Tồn</Th><Th className="text-right">Mức tối thiểu</Th><Th className="text-right">Giá vốn / đơn vị</Th><Th>Tình trạng</Th></tr></thead>
+        <tbody>
+          {d?.items.map((i) => (
+            <tr key={i.id}>
+              <Td className="font-mono">{i.code}</Td>
+              <Td className="font-medium">{i.name}</Td>
+              <Td>{INGREDIENT_GROUPS[i.group]}</Td>
+              <Td className="text-right font-mono">{formatNumber(i.onHand)} {i.unit}</Td>
+              <Td className="text-right font-mono">{formatNumber(i.minLevel)} {i.unit}</Td>
+              <Td className="text-right">{i.avgCost == null ? '—' : money(i.avgCost)}</Td>
+              <Td>{i.stockLevel ? <Badge variant={STOCK_LEVEL[i.stockLevel].variant}>{STOCK_LEVEL[i.stockLevel].label}</Badge> : '—'}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+      {d ? <Pagination page={d.page} pageCount={d.pageCount} total={d.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="nguyên liệu" /> : null}
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Phiếu mua */
+
+function PurchasesTab() {
+  const { from, to, inputs } = useRange(30);
+  const [page, setPage] = useState(1);
+  const q = useQuery({
+    queryKey: ['quan-ly', 'purchases', from, to, page],
+    queryFn: () => getPurchaseOrders({ keyword: '', supplierId: '', status: 'all', payment: 'all', from, to, page }),
+  });
+  const d = q.data;
+  return (
+    <Panel q={q} cols={7} empty={!d?.items.length} toolbar={inputs}>
+      <DataTable minWidth={900}>
+        <thead><tr><Th>Mã</Th><Th>Nhà cung cấp</Th><Th>Ngày đặt</Th><Th>Dự kiến nhận</Th><Th className="text-right">Tổng</Th><Th className="text-right">Còn nợ</Th><Th>Trạng thái</Th><Th>Thanh toán</Th></tr></thead>
+        <tbody>
+          {d?.items.map((p) => {
+            const st = purchaseStatusLabel(p.status, p.receiveStatus);
+            return (
+              <tr key={p.id}>
+                <Td className="font-mono">{p.code}</Td>
+                <Td>{p.supplierName}</Td>
+                <Td>{p.orderDate ? formatDateOnly(p.orderDate) : '—'}</Td>
+                <Td className={p.late ? 'font-semibold text-[var(--danger)]' : undefined}>{p.expectedDate ? formatDateOnly(p.expectedDate) : '—'}{p.late ? ' · trễ' : ''}</Td>
+                <Td className="text-right">{money(p.total)}</Td>
+                <Td className="text-right">{money(p.debt)}</Td>
+                <Td><Badge variant={st.variant}>{st.label}</Badge></Td>
+                <Td>{p.paymentStatus ? <Badge variant={PAYMENT_STATUS[p.paymentStatus].variant}>{PAYMENT_STATUS[p.paymentStatus].label}</Badge> : '—'}</Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
+      {d ? <Pagination page={d.page} pageCount={d.pageCount} total={d.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu" /> : null}
+    </Panel>
+  );
+}

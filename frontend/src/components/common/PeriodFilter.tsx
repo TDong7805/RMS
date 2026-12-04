@@ -44,7 +44,7 @@ export function PeriodFilter({ value, onChange, label, disabled }: PeriodFilterP
           collisionPadding={12}
           className="z-[60] w-[236px] rounded-item border border-[var(--border)] bg-[var(--bg-surface)] p-1.5 shadow-overlay"
         >
-          <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          <p className="px-2.5 pb-1.5 pt-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
             Khoảng thời gian
           </p>
           <ul role="listbox" aria-label={label} className="space-y-0.5">

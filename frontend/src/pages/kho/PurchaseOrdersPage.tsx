@@ -9,7 +9,7 @@ import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/Empty
 import { FilterChips } from '@/components/common/FilterChips';
 import { SearchInput, TextInput } from '@/components/common/Form';
 import { RowActions, type RowAction } from '@/components/common/RowActions';
-import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { PurchaseCancelDialog, PurchaseCloseDialog, PurchaseDeleteDialog, type PurchaseTarget } from '@/features/warehouse/PurchaseDialogs';
 import { PaymentDialog, toPayable, type PayableOrder } from '@/features/warehouse/PaymentDialogs';
@@ -134,7 +134,7 @@ export function PurchaseOrdersPage() {
                     const st = purchaseStatusLabel(r.status, r.receiveStatus);
                     const waiting = r.status === 'ordered' && (r.receiveStatus === 'not_received' || r.receiveStatus === 'partial');
                     return (
-                      <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                      <tr key={r.id} {...rowLink(() => navigate(`/kho/phieu-mua/${r.id}`))}>
                         <Td className="max-w-[150px]">
                           <Link to={`/kho/phieu-mua/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
                           <p className="truncate text-[12.5px] text-[var(--text-muted)]" title={r.name}>{r.name}</p>

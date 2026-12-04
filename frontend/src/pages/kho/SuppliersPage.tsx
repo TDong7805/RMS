@@ -7,7 +7,7 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
 import { FilterChips } from '@/components/common/FilterChips';
 import { SearchInput } from '@/components/common/Form';
-import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { RowActions } from '@/components/common/RowActions';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { SupplierActivateDialog, SupplierDeleteDialog, SupplierStopDialog } from '@/features/warehouse/SupplierDialogs';
@@ -100,7 +100,7 @@ export function SuppliersPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((s) => (
-                    <tr key={s.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={s.id} {...rowLink(() => navigate(`/kho/nha-cung-cap/${s.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{s.code}</Td>
                       <Td>
                         <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nha-cung-cap/${s.id}`)}>

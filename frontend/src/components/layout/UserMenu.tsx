@@ -34,7 +34,7 @@ export function UserMenu() {
             <span className="block max-w-[140px] truncate text-[13px] font-semibold leading-4 text-[var(--text-primary)]">
               {name}
             </span>
-            <span className="block max-w-[140px] truncate text-[11px] leading-4 text-[var(--text-muted)]">
+            <span className="block max-w-[140px] truncate text-[12px] leading-4 text-[var(--text-muted)]">
               {role}
             </span>
           </span>
@@ -58,7 +58,7 @@ export function UserMenu() {
           <div className="px-2.5 py-2">
             <p className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">{name}</p>
             <p className="truncate text-[12px] text-[var(--text-muted)]">{user?.email ?? ''}</p>
-            <p className="mt-1 truncate text-[11.5px] text-[var(--text-muted)]">
+            <p className="mt-1 truncate text-[12px] text-[var(--text-muted)]">
               {user ? `@${user.username} · ${role}` : ''}
             </p>
           </div>

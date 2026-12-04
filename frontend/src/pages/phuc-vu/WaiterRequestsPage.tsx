@@ -201,7 +201,7 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
                     className={cn('mt-1.5 h-9 w-full rounded-[8px] bg-[var(--bg-subtle)] px-2.5 text-[13px] outline-none', errors[i.itemId] && 'ring-2 ring-[var(--danger)]')}
                   />
                   {errors[i.itemId] ? <p className="mt-0.5 text-[12px] text-[var(--danger)]">{errors[i.itemId]}</p> : null}
-                  {i.setName ? <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Bỏ món trong set sẽ bỏ cả {i.setName}.</p> : null}
+                  {i.setName ? <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Bỏ món trong set sẽ bỏ cả {i.setName}.</p> : null}
                 </>
               ) : null}
             </li>

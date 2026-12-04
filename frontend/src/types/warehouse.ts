@@ -53,6 +53,8 @@ export interface IngredientFilter {
   group: IngredientGroup | '';
   status: IngredientStatus | 'all';
   stock: StockLevel | 'all';
+  /** code | name | onHand, "-" ở đầu = giảm dần (#38). */
+  sort?: string;
   page: number;
 }
 

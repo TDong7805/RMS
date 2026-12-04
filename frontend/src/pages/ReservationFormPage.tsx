@@ -192,7 +192,7 @@ export function ReservationFormPage() {
 function PreviewInput({ label, value, tall }: { label: string; value?: string; tall?: boolean }) {
   return (
     <div>
-      <p className="mb-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">{label}</p>
+      <p className="mb-1 text-[12px] font-semibold text-[var(--text-secondary)]">{label}</p>
       <div className={`rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-muted)] ${tall ? 'h-14 py-1.5' : 'flex h-8 items-center'}`}>
         {value ?? ''}
       </div>

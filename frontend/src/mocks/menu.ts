@@ -41,6 +41,13 @@ export const menuGroups: MenuGroup[] = [
         ],
       },
       {
+        // #13: Quản lý chỉ xem hóa đơn, món hủy, chấm công, bảng lương, tồn kho, phiếu mua (trang có tab).
+        id: 'reports',
+        label: 'Xem số liệu',
+        icon: 'eye',
+        path: '/quan-ly/so-lieu',
+      },
+      {
         // Một mục "Sơ đồ bàn": tầng, khu vực, bàn (QUY_TAC_GIAO_DIEN.md, mục B7).
         id: 'tables',
         label: 'Sơ đồ bàn',

@@ -180,7 +180,7 @@ function FaqModal({ state, categories, unanswered, onClose }: { state: ModalStat
                   className={cn('w-full rounded-[10px] border px-2.5 py-2 text-left text-[12.5px] transition-colors', form.fromUnansweredId === u.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--accent)]')}
                 >
                   {u.question}
-                  <span className="mt-0.5 block font-mono text-[11px] text-[var(--text-muted)]">{u.askedCount} lượt hỏi</span>
+                  <span className="mt-0.5 block font-mono text-[12px] text-[var(--text-muted)]">{u.askedCount} lượt hỏi</span>
                 </button>
               </li>
             ))}

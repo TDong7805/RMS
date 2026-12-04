@@ -127,7 +127,7 @@ export function ReservationDetailModal({ reservation, loading, open, onOpenChang
 function InfoChip({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-muted)]">
+      <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-muted)]">
         {icon}
         {label}
       </p>

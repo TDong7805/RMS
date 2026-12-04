@@ -41,8 +41,8 @@ public class IngredientController {
     @GetMapping("/api/kho/ingredients")
     public Paged<Ingredient> list(@RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "") String group,
                                   @RequestParam(defaultValue = "all") String status, @RequestParam(defaultValue = "all") String stock,
-                                  @RequestParam(defaultValue = "1") int page) {
-        return service.list(keyword, group, status, stock, page);
+                                  @RequestParam(defaultValue = "") String sort, @RequestParam(defaultValue = "1") int page) {
+        return service.list(keyword, group, status, stock, sort, page);
     }
 
     @GetMapping("/api/kho/ingredients/options")

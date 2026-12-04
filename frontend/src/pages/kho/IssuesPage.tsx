@@ -11,7 +11,7 @@ import { StickySaveBar } from '@/components/common/StickySaveBar';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { createIssue } from '@/api/warehouse-issues';
@@ -23,6 +23,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
+import { enterNext } from '@/lib/enterNext';
 import type { IssueInput, IssueReason } from '@/types';
 
 const REASONS = Object.keys(ISSUE_REASON) as IssueReason[];
@@ -86,7 +87,7 @@ export function IssuesPage() {
                 <thead><tr><Th>Mã PX</Th><Th>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th>Người nhận</Th><Th className="text-right">Giá trị</Th><Th>Người xuất</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={r.id} {...rowLink(() => navigate(`/kho/xuat-kho/${r.id}`))}>
                       <Td><Link to={`/kho/xuat-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
                       <Td><Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge></Td>
@@ -264,7 +265,7 @@ export function IssueFormPage() {
             <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có dòng nào.</p>
           ) : (
             <DataTable minWidth={880}>
-              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>SL xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th><span className="sr-only">Xóa</span></Th></tr></thead>
+              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>SL xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th className="text-right"><span className="sr-only">Xóa</span></Th></tr></thead>
               <tbody>
                 {parsed.map(({ row, o, value }, i) => (
                   <tr key={row.key} className="align-top">
@@ -281,7 +282,7 @@ export function IssueFormPage() {
                     </Td>
                     <Td className="text-right font-mono">{o ? formatQty(o.onHand, o.unit) : '—'}</Td>
                     <Td className="w-[150px]">
-                      <TextInput aria-label={`SL xuất dòng ${i + 1}`} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                      <TextInput aria-label={`SL xuất dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                       {o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{o.unit}</p> : null}
                       <RowError text={errors[`lines.${i}.qty`]} />
                     </Td>

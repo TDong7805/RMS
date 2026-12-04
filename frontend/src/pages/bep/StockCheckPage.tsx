@@ -15,12 +15,16 @@ type View = 'dish' | 'ingredient';
 type Level = '' | 'ok' | 'low' | 'out';
 
 const LEVEL = {
-  ok: { label: 'Đủ hàng', cls: 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]' },
+  // #28: đủ hàng để màu trung tính — chỉ sắp hết / hết hàng mới có màu, nổi lên giữa hàng chục ô.
+  ok: { label: 'Đủ hàng', cls: 'bg-[var(--k-fill)] text-[var(--k-muted)]' },
   low: { label: 'Sắp hết', cls: 'bg-[var(--k-cook-soft)] text-[var(--k-cook)]' },
   out: { label: 'Hết hàng', cls: 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]' },
 } as const;
 
 /** Mức của một món theo số phần còn làm được: 0 = hết, ≤ 5 = sắp hết. */
+/** Thứ tự nghiêm trọng: hết hàng → sắp hết → chưa có công thức → đủ hàng. */
+const RANK: Record<string, number> = { out: 0, low: 1, none: 2, ok: 3 };
+
 const dishLevel = (d: DishStock): Exclude<Level, ''> | null => (d.portions === null ? null : d.portions === 0 ? 'out' : d.portions <= 5 ? 'low' : 'ok');
 const qty = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 
@@ -48,11 +52,16 @@ export default function StockCheckPage() {
       (q.data?.dishes ?? [])
         .filter((d) => !keyword.trim() || matchesKeyword(d.name, keyword))
         .filter((d) => !category || d.categoryId === category)
-        .filter((d) => !level || dishLevel(d) === level),
+        .filter((d) => !level || dishLevel(d) === level)
+        .sort((a, b) => RANK[dishLevel(a) ?? 'none'] - RANK[dishLevel(b) ?? 'none']),
     [q.data, keyword, category, level],
   );
   const ingredients = useMemo(
-    () => (q.data?.ingredients ?? []).filter((i) => !keyword.trim() || matchesKeyword(i.name, keyword)).filter((i) => !level || i.level === level),
+    () =>
+      (q.data?.ingredients ?? [])
+        .filter((i) => !keyword.trim() || matchesKeyword(i.name, keyword))
+        .filter((i) => !level || i.level === level)
+        .sort((a, b) => RANK[a.level] - RANK[b.level]),
     [q.data, keyword, level],
   );
 
@@ -119,17 +128,17 @@ export default function StockCheckPage() {
               {dishes.map((d) => {
                 const lv = dishLevel(d);
                 return (
-                  <li key={d.id} className="flex items-center gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-surface)] p-3">
+                  <li key={d.id} className={cn('flex items-center gap-3 rounded-xl border bg-[var(--k-surface)] p-3', lv === 'out' ? 'border-2 border-[var(--k-danger)]' : lv === 'low' ? 'border-2 border-[var(--k-cook)]' : 'border-[var(--k-line)]')}>
                     <div className={cn('grid h-14 w-16 shrink-0 place-items-center rounded-lg text-center', lv ? LEVEL[lv].cls : 'bg-[var(--k-fill)] text-[var(--k-muted)]')}>
-                      {d.portions === null ? <span className="text-[11px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
-                        <span><b className="block font-mono text-[22px] leading-none">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[11px]">phần</span></span>
+                      {d.portions === null ? <span className="text-[12px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
+                        <span><b className="block font-mono text-[22px] leading-none">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[12px]">phần</span></span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15.5px] font-bold text-[var(--k-text)]">
                         {d.name}
-                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[11.5px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
-                        {!d.selling ? <span className="ml-2 rounded bg-[var(--k-fill-2)] px-1.5 text-[11.5px] text-[var(--k-muted)]">Ngừng bán</span> : null}
+                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[12px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
+                        {!d.selling ? <span className="ml-2 rounded bg-[var(--k-fill-2)] px-1.5 text-[12px] text-[var(--k-muted)]">Ngừng bán</span> : null}
                       </p>
                       <p className="text-[12.5px] text-[var(--k-muted)]">{d.categoryName}</p>
                       {d.hasRecipe ? (
@@ -164,7 +173,7 @@ export default function StockCheckPage() {
               </thead>
               <tbody>
                 {ingredients.map((i) => (
-                  <tr key={i.id} className="border-t border-[var(--k-line)]">
+                  <tr key={i.id} className={cn('border-t border-[var(--k-line)]', i.level === 'out' && 'bg-[var(--k-danger-soft)]', i.level === 'low' && 'bg-[var(--k-cook-soft)]')}>
                     <td className="px-3 py-2"><b className="text-[var(--k-text)]">{i.name}</b> <span className="font-mono text-[12px] text-[var(--k-muted)]">{i.code}</span></td>
                     <td className="px-3 py-2 text-right font-mono">{qty(i.stock)} {i.unit}</td>
                     <td className="px-3 py-2 text-right font-mono text-[var(--k-muted)]">{qty(i.minLevel)} {i.unit}</td>

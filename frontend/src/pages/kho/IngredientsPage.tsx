@@ -7,7 +7,7 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
 import { FilterChips } from '@/components/common/FilterChips';
 import { SearchInput } from '@/components/common/Form';
-import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink, SortTh } from '@/components/common/PageParts';
 import { RowActions } from '@/components/common/RowActions';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { IngredientDeleteDialog, IngredientStatusDialog } from '@/features/warehouse/IngredientDialogs';
@@ -32,13 +32,14 @@ export function IngredientsPage() {
   const status = (filters.status ?? 'all') as IngredientStatus | 'all';
   const stock = (filters.stock ?? 'all') as StockLevel | 'all';
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState('code');
   const debounced = useDebounced(keyword);
 
   const [statusTarget, setStatusTarget] = useState<Ingredient | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Ingredient | null>(null);
 
-  const list = useIngredients({ keyword: debounced, group, status, stock, page });
-  useEffect(() => setPage(1), [debounced, group, status, stock]);
+  const list = useIngredients({ keyword: debounced, group, status, stock, sort, page });
+  useEffect(() => setPage(1), [debounced, group, status, stock, sort]);
 
   const hasFilter = Boolean(keyword || group || status !== 'all' || stock !== 'all');
   const clearFilters = () => {
@@ -98,10 +99,10 @@ export function IngredientsPage() {
               <DataTable minWidth={1080}>
                 <thead>
                   <tr>
-                    <Th>Mã</Th>
-                    <Th>Nguyên liệu</Th>
+                    <SortTh field="code" sort={sort} onSort={setSort}>Mã</SortTh>
+                    <SortTh field="name" sort={sort} onSort={setSort}>Nguyên liệu</SortTh>
                     <Th>Nhóm</Th>
-                    <Th className="text-right">Tồn hiện tại</Th>
+                    <SortTh field="onHand" sort={sort} onSort={setSort} className="text-right">Tồn hiện tại</SortTh>
                     <Th className="text-right">Tồn tối thiểu</Th>
                     <Th>Tình trạng tồn</Th>
                     <Th className="text-right">Giá vốn</Th>
@@ -111,7 +112,7 @@ export function IngredientsPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((it) => (
-                    <tr key={it.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={it.id} {...rowLink(() => navigate(`/kho/nguyen-lieu/${it.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{it.code}</Td>
                       <Td>
                         <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nguyen-lieu/${it.id}`)}>

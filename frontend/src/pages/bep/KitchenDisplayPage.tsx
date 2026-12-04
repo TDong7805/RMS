@@ -502,7 +502,7 @@ function TableCard({ ticket, index, now, thresholds, flash, selected, busy, onSe
             <section key={b.batchNo} className={cn('border-b border-[var(--k-line)] last:border-b-0', b.items.some((i) => flash.has(i.id)) && 'kds-flash')}>
               <div className={cn('flex items-center gap-2 px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-wide', isNewest ? 'bg-[var(--k-new-soft)] text-[var(--k-new)]' : 'bg-[var(--k-surface-2)] text-[var(--k-muted)]')}>
                 <span>Đợt {b.batchNo} · {hhmm(b.createdAt)}</span>
-                {isNewest ? <span className="rounded bg-[var(--k-new)] px-1.5 text-[11px] text-[var(--k-on-new)]">Mới gọi thêm</span> : null}
+                {isNewest ? <span className="rounded bg-[var(--k-new)] px-1.5 text-[12px] text-[var(--k-on-new)]">Mới gọi thêm</span> : null}
                 <span className="ml-auto">{bActive ? <Clock minutes={minutesSince(b.createdAt, now)} thresholds={thresholds} size="sm" /> : null}</span>
               </div>
               <ul className="divide-y divide-[var(--k-line)]">
@@ -547,9 +547,9 @@ function ItemRow({ item: i, onStart, onComplete, onCancel }: { item: KitchenItem
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold leading-snug">{i.dishName}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          {i.setName ? <span className="rounded bg-[var(--k-fill)] px-1.5 text-[11.5px] font-bold text-[var(--k-muted)]" title="Món thuộc set khách gọi">SET · {i.setName.replace(/^Set /, '')}</span> : null}
-          {cooking ? <span className="rounded bg-[var(--k-cook)] px-1.5 text-[11.5px] font-bold text-[var(--k-on-cook)]">ĐANG LÀM</span> : null}
-          {i.recalledAt ? <span className="rounded bg-[var(--k-recall)] px-1.5 text-[11.5px] font-bold text-white" title={`Bếp trả lại lúc ${hhmm(i.recalledAt)}`}>GỌI LẠI</span> : null}
+          {i.setName ? <span className="rounded bg-[var(--k-fill)] px-1.5 text-[12px] font-bold text-[var(--k-muted)]" title="Món thuộc set khách gọi">SET · {i.setName.replace(/^Set /, '')}</span> : null}
+          {cooking ? <span className="rounded bg-[var(--k-cook)] px-1.5 text-[12px] font-bold text-[var(--k-on-cook)]">ĐANG LÀM</span> : null}
+          {i.recalledAt ? <span className="rounded bg-[var(--k-recall)] px-1.5 text-[12px] font-bold text-white" title={`Bếp trả lại lúc ${hhmm(i.recalledAt)}`}>GỌI LẠI</span> : null}
           {i.note ? <span className="rounded bg-[var(--k-note-bg)] px-1.5 text-[13.5px] font-bold text-[var(--k-note-text)]">{i.note}</span> : null}
         </div>
       </div>

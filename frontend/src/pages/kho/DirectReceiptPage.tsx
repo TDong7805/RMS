@@ -16,6 +16,7 @@ import { parseMoney, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
+import { enterNext } from '@/lib/enterNext';
 import type { DirectReceiptInput } from '@/types';
 
 const RETAIL = '__retail__';
@@ -217,12 +218,12 @@ export function DirectReceiptPage() {
                         <RowError text={errors[`lines.${i}.unit`]} />
                       </Td>
                       <Td className="w-[130px]">
-                        <TextInput aria-label={`SL nhập dòng ${i + 1}`} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                        <TextInput aria-label={`SL nhập dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                         {qty > 0 && factor !== 1 && o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(qty * factor * 1000) / 1000, o.unit)}</p> : null}
                         <RowError text={errors[`lines.${i}.qty`]} />
                       </Td>
                       <Td className="w-[150px]">
-                        <TextInput aria-label={`Đơn giá dòng ${i + 1}`} inputMode="numeric" value={r.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setRow(i, { price: e.target.value })} />
+                        <TextInput aria-label={`Đơn giá dòng ${i + 1}`} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={r.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setRow(i, { price: e.target.value })} />
                         <RowError text={errors[`lines.${i}.unitPrice`]} />
                       </Td>
                       <Td className="text-right font-mono font-semibold">{qty > 0 && price > 0 ? formatCurrency(Math.round(qty * price)) : '—'}</Td>

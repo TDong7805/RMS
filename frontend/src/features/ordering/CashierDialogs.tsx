@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { Modal, ConfirmDialog } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, TextArea, TextInput } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
   cancelInvoice,
@@ -367,6 +367,13 @@ const num = (s: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** Gợi ý tiền khách đưa: đủ tiền + làm tròn lên 10k / 50k / 100k / 500k (bỏ trùng), tối đa 5 nút. */
+function quickCash(amount: number): number[] {
+  if (amount <= 0) return [];
+  const up = (step: number) => Math.ceil(amount / step) * step;
+  return [...new Set([amount, up(10_000), up(50_000), up(100_000), up(500_000)])].filter((v) => v >= amount).slice(0, 5);
+}
+
 export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice | null; onClose: () => void; onPaid: (inv: Invoice) => void }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -422,13 +429,22 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={remaining !== 0} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={remaining !== 0} title="Phím tắt: Enter" onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
     >
       {invoice ? (
-        <div className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}>
+        <div
+          className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}
+          // #32: Enter trong ô nhập = Xác nhận thanh toán (khi đã đủ tiền).
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && remaining === 0 && !m.isPending) {
+              e.preventDefault();
+              m.mutate();
+            }
+          }}
+        >
           <div className="space-y-3">
             <div className="flex items-baseline justify-between rounded-item bg-[var(--accent-soft)] px-4 py-3">
               <span className="text-[14px] font-semibold">Tổng cộng</span>
@@ -438,12 +454,21 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
               <div key={i} className="rounded-item border border-[var(--border)] p-3">
                 <div className="grid gap-2 sm:grid-cols-[150px_1fr_auto]">
                   <Field label={`Hình thức ${lines.length > 1 ? i + 1 : ''}`} error={errors[`payments.${i}.method`]}>
-                    <SelectInput
-                      value={l.method}
-                      onChange={(e) => set(i, { method: e.target.value as PayMethod })}
-                      options={(Object.keys(PAY_METHOD_LABEL) as PayMethod[]).map((k) => ({ value: k, label: PAY_METHOD_LABEL[k] }))}
-                      aria-label={`Hình thức ${i + 1}`}
-                    />
+                    {/* #32: chọn một chạm thay cho danh sách xổ xuống. */}
+                    <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label={`Hình thức ${i + 1}`}>
+                      {(Object.keys(PAY_METHOD_LABEL) as PayMethod[]).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          role="radio"
+                          aria-checked={l.method === k}
+                          onClick={() => set(i, { method: k })}
+                          className={cn('h-9 rounded-control border px-1 text-[12.5px] font-semibold', l.method === k ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)]')}
+                        >
+                          {PAY_METHOD_LABEL[k]}
+                        </button>
+                      ))}
+                    </div>
                   </Field>
                   <Field label="Số tiền" error={errors[`payments.${i}.amount`]}>
                     <TextInput
@@ -471,6 +496,14 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
                         aria-label="Tiền khách đưa"
                         invalid={Boolean(errors[`payments.${i}.cashGiven`])}
                       />
+                      {/* #32: nút tiền nhanh — đủ tiền và các mệnh giá làm tròn lên. */}
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {quickCash(num(l.amount)).map((v) => (
+                          <button key={v} type="button" onClick={() => set(i, { cashGiven: String(v) })} className="h-8 rounded-full border border-[var(--border-strong)] px-3 font-mono text-[12.5px] font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">
+                            {v === num(l.amount) ? 'Đủ tiền' : v.toLocaleString('vi-VN')}
+                          </button>
+                        ))}
+                      </div>
                     </Field>
                   </div>
                 ) : (

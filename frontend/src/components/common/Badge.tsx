@@ -10,7 +10,8 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const VARIANTS: Record<BadgeVariant, string> = {
-  accent: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+  // #18: nhãn trạng thái tốt dùng màu "thành công", không trùng màu nút chính.
+  accent: 'bg-[var(--success-soft)] text-[var(--success)]',
   danger: 'bg-[var(--danger-soft)] text-[var(--danger)]',
   warning: 'bg-[var(--warning-soft)] text-[var(--warning)]',
   info: 'bg-[var(--info-soft)] text-[var(--info)]',

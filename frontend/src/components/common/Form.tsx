@@ -434,7 +434,7 @@ export function ImageUpload({
           >
             <ImagePlus size={22} strokeWidth={1.6} />
             <span className="text-[12.5px] font-semibold">{label}</span>
-            <span className="text-[11px]">JPG, PNG, WebP · tối đa {large ? '15' : '2'} MB</span>
+            <span className="text-[12px]">JPG, PNG, WebP · tối đa {large ? '15' : '2'} MB</span>
           </button>
         )}
       </div>

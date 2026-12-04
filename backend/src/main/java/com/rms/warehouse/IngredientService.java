@@ -146,6 +146,11 @@ public class IngredientService {
     }
 
     public Paged<Ingredient> list(String keyword, String group, String status, String stock, int page) {
+        return list(keyword, group, status, stock, "", page);
+    }
+
+    /** #38: sort = code | name | onHand | stockValue, thêm "-" ở đầu để giảm dần (vd. "-onHand"). Mặc định theo mã. */
+    public Paged<Ingredient> list(String keyword, String group, String status, String stock, String sort, int page) {
         Map<Long, List<String>> dishes = dishNames();
         List<Ingredient> all = rows("").stream()
             .filter(r -> Vi.blank(keyword) || Vi.matches(r.name(), keyword) || Vi.matches(r.code(), keyword))
@@ -153,8 +158,23 @@ public class IngredientService {
             .filter(r -> Vi.blank(status) || "all".equals(status) || (r.active() ? "active" : "inactive").equals(status))
             .filter(r -> Vi.blank(stock) || "all".equals(stock) || stock.equals(r.level()))
             .map(r -> toDto(r, dishes.get(r.id())))
+            .sorted(comparator(sort))
             .toList();
         return Paged.of(all, page, PAGE_SIZE);
+    }
+
+    private static java.util.Comparator<Ingredient> comparator(String sort) {
+        String key = sort == null ? "" : sort.trim();
+        boolean desc = key.startsWith("-");
+        if (desc) key = key.substring(1);
+        java.util.Comparator<Ingredient> c = switch (key) {
+            case "name" -> java.util.Comparator.comparing(Ingredient::name, String.CASE_INSENSITIVE_ORDER);
+            case "onHand" -> java.util.Comparator.comparingDouble(Ingredient::onHand);
+            case "stockValue" -> java.util.Comparator.comparingDouble(i -> i.avgCost() == null ? 0 : i.onHand() * i.avgCost());
+            default -> java.util.Comparator.comparing(Ingredient::code);
+        };
+        c = c.thenComparing(Ingredient::code);
+        return desc ? c.reversed() : c;
     }
 
     public Ingredient one(String idText) {

@@ -74,7 +74,7 @@ export function NotificationsPage() {
                 { value: 'unread', label: 'Chưa đọc', count: unreadCount },
               ]}
             />
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono text-[12px] text-[var(--text-muted)]">
               Giữ 30 ngày gần nhất
             </span>
           </div>

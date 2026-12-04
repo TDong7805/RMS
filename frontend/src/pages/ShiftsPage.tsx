@@ -309,7 +309,7 @@ function ScheduleBoard() {
           <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr>
-                <th className="sticky left-0 top-0 z-30 w-[200px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Nhân viên</th>
+                <th className="sticky left-0 top-0 z-30 w-[200px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Nhân viên</th>
                 {days.map((d) => <DayHead key={toDateKey(d)} d={d} todayKey={todayKey} />)}
               </tr>
             </thead>
@@ -318,10 +318,10 @@ function ScheduleBoard() {
                 <tr key={emp.id}>
                   <td className="sticky left-0 z-10 border-b border-r border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2">
                     <p className="truncate font-semibold">{emp.fullName}</p>
-                    <p className="text-[11.5px] text-[var(--text-muted)]">
+                    <p className="text-[12px] text-[var(--text-muted)]">
                       {ROLES[emp.role].label}
                       {emp.status !== 'active' ? (
-                        <span className="ml-1.5 rounded-full bg-[var(--bg-subtle)] px-1.5 py-px text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                        <span className="ml-1.5 rounded-full bg-[var(--bg-subtle)] px-1.5 py-px text-[12px] font-semibold text-[var(--text-secondary)]">
                           {emp.status === 'locked' ? 'Đã khóa' : 'Đã nghỉ'}
                         </span>
                       ) : null}
@@ -340,13 +340,13 @@ function ScheduleBoard() {
                             const area = areaName(a.areaId);
                             const waiter = emp.role === 'waiter';
                             return (
-                              <span key={a.id} className="group/chip flex items-center justify-between gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-semibold text-white" style={{ background: s.color, opacity: past ? 0.6 : 1 }} title={`${s.name} ${s.startTime}–${s.endTime}${area ? ' · ' + area : ''}`}>
+                              <span key={a.id} className="group/chip flex items-center justify-between gap-1 rounded-[8px] px-2 py-1 text-[12px] font-semibold text-white" style={{ background: s.color, opacity: past ? 0.6 : 1 }} title={`${s.name} ${s.startTime}–${s.endTime}${area ? ' · ' + area : ''}`}>
                                 {waiter && !past ? (
                                   <button type="button" className="min-w-0 truncate text-left hover:underline" title="Đổi khu vực phụ trách" onClick={() => setAreaEdit({ id: a.id, label: `${emp.fullName} – ${s.name} ${formatDayMonth(d)}`, areaId: a.areaId })}>
-                                    {s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[10.5px] font-medium opacity-90">{area}</span> : <span className="block text-[10.5px] font-medium opacity-75">+ gán khu</span>}
+                                    {s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium opacity-90">{area}</span> : <span className="block text-[12px] font-medium opacity-75">+ gán khu</span>}
                                   </button>
                                 ) : (
-                                  <span className="truncate">{s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[10.5px] font-medium opacity-90">{area}</span> : null}</span>
+                                  <span className="truncate">{s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium opacity-90">{area}</span> : null}</span>
                                 )}
                                 {!past ? (
                                   <button type="button" aria-label={`Hủy ${s.name} của ${emp.fullName}`} onClick={() => unassignMutation.mutate(a.id)} className="hidden rounded-full hover:bg-white/25 group-hover/chip:block">
@@ -478,7 +478,7 @@ function AssignModal({
                     selected ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)] hover:border-[var(--accent)]',
                   )}
                 >
-                  <span className="block text-[11px] font-semibold">{WEEKDAYS_SHORT[d.getDay()]}</span>
+                  <span className="block text-[12px] font-semibold">{WEEKDAYS_SHORT[d.getDay()]}</span>
                   <span className="block font-mono text-[12px]">{formatDayMonth(fromDateKey(key))}</span>
                 </button>
               );
@@ -550,7 +550,7 @@ function DayHead({ d, todayKey, corner }: { d: Date; todayKey: string; corner?: 
         corner && 'z-20',
       )}
     >
-      <span className="block text-[11.5px] font-semibold uppercase">{today ? 'Hôm nay' : WEEKDAYS_SHORT[d.getDay()]}</span>
+      <span className="block text-[12px] font-semibold uppercase">{today ? 'Hôm nay' : WEEKDAYS_SHORT[d.getDay()]}</span>
       <span className="block font-mono text-[12px]">{formatDayMonth(d)}</span>
     </th>
   );
@@ -570,7 +570,7 @@ function SummaryChips({ people, past }: { people: Person[]; past: boolean }) {
             key={r}
             title={missing ? `Chưa có ai ở bộ phận ${ROLE_SHORT[r]}` : `${ROLE_SHORT[r]}: ${n} người`}
             className={cn(
-              'inline-flex items-center rounded-[6px] px-1.5 py-px text-[10.5px] font-semibold tabular-nums',
+              'inline-flex items-center rounded-[6px] px-1.5 py-px text-[12px] font-semibold tabular-nums',
               missing ? 'bg-[var(--danger-soft)] text-[var(--danger)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
             )}
           >
@@ -605,10 +605,10 @@ function PeopleGroups({ people, shift, d, past, areaName, onUnassign, onArea }: 
                 <li key={a.id} className="group/name flex items-center gap-1 leading-tight">
                   {e.role === 'waiter' && !past ? (
                     <button type="button" title="Đổi khu vực phụ trách" onClick={() => onArea(a, `${e.fullName} – ${shift.name} ${formatDayMonth(d)}`)} className="min-w-0 truncate text-left hover:text-[var(--accent)] hover:underline">
-                      {short}{area ? <span className="text-[11px] text-[var(--accent)]"> · {area}</span> : <span className="text-[11px] text-[var(--text-muted)]"> · chưa gán khu</span>}
+                      {short}{area ? <span className="text-[12px] text-[var(--accent)]"> · {area}</span> : <span className="text-[12px] text-[var(--text-muted)]"> · chưa gán khu</span>}
                     </button>
                   ) : (
-                    <span className="min-w-0 truncate" title={e.fullName}>{short}{area ? <span className="text-[11px] text-[var(--accent)]"> · {area}</span> : null}</span>
+                    <span className="min-w-0 truncate" title={e.fullName}>{short}{area ? <span className="text-[12px] text-[var(--accent)]"> · {area}</span> : null}</span>
                   )}
                   {!past ? (
                     <button type="button" aria-label={`Hủy ${shift.name} của ${e.fullName}`} onClick={() => onUnassign(a.id)} className="ml-auto hidden shrink-0 rounded text-[var(--text-muted)] hover:text-[var(--danger)] group-hover/name:block">
@@ -661,7 +661,7 @@ function ShiftGrid({
       <table className="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-[13px]">
         <thead>
           <tr>
-            <th className="sticky left-0 top-0 z-30 w-[140px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Ca</th>
+            <th className="sticky left-0 top-0 z-30 w-[140px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Ca</th>
             {days.map((d) => <DayHead key={toDateKey(d)} d={d} todayKey={todayKey} />)}
           </tr>
         </thead>

@@ -71,6 +71,17 @@ public class SecurityConfig {
                 .requestMatchers("/api/notifications/**").hasAnyRole("MANAGER", "CASHIER", "KITCHEN", "WAREHOUSE", "WAITER")
                 // Thu ngân / bếp (V30): tài khoản riêng chỉ Cổng nhân viên (+ việc văn phòng của thu ngân);
                 // màn hình chung (khu.thu.ngan, khu.bep) chỉ màn làm việc. Xem StaffAreas.authorities.
+                // #13: Quản lý CHỈ XEM (GET) hóa đơn, đơn / món hủy, chấm công, bảng lương, tồn kho, phiếu mua —
+                // không thêm / sửa / xóa (các phương thức khác vẫn theo luật bên dưới).
+                .requestMatchers(HttpMethod.GET, "/api/thu-ngan/invoices", "/api/thu-ngan/invoices/*",
+                    "/api/thu-ngan/orders", "/api/thu-ngan/orders/*")
+                    .hasAnyAuthority("CASHIER_SCREEN", "ROLE_MANAGER")
+                .requestMatchers(HttpMethod.GET, "/api/thu-ngan/attendance", "/api/thu-ngan/employees", "/api/thu-ngan/payroll",
+                    "/api/thu-ngan/payroll/*", "/api/thu-ngan/payroll/*/lines/*/payslip")
+                    .hasAnyAuthority("CASHIER_SELF", "ROLE_MANAGER")
+                .requestMatchers(HttpMethod.GET, "/api/kho/ingredients", "/api/kho/ingredients/*", "/api/kho/ingredients/*/moves",
+                    "/api/kho/purchase-orders", "/api/kho/purchase-orders/*")
+                    .hasAnyRole("WAREHOUSE", "MANAGER")
                 .requestMatchers("/api/toi/**").hasAnyAuthority("ROLE_WAITER", "CASHIER_SELF", "KITCHEN_SELF")
                 .requestMatchers("/api/phuc-vu/**").hasRole("WAITER")
                 .requestMatchers("/api/kho/**").hasRole("WAREHOUSE")
