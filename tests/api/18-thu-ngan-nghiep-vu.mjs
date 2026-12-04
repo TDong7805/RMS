@@ -207,6 +207,55 @@ let pendingWalk;
   await tn.post(`/api/thu-ngan/orders/${fresh.orderId}/cancel`, { reason: 'left', note: '' });
 }
 
+/* ------------------------------------------------------------------ Việc 9: chia đều (tách theo món đã bỏ) */
+{
+  const o = await servedOrder([3]);
+  const inv = await invoiceOf(o.orderId);
+  const many = Array.from({ length: 13 }, () => ({ method: 'cash', amount: 1000 }));
+  let r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: many });
+  ok('13 khoản thu → 422 (tối đa 12)', r.status === 422 && /12 khoản/.test(r.body.fields?.payments ?? ''), r);
+  const part = Math.floor(inv.total / 3 / 1000) * 1000;
+  r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [
+    { method: 'cash', amount: part }, { method: 'transfer', amount: part }, { method: 'cash', amount: inv.total - 2 * part }] });
+  ok('chia đều 3 người (phần lẻ dồn người cuối) → thu được', r.status === 200 && r.body.status === 'paid' && r.body.payments.length === 3, r);
+}
+
+/* ------------------------------------------------------------------ Việc 10: kết ca kiểm két */
+{
+  const e0 = (await tn.get('/api/thu-ngan/cash-count/expected')).body;
+  ok('két phải có = để lại + thu − hoàn', e0.expected === e0.openingFloat + e0.cashIn - e0.cashRefund, e0);
+  const counted0 = Math.max(e0.expected, 200000);
+  let r = await tn.post('/api/thu-ngan/cash-count', { counted: counted0, leftFloat: 200000, note: '' });
+  ok('kết ca: ghi chênh lệch = đếm được − phải có', r.status === 200 && r.body.diff === counted0 - e0.expected && r.body.countedBy === 'Trần Thùy Linh', r);
+  await new Promise((res) => setTimeout(res, 1100)); // khoản thu sau phải khác giây với lần kết ca
+  let e = (await tn.get('/api/thu-ngan/cash-count/expected')).body;
+  ok('lần sau tính từ lần kết ca trước, tiền để lại thành tiền đầu ca', e.openingFloat === 200000 && e.cashIn === 0 && e.expected === 200000, e);
+
+  const a = await servedOrder([1]);
+  const invA = await invoiceOf(a.orderId);
+  await tn.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { payments: [{ method: 'cash', amount: invA.total }] });
+  const b = await servedOrder([1]);
+  const invB = await invoiceOf(b.orderId);
+  await tn.post(`/api/thu-ngan/invoices/${invB.id}/pay`, { payments: [{ method: 'cash', amount: invB.total }] });
+  await tn.post(`/api/thu-ngan/invoices/${invB.id}/refund`, { reason: 'Khách đổi ý', managerId: QL, managerPin: '1234' });
+  const c = await servedOrder([1]);
+  const invC = await invoiceOf(c.orderId);
+  await tn.post(`/api/thu-ngan/invoices/${invC.id}/pay`, { payments: [{ method: 'transfer', amount: invC.total }] });
+  e = (await tn.get('/api/thu-ngan/cash-count/expected')).body;
+  ok('tiền mặt thu và hoàn được tính, chuyển khoản không tính vào két', e.cashIn === invA.total + invB.total && e.cashRefund === invB.total
+    && e.expected === 200000 + invA.total, { e, a: invA.total, b: invB.total });
+
+  r = await tn.post('/api/thu-ngan/cash-count', { counted: -1, leftFloat: 0, note: '' });
+  ok('số đếm được âm → 422', r.status === 422 && r.body.fields?.counted, r);
+  r = await tn.post('/api/thu-ngan/cash-count', { counted: 100000, leftFloat: 200000, note: '' });
+  ok('tiền để lại lớn hơn số đếm được → 422', r.status === 422 && r.body.fields?.leftFloat, r);
+  r = await tn.post('/api/thu-ngan/cash-count', { counted: e.expected - 5000, leftFloat: 200000, note: 'Thối nhầm cho khách' });
+  ok('đếm thiếu 5.000đ → chênh lệch −5.000', r.status === 200 && r.body.diff === -5000 && r.body.note === 'Thối nhầm cho khách', r);
+  ok('nhật ký ghi "thiếu 5.000 đ"', /thiếu 5\.000 đ/.test(sql(`SELECT detail FROM audit_logs WHERE action = 'Kết ca kiểm két' ORDER BY id DESC LIMIT 1`)));
+  const list = (await tn.get('/api/thu-ngan/cash-counts')).body;
+  ok('danh sách kết ca hôm nay, mới nhất trước', list.length >= 2 && list[0].id === r.body.id, list.map((x) => x.id));
+}
+
 fakeClockOut();
 restoreHours();
 console.log(`\n${pass} PASS, ${fail} FAIL`);

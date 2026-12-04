@@ -326,3 +326,38 @@ export const createCashierReservation = (input: CashierReservationInput & { sour
 export const updateCashierReservation = (id: string, input: CashierReservationInput) => api.put<{ id: string; code: string }>(tn(`reservations/${enc(id)}`), input);
 export const setCashierReservationStatus = (id: string, status: 'confirmed' | 'cancelled' | 'no_show') =>
   api.patch<{ id: string }>(tn(`reservations/${enc(id)}/status`), { status });
+
+/* ------------------------------------------------------------------ Kết ca kiểm két (đợt Thu ngân, Việc 10) */
+
+/** Két phải có = tiền để lại từ lần kết ca trước + tiền mặt thu − tiền mặt hoàn (chuyển khoản không tính). */
+export interface CashExpected {
+  since: string;
+  openingFloat: number;
+  cashIn: number;
+  cashRefund: number;
+  expected: number;
+}
+
+export interface CashCount extends CashExpected {
+  id: string;
+  countedAt: string;
+  countedBy: string | null;
+  counted: number;
+  /** counted − expected; âm = thiếu. */
+  diff: number;
+  leftFloat: number;
+  note: string | null;
+}
+
+export function getCashExpected(): Promise<CashExpected> {
+  return api.get<CashExpected>(tn('cash-count/expected'));
+}
+
+/** Kết ca: số đếm được, tiền để lại két cho ca sau. Lỗi ô: ValidationError (counted, leftFloat, note). */
+export function countCash(input: { counted: number; leftFloat: number; note: string }): Promise<CashCount> {
+  return api.post<CashCount>(tn('cash-count'), input);
+}
+
+export function getCashCounts(from?: string, to?: string): Promise<CashCount[]> {
+  return api.get<CashCount[]>(tn('cash-counts'), { from, to });
+}

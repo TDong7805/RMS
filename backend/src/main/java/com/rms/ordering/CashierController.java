@@ -42,6 +42,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * POST /api/thu-ngan/requests/{id}/done
  * POST /api/thu-ngan/requests/{id}/cancel
  * GET  /api/thu-ngan/stream                     SSE: báo khi có thay đổi
+ * Đợt Thu ngân (04/12/2026):
+ * POST /api/thu-ngan/invoices/{id}/discount     giảm giá (trên 10% cần quản lý duyệt)
+ * POST /api/thu-ngan/invoices/{id}/refund       hoàn tiền cả hóa đơn (cần quản lý duyệt)
+ * POST /api/thu-ngan/orders/{id}/walkout        khách bỏ về (cần quản lý duyệt)
+ * GET  /api/thu-ngan/cash-count/expected        két phải có từ lần kết ca trước
+ * POST /api/thu-ngan/cash-count                 kết ca: số đếm được, tiền để lại két
+ * GET  /api/thu-ngan/cash-counts?from&to        các lần kết ca
  */
 @RestController
 public class CashierController {
@@ -49,8 +56,11 @@ public class CashierController {
     private final InvoiceService invoices;
     private final ServiceRequestService requests;
     private final LiveEvents live;
+    private final CashCountService cashCounts;
 
-    public CashierController(CashierService service, InvoiceService invoices, ServiceRequestService requests, LiveEvents live) {
+    public CashierController(CashierService service, InvoiceService invoices, ServiceRequestService requests, LiveEvents live,
+                             CashCountService cashCounts) {
+        this.cashCounts = cashCounts;
         this.service = service;
         this.invoices = invoices;
         this.requests = requests;
@@ -150,6 +160,22 @@ public class CashierController {
     @PostMapping("/api/thu-ngan/orders/{id}/walkout")
     public CashierService.OrderDetail walkOut(@PathVariable String id, @RequestBody CashierService.WalkOutInput in) {
         return service.walkOut(id, in);
+    }
+
+    @GetMapping("/api/thu-ngan/cash-count/expected")
+    public CashCountService.Expected cashExpected() {
+        return cashCounts.expected();
+    }
+
+    @PostMapping("/api/thu-ngan/cash-count")
+    public CashCountService.CashCount cashCount(@RequestBody CashCountService.CountInput in) {
+        return cashCounts.count(in);
+    }
+
+    @GetMapping("/api/thu-ngan/cash-counts")
+    public java.util.List<CashCountService.CashCount> cashCounts(@RequestParam(required = false) String from,
+                                                                  @RequestParam(required = false) String to) {
+        return cashCounts.list(from, to);
     }
 
     @PostMapping("/api/thu-ngan/invoices/{id}/cancel")

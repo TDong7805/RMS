@@ -37,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvoiceService {
     static final Set<String> METHODS = Set.of("cash", "card", "transfer", "ewallet");
     static final int MAX_RANGE_DAYS = 31;
+    /** Chia đều cho tối đa 12 người (đợt Thu ngân, Việc 9): mỗi người một khoản thu trên cùng một hóa đơn. */
+    static final int MAX_PAYMENT_LINES = 12;
 
     /** detail: các món trong set (null = món gọi lẻ). Set có món con bị hủy thì price = tổng phần còn lại. */
     public record Line(String name, long price, int qty, long amount, String detail) {}
@@ -291,7 +293,7 @@ public class InvoiceService {
         List<PaymentLine> lines = in.payments() == null ? List.of() : in.payments();
         var v = new ValidationException.Collector();
         if (lines.isEmpty()) v.add("payments", "Chưa có khoản thu");
-        if (lines.size() > 5) v.add("payments", "Tối đa 5 khoản thu");
+        if (lines.size() > MAX_PAYMENT_LINES) v.add("payments", "Tối đa " + MAX_PAYMENT_LINES + " khoản thu");
         long sum = 0;
         for (int i = 0; i < lines.size(); i++) {
             PaymentLine p = lines.get(i);
