@@ -211,7 +211,7 @@ function FeatureSection({ kind }: { kind: WebsiteFeatureKind }) {
             {f.image ? (
               <img src={f.image} alt="" className="h-12 w-[72px] shrink-0 rounded-md object-cover" loading="lazy" />
             ) : (
-              <span className="flex h-12 w-[72px] shrink-0 items-center justify-center rounded-md bg-[var(--bg-subtle)] text-[11px] text-[var(--text-muted)]">Chưa có ảnh</span>
+              <span className="flex h-12 w-[72px] shrink-0 items-center justify-center rounded-md bg-[var(--bg-subtle)] text-[12px] text-[var(--text-muted)]">Chưa có ảnh</span>
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-medium">{f.title}{!f.visible ? <span className="ml-2 text-[12px] font-normal text-[var(--text-muted)]">(đang ẩn)</span> : null}</p>

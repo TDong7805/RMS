@@ -47,7 +47,7 @@ ok('Banner chưa có ảnh riêng → dùng ảnh bìa nhà hàng (hoặc null)'
 ok('Giới thiệu: 2 đoạn, 4 điểm nhấn', site.about.paragraphs.length === 2 && site.about.highlights.length === 4, JSON.stringify(site.about).slice(0, 200));
 ok('Liên hệ: SĐT, email, địa chỉ, mạng xã hội', site.contact.phone && site.contact.email && site.contact.address && site.contact.facebookUrl.startsWith('https://'));
 ok('Giờ mở cửa đủ 7 ngày', site.openingHours.length === 7);
-ok('Cấu hình form đặt bàn + 4 khu vực cho chọn', site.reservation.maxGuests === 20 && site.reservation.slotMinutes === 30 && site.areas.length === 4, JSON.stringify(site.reservation));
+ok('Cấu hình form đặt bàn + 4 khu vực cho chọn', site.reservation.maxGuests === 12 && site.reservation.slotMinutes === 30 && site.areas.length === 4, JSON.stringify(site.reservation));
 const raw = JSON.stringify(site);
 ok('Không lộ thông tin nội bộ (mã số thuế, tên pháp nhân)', !raw.includes('taxCode') && !raw.includes('legalName') && !raw.includes('0123456789'));
 
@@ -175,8 +175,9 @@ const tomorrow = addDays(today, 1);
 const base = { customerName: 'Khách Website', phone: '0901112233', email: '', guests: 4, date: tomorrow, time: '19:00', areaId: '', note: 'Sinh nhật' };
 r = await guest('POST', '/api/public/reservations', { customerName: ' ', phone: '12345', email: 'abc', guests: 0, date: '', time: '', areaId: '', note: 'x'.repeat(301) });
 ok('Dữ liệu sai → 422 (họ tên, SĐT, email, số khách, ngày, giờ, ghi chú)', r.status === 422 && ['customerName', 'phone', 'email', 'guests', 'date', 'time', 'note'].every((k) => r.data.fields[k]), JSON.stringify(r.data?.fields));
-r = await guest('POST', '/api/public/reservations', { ...base, guests: 21 });
-ok('Quá số khách tối đa của cấu hình → 422 guests', r.status === 422 && /tối đa 20/.test(r.data.fields.guests));
+// V34: số khách tối đa mặc định 12 (khớp lời nhắn "nhóm trên 12 khách gọi hotline").
+r = await guest('POST', '/api/public/reservations', { ...base, guests: 13 });
+ok('Quá số khách tối đa của cấu hình → 422 guests', r.status === 422 && /tối đa 12/.test(r.data.fields.guests));
 r = await guest('POST', '/api/public/reservations', { ...base, date: addDays(today, -1) });
 ok('Ngày quá khứ → 422', r.status === 422 && (r.data.fields.time || r.data.fields.date));
 r = await guest('POST', '/api/public/reservations', { ...base, date: addDays(today, 31) });

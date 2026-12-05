@@ -42,7 +42,7 @@ export function ChatbotMenuTab() {
       <Card padded>
         <CardHeader
           title="Thực đơn cho trợ lý AI"
-          description="Lấy dữ liệu món, giá, thành phần, dị nguyên từ Thực đơn. Món “Ngừng bán” tự động bị loại khỏi gợi ý."
+          description="Lấy dữ liệu món, giá, thành phần, chất gây dị ứng từ Thực đơn. Món “Ngừng bán” tự động bị loại khỏi gợi ý."
           actions={<Button leadingIcon={<RefreshCw size={15} />} loading={syncMutation.isPending} onClick={() => syncMutation.mutate(undefined)}>Cập nhật ngay</Button>}
         />
         {sync ? (
@@ -91,7 +91,7 @@ export function ChatbotMenuTab() {
                   <Td>
                     <p className="font-semibold">{d.name}</p>
                     <p className="text-[12px] text-[var(--text-muted)]">
-                      {d.status === 'stopped' ? 'Ngừng bán' : d.ingredients ? `${d.allergens.length} dị nguyên khai báo` : <span className="text-[var(--warning)]">Thiếu thành phần</span>}
+                      {d.status === 'stopped' ? 'Ngừng bán' : d.ingredients ? `${d.allergens.length} chất gây dị ứng` : <span className="text-[var(--warning)]">Thiếu thành phần</span>}
                     </p>
                   </Td>
                   <Td>{catName.get(d.categoryId) ?? '—'}</Td>

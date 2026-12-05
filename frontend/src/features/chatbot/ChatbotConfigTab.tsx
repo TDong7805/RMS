@@ -169,14 +169,14 @@ export function ChatbotConfigTab() {
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--bg-surface)] text-[17px]">{form.avatar}</span>
               <div>
                 <p className="text-[13.5px] font-bold">{form.botName || 'Trợ lý'}</p>
-                <p className="text-[11px] text-[var(--text-muted)]">{form.active ? 'Đang hoạt động' : 'Đã tắt'}</p>
+                <p className="text-[12px] text-[var(--text-muted)]">{form.active ? 'Đang hoạt động' : 'Đã tắt'}</p>
               </div>
             </div>
             <div className="space-y-2 p-3">
               <p className="max-w-[90%] rounded-[14px] rounded-tl-[4px] bg-[var(--bg-surface)] px-3 py-2 text-[12.5px] leading-5">{form.greeting}</p>
               <div className="flex flex-wrap gap-1">
                 {form.quickReplies.map((r, i) => (
-                  <span key={i} className="rounded-pill border border-[var(--accent)] px-2.5 py-0.5 text-[11.5px] text-[var(--accent)]">{r}</span>
+                  <span key={i} className="rounded-pill border border-[var(--accent)] px-2.5 py-0.5 text-[12px] text-[var(--accent)]">{r}</span>
                 ))}
               </div>
               <p className="ml-auto max-w-[80%] rounded-[14px] rounded-tr-[4px] bg-[var(--accent)] px-3 py-2 text-[12.5px] text-[var(--accent-contrast)]">Có wifi miễn phí không?</p>

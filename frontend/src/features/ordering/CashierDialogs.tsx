@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { Modal, ConfirmDialog } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, TextArea, TextInput } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
   cancelInvoice,
@@ -66,10 +66,8 @@ export function CancelDialog({
     },
     onError: (e) => {
       if (e instanceof ValidationError) setErrors(e.fields);
-      else {
-        toast.error(errorText(e, 'Không hủy được'));
-        onClose();
-      }
+      // Không đóng hộp: giữ lý do đã nhập để bấm lại (lỗi mạng…). Muốn bỏ thì bấm Đóng.
+      else toast.error(errorText(e, 'Không hủy được'));
     },
   });
   const isItem = target?.kind === 'item';
@@ -366,6 +364,17 @@ const num = (s: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** Tiền khách đưa hay gặp: đủ tiền, rồi làm tròn lên 10k / 50k / 100k / 200k / 500k (bỏ trùng), tối đa 5 nút. */
+function quickCash(amount: number): number[] {
+  if (amount <= 0) return [];
+  const out = [amount];
+  for (const step of [10_000, 50_000, 100_000, 200_000, 500_000]) {
+    const v = Math.ceil(amount / step) * step;
+    if (v > amount && !out.includes(v)) out.push(v);
+  }
+  return out.slice(0, 5);
+}
+
 export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice | null; onClose: () => void; onPaid: (inv: Invoice) => void }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -398,12 +407,16 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
         setErrors(e.fields);
         setFormError(e.message);
       } else {
-        toast.error(errorText(e, 'Không thanh toán được'));
-        onClose();
+        // Không đóng hộp: giữ nguyên các khoản đã nhập để thu lại (lỗi mạng, hóa đơn vừa đổi…).
+        const msg = errorText(e, 'Không thanh toán được');
+        setErrors({});
+        setFormError(msg);
+        toast.error(msg);
       }
     },
   });
   const set = (i: number, patch: Partial<Line>) => setLines((prev) => prev.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+  const canPay = remaining === 0 && !(change !== null && change < 0);
 
   return (
     <Modal
@@ -418,13 +431,22 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={remaining !== 0 || (change !== null && change < 0)} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={!canPay} title="Phím tắt: Enter" onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
     >
       {invoice ? (
-        <div className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}>
+        <div
+          className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}
+          onKeyDown={(e) => {
+            const tag = (e.target as HTMLElement).tagName;
+            if (e.key === 'Enter' && tag === 'INPUT' && canPay && !m.isPending) {
+              e.preventDefault();
+              m.mutate();
+            }
+          }}
+        >
           <div className="space-y-3">
             <div className="flex items-baseline justify-between rounded-item bg-[var(--accent-soft)] px-4 py-3">
               <span className="text-[14px] font-semibold">Tổng cộng</span>
@@ -432,15 +454,26 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
             </div>
             {lines.map((l, i) => (
               <div key={i} className="rounded-item border border-[var(--border)] p-3">
-                <div className="grid gap-2 sm:grid-cols-[150px_1fr_auto]">
-                  <Field label={`Hình thức ${lines.length > 1 ? i + 1 : ''}`} error={errors[`payments.${i}.method`]}>
-                    <SelectInput
-                      value={l.method}
-                      onChange={(e) => set(i, { method: e.target.value as PayMethod })}
-                      options={(Object.keys(PAY_METHOD_LABEL) as PayMethod[]).map((k) => ({ value: k, label: PAY_METHOD_LABEL[k] }))}
-                      aria-label={`Hình thức ${i + 1}`}
-                    />
-                  </Field>
+                {/* Hình thức: bấm một lần (trước là danh sách xổ xuống — phải mở rồi chọn). */}
+                <div role="radiogroup" aria-label={`Hình thức ${i + 1}`} className="mb-2 flex flex-wrap gap-1.5">
+                  {(Object.keys(PAY_METHOD_LABEL) as PayMethod[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={l.method === k}
+                      onClick={() => set(i, { method: k })}
+                      className={cn(
+                        'h-10 rounded-control border px-3.5 text-[14px] font-semibold transition-colors',
+                        l.method === k ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border-strong)] bg-[var(--bg-surface)] hover:border-[var(--accent)]',
+                      )}
+                    >
+                      {PAY_METHOD_LABEL[k]}
+                    </button>
+                  ))}
+                  {errors[`payments.${i}.method`] ? <p className="w-full text-[12px] text-[var(--danger)]">{errors[`payments.${i}.method`]}</p> : null}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                   <Field label="Số tiền" error={errors[`payments.${i}.amount`]}>
                     <TextInput
                       value={num(l.amount) ? num(l.amount).toLocaleString('vi-VN') : ''}
@@ -457,10 +490,10 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
                   ) : null}
                 </div>
                 {l.method === 'cash' ? (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-[150px_1fr]">
-                    <span className="hidden sm:block" />
+                  <div className="mt-2">
                     <Field label="Tiền khách đưa" error={errors[`payments.${i}.cashGiven`]}>
                       <TextInput
+                        autoFocus={i === 0}
                         value={num(l.cashGiven) ? num(l.cashGiven).toLocaleString('vi-VN') : ''}
                         onChange={(e) => set(i, { cashGiven: String(num(e.target.value) || '') })}
                         inputMode="numeric"
@@ -468,10 +501,25 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
                         invalid={Boolean(errors[`payments.${i}.cashGiven`])}
                       />
                     </Field>
+                    {/* Nút tiền nhanh: đủ tiền + các mệnh giá làm tròn lên. */}
+                    <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Tiền khách đưa nhanh">
+                      {quickCash(num(l.amount)).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => set(i, { cashGiven: String(v) })}
+                          className={cn(
+                            'h-9 rounded-full border px-3 font-mono text-[13px] font-semibold',
+                            num(l.cashGiven) === v ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-strong)] hover:border-[var(--accent)]',
+                          )}
+                        >
+                          {v === num(l.amount) ? `Đủ tiền · ${v.toLocaleString('vi-VN')}` : v.toLocaleString('vi-VN')}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-[150px_1fr]">
-                    <span className="hidden sm:block" />
+                  <div className="mt-2">
                     <Field label="Mã giao dịch (không bắt buộc)" error={errors[`payments.${i}.transactionRef`]}>
                       <TextInput value={l.ref} maxLength={100} onChange={(e) => set(i, { ref: e.target.value })} aria-label="Mã giao dịch" />
                     </Field>
@@ -536,8 +584,10 @@ export function CancelInvoiceDialog({ invoice, onClose, onDone }: { invoice: Inv
     onError: (e) => {
       if (e instanceof ValidationError) setError(e.fields.reason ?? e.message);
       else {
-        toast.error(errorText(e, 'Không hủy được hóa đơn'));
-        onClose();
+        // Không đóng hộp: giữ lý do đã gõ, hiện lỗi ngay dưới ô.
+        const msg = errorText(e, 'Không hủy được hóa đơn');
+        setError(msg);
+        toast.error(msg);
       }
     },
   });

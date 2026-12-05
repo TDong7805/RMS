@@ -54,7 +54,8 @@ import { cn } from '@/lib/cn';
 
 type Tab = 'clock' | 'shifts' | 'history' | 'payslips' | 'profile';
 const TABS: { id: Tab; label: string; icon: typeof Clock3 }[] = [
-  { id: 'clock', label: 'Chấm công', icon: ScanFace },
+  // "Vào / tan ca" (không gọi "Chấm công"): Cổng nhân viên của thu ngân đã có tab trên "Chấm công nhân viên".
+  { id: 'clock', label: 'Vào / tan ca', icon: ScanFace },
   { id: 'shifts', label: 'Ca làm', icon: CalendarClock },
   { id: 'history', label: 'Lịch sử', icon: History },
   { id: 'payslips', label: 'Phiếu lương', icon: FileText },
@@ -265,7 +266,7 @@ function HistoryTab() {
               <li key={r.id} className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-surface)] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[14px] font-bold">{r.date.split('-').reverse().join('/')}</span>
-                  <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--text-secondary)]">{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'Từ Excel' : 'Nhập tay'}</span>
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[12px] font-semibold text-[var(--text-secondary)]">{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'Từ Excel' : 'Nhập tay'}</span>
                 </div>
                 <p className="mt-0.5 text-[14px]">
                   <b className="font-mono">{r.checkIn}</b> → <b className="font-mono">{r.checkOut ?? '—'}</b>{r.overnight ? ' (+1)' : ''} · {r.hours.toLocaleString('vi-VN')} giờ

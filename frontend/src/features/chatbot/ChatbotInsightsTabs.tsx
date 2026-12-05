@@ -93,7 +93,7 @@ export function ChatbotHistoryTab() {
                 </span>
                 <div className={cn('max-w-[80%] rounded-[14px] px-3 py-2 text-[13px] leading-5', m.from === 'bot' ? 'rounded-tl-[4px] bg-[var(--bg-subtle)]' : 'rounded-tr-[4px] bg-[var(--accent)] text-[var(--accent-contrast)]')}>
                   {m.text}
-                  <span className="mt-0.5 block font-mono text-[10.5px] opacity-70">{formatTime(m.at)}</span>
+                  <span className="mt-0.5 block font-mono text-[12px] opacity-70">{formatTime(m.at)}</span>
                 </div>
               </div>
             ))}
@@ -158,15 +158,15 @@ export function ChatbotStatsTab() {
             <div className="mt-4 flex h-[220px] items-end gap-2 border-b border-[var(--chart-grid)] pb-px" role="img" aria-label="Biểu đồ cột số hội thoại theo ngày">
               {s.daily.map((d, i) => (
                 <div key={d.label} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-                  <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-[8px] bg-[var(--text-primary)] px-2 py-1 text-[11.5px] text-[var(--bg-surface)] shadow-overlay group-hover:block" style={{ bottom: `${(d.conversations / maxDaily) * 100}%` }}>
+                  <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-[8px] bg-[var(--text-primary)] px-2 py-1 text-[12px] text-[var(--bg-surface)] shadow-overlay group-hover:block" style={{ bottom: `${(d.conversations / maxDaily) * 100}%` }}>
                     {d.label}: {d.conversations} hội thoại · {d.fallback} ngoài phạm vi
                   </span>
-                  {i === s.daily.length - 1 ? <span className="mb-1 font-mono text-[11px] font-semibold text-[var(--text-secondary)]">{d.conversations}</span> : null}
+                  {i === s.daily.length - 1 ? <span className="mb-1 font-mono text-[12px] font-semibold text-[var(--text-secondary)]">{d.conversations}</span> : null}
                   <div
                     className={cn('w-full max-w-[36px] rounded-t-[4px] transition-colors', i === s.daily.length - 1 ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-bar)] group-hover:bg-[var(--chart-line)]')}
                     style={{ height: `${(d.conversations / maxDaily) * 100}%` }}
                   />
-                  <span className="absolute -bottom-6 font-mono text-[10.5px] text-[var(--text-muted)]">{d.label.split(' ')[0]}</span>
+                  <span className="absolute -bottom-6 font-mono text-[12px] text-[var(--text-muted)]">{d.label.split(' ')[0]}</span>
                 </div>
               ))}
             </div>

@@ -122,6 +122,8 @@ export interface OverviewResponse {
   orders: Kpi;
   avgOrder: Kpi;
   guests: Kpi;
+  /** Số đơn đã thanh toán trong kỳ có ghi số khách (số khách không bắt buộc nhập lúc mở bàn). */
+  guestOrders: number;
   series: RevenuePoint[];
   byCategory: Slice[];
   byPayment: Slice[];

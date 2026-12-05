@@ -58,7 +58,7 @@ export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
+        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
         className,
       )}
       {...rest}

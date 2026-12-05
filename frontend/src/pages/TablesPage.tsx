@@ -123,7 +123,7 @@ export function TablesPage() {
                     )}
                   >
                     {f.name}
-                    <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[11.5px] text-[var(--text-muted)]">{tableCount(f.id)}</span>
+                    <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[12px] text-[var(--text-muted)]">{tableCount(f.id)}</span>
                   </button>
                 ))}
               </div>

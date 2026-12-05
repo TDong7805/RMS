@@ -66,12 +66,12 @@ export const PRICE_CHANGE: Record<PriceChange, string> = {
   create: 'Tạo mới',
   price: 'Đổi giá',
   spec: 'Đổi quy cách',
-  min: 'Đổi SL tối thiểu',
+  min: 'Đổi số lượng tối thiểu',
   reactivate: 'Kích hoạt lại',
 };
 
 export const STOCK_MOVE: Record<StockMoveType, { label: string; variant: BadgeVariant }> = {
-  opening: { label: 'Tồn đầu kỳ', variant: 'neutral' },
+  opening: { label: 'Tồn ban đầu', variant: 'neutral' },
   po_receipt: { label: 'Nhập theo phiếu mua', variant: 'accent' },
   direct_receipt: { label: 'Nhập không phiếu', variant: 'accent' },
   receipt_cancel: { label: 'Hủy phiếu nhập', variant: 'danger' },
@@ -141,7 +141,7 @@ export const PURCHASE_EVENT: Record<PurchaseEventType, string> = {
 export const RECEIPT_KIND: Record<ReceiptKind, string> = {
   po: 'Theo phiếu mua',
   direct: 'Nhập không phiếu',
-  opening: 'Tồn đầu kỳ',
+  opening: 'Tồn ban đầu',
 };
 
 export const ISSUE_REASON: Record<IssueReason, { label: string; variant: BadgeVariant }> = {

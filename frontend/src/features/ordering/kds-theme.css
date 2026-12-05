@@ -24,7 +24,8 @@
   --k-on-new: #ffffff;
   --k-cook: #d97706;
   --k-cook-soft: #fef3c7;
-  --k-on-cook: #ffffff;
+  /* Chữ tối trên nền cam (ĐANG LÀM): 6,5:1 — trước chữ trắng chỉ 3,2:1. */
+  --k-on-cook: #1a1305;
   --k-danger: #dc2626;
   --k-danger-soft: #fee2e2;
   --k-recall: #7c3aed;

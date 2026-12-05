@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowRightLeft, CalendarPlus, ChevronDown, ExternalLink, Minus, Plus, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarPlus, ChevronDown, ExternalLink, Minus, Plus, Printer, Receipt, Search, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -14,6 +14,12 @@ import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { CELL, elapsed, FloorCanvas, floorWindow, guestsOf, hhmm, LEGEND, soonReservation, STATE, stateOf, SOON_MS, type TableState } from '@/features/ordering/floorParts';
 import type { CashierFloor, CashierOrderDetail, FloorTable, Invoice, OrderItemStatus } from '@/types';
+
+/**
+ * Lịch đặt trễ: trong thời gian giữ bàn (15 phút — theo lời nhắn mặc định của form đặt bàn) chỉ tô cam; quá giờ giữ bàn
+ * (khả năng không đến) mới tô đỏ. Trước đây mọi lịch trễ đều đỏ → 5 lịch cùng đỏ, báo động tràn lan.
+ */
+const HOLD_MS = 15 * 60_000;
 
 export const CASHIER_KEYS = { floor: CASHIER_FLOOR_KEY, order: (id: string) => ['thu-ngan', 'order', id] as const };
 
@@ -83,7 +89,23 @@ export default function FloorPage() {
     setSelected(t.id);
     if (shown.length === 1 && floorOf(t) !== shown[0].id) setView(floorOf(t));
   };
-  const zoom = Math.max(0.3, Math.min(1.4, +(fit + zoomAdj).toFixed(2)));
+  // Tìm bàn theo mã (gõ "t3", "vip01"… + Enter) — trước phải dò bằng mắt trên sơ đồ.
+  const [findText, setFindText] = useState('');
+  const [findMiss, setFindMiss] = useState(false);
+  const findTable = () => {
+    const k = findText.trim().toUpperCase().replace(/\s+/g, '');
+    if (!k || !f) return;
+    const t = f.tables.find((x) => x.code.toUpperCase() === k)
+      ?? f.tables.find((x) => x.code.toUpperCase().replace(/^([A-Z]+)0*/, '$1') === k.replace(/^([A-Z]+)0*/, '$1'))
+      ?? f.tables.find((x) => x.code.toUpperCase().startsWith(k));
+    setFindMiss(!t);
+    if (t) {
+      pick(t);
+      setFindText('');
+    }
+  };
+  // Phóng to tới 2× (trước 1,4×) — chữ trên bàn đã có cỡ tối thiểu 12–13px (floorParts.TableShape).
+  const zoom = Math.max(0.3, Math.min(2, +(fit + zoomAdj).toFixed(2)));
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(LEGEND.map((k) => [k, 0])) as Record<TableState, number>;
@@ -114,10 +136,27 @@ export default function FloorPage() {
                     <FloorTab key={x.id} active={shown.length === 1 && shown[0].id === x.id} onClick={() => setView(x.id)} title={x.name} stats={floorStats(tablesOf(x.id))} />
                   ))}
                 </div>
+                <form
+                  role="search"
+                  className={cn('flex h-10 items-center gap-1.5 rounded-[10px] border bg-[var(--bg-surface)] px-2.5', findMiss ? 'border-[var(--danger)]' : 'border-[var(--border-strong)]')}
+                  onSubmit={(e) => { e.preventDefault(); findTable(); }}
+                >
+                  <Search size={15} className="text-[var(--text-muted)]" aria-hidden />
+                  <input
+                    value={findText}
+                    onChange={(e) => { setFindText(e.target.value); setFindMiss(false); }}
+                    placeholder="Tìm bàn (vd. T03)"
+                    aria-label="Tìm bàn theo mã"
+                    aria-invalid={findMiss || undefined}
+                    title={findMiss ? 'Không có bàn này' : 'Gõ mã bàn rồi Enter'}
+                    maxLength={10}
+                    className="w-[120px] bg-transparent text-[14px] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                </form>
                 <div className="flex items-center gap-1 rounded-[10px] bg-[var(--bg-subtle)] p-1">
-                  <button type="button" aria-label="Thu nhỏ" onClick={() => setZoomAdj((z) => +(z - 0.1).toFixed(2))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Minus size={15} /></button>
+                  <button type="button" aria-label="Thu nhỏ" onClick={() => setZoomAdj((z) => +(z - 0.1).toFixed(2))} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Minus size={15} /></button>
                   <button type="button" onClick={() => setZoomAdj(0)} className="min-w-14 px-1 text-center font-mono text-[12.5px] font-semibold" title="Vừa khung">{zoomAdj ? `${Math.round(zoom * 100)}%` : 'Vừa khung'}</button>
-                  <button type="button" aria-label="Phóng to" onClick={() => setZoomAdj((z) => +(z + 0.1).toFixed(2))} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Plus size={15} /></button>
+                  <button type="button" aria-label="Phóng to" onClick={() => setZoomAdj((z) => +(z + 0.1).toFixed(2))} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Plus size={15} /></button>
                 </div>
               </div>
               <div ref={boxRef} className="min-h-0 flex-1 overflow-auto bg-[var(--bg-page)] p-3" onClick={() => setSelected(null)}>
@@ -190,7 +229,7 @@ function FloorTab({ active, onClick, title, stats }: { active: boolean; onClick:
     >
       <span className="leading-tight">
         <span className="block text-[14px] font-bold">{title}</span>
-        <span className={cn('block text-[11.5px]', active ? 'text-white/85' : 'text-[var(--text-muted)]')}>{stats.busy}/{stats.total} có khách</span>
+        <span className={cn('block text-[12px]', active ? 'text-white/85' : 'text-[var(--text-muted)]')}>{stats.busy}/{stats.total} có khách</span>
       </span>
       {stats.payment ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#eab308] px-1.5 font-mono text-[12px] font-bold text-[#422006]" title="Chờ thanh toán">{stats.payment}</span> : null}
       {stats.calling ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#f97316] px-1.5 font-mono text-[12px] font-bold text-white" title="Khách gọi">{stats.calling}</span> : null}
@@ -249,14 +288,14 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
               <span className="font-mono text-[15px] font-bold">{hhmm(r.dateTime)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] font-semibold">{r.customerName} · {r.guests} khách</span>
-                <span className={cn('block truncate text-[12px]', diff < 0 ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]')}>
-                  {diff < 0 ? `Trễ ${dur(-diff)}` : diff <= SOON_MS ? `Còn ${dur(diff)}` : r.areaName}
+                <span className={cn('block truncate text-[12px]', diff < -HOLD_MS ? 'font-semibold text-[var(--danger)]' : diff < 0 ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-muted)]')}>
+                  {diff < -HOLD_MS ? `Quá giờ giữ bàn · trễ ${dur(-diff)}` : diff < 0 ? `Trễ ${dur(-diff)}` : diff <= SOON_MS ? `Còn ${dur(diff)}` : r.areaName}
                   {r.status === 'pending' ? ' · chờ xác nhận' : ''}
                 </span>
               </span>
               {r.tableCode ? (
                 <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); if (t) onPick(t); }} onKeyDown={(e) => { if (e.key === 'Enter' && t) { e.stopPropagation(); onPick(t); } }} className="rounded-[8px] bg-[#8b5cf6] px-2 py-0.5 text-[12px] font-bold text-white">{r.tableCode}</span>
-              ) : <span className="rounded-[8px] border border-dashed border-[var(--border-strong)] px-1.5 py-0.5 text-[11.5px] text-[var(--text-muted)]">Chưa xếp</span>}
+              ) : <span className="rounded-[8px] border border-dashed border-[var(--border-strong)] px-1.5 py-0.5 text-[12px] text-[var(--text-muted)]">Chưa xếp</span>}
             </Row>
           );
         })}
@@ -269,7 +308,7 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
               <Row key={r.id} onClick={() => onReservation(r)}>
                 <span className="font-mono text-[13px] text-[var(--text-muted)]">{hhmm(r.dateTime)}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text-secondary)]">{r.customerName} · {r.guests}</span>
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', RES_STATUS[r.status].cls)}>{RES_STATUS[r.status].label}</span>
+                <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', RES_STATUS[r.status].cls)}>{RES_STATUS[r.status].label}</span>
               </Row>
             )) : null}
           </>
@@ -296,7 +335,7 @@ function Section({ title, count, open, onToggle, action, tone, children }: { k: 
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
           <ChevronDown size={16} className={cn('shrink-0 text-[var(--text-muted)] transition-transform', !open && '-rotate-90')} />
           <span className="truncate text-[14px] font-bold">{title}</span>
-          <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[11.5px] font-bold', tone === 'warn' ? 'bg-[#eab308] text-[#422006]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{count}</span>
+          <span className={cn('grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[12px] font-bold', tone === 'warn' ? 'bg-[#eab308] text-[#422006]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{count}</span>
         </button>
         {action}
       </div>
@@ -362,7 +401,8 @@ function OpenTableBox({ table, onOpened }: { table: FloorTable; onOpened: (d: Ca
 
 /* ---------------------------------------------------------------- Bảng bên phải: một bàn */
 
-const ITEM_STATE: Record<OrderItemStatus, string> = { unconfirmed: 'Chờ xác nhận', pending: 'Chờ', cooking: 'Đang làm', done: 'Chờ lấy', served: 'Đã mang', cancelled: 'Hủy' };
+/** Cùng tên với trang đơn (CashierOrderPage STATUS) để thu ngân không thấy hai tên cho một trạng thái. */
+const ITEM_STATE: Record<OrderItemStatus, string> = { unconfirmed: 'Chờ xác nhận', pending: 'Chờ chế biến', cooking: 'Đang chế biến', done: 'Chờ mang ra', served: 'Đã mang ra', cancelled: 'Đã hủy' };
 
 function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: CashierFloor; onClose: () => void }) {
   const navigate = useNavigate();
@@ -489,7 +529,7 @@ function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: Ca
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold', i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'done' ? 'bg-[var(--success-soft)] text-[var(--success)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
                     </li>
                   ))}
                 </ul>

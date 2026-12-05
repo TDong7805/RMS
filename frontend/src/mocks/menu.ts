@@ -13,7 +13,7 @@ export const menuGroups: MenuGroup[] = [
     items: [
       {
         id: 'dashboard',
-        label: 'Dashboard',
+        label: 'Tổng quan',
         icon: 'layout-dashboard',
         path: '/quan-ly',
       },
@@ -25,17 +25,17 @@ export const menuGroups: MenuGroup[] = [
     items: [
       {
         id: 'reservations',
-        label: 'Quản lý đặt bàn',
+        label: 'Đặt bàn',
         icon: 'calendar-check',
         children: [
           {
             id: 'reservation-history',
-            label: 'Danh sách lịch sử đặt',
+            label: 'Danh sách đặt bàn',
             path: '/quan-ly/dat-ban/lich-su',
           },
           {
             id: 'reservation-update',
-            label: 'Cập nhật form đặt bàn',
+            label: 'Form đặt bàn',
             path: '/quan-ly/dat-ban/cap-nhat',
           },
         ],
@@ -56,10 +56,10 @@ export const menuGroups: MenuGroup[] = [
       },
       {
         id: 'staff',
-        label: 'Quản lý nhân viên',
+        label: 'Nhân viên',
         icon: 'users',
         children: [
-          { id: 'staff-shifts', label: 'Quản lý ca làm', path: '/quan-ly/nhan-vien/ca-lam' },
+          { id: 'staff-shifts', label: 'Xếp ca làm', path: '/quan-ly/nhan-vien/ca-lam' },
           { id: 'staff-faces', label: 'Khuôn mặt chấm công', path: '/quan-ly/nhan-vien/khuon-mat' },
         ],
       },
@@ -79,13 +79,11 @@ export const menuGroups: MenuGroup[] = [
     label: 'NỘI DUNG & TƯƠNG TÁC',
     items: [
       {
+        // Một mục (trước: 2 mục con "Danh sách tin đăng" / "Thêm bài viết" — nút Thêm đã có ở đầu trang).
         id: 'posts',
-        label: 'Quản lý bài viết',
+        label: 'Bài viết',
         icon: 'newspaper',
-        children: [
-          { id: 'post-list', label: 'Danh sách tin đăng', path: '/quan-ly/bai-viet' },
-          { id: 'post-create', label: 'Thêm bài viết', path: '/quan-ly/bai-viet/them' },
-        ],
+        path: '/quan-ly/bai-viet',
       },
     ],
   },
@@ -95,16 +93,13 @@ export const menuGroups: MenuGroup[] = [
     items: [
       {
         id: 'accounts',
-        label: 'Quản lý tài khoản',
+        label: 'Tài khoản',
         icon: 'user-cog',
-        children: [
-          { id: 'account-list', label: 'Danh sách tài khoản', path: '/quan-ly/tai-khoan' },
-          { id: 'account-create', label: 'Thêm tài khoản', path: '/quan-ly/tai-khoan/them' },
-        ],
+        path: '/quan-ly/tai-khoan',
       },
       {
         id: 'chatbot',
-        label: 'Quản lý Chatbot AI',
+        label: 'Chatbot AI',
         icon: 'bot',
         path: '/quan-ly/chatbot',
       },
@@ -117,13 +112,13 @@ export const menuGroups: MenuGroup[] = [
       },
       {
         id: 'audit-log',
-        label: 'Nhật ký',
+        label: 'Nhật ký hoạt động',
         icon: 'scroll-text',
         path: '/quan-ly/nhat-ky',
       },
       {
         id: 'settings',
-        label: 'Cấu hình hệ thống',
+        label: 'Cấu hình',
         icon: 'settings',
         path: '/quan-ly/cai-dat',
       },
@@ -139,7 +134,7 @@ export const warehouseMenuGroups: MenuGroup[] = [
   {
     id: 'kho-root',
     label: null,
-    items: [{ id: 'kho-dashboard', label: 'Dashboard', icon: 'layout-dashboard', path: '/kho' }],
+    items: [{ id: 'kho-dashboard', label: 'Tổng quan', icon: 'layout-dashboard', path: '/kho' }],
   },
   {
     id: 'kho-catalog',

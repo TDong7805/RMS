@@ -16,9 +16,9 @@ export function ChatbotPage() {
   const tab: Tab = raw && TABS.includes(raw) ? raw : 'config';
 
   return (
-    <AppShell meta={{ label: 'Quản lý Chatbot AI', parent: 'Hệ thống' }}>
+    <AppShell meta={{ label: 'Chatbot AI', parent: 'Hệ thống' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Quản lý Chatbot AI" description="Cấu hình trợ lý ảo, kho tri thức (thực đơn, FAQ), lịch sử hội thoại và hiệu suất trả lời." />
+        <PageHeader title="Chatbot AI" description="Cấu hình trợ lý ảo, kho tri thức (thực đơn, FAQ), lịch sử hội thoại và hiệu suất trả lời." />
         <PageTabs<Tab>
           ariaLabel="Phân khu quản lý chatbot"
           value={tab}

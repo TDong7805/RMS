@@ -94,7 +94,7 @@ export function IngredientDetailPage() {
                 hint={<span className="inline-flex items-center gap-1.5">Tối thiểu {formatQty(it.minLevel, it.unit)} <StockLevelBadge level={it.stockLevel} /></span>}
                 tone={it.stockLevel === 'out' ? 'danger' : it.stockLevel === 'low' ? 'warning' : 'default'}
               />
-              <StatTile label="Giá vốn bình quân" value={it.avgCost === null ? '—' : formatCurrency(it.avgCost)} hint={it.avgCost === null ? 'Chưa có giá vốn (chưa từng nhập)' : `cho 1 ${it.unit}`} />
+              <StatTile label="Giá nhập trung bình" value={it.avgCost === null ? '—' : formatCurrency(it.avgCost)} hint={it.avgCost === null ? 'Chưa có giá vốn (chưa từng nhập)' : `cho 1 ${it.unit}`} />
               <StatTile label="Giá trị tồn" value={formatCurrency(it.onHand * (it.avgCost ?? 0))} hint="Tồn × giá vốn" />
               <StatTile label="Đang chờ nhận" value={formatQty(it.pendingQty, it.unit)} hint={`${it.openPurchaseCount} phiếu mua chưa nhận xong`} tone={it.pendingQty > 0 ? 'accent' : 'default'} />
             </div>
@@ -144,7 +144,7 @@ export function IngredientDetailPage() {
                         <Th>Quy cách mua</Th>
                         <Th className="text-right">Giá nhập</Th>
                         <Th className="text-right">Quy ra {it.unit}</Th>
-                        <Th className="text-right">SL đặt tối thiểu</Th>
+                        <Th className="text-right">Số lượng đặt tối thiểu</Th>
                         <Th>Liên kết</Th>
                       </tr>
                     </thead>
@@ -205,7 +205,7 @@ export function IngredientDetailPage() {
                           <Th>Thời điểm</Th>
                           <Th>Loại</Th>
                           <Th>Chứng từ</Th>
-                          <Th className="text-right">SL thay đổi</Th>
+                          <Th className="text-right">Số lượng thay đổi</Th>
                           <Th className="text-right">Tồn sau</Th>
                           <Th className="text-right">Đơn giá</Th>
                           <Th>Người thực hiện</Th>

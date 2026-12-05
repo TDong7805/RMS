@@ -27,7 +27,7 @@ export interface KdsSettings {
 
 export const KDS_COLORS: Record<KdsColor, { label: string; bg: string; text: string }> = {
   yellow: { label: 'Vàng', bg: '#eab308', text: '#1a1400' },
-  orange: { label: 'Cam', bg: '#f97316', text: '#ffffff' },
+  orange: { label: 'Cam', bg: '#f97316', text: '#1a1000' },
   red: { label: 'Đỏ', bg: '#dc2626', text: '#ffffff' },
   purple: { label: 'Tím', bg: '#9333ea', text: '#ffffff' },
 };

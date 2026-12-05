@@ -80,10 +80,10 @@ export function AccountsPage() {
   const hasFilter = Boolean(keyword || role !== 'all' || status !== 'all');
 
   return (
-    <AppShell meta={{ label: 'Danh sách tài khoản', parent: 'Quản lý tài khoản' }}>
+    <AppShell meta={{ label: 'Tài khoản' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Danh sách tài khoản"
+          title="Tài khoản"
           description="Quản lý tài khoản nhân viên, phân vai trò và quyền truy cập hệ thống."
           actions={
             <Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => navigate('/quan-ly/tai-khoan/them')}>
@@ -149,7 +149,7 @@ export function AccountsPage() {
                             <div className="min-w-0">
                               <p className="font-semibold">
                                 {a.fullName}
-                                {self ? <span className="ml-1.5 text-[11px] font-medium text-[var(--accent)]">(bạn)</span> : null}
+                                {self ? <span className="ml-1.5 text-[12px] font-medium text-[var(--accent)]">(bạn)</span> : null}
                               </p>
                               <p className="font-mono text-[12px] text-[var(--text-muted)]">@{a.username}</p>
                             </div>
@@ -163,7 +163,7 @@ export function AccountsPage() {
                         <Td>
                           <Badge variant={ACCOUNT_STATUS[a.status].variant}>{ACCOUNT_STATUS[a.status].label}</Badge>
                           {a.mustChangePassword && loginRole && a.status === 'active' ? (
-                            <p className="mt-1 text-[11.5px] text-[var(--warning)]" title="Người dùng chưa đổi mật khẩu do quản lý cấp">
+                            <p className="mt-1 text-[12px] text-[var(--warning)]" title="Người dùng chưa đổi mật khẩu do quản lý cấp">
                               Chưa đổi mật khẩu
                             </p>
                           ) : null}
@@ -193,10 +193,10 @@ export function AccountsPage() {
                                 <Dropdown.Separator className="my-1 h-px bg-[var(--border)]" />
                                 <MenuItem icon={<Trash2 size={14} />} danger disabled={self} onSelect={() => setPending({ kind: 'delete', account: a })}>Xóa tài khoản</MenuItem>
                                 {self || !loginRole ? (
-                                  <p className="px-2.5 pb-1 pt-1.5 text-[11px] leading-4 text-[var(--text-muted)]">
+                                  <p className="px-2.5 pb-1 pt-1.5 text-[12px] leading-4 text-[var(--text-muted)]">
                                     {self
                                       ? 'Tài khoản đang đăng nhập: đổi mật khẩu ở menu tài khoản góc trên.'
-                                      : 'Nhân viên phục vụ không đăng nhập nên không cần mật khẩu.'}
+                                      : 'Vai trò này không đăng nhập nên không cần mật khẩu.'}
                                   </p>
                                 ) : null}
                               </Dropdown.Content>

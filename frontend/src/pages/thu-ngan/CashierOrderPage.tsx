@@ -23,7 +23,8 @@ const STATUS: Record<OrderItemStatus, { label: string; variant: BadgeVariant }> 
   unconfirmed: { label: 'Chờ xác nhận', variant: 'warning' },
   pending: { label: 'Chờ chế biến', variant: 'neutral' },
   cooking: { label: 'Đang chế biến', variant: 'warning' },
-  done: { label: 'Đã xong', variant: 'accent' },
+  // Cùng tên với sơ đồ bàn (FloorPage ITEM_STATE) — trước sơ đồ ghi "Chờ lấy", trang đơn ghi "Đã xong".
+  done: { label: 'Chờ mang ra', variant: 'accent' },
   served: { label: 'Đã mang ra', variant: 'info' },
   cancelled: { label: 'Đã hủy', variant: 'danger' },
 };
@@ -59,6 +60,8 @@ export default function CashierOrderPage() {
   const d = q.data;
   const o = d?.order;
   const editable = o?.status === 'open' && !o.locked;
+  // Khách đã yêu cầu thanh toán (chưa lập hóa đơn): sơ đồ bàn đã ghi "Chờ thanh toán" → trang đơn ghi giống vậy.
+  const payRequested = o?.status === 'open' && (d?.requests ?? []).some((r) => r.type === 'payment' && (r.status === 'new' || r.status === 'forwarded'));
   const canCancelOrder = editable && o.items.every((i) => i.status === 'pending' || i.status === 'cancelled');
 
   return (
@@ -101,9 +104,9 @@ export default function CashierOrderPage() {
             <div className="grid gap-3 sm:grid-cols-4">
               <StatTile
                 label="Trạng thái"
-                value={<span className="font-sans text-[18px]">{o.locked ? 'Chờ thanh toán' : ORDER_STATUS[o.status]}</span>}
-                hint={o.locked ? 'Đã lập hóa đơn — khóa gọi thêm / hủy món' : undefined}
-                tone={o.locked ? 'warning' : 'default'}
+                value={<span className="font-sans text-[18px]">{o.locked || payRequested ? 'Chờ thanh toán' : ORDER_STATUS[o.status]}</span>}
+                hint={o.locked ? 'Đã lập hóa đơn — khóa gọi thêm / hủy món' : payRequested ? 'Khách đã yêu cầu thanh toán — lập hóa đơn để thu tiền' : undefined}
+                tone={o.locked || payRequested ? 'warning' : 'default'}
               />
               <StatTile label="Tạm tính" value={formatCurrency(o.subtotal)} tone="accent" hint="Không tính món đã hủy" />
               <StatTile label="Món chưa xong" value={o.pendingCount} />
@@ -179,8 +182,29 @@ export default function CashierOrderPage() {
                   ))}
                 </tbody>
               </DataTable>
-              <div className="flex justify-end border-t border-[var(--border)] p-5 text-[15px]">Tạm tính: <b className="ml-2 font-mono text-[18px] text-[var(--accent)]">{formatCurrency(o.subtotal)}</b></div>
             </Card>
+
+            {/* Thanh tổng dính đáy: cuộn xem món dài vẫn thấy tạm tính + nút chính (trước phải cuộn lên / xuống tìm). */}
+            <div className="sticky bottom-0 z-20 -mx-4 border-t border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(15,26,20,0.18)] sm:-mx-6 sm:px-6">
+              <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2">
+                <span className="text-[15px]">
+                  Tạm tính <b className="ml-1 font-mono text-[22px] text-[var(--accent)]">{formatCurrency(o.subtotal)}</b>
+                </span>
+                <span className="text-[13.5px] text-[var(--text-secondary)]">
+                  {o.pendingCount ? `${o.pendingCount} món chưa xong` : 'Bếp đã xong hết'}
+                  {o.readyCount ? ` · ${o.readyCount} món chờ mang ra` : ''}
+                </span>
+                <span className="flex-1" />
+                {editable ? (
+                  <Button leadingIcon={<Receipt size={15} />} onClick={() => setInvoiceOpen(true)}>Lập hóa đơn</Button>
+                ) : null}
+                {o.status === 'open' && d.invoice?.status === 'unpaid' ? (
+                  <Button leadingIcon={<Wallet size={15} />} loading={openPay.isPending} onClick={() => openPay.mutate(d.invoice!.id)}>
+                    Thu tiền {d.invoice.code}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
 
             <CancelDialog target={cancelTarget} onClose={() => setCancelTarget(null)} onDone={apply} />
             <MoveTableDialog open={moveOpen} order={o} onClose={() => setMoveOpen(false)} onDone={apply} />

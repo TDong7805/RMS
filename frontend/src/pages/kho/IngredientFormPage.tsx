@@ -188,7 +188,7 @@ export function IngredientFormPage() {
 
               {!isEdit ? (
                 <Card padded>
-                  <CardHeader title="Tồn ban đầu" description="Chỉ nhập khi kho đang có sẵn nguyên liệu này. Hệ thống tạo phiếu nhập “Tồn đầu kỳ”." />
+                  <CardHeader title="Tồn ban đầu" description="Chỉ nhập khi kho đang có sẵn nguyên liệu này. Hệ thống tạo phiếu nhập “Tồn ban đầu”." />
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <Field label={`Tồn ban đầu${form.unit ? ` (${form.unit})` : ''}`} htmlFor="i-oqty" error={errors.openingQty} hint="Mặc định 0">
                       <TextInput id="i-oqty" inputMode="decimal" value={form.openingQty} invalid={Boolean(errors.openingQty)} onChange={(e) => set('openingQty', e.target.value)} placeholder="0" />
@@ -213,7 +213,7 @@ export function IngredientFormPage() {
                   <div className="mt-3 grid gap-3">
                     <InfoItem label="Mã nguyên liệu"><span className="font-mono font-semibold">{d.code}</span></InfoItem>
                     <InfoItem label="Tồn hiện tại"><span className="font-mono">{formatQty(d.onHand, d.unit)}</span></InfoItem>
-                    <InfoItem label="Giá vốn bình quân"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
+                    <InfoItem label="Giá nhập trung bình"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
                   </div>
               </Card>
             ) : null}

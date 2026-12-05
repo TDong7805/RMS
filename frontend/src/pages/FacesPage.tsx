@@ -50,7 +50,7 @@ export default function FacesPage() {
   });
 
   return (
-    <AppShell meta={{ label: 'Khuôn mặt chấm công', parent: 'Quản lý nhân viên' }}>
+    <AppShell meta={{ label: 'Khuôn mặt chấm công', parent: 'Nhân viên' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Khuôn mặt chấm công"

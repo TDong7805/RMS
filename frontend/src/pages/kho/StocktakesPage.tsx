@@ -36,7 +36,7 @@ function Value({ row }: { row: StocktakeRow }) {
   return (
     <span className="font-mono text-[13px]">
       <span className="text-[var(--accent)]">+{formatCurrency(row.increaseValue)}</span> / <span className="text-[var(--danger)]">−{formatCurrency(row.decreaseValue)}</span>
-      {row.provisional ? <span className="block text-[11px] text-[var(--text-muted)]">tạm tính</span> : null}
+      {row.provisional ? <span className="block text-[12px] text-[var(--text-muted)]">tạm tính</span> : null}
     </span>
   );
 }
@@ -96,7 +96,7 @@ export function StocktakesPage() {
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
               <DataTable minWidth={1060}>
-                <thead><tr><Th>Mã KK</Th><Th>Ngày lập</Th><Th>Phạm vi</Th><Th className="text-right">Số NL</Th><Th className="text-right">Chênh lệch</Th><Th>Giá trị tăng / giảm</Th><Th>Trạng thái</Th><Th>Người lập</Th><Th>Người duyệt</Th></tr></thead>
+                <thead><tr><Th>Mã phiếu kiểm kê</Th><Th>Ngày lập</Th><Th>Phạm vi</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Chênh lệch</Th><Th>Giá trị tăng / giảm</Th><Th>Trạng thái</Th><Th>Người lập</Th><Th>Người duyệt</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
                     <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
@@ -272,7 +272,7 @@ export function StocktakeApprovalsPage() {
           ) : (
             <>
               <DataTable minWidth={960}>
-                <thead><tr><Th>Mã</Th><Th>Ngày gửi</Th><Th>Người lập</Th><Th className="text-right">Số NL</Th><Th className="text-right">Dòng chênh lệch</Th><Th>Giá trị (tăng / giảm)</Th><Th>Trạng thái</Th></tr></thead>
+                <thead><tr><Th>Mã</Th><Th>Ngày gửi</Th><Th>Người lập</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Dòng chênh lệch</Th><Th>Giá trị (tăng / giảm)</Th><Th>Trạng thái</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
                     <tr key={r.id} className="cursor-pointer hover:bg-[var(--bg-subtle)]" onClick={() => navigate(`/quan-ly/kiem-ke/${r.id}`)}>

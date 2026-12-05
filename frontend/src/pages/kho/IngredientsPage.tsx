@@ -13,7 +13,7 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { IngredientDeleteDialog, IngredientStatusDialog } from '@/features/warehouse/IngredientDialogs';
 import { useIngredients } from '@/features/warehouse/queries';
 import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCK_LEVEL } from '@/features/warehouse/labels';
-import { ActiveBadge, StockLevelBadge } from '@/features/warehouse/parts';
+import { ActiveBadge, rowClick, StockLevelBadge } from '@/features/warehouse/parts';
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency } from '@/lib/format';
 import type { Ingredient, IngredientGroup, IngredientStatus, StockLevel } from '@/types';
@@ -111,7 +111,7 @@ export function IngredientsPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((it) => (
-                    <tr key={it.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={it.id} {...rowClick(() => navigate(`/kho/nguyen-lieu/${it.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{it.code}</Td>
                       <Td>
                         <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nguyen-lieu/${it.id}`)}>

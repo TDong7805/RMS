@@ -17,7 +17,7 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { createIssue } from '@/api/warehouse-issues';
 import { useIngredientOptions, useIssue, useIssues, useWarehouseEmployees, wk } from '@/features/warehouse/queries';
 import { formatQty, ISSUE_REASON } from '@/features/warehouse/labels';
-import { dateKeyOffset, InfoItem, parseQty } from '@/features/warehouse/parts';
+import { dateKeyOffset, InfoItem, moveToNextInput, parseQty, rowClick } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -86,7 +86,7 @@ export function IssuesPage() {
                 <thead><tr><Th>Mã PX</Th><Th>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th>Người nhận</Th><Th className="text-right">Giá trị</Th><Th>Người xuất</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={r.id} {...rowClick(() => navigate(`/kho/xuat-kho/${r.id}`))}>
                       <Td><Link to={`/kho/xuat-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
                       <Td><Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge></Td>
@@ -138,7 +138,7 @@ export function IssueDetailPage() {
             <Card className="overflow-hidden">
               <div className="p-5 pb-3"><CardHeader title="Nguyên liệu" /></div>
               <DataTable minWidth={720}>
-                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">SL</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th></tr></thead>
+                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Số lượng</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th></tr></thead>
                 <tbody>
                   {r.lines.map((l) => (
                     <tr key={l.id}>
@@ -235,7 +235,7 @@ export function IssueFormPage() {
       <div className="min-w-0 space-y-4">
         <SubPageHeader
           title="Tạo phiếu xuất"
-          description="Tồn giảm ngay khi lưu; giá trị xuất theo giá vốn bình quân tại thời điểm xuất."
+          description="Tồn giảm ngay khi lưu; giá trị xuất theo giá nhập trung bình tại thời điểm xuất."
           backTo="/kho/xuat-kho"
         />
         <Card padded>
@@ -256,7 +256,7 @@ export function IssueFormPage() {
         </Card>
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-            <CardHeader title="Nguyên liệu" description="SL theo đơn vị kho, không vượt tồn hiện tại. Xuất được cả nguyên liệu đã ngừng sử dụng còn tồn." />
+            <CardHeader title="Nguyên liệu" description="Số lượng theo đơn vị kho, không vượt tồn hiện tại. Xuất được cả nguyên liệu đã ngừng sử dụng còn tồn." />
             <Button size="sm" variant="outline" leadingIcon={<Plus size={15} />} onClick={() => setRows((p) => [...p, { key: ++seq, ingredientId: '', qty: '' }])}>Thêm nguyên liệu</Button>
           </div>
           {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
@@ -264,7 +264,7 @@ export function IssueFormPage() {
             <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có dòng nào.</p>
           ) : (
             <DataTable minWidth={880}>
-              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>SL xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th><span className="sr-only">Xóa</span></Th></tr></thead>
+              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Tồn hiện tại</Th><Th>Số lượng xuất</Th><Th className="text-right">Giá vốn</Th><Th className="text-right">Giá trị</Th><Th><span className="sr-only">Xóa</span></Th></tr></thead>
               <tbody>
                 {parsed.map(({ row, o, value }, i) => (
                   <tr key={row.key} className="align-top">
@@ -281,7 +281,7 @@ export function IssueFormPage() {
                     </Td>
                     <Td className="text-right font-mono">{o ? formatQty(o.onHand, o.unit) : '—'}</Td>
                     <Td className="w-[150px]">
-                      <TextInput aria-label={`SL xuất dòng ${i + 1}`} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                      <TextInput aria-label={`Số lượng xuất dòng ${i + 1}`} data-enter-group="issue-qty" onKeyDown={(e) => moveToNextInput(e, 'issue-qty')} inputMode="decimal" value={row.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                       {o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{o.unit}</p> : null}
                       <RowError text={errors[`lines.${i}.qty`]} />
                     </Td>
@@ -302,6 +302,7 @@ export function IssueFormPage() {
           saveLabel="Xuất kho"
           saveIcon={<PackageMinus size={15} />}
           canSave={rows.length > 0}
+          blockedReason="Thêm ít nhất một nguyên liệu cần xuất"
           onDiscard={discard}
           onSave={() => validate() && setConfirming(true)}
         />

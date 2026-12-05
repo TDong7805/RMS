@@ -78,7 +78,7 @@ export function ReservationsPage() {
   };
 
   return (
-    <AppShell meta={{ label: 'Danh sách lịch sử đặt', parent: 'Quản lý đặt bàn' }}>
+    <AppShell meta={{ label: 'Danh sách đặt bàn', parent: 'Đặt bàn' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Danh sách đặt bàn"

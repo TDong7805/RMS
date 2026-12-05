@@ -42,10 +42,10 @@ export function PostsPage() {
   const counts = list.data?.counts;
 
   return (
-    <AppShell meta={{ label: 'Danh sách tin đăng', parent: 'Quản lý bài viết' }}>
+    <AppShell meta={{ label: 'Bài viết' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Danh sách tin đăng"
+          title="Bài viết"
           description="Quản lý tin tức, ưu đãi và sự kiện hiển thị trên website nhà hàng."
           actions={<Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => navigate('/quan-ly/bai-viet/them')}>Thêm bài viết</Button>}
         />

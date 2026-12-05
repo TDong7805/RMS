@@ -14,11 +14,17 @@ import type { DishStock } from '@/types';
 type View = 'dish' | 'ingredient';
 type Level = '' | 'ok' | 'low' | 'out';
 
+/**
+ * "Đủ hàng" để màu trung tính (trước: cả 53 ô cùng màu xanh, ô sắp hết không nổi lên); chỉ Sắp hết / Hết hàng có màu,
+ * kèm viền đậm. Danh sách xếp Hết → Sắp hết → Chưa có công thức → Đủ hàng.
+ */
 const LEVEL = {
-  ok: { label: 'Đủ hàng', cls: 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]' },
-  low: { label: 'Sắp hết', cls: 'bg-[var(--k-cook-soft)] text-[var(--k-cook)]' },
-  out: { label: 'Hết hàng', cls: 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]' },
+  ok: { label: 'Đủ hàng', cls: 'bg-[var(--k-fill)] text-[var(--k-text)]', card: 'border-[var(--k-line)]' },
+  low: { label: 'Sắp hết', cls: 'bg-[var(--k-cook)] text-[var(--k-on-cook)]', card: 'border-2 border-[var(--k-cook)]' },
+  out: { label: 'Hết hàng', cls: 'bg-[var(--k-danger)] text-white', card: 'border-2 border-[var(--k-danger)]' },
 } as const;
+
+const LEVEL_ORDER: Record<string, number> = { out: 0, low: 1, none: 2, ok: 3 };
 
 /** Mức của một món theo số phần còn làm được: 0 = hết, ≤ 5 = sắp hết. */
 const dishLevel = (d: DishStock): Exclude<Level, ''> | null => (d.portions === null ? null : d.portions === 0 ? 'out' : d.portions <= 5 ? 'low' : 'ok');
@@ -48,11 +54,16 @@ export default function StockCheckPage() {
       (q.data?.dishes ?? [])
         .filter((d) => !keyword.trim() || matchesKeyword(d.name, keyword))
         .filter((d) => !category || d.categoryId === category)
-        .filter((d) => !level || dishLevel(d) === level),
+        .filter((d) => !level || dishLevel(d) === level)
+        .sort((a, b) => LEVEL_ORDER[dishLevel(a) ?? 'none'] - LEVEL_ORDER[dishLevel(b) ?? 'none'] || (a.portions ?? 0) - (b.portions ?? 0)),
     [q.data, keyword, category, level],
   );
   const ingredients = useMemo(
-    () => (q.data?.ingredients ?? []).filter((i) => !keyword.trim() || matchesKeyword(i.name, keyword)).filter((i) => !level || i.level === level),
+    () =>
+      (q.data?.ingredients ?? [])
+        .filter((i) => !keyword.trim() || matchesKeyword(i.name, keyword))
+        .filter((i) => !level || i.level === level)
+        .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]),
     [q.data, keyword, level],
   );
 
@@ -73,7 +84,7 @@ export default function StockCheckPage() {
     >
       <div className="mx-auto max-w-[1200px] space-y-4">
         <div>
-          <p className="text-[13.5px] text-[var(--k-muted)]">Tồn kho lấy từ phân hệ Kho. Số phần ước tính = tồn ÷ định lượng một phần (theo nguyên liệu thiếu nhất). Bán món không tự trừ kho.</p>
+          <p className="text-[13.5px] text-[var(--k-muted)]">Tồn kho lấy từ khu Kho. Số phần ước tính = tồn ÷ định lượng một phần (theo nguyên liệu thiếu nhất). Bán món không tự trừ kho.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg bg-[var(--k-fill-2)] p-0.5 text-[14px] font-semibold" role="tablist" aria-label="Cách xem">
@@ -119,17 +130,17 @@ export default function StockCheckPage() {
               {dishes.map((d) => {
                 const lv = dishLevel(d);
                 return (
-                  <li key={d.id} className="flex items-center gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-surface)] p-3">
+                  <li key={d.id} className={cn('flex items-center gap-3 rounded-xl border bg-[var(--k-surface)] p-3', lv ? LEVEL[lv].card : 'border-[var(--k-line)]')}>
                     <div className={cn('grid h-14 w-16 shrink-0 place-items-center rounded-lg text-center', lv ? LEVEL[lv].cls : 'bg-[var(--k-fill)] text-[var(--k-muted)]')}>
-                      {d.portions === null ? <span className="text-[11px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
-                        <span><b className="block font-mono text-[22px] leading-none">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[11px]">phần</span></span>
+                      {d.portions === null ? <span className="text-[12px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
+                        <span><b className="block font-mono text-[22px] leading-none">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[12px]">phần</span></span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15.5px] font-bold text-[var(--k-text)]">
                         {d.name}
-                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[11.5px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
-                        {!d.selling ? <span className="ml-2 rounded bg-[var(--k-fill-2)] px-1.5 text-[11.5px] text-[var(--k-muted)]">Ngừng bán</span> : null}
+                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[12px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
+                        {!d.selling ? <span className="ml-2 rounded bg-[var(--k-fill-2)] px-1.5 text-[12px] text-[var(--k-muted)]">Ngừng bán</span> : null}
                       </p>
                       <p className="text-[12.5px] text-[var(--k-muted)]">{d.categoryName}</p>
                       {d.hasRecipe ? (

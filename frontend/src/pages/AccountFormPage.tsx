@@ -91,7 +91,7 @@ export function AccountFormPage() {
   const becomesLoginRole = isEdit && originalRole === 'waiter' && form.role !== '' && canLogin(form.role);
 
   return (
-    <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Quản lý tài khoản' }}>
+    <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Tài khoản', parentTo: '/quan-ly/tai-khoan' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
           title={title}
@@ -144,7 +144,7 @@ export function AccountFormPage() {
                   </Field>
                 ) : !isEdit ? (
                   <p className="rounded-item bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--text-secondary)]">
-                    Nhân viên phục vụ không đăng nhập hệ thống nên không cần mật khẩu. Tài khoản này dùng để xếp ca và tính lương.
+                    Vai trò này không đăng nhập hệ thống nên không cần mật khẩu. Tài khoản này dùng để xếp ca và tính lương.
                   </p>
                 ) : null}
               </div>

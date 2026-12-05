@@ -10,6 +10,7 @@ import com.rms.common.ValidationException;
 import com.rms.common.Vi;
 import com.rms.notification.NotificationService;
 import com.rms.ordering.OrderCore.OrderView;
+import com.rms.shift.DutyService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,15 +57,17 @@ public class KitchenService {
     private final AuditService audit;
     private final CurrentUserService currentUser;
     private final NotificationService notifications;
+    private final DutyService duty;
 
     public KitchenService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          NotificationService notifications) {
+                          NotificationService notifications, DutyService duty) {
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
         this.audit = audit;
         this.currentUser = currentUser;
         this.notifications = notifications;
+        this.duty = duty;
     }
 
     private static final String ITEM_SELECT = """
@@ -247,8 +250,16 @@ public class KitchenService {
             jdbc.sql("UPDATE dishes d JOIN order_items oi ON oi.dish_id = d.id SET d.sold_out_date = ?, d.sold_out_by = ? WHERE oi.id = ?")
                 .params(Times.today(), userId(), r.id()).update();
         }
-        notifications.sendToRoles("kitchen", "Bếp hủy món " + r.dishName() + " – bàn " + r.tableCode(), reason, "orders", r.orderId(),
-            List.of("cashier"));
+        String title = "Bếp hủy món " + r.dishName() + " – bàn " + r.tableCode();
+        notifications.sendToRoles("kitchen", title, reason, "orders", r.orderId(), List.of("cashier"));
+        // Phục vụ đang trong ca ở khu của bàn cũng phải biết để báo khách (cùng cách định tuyến như khách gọi nhân viên).
+        Long areaId = jdbc.sql("SELECT area_id FROM dining_tables WHERE id = ?")
+            .param(r.tableId()).query(Long.class).optional().orElse(null);
+        if (areaId != null) {
+            for (long w : duty.waitersFor(areaId, Times.now())) {
+                notifications.sendToUser("kitchen", title, reason + " — báo khách giúp bếp", "orders", r.orderId(), w);
+            }
+        }
         audit.log("kitchen", "Hủy món", "Hủy " + r.dishName() + " – bàn " + r.tableCode() + ": " + reason, "order_items", r.id());
         publish(List.of(r));
         return queue();

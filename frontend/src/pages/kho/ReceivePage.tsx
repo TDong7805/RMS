@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardList, PackageCheck } from 'lucide-react';
+import { AlertTriangle, ClipboardList, PackageCheck } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { receivePurchaseOrder } from '@/api/warehouse-receipts';
 import { usePurchaseOrder, useWaitingPurchaseOrders, wk } from '@/features/warehouse/queries';
 import { formatQty, formatSpec, purchaseStatusLabel } from '@/features/warehouse/labels';
-import { isQty, parseQty } from '@/features/warehouse/parts';
+import { isQty, moveToNextInput, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
@@ -173,24 +173,34 @@ export function ReceivePage() {
           <BlockError message="Phiếu mua không còn ở trạng thái chờ nhận hàng" onRetry={() => navigate(`/kho/phieu-mua/${po.id}`)} />
         ) : (
           <>
+            {/* Đặt trên bảng (trước đây ở cuối trang, bị thanh lưu cố định ở đáy che mất). */}
+            <div role="note" className="flex items-start gap-2.5 rounded-item border border-[var(--warning)] bg-[var(--warning-soft)] px-4 py-3 text-[13.5px] leading-5 text-[var(--text-primary)]">
+              <AlertTriangle size={17} className="mt-0.5 shrink-0 text-[var(--warning)]" aria-hidden />
+              <p>
+                <b>Đơn giá sai so với hóa đơn nhà cung cấp?</b> Đừng nhập kho —{' '}
+                <Link to={`/kho/phieu-mua/${po.id}`} className="font-medium text-[var(--accent)] underline">hủy phiếu / kết thúc nhận hàng</Link>{' '}
+                rồi lập phiếu mới đúng giá. <b>Hàng giao dư</b> so với phiếu: trả lại nhà cung cấp hoặc nhập phần dư bằng{' '}
+                <Link to="/kho/nhap-kho/khong-phieu" className="font-medium text-[var(--accent)] underline">Nhập kho không phiếu</Link>.
+              </p>
+            </div>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Hàng nhận lần này" description="SL theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
+                <CardHeader title="Hàng nhận lần này" description="Số lượng theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, String(remainingOf(l.id))])))}>Nhận đủ tất cả</Button>
                   <Button size="sm" variant="ghost" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, '0'])))}>Đặt tất cả về 0</Button>
                 </div>
               </div>
               {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
-              <DataTable minWidth={1120}>
+              {/* 7 cột, rộng tối thiểu 900px (trước 9 cột / 1120px, tràn ở màn 1366px): quy cách nằm dưới tên nguyên liệu,
+                  "Đặt / đã nhận" gộp một cột. Enter ở ô số lượng → xuống dòng dưới. */}
+              <DataTable minWidth={900}>
                 <thead>
                   <tr>
-                    <Th>Nguyên liệu</Th>
-                    <Th>Quy cách</Th>
-                    <Th className="text-right">SL đặt</Th>
-                    <Th className="text-right">Đã nhận</Th>
+                    <Th>Nguyên liệu · quy cách</Th>
+                    <Th className="text-right">Đặt / đã nhận</Th>
                     <Th className="text-right">Còn lại</Th>
-                    <Th>SL nhận lần này</Th>
+                    <Th>Nhận lần này</Th>
                     <Th className="text-right">Đơn giá</Th>
                     <Th className="text-right">Thành tiền</Th>
                     <Th>Ghi chú dòng</Th>
@@ -204,15 +214,19 @@ export function ReceivePage() {
                       <tr key={l.id} className="align-top">
                         <Td>
                           <p className="font-semibold">{l.ingredientName}</p>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">{l.ingredientCode}</p>
+                          <p className="text-[12px] text-[var(--text-muted)]">
+                            <span className="font-mono">{l.ingredientCode}</span> · {formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}
+                          </p>
                         </Td>
-                        <Td className="whitespace-nowrap text-[13px]">{formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</Td>
-                        <Td className="text-right font-mono">{l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)}</Td>
-                        <Td className="text-right font-mono">{formatQty(l.qtyReceived)}</Td>
+                        <Td className="whitespace-nowrap text-right font-mono">
+                          {l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)} / {formatQty(l.qtyReceived)}
+                        </Td>
                         <Td className="text-right font-mono font-semibold">{formatQty(remaining, l.purchaseUnit)}</Td>
-                        <Td className="w-[150px]">
+                        <Td className="w-[140px]">
                           <TextInput
-                            aria-label={`SL nhận ${l.ingredientName}`}
+                            aria-label={`Số lượng nhận ${l.ingredientName}`}
+                            data-enter-group="receive-qty"
+                            onKeyDown={(e) => moveToNextInput(e, 'receive-qty')}
                             inputMode="decimal"
                             value={qty[l.id] ?? ''}
                             disabled={remaining <= 0}
@@ -227,7 +241,7 @@ export function ReceivePage() {
                         </Td>
                         <Td className="text-right font-mono">{l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)}</Td>
                         <Td className="text-right font-mono font-semibold">{value > 0 && l.unitPrice ? formatCurrency(Math.round(value * l.unitPrice)) : '—'}</Td>
-                        <Td className="w-[200px]">
+                        <Td className="w-[180px]">
                           <TextInput aria-label={`Ghi chú ${l.ingredientName}`} maxLength={200} value={notes[l.id] ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [l.id]: e.target.value }))} placeholder="Hàng dập, giao thiếu…" />
                         </Td>
                       </tr>
@@ -243,9 +257,6 @@ export function ReceivePage() {
               </Field>
             </Card>
 
-            <p className="text-[12.5px] text-[var(--text-muted)]">
-              Đơn giá sai so với hóa đơn? Đừng nhập kho — <Link to={`/kho/phieu-mua/${po.id}`} className="text-[var(--accent)] hover:underline">hủy phiếu / kết thúc nhận hàng</Link> rồi lập phiếu mới đúng giá.
-            </p>
             <StickySaveBar
               dirty={dirty}
               idleText="Đã điền sẵn số lượng còn lại"
@@ -254,6 +265,7 @@ export function ReceivePage() {
               saveLabel="Nhập kho"
               saveIcon={<PackageCheck size={15} />}
               canSave={count > 0}
+              blockedReason="Nhập số lượng nhận cho ít nhất một nguyên liệu"
               onDiscard={discard}
               onSave={() => validate() && setConfirming(true)}
             />

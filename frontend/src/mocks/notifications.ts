@@ -1,17 +1,17 @@
 import type { PageSuggestion } from '@/types';
 
 export const pageSuggestions: PageSuggestion[] = [
-  { id: 'dashboard', label: 'Dashboard', context: 'Tổng quan', path: '/quan-ly' },
+  { id: 'dashboard', label: 'Tổng quan', context: 'Trang chủ quản lý', path: '/quan-ly' },
   {
     id: 'reservation-history',
-    label: 'Danh sách lịch sử đặt',
-    context: 'Quản lý đặt bàn',
+    label: 'Danh sách đặt bàn',
+    context: 'Đặt bàn',
     path: '/quan-ly/dat-ban/lich-su',
   },
   {
     id: 'reservation-update',
-    label: 'Cập nhật form đặt bàn',
-    context: 'Quản lý đặt bàn',
+    label: 'Form đặt bàn',
+    context: 'Đặt bàn',
     path: '/quan-ly/dat-ban/cap-nhat',
   },
   { id: 'table-list', label: 'Sơ đồ bàn', context: 'Tầng, khu vực, bàn', path: '/quan-ly/khu-vuc-ban' },
@@ -22,20 +22,20 @@ export const pageSuggestions: PageSuggestion[] = [
   { id: 'dish-create', label: 'Thêm món ăn', context: 'Thực đơn', path: '/quan-ly/mon-an/them' },
   {
     id: 'staff-shifts',
-    label: 'Quản lý ca làm',
-    context: 'Quản lý nhân viên',
+    label: 'Xếp ca làm',
+    context: 'Nhân viên',
     path: '/quan-ly/nhan-vien/ca-lam',
   },
-  { id: 'post-list', label: 'Danh sách tin đăng', context: 'Quản lý bài viết', path: '/quan-ly/bai-viet' },
-  { id: 'post-create', label: 'Thêm bài viết', context: 'Quản lý bài viết', path: '/quan-ly/bai-viet/them' },
-  { id: 'account-list', label: 'Danh sách tài khoản', context: 'Quản lý tài khoản', path: '/quan-ly/tai-khoan' },
-  { id: 'account-create', label: 'Thêm tài khoản', context: 'Quản lý tài khoản', path: '/quan-ly/tai-khoan/them' },
+  { id: 'post-list', label: 'Bài viết', context: 'Nội dung', path: '/quan-ly/bai-viet' },
+  { id: 'post-create', label: 'Thêm bài viết', context: 'Bài viết', path: '/quan-ly/bai-viet/them' },
+  { id: 'account-list', label: 'Tài khoản', context: 'Hệ thống', path: '/quan-ly/tai-khoan' },
+  { id: 'account-create', label: 'Thêm tài khoản', context: 'Tài khoản', path: '/quan-ly/tai-khoan/them' },
   { id: 'stocktake-approvals', label: 'Duyệt kiểm kê', context: 'Kho', path: '/quan-ly/kiem-ke' },
   { id: 'supplier-debts', label: 'Công nợ nhà cung cấp', context: 'Kho', path: '/quan-ly/cong-no' },
-  { id: 'chatbot', label: 'Quản lý Chatbot AI', context: 'Hệ thống', path: '/quan-ly/chatbot' },
+  { id: 'chatbot', label: 'Chatbot AI', context: 'Hệ thống', path: '/quan-ly/chatbot' },
   { id: 'notifications', label: 'Thông báo', context: 'Hệ thống', path: '/quan-ly/thong-bao' },
-  { id: 'audit-log', label: 'Nhật ký', context: 'Hệ thống', path: '/quan-ly/nhat-ky' },
-  { id: 'settings', label: 'Cấu hình hệ thống', context: 'Hệ thống', path: '/quan-ly/cai-dat' },
+  { id: 'audit-log', label: 'Nhật ký hoạt động', context: 'Hệ thống', path: '/quan-ly/nhat-ky' },
+  { id: 'settings', label: 'Cấu hình', context: 'Hệ thống', path: '/quan-ly/cai-dat' },
 ];
 
 /** [FAKE-DATA] Đường dẫn đã truy cập gần đây (mới nhất trước). */

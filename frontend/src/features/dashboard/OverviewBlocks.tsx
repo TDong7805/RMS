@@ -32,7 +32,7 @@ export const COMPARE_LABEL: Record<PeriodKey, string> = {
 function ChangePill({ change }: { change: number | null }) {
   if (change === null) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-pill bg-[var(--bg-subtle)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--text-muted)]">
+      <span className="inline-flex items-center gap-1 rounded-pill bg-[var(--bg-subtle)] px-2 py-0.5 text-[12px] font-semibold text-[var(--text-muted)]">
         <Minus size={12} strokeWidth={2.2} aria-hidden />
         Kỳ trước chưa có
       </span>
@@ -43,7 +43,7 @@ function ChangePill({ change }: { change: number | null }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums',
+        'inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums',
         dir === 'up' && 'bg-[var(--success-soft)] text-[var(--accent)]',
         dir === 'down' && 'bg-[var(--danger-soft)] text-[var(--danger)]',
         dir === 'flat' && 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
@@ -55,8 +55,9 @@ function ChangePill({ change }: { change: number | null }) {
   );
 }
 
-function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note }: {
-  icon: LucideIcon; label: string; kpi: Kpi; format: (n: number) => string; compareLabel: string; note?: string;
+/** unknown: chữ hiện thay cho con số khi chưa có số liệu (vd. các đơn đều chưa ghi số khách) — tránh báo "0" gây hiểu nhầm. */
+function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note, unknown }: {
+  icon: LucideIcon; label: string; kpi: Kpi; format: (n: number) => string; compareLabel: string; note?: string; unknown?: string;
 }) {
   return (
     <Card padded className="min-w-0">
@@ -71,13 +72,22 @@ function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note }: {
           </span>
         ) : null}
       </div>
-      <p className="mt-3 truncate font-mono text-[18px] font-semibold leading-tight tabular-nums text-[var(--text-primary)] sm:text-[26px]">
-        <CountUp value={kpi.value} format={format} />
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <ChangePill change={kpi.change} />
-        <span className="hidden truncate text-[11.5px] text-[var(--text-muted)] sm:inline">{compareLabel}</span>
-      </div>
+      {unknown ? (
+        <>
+          <p className="mt-3 truncate text-[18px] font-semibold leading-tight text-[var(--text-secondary)] sm:text-[22px]">{unknown}</p>
+          <p className="mt-2 text-[12px] leading-4 text-[var(--text-secondary)]">{note}</p>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 truncate font-mono text-[18px] font-semibold leading-tight tabular-nums text-[var(--text-primary)] sm:text-[26px]">
+            <CountUp value={kpi.value} format={format} />
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <ChangePill change={kpi.change} />
+            <span className="hidden truncate text-[12px] text-[var(--text-muted)] sm:inline">{compareLabel}</span>
+          </div>
+        </>
+      )}
     </Card>
   );
 }
@@ -95,7 +105,14 @@ export function KpiRow({ data, period }: { data: OverviewResponse; period: Perio
         kpi={data.guests}
         format={formatNumber}
         compareLabel={cmp}
-        note={data.guests.value < data.orders.value ? 'Chỉ đếm bàn có ghi số khách lúc mở bàn.' : undefined}
+        unknown={data.orders.value > 0 && data.guestOrders === 0 ? 'Chưa ghi' : undefined}
+        note={
+          data.orders.value > 0 && data.guestOrders === 0
+            ? `${formatNumber(data.orders.value)} đơn trong kỳ đều chưa nhập số khách lúc mở bàn.`
+            : data.guestOrders < data.orders.value
+              ? `Tính trên ${formatNumber(data.guestOrders)}/${formatNumber(data.orders.value)} đơn có nhập số khách lúc mở bàn.`
+              : undefined
+        }
       />
     </div>
   );
@@ -114,12 +131,12 @@ export function RevenueBlock({ data, comparing }: { data: OverviewResponse; comp
         icon={<TrendingUp size={17} strokeWidth={1.9} />}
         actions={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
               <span className="h-[2px] w-5 rounded-full bg-[var(--chart-line)]" aria-hidden />
               Kỳ này
             </span>
             {comparing ? (
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
                 <span
                   className="h-[2px] w-5 rounded-full"
                   style={{ backgroundImage: 'repeating-linear-gradient(90deg, var(--chart-line-previous) 0 4px, transparent 4px 7px)' }}
@@ -212,7 +229,7 @@ export function RevenueMixBlock({ data }: { data: OverviewResponse }) {
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Tổng</p>
+                <p className="text-[12px] text-[var(--text-muted)]">Tổng</p>
                 <p className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
                   <CountUp value={total} format={formatCompactCurrency} />
                 </p>
@@ -291,7 +308,7 @@ export function PeakHoursBlock({ hours }: { hours: HourLoad[] }) {
                   const h = payload[0].payload as HourLoad;
                   return (
                     <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[12.5px] shadow-overlay">
-                      <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                      <p className="font-mono text-[12px] text-[var(--text-muted)]">
                         {String(h.hour).padStart(2, '0')}:00–{String(h.hour + 1).padStart(2, '0')}:00
                       </p>
                       <p className="text-[var(--text-primary)]">
@@ -348,7 +365,7 @@ function DishRow({ dish, index, mode, max }: { dish: DishStat; index: number; mo
         <div className="flex min-w-0 items-baseline gap-2">
           <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-primary)]" title={dish.name}>{dish.name}</p>
           <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatNumber(dish.quantity)} <span className="text-[11px] font-medium text-[var(--text-muted)]">phần</span>
+            {formatNumber(dish.quantity)} <span className="text-[12px] font-medium text-[var(--text-muted)]">phần</span>
           </span>
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-2">
@@ -364,9 +381,9 @@ function DishRow({ dish, index, mode, max }: { dish: DishStat; index: number; mo
             )}
           </div>
           {unsold ? (
-            <span className="shrink-0 text-[11px] font-semibold text-[var(--danger)]">Chưa bán</span>
+            <span className="shrink-0 text-[12px] font-semibold text-[var(--danger)]">Chưa bán</span>
           ) : (
-            <span className="w-[64px] shrink-0 text-right font-mono text-[11.5px] tabular-nums text-[var(--text-muted)]">
+            <span className="w-[64px] shrink-0 text-right font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
               {formatCompactCurrency(dish.revenue)}
             </span>
           )}
@@ -450,13 +467,13 @@ function TrendRow({ dish, change }: { dish: DishStat; change: number | null }) {
       <DishThumb dish={{ image: dish.imageUrl ?? '', name: dish.name }} size={32} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]" title={dish.name}>{dish.name}</p>
-        <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+        <p className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
           {formatNumber(dish.prevQuantity)} → {formatNumber(dish.quantity)} phần
         </p>
       </div>
       <span
         className={cn(
-          'inline-flex shrink-0 items-center gap-0.5 rounded-pill px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums',
+          'inline-flex shrink-0 items-center gap-0.5 rounded-pill px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums',
           up ? 'bg-[var(--success-soft)] text-[var(--accent)]' : 'bg-[var(--danger-soft)] text-[var(--danger)]',
         )}
       >
@@ -517,17 +534,17 @@ export function StockWatchBlock({ data }: { data: InventoryResponse | undefined 
         <>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="text-[11.5px] leading-4 text-[var(--text-muted)]">Cần nhập thêm</p>
+              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Cần nhập thêm</p>
               <p className={cn('font-mono text-[17px] font-semibold tabular-nums', need > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]')}>
                 {formatNumber(need)}
               </p>
             </div>
             <div className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="text-[11.5px] leading-4 text-[var(--text-muted)]">Phiếu chờ nhận</p>
+              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Phiếu chờ nhận</p>
               <p className="font-mono text-[17px] font-semibold tabular-nums text-[var(--text-primary)]">{formatNumber(data.pendingReceipts)}</p>
             </div>
             <Link to="/quan-ly/cong-no" className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5 hover:bg-[var(--bg-hover)]">
-              <p className="text-[11.5px] leading-4 text-[var(--text-muted)]">Nợ nhà cung cấp</p>
+              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Nợ nhà cung cấp</p>
               <p className="truncate font-mono text-[17px] font-semibold tabular-nums text-[var(--text-primary)]">{formatCompactCurrency(data.supplierDebt)}</p>
             </Link>
           </div>
@@ -539,7 +556,7 @@ export function StockWatchBlock({ data }: { data: InventoryResponse | undefined 
                 <li key={item.id} className="flex min-w-0 items-center gap-2 py-2">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">{item.name}</span>
-                    <span className="block truncate font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    <span className="block truncate font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
                       Còn {formatQuantity(item.onHand, item.unit)} / tối thiểu {formatQuantity(item.minLevel, item.unit)}
                     </span>
                   </span>

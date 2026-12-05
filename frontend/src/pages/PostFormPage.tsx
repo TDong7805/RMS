@@ -63,7 +63,7 @@ export function PostFormPage() {
   const lockedSlug = isEdit && postQuery.data?.publishedAt ? postQuery.data.slug : null;
 
   return (
-    <AppShell meta={{ label: title, parent: 'Quản lý bài viết' }}>
+    <AppShell meta={{ label: title, parent: 'Bài viết', parentTo: '/quan-ly/bai-viet' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
           title={title}

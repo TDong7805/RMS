@@ -112,7 +112,7 @@ export default function WaiterFloorPage() {
                       className={cn('relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-colors', on ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-secondary)]')}
                     >
                       {a.name}
-                      {my ? <span className={cn('rounded-full px-1.5 text-[10.5px] font-bold', on ? 'bg-white/25' : 'bg-[var(--accent-soft)] text-[var(--accent)]')}>Của tôi</span> : null}
+                      {my ? <span className={cn('rounded-full px-1.5 text-[12px] font-bold', on ? 'bg-white/25' : 'bg-[var(--accent-soft)] text-[var(--accent)]')}>Của tôi</span> : null}
                       {alert ? <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-[#db2777] ring-2 ring-[var(--bg-subtle)]" aria-label="Có bàn cần xử lý" /> : null}
                     </button>
                   );
@@ -139,7 +139,7 @@ export default function WaiterFloorPage() {
             </div>
             <footer className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5">
               {LEGEND.filter((k) => counts[k] || ['available', 'occupied'].includes(k)).map((k) => (
-                <span key={k} className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--bg-subtle)] py-0.5 pl-0.5 pr-2 text-[11.5px] font-medium">
+                <span key={k} className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--bg-subtle)] py-0.5 pl-0.5 pr-2 text-[12px] font-medium">
                   <span className="grid h-6 min-w-6 place-items-center rounded-md px-1 font-mono text-[12px] font-bold" style={{ background: STATE[k].bg, color: STATE[k].fg }}>{counts[k]}</span>
                   {STATE[k].label}
                 </span>
@@ -188,10 +188,10 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
     >
       <span className="flex items-start justify-between gap-1">
         <span className="text-[22px] font-extrabold leading-none">{t.code}</span>
-        {o ? <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[11.5px] font-bold text-[var(--text-secondary)]">{elapsed(o.openedAt)}</span> : null}
+        {o ? <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 font-mono text-[12px] font-bold text-[var(--text-secondary)]">{elapsed(o.openedAt)}</span> : null}
       </span>
       <span>
-        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-bold" style={{ background: s.bg, color: s.fg }}>{s.label}</span>
+        <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: s.bg, color: s.fg }}>{s.label}</span>
         <span className="mt-1 block truncate text-[12.5px] font-medium text-[var(--text-secondary)]">{line}</span>
       </span>
     </button>
@@ -218,7 +218,8 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
     refresh();
   };
   const onErr = (e: unknown) => toast.error(errText(e, 'Không lưu được'));
-  const { guard } = useWaiterLock();
+  // locked: chưa vào ca → khóa hẳn nút thao tác (trước: nút trông bấm được, bấm xong mới báo lỗi).
+  const { guard, locked } = useWaiterLock();
 
   const open = useMutation({
     mutationFn: guard((v: { reservationId?: string; guests: number | null }) => waiterOpenTable(t.id, v.guests, v.reservationId)),
@@ -277,7 +278,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
               <div className="space-y-3 rounded-[12px] border border-[var(--border)] p-3">
                 <p className="text-[13px] text-[var(--text-secondary)]">Mở bàn khi khách đã ngồi — từ lúc này mã QR trên bàn mới gọi món được.</p>
                 {t.reservation ? (
-                  <Button className="w-full" loading={open.isPending && Boolean(open.variables?.reservationId)} onClick={() => open.mutate({ reservationId: t.reservation!.id, guests: null })}>
+                  <Button className="h-11 w-full" disabled={locked} loading={open.isPending && Boolean(open.variables?.reservationId)} onClick={() => open.mutate({ reservationId: t.reservation!.id, guests: null })}>
                     Khách đặt trước đã đến ({t.reservation.guests} khách)
                   </Button>
                 ) : null}
@@ -285,11 +286,11 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   <p className="mb-1.5 text-[12.5px] font-semibold">Số khách <span className="font-normal text-[var(--text-muted)]">(không bắt buộc)</span></p>
                   <div className="grid grid-cols-6 gap-1.5">
                     {Array.from({ length: Math.max(6, Math.min(12, t.seats)) }, (_, i) => i + 1).map((n) => (
-                      <button key={n} type="button" aria-pressed={guestsPick === n} onClick={() => setGuestsPick(guestsPick === n ? null : n)} className={cn('h-10 rounded-[10px] font-mono text-[15px] font-bold', guestsPick === n ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
+                      <button key={n} type="button" aria-pressed={guestsPick === n} onClick={() => setGuestsPick(guestsPick === n ? null : n)} className={cn('h-11 rounded-[10px] font-mono text-[15px] font-bold', guestsPick === n ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
                     ))}
                   </div>
                 </div>
-                <Button variant={t.reservation ? 'outline' : 'primary'} className="h-12 w-full rounded-full text-[15px]" loading={open.isPending && !open.variables?.reservationId} onClick={() => open.mutate({ guests: guestsPick })}>
+                <Button variant={t.reservation ? 'outline' : 'primary'} className="h-12 w-full rounded-full text-[15px]" disabled={locked} loading={open.isPending && !open.variables?.reservationId} onClick={() => open.mutate({ guests: guestsPick })}>
                   {t.reservation ? 'Mở bàn cho khách khác' : 'Mở bàn'}
                 </Button>
               </div>
@@ -304,8 +305,8 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   {unconfirmed.map((i) => <li key={i.id}><b className="font-mono">{i.qty}×</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</li>)}
                 </ul>
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" className="flex-1" leadingIcon={<Check size={14} />} loading={confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận, chuyển bếp</Button>
-                  <Button size="sm" variant="outline" onClick={() => navigate(`/phuc-vu/yeu-cau?order=${orderId}`)}>Bỏ bớt món…</Button>
+                  <Button className="h-11 flex-1" disabled={locked} leadingIcon={<Check size={16} />} loading={confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận, chuyển bếp</Button>
+                  <Button className="h-11" variant="outline" disabled={locked} onClick={() => navigate(`/phuc-vu/yeu-cau?order=${orderId}`)}>Bỏ bớt món…</Button>
                 </div>
               </div>
             ) : null}
@@ -315,8 +316,8 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                 {r.content ? <p className="text-[var(--text-secondary)]">{r.content}</p> : null}
                 {r.status === 'forwarded' ? <p className="text-[12.5px] text-[var(--text-muted)]">{r.assignedName ?? 'Nhân viên'} đang đến</p> : null}
                 <div className="mt-2 flex gap-2">
-                  {r.status === 'new' ? <Button size="sm" variant="outline" loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button> : null}
-                  <Button size="sm" leadingIcon={<Check size={14} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
+                  {r.status === 'new' ? <Button className="h-11" variant="outline" disabled={locked} loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button> : null}
+                  <Button className="h-11" disabled={locked} leadingIcon={<Check size={16} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
                 </div>
               </div>
             ))}
@@ -324,11 +325,11 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-[12px] bg-[var(--bg-subtle)] p-2.5">
-                <p className="text-[11.5px] text-[var(--text-muted)]">Giờ vào</p>
+                <p className="text-[12px] text-[var(--text-muted)]">Giờ vào</p>
                 <p className="font-mono text-[16px] font-bold">{hhmm(t.order.openedAt)} <span className="text-[12px] font-medium text-[var(--text-muted)]">· {elapsed(t.order.openedAt)}</span></p>
               </div>
               <div className="rounded-[12px] bg-[var(--bg-subtle)] p-2.5">
-                <p className="text-[11.5px] text-[var(--text-muted)]">Tạm tính</p>
+                <p className="text-[12px] text-[var(--text-muted)]">Tạm tính</p>
                 <p className="font-mono text-[16px] font-bold text-[var(--accent)]">{formatCurrency(o?.subtotal ?? t.order.subtotal)}</p>
               </div>
             </div>
@@ -337,7 +338,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
               <p className="mb-1.5 flex justify-between text-[12.5px] font-semibold">Số khách <span className="font-normal text-[var(--text-muted)]">{g ? `${g}/${t.seats} ghế` : guestsOf(t) ? `Theo phiếu đặt: ${guestsOf(t)}` : 'Chưa nhập'}</span></p>
               <div className="flex flex-wrap gap-1.5">
                 {Array.from({ length: Math.max(8, Math.min(12, t.seats)) }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" disabled={guests.isPending || o?.status !== 'open'} onClick={() => guests.mutate(n === g ? null : n)} aria-pressed={n === g} className={cn('h-9 w-9 rounded-[10px] font-mono text-[14px] font-bold disabled:opacity-50', n === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
+                  <button key={n} type="button" disabled={locked || guests.isPending || o?.status !== 'open'} onClick={() => guests.mutate(n === g ? null : n)} aria-pressed={n === g} className={cn('h-11 w-11 rounded-[10px] font-mono text-[14px] font-bold disabled:opacity-50', n === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)]')}>{n}</button>
                 ))}
               </div>
             </div>
@@ -357,7 +358,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                   {activeItems.map((i) => (
                     <li key={i.id} className="flex items-center gap-2 px-3 py-2 text-[13.5px]">
                       <span className="min-w-0 flex-1"><b className="font-mono">{i.qty}</b> {i.name}{i.note ? <span className="text-[var(--text-muted)]"> · {i.note}</span> : null}</span>
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
+                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold', i.status === 'done' ? 'bg-[#dcfce7] text-[#15803d]' : i.status === 'served' ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : i.status === 'cooking' ? 'bg-[var(--warning-soft)] text-[var(--warning)]' : 'bg-[var(--info-soft)] text-[var(--info)]')}>{ITEM_STATE[i.status]}</span>
                     </li>
                   ))}
                 </ul>
@@ -369,13 +370,13 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
 
       {t.order && o && o.status === 'open' ? (
         <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <Button className="col-span-2 h-12 rounded-full text-[15px]" leadingIcon={<ShoppingBag size={17} />} disabled={o.locked} onClick={() => navigate(`/phuc-vu/goi-mon/${t.id}`)}>
+          <Button className="col-span-2 h-12 rounded-full text-[15px]" leadingIcon={<ShoppingBag size={17} />} disabled={locked || o.locked} onClick={() => navigate(`/phuc-vu/goi-mon/${t.id}`)}>
             {o.locked ? 'Đang chờ thanh toán — không gọi thêm' : 'Gọi món cho khách'}
           </Button>
-          <Button variant="outline" className="rounded-full" leadingIcon={<ArrowRightLeft size={15} />} onClick={() => setMoveOpen('move')}>Chuyển bàn</Button>
-          <Button variant="outline" className="rounded-full" leadingIcon={<Merge size={15} />} disabled={o.locked} onClick={() => setMoveOpen('merge')}>Ghép bàn</Button>
+          <Button variant="outline" className="h-11 rounded-full" disabled={locked} leadingIcon={<ArrowRightLeft size={15} />} onClick={() => setMoveOpen('move')}>Chuyển bàn</Button>
+          <Button variant="outline" className="h-11 rounded-full" leadingIcon={<Merge size={15} />} disabled={locked || o.locked} onClick={() => setMoveOpen('merge')}>Ghép bàn</Button>
           {activeItems.length === 0 && !o.locked ? (
-            <Button variant="ghost" className="col-span-2" leadingIcon={<X size={15} />} loading={close.isPending} onClick={() => close.mutate(o.id)}>Đóng bàn (khách chưa gọi món)</Button>
+            <Button variant="ghost" className="col-span-2 h-11" disabled={locked} leadingIcon={<X size={15} />} loading={close.isPending} onClick={() => close.mutate(o.id)}>Đóng bàn (khách chưa gọi món)</Button>
           ) : null}
         </div>
       ) : null}

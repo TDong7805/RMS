@@ -58,13 +58,13 @@ export function AiModelCard() {
           </div>
           <ToggleRow title="Dùng Gemini cho trợ lý gọi món" description="Tắt: trợ lý chỉ trả lời theo luật (miễn phí, không cần mạng)." checked={f.enabled} onChange={(v) => set('enabled', v)} />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Model" htmlFor="ai-model" error={errors.modelName} hint="vd. gemini-3.5-flash-lite (nhanh, có gói miễn phí)">
+            <Field label="Phiên bản AI" htmlFor="ai-model" error={errors.modelName} hint="Tên phiên bản Gemini, vd. gemini-3.5-flash-lite (nhanh, có gói miễn phí)">
               <TextInput id="ai-model" value={f.modelName} onChange={(e) => set('modelName', e.target.value)} invalid={Boolean(errors.modelName)} />
             </Field>
-            <Field label="Độ sáng tạo (0–1)" htmlFor="ai-temp" error={errors.temperature} hint="Thấp = bám sát dữ liệu">
+            <Field label="Mức tự do khi trả lời (0–1)" htmlFor="ai-temp" error={errors.temperature} hint="0 = bám sát thực đơn và FAQ; càng cao câu trả lời càng phóng khoáng">
               <TextInput id="ai-temp" inputMode="decimal" value={f.temperature} onChange={(e) => set('temperature', e.target.value)} invalid={Boolean(errors.temperature)} />
             </Field>
-            <Field label="Biến môi trường chứa key" htmlFor="ai-ref" error={errors.apiKeyRef} hint="Chỉ ghi TÊN biến">
+            <Field label="Tên khóa AI trên máy chủ" htmlFor="ai-ref" error={errors.apiKeyRef} hint="Do người cài đặt hệ thống đặt — chỉ ghi tên, không dán khóa vào đây">
               <TextInput id="ai-ref" value={f.apiKeyRef} onChange={(e) => set('apiKeyRef', e.target.value)} invalid={Boolean(errors.apiKeyRef)} className="font-mono" />
             </Field>
           </div>

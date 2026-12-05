@@ -78,7 +78,7 @@ function Highlight({ text, keyword }: { text: string; keyword: string }) {
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-[var(--border)] bg-[var(--bg-subtle)] px-1 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-[var(--border)] bg-[var(--bg-subtle)] px-1 font-mono text-[12px] font-medium text-[var(--text-muted)]">
       {children}
     </kbd>
   );
@@ -217,7 +217,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 return (
                   <div key={c.id}>
                     {header ? (
-                      <p className="px-2.5 pb-1 pt-2.5 text-[11.5px] font-semibold text-[var(--text-muted)] first:pt-1">{header}</p>
+                      <p className="px-2.5 pb-1 pt-2.5 text-[12px] font-semibold text-[var(--text-muted)] first:pt-1">{header}</p>
                     ) : null}
                     <button
                       type="button"
@@ -248,7 +248,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-4 border-t border-[var(--border)] px-4 py-2.5 text-[11.5px] text-[var(--text-muted)]">
+          <div className="flex items-center gap-4 border-t border-[var(--border)] px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> chọn</span>
             <span className="inline-flex items-center gap-1"><Kbd><CornerDownLeft size={11} /></Kbd> mở</span>
             <span className="ml-auto inline-flex items-center gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd> mở / đóng bảng lệnh</span>

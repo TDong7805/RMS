@@ -50,7 +50,11 @@ public class SalesDashboardService {
     public record DishStat(String id, String name, String category, String kind, String imageUrl, boolean selling,
                            int quantity, long revenue, int prevQuantity) {}
 
-    public record Overview(String period, Kpi revenue, Kpi orders, Kpi avgOrder, Kpi guests, List<Point> series,
+    /**
+     * guestOrders: số đơn đã thanh toán trong kỳ CÓ ghi số khách lúc mở bàn (số khách không bắt buộc nhập) — để trang
+     * Tổng quan ghi "chưa ghi" thay vì báo 0 khách khi các đơn đều chưa nhập số khách.
+     */
+    public record Overview(String period, Kpi revenue, Kpi orders, Kpi avgOrder, Kpi guests, int guestOrders, List<Point> series,
                            List<Slice> byCategory, List<Slice> byPayment, List<HourLoad> peakHours, List<DishStat> dishes,
                            boolean hasData) {}
 
@@ -223,6 +227,10 @@ public class SalesDashboardService {
             """;
         long guests = jdbc.sql(guestSql).params(from, to).query(Long.class).single();
         long prevGuests = jdbc.sql(guestSql).params(pFrom, pTo).query(Long.class).single();
+        int guestOrders = jdbc.sql("""
+                SELECT COUNT(*) FROM invoices i JOIN orders o ON o.id = i.order_id
+                WHERE i.status = 'paid' AND i.paid_at >= ? AND i.paid_at < ? AND o.guests IS NOT NULL
+                """).params(from, to).query(Integer.class).single();
 
         // Cơ cấu theo danh mục: tiền món (số lượng × đơn giá), quy về đúng tổng hóa đơn để khớp số Doanh thu.
         List<Slice> rawCat = jdbc.sql("""
@@ -298,6 +306,6 @@ public class SalesDashboardService {
         long avg = orders == 0 ? 0 : Math.round((double) total / orders);
         long prevAvg = prevOrders == 0 ? 0 : Math.round((double) prevTotal / prevOrders);
         return new Overview(r.key(), kpi(total, prevTotal), kpi(orders, prevOrders), kpi(avg, prevAvg), kpi(guests, prevGuests),
-            series(r, cur, prev), byCategory, byPayment, peakHours, dishes, total > 0);
+            guestOrders, series(r, cur, prev), byCategory, byPayment, peakHours, dishes, total > 0);
     }
 }

@@ -16,7 +16,7 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { cancelReceipt } from '@/api/warehouse-receipts';
 import { useReceipt, useReceipts, wk } from '@/features/warehouse/queries';
 import { formatQty, RECEIPT_KIND } from '@/features/warehouse/labels';
-import { dateKeyOffset, InfoItem } from '@/features/warehouse/parts';
+import { dateKeyOffset, InfoItem, rowClick } from '@/features/warehouse/parts';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency } from '@/lib/format';
@@ -27,7 +27,7 @@ const KINDS = Object.keys(RECEIPT_KIND) as ReceiptKind[];
 const dayDiff = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 
 function StatusBadge({ status }: { status: 'posted' | 'cancelled' }) {
-  return <Badge variant={status === 'posted' ? 'accent' : 'danger'}>{status === 'posted' ? 'Đã ghi sổ' : 'Đã hủy'}</Badge>;
+  return <Badge variant={status === 'posted' ? 'accent' : 'danger'}>{status === 'posted' ? 'Đã nhập kho' : 'Đã hủy'}</Badge>;
 }
 
 /** UC-KHO-19: lịch sử nhập kho — trang chính của menu Nhập kho. */
@@ -93,11 +93,11 @@ export function ReceiptsPage() {
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
               <DataTable minWidth={1100}>
                 <thead>
-                  <tr><Th>Mã PN</Th><Th>Thời điểm</Th><Th>Loại</Th><Th>Phiếu mua</Th><Th>NCC / Nơi mua</Th><Th className="text-right">Số NL</Th><Th className="text-right">Giá trị</Th><Th>Người nhập</Th><Th>Trạng thái</Th></tr>
+                  <tr><Th>Mã phiếu nhập</Th><Th>Thời điểm</Th><Th>Loại</Th><Th>Phiếu mua</Th><Th>Nhà cung cấp / Nơi mua</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Giá trị</Th><Th>Người nhập</Th><Th>Trạng thái</Th></tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={r.id} {...rowClick(() => navigate(`/kho/nhap-kho/${r.id}`))}>
                       <Td><Link to={`/kho/nhap-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
                       <Td className="whitespace-nowrap">{RECEIPT_KIND[r.kind]}</Td>
@@ -157,7 +157,7 @@ export function ReceiptDetailPage() {
             <div className="grid gap-3 sm:grid-cols-3">
               <StatTile label="Người nhập" value={<span className="font-sans text-[18px]">{r.by}</span>} hint={formatDateTime(r.at)} />
               <StatTile label="Giá trị" value={formatCurrency(r.value)} hint={`${r.lines.length} nguyên liệu`} />
-              <StatTile label={r.kind === 'po' ? 'Phiếu mua' : 'NCC / Nơi mua'} value={<span className="font-sans text-[16px]">{r.kind === 'po' && r.purchaseOrderId ? <Link to={`/kho/phieu-mua/${r.purchaseOrderId}`} className="hover:text-[var(--accent)]">{r.purchaseOrderCode}</Link> : r.source || '—'}</span>} hint={r.kind === 'po' ? r.source : undefined} />
+              <StatTile label={r.kind === 'po' ? 'Phiếu mua' : 'Nhà cung cấp / Nơi mua'} value={<span className="font-sans text-[16px]">{r.kind === 'po' && r.purchaseOrderId ? <Link to={`/kho/phieu-mua/${r.purchaseOrderId}`} className="hover:text-[var(--accent)]">{r.purchaseOrderCode}</Link> : r.source || '—'}</span>} hint={r.kind === 'po' ? r.source : undefined} />
             </div>
             {r.status === 'cancelled' ? (
               <Card padded className="border-[var(--danger)]">
@@ -170,7 +170,7 @@ export function ReceiptDetailPage() {
             <Card className="overflow-hidden">
               <div className="p-5 pb-3"><CardHeader title="Nguyên liệu đã nhập" /></div>
               <DataTable minWidth={900}>
-                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">SL nhập</Th><Th className="text-right">Quy ra đơn vị kho</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Đơn giá nhập kho</Th><Th className="text-right">Thành tiền</Th></tr></thead>
+                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Số lượng nhập</Th><Th className="text-right">Quy ra đơn vị kho</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Đơn giá nhập kho</Th><Th className="text-right">Thành tiền</Th></tr></thead>
                 <tbody>
                   {r.lines.map((l) => (
                     <tr key={l.id}>

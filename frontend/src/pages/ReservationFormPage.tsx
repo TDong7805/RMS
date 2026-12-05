@@ -88,10 +88,10 @@ export function ReservationFormPage() {
   );
 
   return (
-    <AppShell meta={{ label: 'Cập nhật form đặt bàn', parent: 'Quản lý đặt bàn' }}>
+    <AppShell meta={{ label: 'Form đặt bàn', parent: 'Đặt bàn' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Cập nhật form đặt bàn"
+          title="Form đặt bàn"
           description={
             query.data
               ? `Thiết lập quy định cho form đặt bàn khách hàng sử dụng. Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}.`
@@ -192,7 +192,7 @@ export function ReservationFormPage() {
 function PreviewInput({ label, value, tall }: { label: string; value?: string; tall?: boolean }) {
   return (
     <div>
-      <p className="mb-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">{label}</p>
+      <p className="mb-1 text-[12px] font-semibold text-[var(--text-secondary)]">{label}</p>
       <div className={`rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-muted)] ${tall ? 'h-14 py-1.5' : 'flex h-8 items-center'}`}>
         {value ?? ''}
       </div>

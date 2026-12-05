@@ -34,7 +34,7 @@ function ChartTooltip({ active, payload, label, comparing }: ChartTooltipProps) 
 
   return (
     <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 shadow-overlay">
-      <p className="mb-1 font-mono text-[11px] font-medium text-[var(--text-muted)]">{label}</p>
+      <p className="mb-1 font-mono text-[12px] font-medium text-[var(--text-muted)]">{label}</p>
       <p className="flex items-baseline gap-2 text-[12.5px]">
         <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--chart-line)]" aria-hidden />
         <span className="text-[var(--text-secondary)]">Kỳ này</span>

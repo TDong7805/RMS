@@ -12,7 +12,7 @@ import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { createDirectReceipt } from '@/api/warehouse-receipts';
 import { useIngredientOptions, useSupplier, useSupplierOptions, wk } from '@/features/warehouse/queries';
 import { formatQty } from '@/features/warehouse/labels';
-import { parseMoney, parseQty } from '@/features/warehouse/parts';
+import { moveToNextInput, parseMoney, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
@@ -191,7 +191,7 @@ export function DirectReceiptPage() {
           ) : (
             <DataTable minWidth={960}>
               <thead>
-                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>SL nhập</Th><Th>Đơn giá (đ)</Th><Th className="text-right">Thành tiền</Th><Th><span className="sr-only">Xóa</span></Th></tr>
+                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Số lượng nhập</Th><Th>Đơn giá (đ)</Th><Th className="text-right">Thành tiền</Th><Th><span className="sr-only">Xóa</span></Th></tr>
               </thead>
               <tbody>
                 {parsed.map(({ row: r, qty, price, factor }, i) => {
@@ -217,7 +217,7 @@ export function DirectReceiptPage() {
                         <RowError text={errors[`lines.${i}.unit`]} />
                       </Td>
                       <Td className="w-[130px]">
-                        <TextInput aria-label={`SL nhập dòng ${i + 1}`} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                        <TextInput aria-label={`Số lượng nhập dòng ${i + 1}`} data-enter-group="direct-qty" onKeyDown={(e) => moveToNextInput(e, 'direct-qty')} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                         {qty > 0 && factor !== 1 && o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(qty * factor * 1000) / 1000, o.unit)}</p> : null}
                         <RowError text={errors[`lines.${i}.qty`]} />
                       </Td>
@@ -243,6 +243,7 @@ export function DirectReceiptPage() {
           saveLabel="Nhập kho"
           saveIcon={<PackagePlus size={15} />}
           canSave={rows.length > 0}
+          blockedReason="Thêm ít nhất một nguyên liệu"
           onDiscard={discard}
           onSave={submit}
         />

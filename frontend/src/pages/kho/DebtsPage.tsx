@@ -77,7 +77,7 @@ export function DebtsPage({ manager = false }: { manager?: boolean }) {
           ) : (
             <>
               <DataTable minWidth={920}>
-                <thead><tr><Th>Mã NCC</Th><Th>Nhà cung cấp</Th><Th className="text-right">Phải trả</Th><Th className="text-right">Đã trả</Th><Th className="text-right">Còn nợ</Th><Th className="text-right">Phiếu còn nợ</Th><Th>Nợ cũ nhất từ</Th></tr></thead>
+                <thead><tr><Th>Mã nhà cung cấp</Th><Th>Nhà cung cấp</Th><Th className="text-right">Phải trả</Th><Th className="text-right">Đã trả</Th><Th className="text-right">Còn nợ</Th><Th className="text-right">Phiếu còn nợ</Th><Th>Nợ cũ nhất từ</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
                     <tr key={r.supplierId} className="cursor-pointer hover:bg-[var(--bg-subtle)]" onClick={() => navigate(`${root}/${r.supplierId}`)}>

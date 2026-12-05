@@ -107,7 +107,7 @@ export function WaiterShell({ children, title, fill = false }: { children: React
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--accent)] text-[14px] font-extrabold text-white">PV</span>
           <span className="min-w-0 text-left leading-tight">
             <span className="block truncate text-[14px] font-extrabold">{title ?? 'PHỤC VỤ'}</span>
-            <span className="block truncate text-[11.5px] text-[var(--text-muted)]">{duty}</span>
+            <span className="block truncate text-[12px] text-[var(--text-muted)]">{duty}</span>
           </span>
         </button>
         <span className="ml-auto" />
@@ -124,9 +124,10 @@ export function WaiterShell({ children, title, fill = false }: { children: React
       </header>
 
       {f && !f.clockedIn && !onClockPage ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--warning-soft)] px-3 py-2 text-[12.5px]">
-          <span className="min-w-0 flex-1 leading-snug">
-            <b>Chưa vào ca</b> — chỉ xem được, không nhận thông báo. Chấm công khuôn mặt (trong WiFi quán) để bắt đầu làm việc.
+        // Một dòng (trước chiếm 3 dòng ở mọi trang, sơ đồ bàn còn ~40px). Chi tiết xem ở trang Của tôi → Chấm công.
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--warning-soft)] px-3 text-[13px]">
+          <span className="min-w-0 flex-1 truncate" title="Chưa vào ca: chỉ xem được, không nhận thông báo. Chấm công khuôn mặt (trong WiFi quán) để bắt đầu làm việc.">
+            <b>Chưa vào ca</b> — chỉ xem, không nhận thông báo
           </span>
           <button type="button" onClick={() => navigate('/phuc-vu/toi')} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-[var(--accent)] px-3 text-[13px] font-bold text-white">
             <ScanFace size={16} />Chấm công
@@ -146,14 +147,14 @@ export function WaiterShell({ children, title, fill = false }: { children: React
               to={to}
               end={end}
               className={({ isActive }) =>
-                cn('relative flex h-[58px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-semibold', isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')
+                cn('relative flex h-[58px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold', isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')
               }
             >
               <Icon size={21} />
               {label}
               {n && dot ? <span className="absolute left-1/2 top-2 ml-2 h-2.5 w-2.5 rounded-full bg-[var(--danger)]" aria-label="Chưa chấm công" /> : null}
               {n && !dot ? (
-                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[10.5px] font-bold text-white">{n}</span>
+                <span className="absolute left-1/2 top-1.5 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger-solid)] px-1 font-mono text-[12px] font-bold text-white">{n}</span>
               ) : null}
             </NavLink>
           );

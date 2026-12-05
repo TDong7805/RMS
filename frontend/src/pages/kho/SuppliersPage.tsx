@@ -13,7 +13,7 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { SupplierActivateDialog, SupplierDeleteDialog, SupplierStopDialog } from '@/features/warehouse/SupplierDialogs';
 import { useSuppliers } from '@/features/warehouse/queries';
 import { SUPPLIER_STOP_REASON } from '@/features/warehouse/labels';
-import { ActiveBadge } from '@/features/warehouse/parts';
+import { ActiveBadge, rowClick } from '@/features/warehouse/parts';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { Supplier, SupplierStatus } from '@/types';
 
@@ -100,7 +100,7 @@ export function SuppliersPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((s) => (
-                    <tr key={s.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={s.id} {...rowClick(() => navigate(`/kho/nha-cung-cap/${s.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{s.code}</Td>
                       <Td>
                         <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nha-cung-cap/${s.id}`)}>

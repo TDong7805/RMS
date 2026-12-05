@@ -74,7 +74,7 @@ export default function WaiterMenuPage() {
   const total = cart.reduce((s, l) => s + l.price * l.qty, 0);
   const count = cart.reduce((s, l) => s + l.qty, 0);
 
-  const { guard } = useWaiterLock();
+  const { guard, locked } = useWaiterLock();
   const send = useMutation({
     mutationFn: guard(() => waiterSendItems(tableId!, cart.map<SendLine>((l) => (l.setId
       ? { setId: l.setId, qty: l.qty, parts: l.parts?.map((p) => ({ dishId: p.dishId, qty: p.qty, note: p.note })) }
@@ -98,7 +98,7 @@ export default function WaiterMenuPage() {
             ) : null}
             <label className="flex h-11 flex-1 items-center gap-2 rounded-full bg-[var(--bg-subtle)] px-4">
               <Search size={17} className="text-[var(--text-muted)]" />
-              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món, thành phần…" className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
+              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món, thành phần…" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
               {keyword ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')}><X size={15} /></button> : null}
             </label>
           </div>
@@ -175,7 +175,7 @@ export default function WaiterMenuPage() {
           {detail.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{detail.description}</p> : null}
           <dl className="mt-3 space-y-2 rounded-[16px] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
             <div><dt className="font-semibold">Thành phần</dt><dd className="text-[var(--text-secondary)]">{detail.ingredients || 'Chưa cập nhật'}</dd></div>
-            <div><dt className="font-semibold">Dị nguyên</dt><dd className={detail.allergens.length ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-secondary)]'}>{detail.allergens.length ? detail.allergens.join(', ') : 'Không có'}</dd></div>
+            <div><dt className="font-semibold">Chất gây dị ứng</dt><dd className={detail.allergens.length ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-secondary)]'}>{detail.allergens.length ? detail.allergens.join(', ') : 'Không có'}</dd></div>
             <div><dt className="font-semibold">Độ cay</dt><dd className="text-[var(--text-secondary)]">{['Không cay', 'Cay nhẹ', 'Cay vừa', 'Rất cay'][detail.spicyLevel] ?? '—'}</dd></div>
           </dl>
           {ordering && !detail.soldOut ? (
@@ -227,7 +227,7 @@ export default function WaiterMenuPage() {
                         aria-label={`Ghi chú ${l.name}`}
                         onChange={(e) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, note: e.target.value } : x)))}
                         placeholder="Thêm ghi chú (ít cay, không hành…)"
-                        className="mt-1 h-8 w-full rounded-full bg-[var(--bg-surface)] px-3 text-[12.5px] outline-none placeholder:text-[var(--text-muted)]"
+                        className="mt-1 h-10 w-full rounded-full bg-[var(--bg-surface)] px-3 text-[16px] outline-none placeholder:text-[var(--text-muted)]"
                       />
                     )}
                   </div>
@@ -239,7 +239,7 @@ export default function WaiterMenuPage() {
           <div className="mt-4 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-3 text-[17px] font-bold"><span>Tổng</span><span className="font-mono">{formatCurrency(total)}</span></div>
           <button
             type="button"
-            disabled={!cart.length || send.isPending}
+            disabled={locked || !cart.length || send.isPending}
             onClick={() => send.mutate()}
             className="mt-3 flex h-14 w-full items-center gap-3 rounded-full bg-[var(--accent)] px-5 text-white shadow-lg disabled:opacity-60"
           >
@@ -272,9 +272,9 @@ function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action,
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col items-center text-center" aria-label={`Xem ${name}`}>
         <Thumb image={image} size={96} />
         <span className="mt-2 line-clamp-2 text-[14px] font-semibold leading-snug">{name}</span>
-        {sub ? <span className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">{sub}</span> : null}
+        {sub ? <span className="mt-0.5 text-[12px] text-[var(--text-muted)]">{sub}</span> : null}
         <span className="mt-1 flex items-center gap-1.5">
-          {soldOut ? <span className="rounded-full bg-[var(--danger-soft)] px-2 text-[11px] font-bold text-[var(--danger)]">Hết món</span> : null}
+          {soldOut ? <span className="rounded-full bg-[var(--danger-soft)] px-2 text-[12px] font-bold text-[var(--danger)]">Hết món</span> : null}
           {spicy > 0 ? <span className="inline-flex text-[#dc2626]">{Array.from({ length: spicy }, (_, i) => <Flame key={i} size={12} />)}</span> : null}
         </span>
       </button>
@@ -297,7 +297,7 @@ function RoundAdd({ count, label, disabled, onClick }: { count: number; label: s
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white shadow-md active:scale-95 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:shadow-none">
       <Plus size={19} />
-      {count ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[11px] font-bold text-white">{count}</span> : null}
+      {count ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[12px] font-bold text-white">{count}</span> : null}
     </button>
   );
 }

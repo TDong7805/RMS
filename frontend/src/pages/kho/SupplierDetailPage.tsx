@@ -169,7 +169,7 @@ export function SupplierDetailPage() {
                       <Th>Quy cách</Th>
                       <Th className="text-right">Giá nhập</Th>
                       <Th className="text-right">Giá / đơn vị kho</Th>
-                      <Th className="text-right">SL tối thiểu</Th>
+                      <Th className="text-right">Số lượng tối thiểu</Th>
                       <Th>Áp dụng từ</Th>
                       <Th>Trạng thái</Th>
                       <Th className="text-right">Thao tác</Th>
@@ -201,7 +201,7 @@ export function SupplierDetailPage() {
                               l.status === 'active'
                                 ? { label: 'Ngừng cung cấp', icon: <PowerOff size={15} />, onSelect: () => setStopLinkTarget(l) }
                                 : {
-                                    label: !l.ingredientActive ? 'Kích hoạt lại (nguyên liệu đang ngừng)' : !active ? 'Kích hoạt lại (NCC đang ngừng)' : 'Kích hoạt lại',
+                                    label: !l.ingredientActive ? 'Kích hoạt lại (nguyên liệu đang ngừng)' : !active ? 'Kích hoạt lại (nhà cung cấp đang ngừng)' : 'Kích hoạt lại',
                                     icon: <RotateCcw size={15} />,
                                     disabled: !l.ingredientActive || !active,
                                     onSelect: () => setLinkDialog({ mode: 'reactivate', link: l }),

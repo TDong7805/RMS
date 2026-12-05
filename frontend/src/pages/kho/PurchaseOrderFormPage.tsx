@@ -16,7 +16,7 @@ import { createPurchaseOrder, updatePurchaseOrder, type PurchaseAction } from '@
 import { PurchaseDeleteDialog, type PurchaseTarget } from '@/features/warehouse/PurchaseDialogs';
 import { useIngredientOptions, useIngredientsByIds, usePurchaseOrder, useSupplier, useSupplierOptions, wk } from '@/features/warehouse/queries';
 import { formatQty, formatSpec, PAYMENT_METHOD } from '@/features/warehouse/labels';
-import { dateKeyOffset, InfoItem, parseMoney, parseQty } from '@/features/warehouse/parts';
+import { dateKeyOffset, InfoItem, moveToNextInput, parseMoney, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
@@ -300,7 +300,7 @@ export function PurchaseOrderFormPage() {
         const price = input.lines[i].unitPrice ?? 0;
         if (!link) return;
         const { unit } = unitOf(l);
-        if (link.minOrder !== null && qty < link.minOrder) list.push(`${link.ingredientName}: SL đặt ${formatQty(qty, unit)} nhỏ hơn mức tối thiểu ${formatQty(link.minOrder, link.purchaseUnit)} của nhà cung cấp`);
+        if (link.minOrder !== null && qty < link.minOrder) list.push(`${link.ingredientName}: số lượng đặt ${formatQty(qty, unit)} nhỏ hơn mức tối thiểu ${formatQty(link.minOrder, link.purchaseUnit)} của nhà cung cấp`);
         if (price !== link.price && unit === link.purchaseUnit) list.push(`${link.ingredientName}: đơn giá ${formatCurrency(price)} khác giá nhập hiện hành ${formatCurrency(link.price)}`);
       });
       if (list.length) {
@@ -396,7 +396,7 @@ export function PurchaseOrderFormPage() {
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Danh sách nguyên liệu" description="SL đặt và đơn giá theo đơn vị mua của nhà cung cấp; đơn giá tự điền giá nhập hiện hành." />
+                <CardHeader title="Danh sách nguyên liệu" description="Số lượng đặt và đơn giá theo đơn vị mua của nhà cung cấp; đơn giá tự điền giá nhập hiện hành." />
                 <Button
                   type="button"
                   size="sm"
@@ -420,7 +420,7 @@ export function PurchaseOrderFormPage() {
                       <Th>Nguyên liệu</Th>
                       <Th>Quy cách</Th>
                       <Th className="text-right">Tồn hiện tại</Th>
-                      <Th>SL đặt</Th>
+                      <Th>Số lượng đặt</Th>
                       <Th>Đơn giá (đ)</Th>
                       <Th className="text-right">Thành tiền</Th>
                       <Th className="text-right"><span className="sr-only">Xóa dòng</span></Th>
@@ -462,7 +462,7 @@ export function PurchaseOrderFormPage() {
                           </Td>
                           <Td className="text-right font-mono text-[13px]">{l.ingredientId ? formatQty(onHandOf(l.ingredientId), stockUnit) : '—'}</Td>
                           <Td className="w-[130px]">
-                            <TextInput aria-label={`SL đặt dòng ${i + 1}`} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                            <TextInput aria-label={`Số lượng đặt dòng ${i + 1}`} data-enter-group="po-qty" onKeyDown={(e) => moveToNextInput(e, 'po-qty')} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
                             {qty > 0 && factor !== 1 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{formatQty(qty, unit)} = {formatQty(Math.round(qty * factor * 1000) / 1000, stockUnit)}</p> : null}
                             <RowError text={errors[`lines.${i}.qty`]} />
                           </Td>
@@ -533,6 +533,7 @@ export function PurchaseOrderFormPage() {
             saveLabel="Đặt hàng"
             saveIcon={<Send size={15} />}
             canSave={lines.length > 0}
+            blockedReason="Thêm ít nhất một nguyên liệu vào phiếu"
             extraActions={
               <Button variant="outline" leadingIcon={<Save size={15} />} disabled={mutation.isPending || !dirty || !form.supplierId} onClick={() => save('draft')}>
                 Lưu nháp

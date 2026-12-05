@@ -7,6 +7,7 @@ import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
+import { ConfirmDialog } from '@/components/common/Modal';
 import { acceptRequest, confirmOrder, dropRequest, finishRequest, getConfirmations, getWaiterRequests, WAITER_KEYS, type PendingConfirm } from '@/api/waiter';
 import { useAuth } from '@/lib/auth';
 import { WaiterShell } from '@/features/waiter/WaiterShell';
@@ -45,10 +46,12 @@ export default function WaiterRequestsPage() {
 
   const after = (msg: string) => () => { toast.success(msg); void qc.invalidateQueries({ queryKey: WAITER_KEYS.all }); };
   const onError = (e: unknown) => { toast.error(e instanceof Error ? e.message : 'Không lưu được'); void qc.invalidateQueries({ queryKey: WAITER_KEYS.all }); };
-  const { guard } = useWaiterLock();
+  const { guard, locked } = useWaiterLock();
+  // Hủy yêu cầu: hỏi lại trước (bấm nhầm thì khách mất yêu cầu, không hoàn tác được).
+  const [dropping, setDropping] = useState<{ id: string; tableCode: string } | null>(null);
   const accept = useMutation({ mutationFn: guard(acceptRequest), onSuccess: after('Đã nhận — khách thấy "Nhân viên đang đến"'), onError });
   const finish = useMutation({ mutationFn: guard(finishRequest), onSuccess: after('Đã hoàn thành yêu cầu'), onError });
-  const drop = useMutation({ mutationFn: guard(dropRequest), onSuccess: after('Đã hủy yêu cầu'), onError });
+  const drop = useMutation({ mutationFn: guard(dropRequest), onSuccess: () => { setDropping(null); after('Đã hủy yêu cầu')(); }, onError });
   const confirms = useQuery({ queryKey: WAITER_KEYS.confirmations, queryFn: getConfirmations, refetchInterval: 15_000 });
   const focusOrder = params.get('order');
 
@@ -101,13 +104,19 @@ export default function WaiterRequestsPage() {
                     </div>
                   </div>
                   {tab === 'waiting' ? (
-                    <div className="mt-3 flex gap-2">
-                      {r.status === 'new' ? (
-                        <Button className="flex-1" leadingIcon={<Footprints size={16} />} loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button>
-                      ) : null}
-                      <Button className="flex-1" variant={r.status === 'new' ? 'outline' : 'primary'} leadingIcon={<Check size={16} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
-                      <Button variant="ghost" aria-label={`Hủy yêu cầu bàn ${r.tableCode}`} loading={drop.isPending && drop.variables === r.id} onClick={() => drop.mutate(r.id)}><X size={16} /></Button>
-                    </div>
+                    <>
+                      {/* Nút cao 44px (dễ bấm trên điện thoại); chưa vào ca → khóa hẳn (trước: trông bấm được, bấm mới báo lỗi). */}
+                      <div className="mt-3 flex gap-2">
+                        {r.status === 'new' ? (
+                          <Button className="h-11 flex-1 text-[15px]" disabled={locked} leadingIcon={<Footprints size={17} />} loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button>
+                        ) : null}
+                        <Button className="h-11 flex-1 text-[15px]" disabled={locked} variant={r.status === 'new' ? 'outline' : 'primary'} leadingIcon={<Check size={17} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
+                      </div>
+                      {/* Hủy tách xuống dòng riêng, xa nút Hoàn thành, và phải xác nhận lại. */}
+                      <div className="mt-2 flex justify-end">
+                        <Button variant="ghost" className="h-11 text-[14px] text-[var(--danger)]" disabled={locked} leadingIcon={<X size={16} />} onClick={() => setDropping({ id: r.id, tableCode: r.tableCode })}>Hủy yêu cầu</Button>
+                      </div>
+                    </>
                   ) : null}
                 </li>
               );
@@ -115,6 +124,16 @@ export default function WaiterRequestsPage() {
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        open={dropping !== null}
+        onOpenChange={(o) => { if (!o) setDropping(null); }}
+        title={dropping ? `Hủy yêu cầu của bàn ${dropping.tableCode}?` : 'Hủy yêu cầu?'}
+        description="Chỉ hủy khi khách bấm nhầm hoặc không còn cần. Yêu cầu bị hủy không khôi phục được."
+        confirmLabel="Hủy yêu cầu"
+        cancelLabel="Giữ lại"
+        loading={drop.isPending}
+        onConfirm={() => { if (dropping) drop.mutate(dropping.id); }}
+      />
     </WaiterShell>
   );
 }
@@ -127,7 +146,7 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
   useEffect(() => {
     if (focus) document.querySelector(`[data-confirm="${c.orderId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [focus, c.orderId]);
-  const { guard } = useWaiterLock();
+  const { guard, locked } = useWaiterLock();
   const m = useMutation({
     mutationFn: guard(() => confirmOrder(c.orderId, Object.entries(rejects).map(([itemId, reason]) => ({ itemId, reason })))),
     onSuccess: () => {
@@ -172,7 +191,7 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
                   {i.setName ? <span className="text-[12px] text-[var(--accent)]"> · {i.setName}</span> : null}
                   {i.note ? <span className="block text-[12.5px] text-[var(--text-muted)]">“{i.note}”</span> : null}
                 </span>
-                <button type="button" onClick={() => toggle(i.itemId)} className={cn('shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold', off ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]' : 'border border-[var(--border)] text-[var(--danger)]')}>
+                <button type="button" disabled={locked} onClick={() => toggle(i.itemId)} className={cn('min-h-11 shrink-0 rounded-full px-3.5 text-[14px] font-semibold disabled:opacity-50', off ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]' : 'border border-[var(--border)] text-[var(--danger)]')}>
                   {off ? 'Giữ lại' : 'Bỏ món'}
                 </button>
               </div>
@@ -183,17 +202,17 @@ function ConfirmCard({ c, focus, remindMinutes }: { c: PendingConfirm; focus: bo
                     maxLength={200}
                     onChange={(e) => { setRejects((r) => ({ ...r, [i.itemId]: e.target.value })); setErrors((x) => ({ ...x, [i.itemId]: '' })); }}
                     placeholder="Lý do (khách thấy): gọi nhầm, hết món…"
-                    className={cn('mt-1.5 h-9 w-full rounded-[8px] bg-[var(--bg-subtle)] px-2.5 text-[13px] outline-none', errors[i.itemId] && 'ring-2 ring-[var(--danger)]')}
+                    className={cn('mt-1.5 h-11 w-full rounded-[8px] bg-[var(--bg-subtle)] px-3 text-[16px] outline-none', errors[i.itemId] && 'ring-2 ring-[var(--danger)]')}
                   />
                   {errors[i.itemId] ? <p className="mt-0.5 text-[12px] text-[var(--danger)]">{errors[i.itemId]}</p> : null}
-                  {i.setName ? <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Bỏ món trong set sẽ bỏ cả {i.setName}.</p> : null}
+                  {i.setName ? <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Bỏ món trong set sẽ bỏ cả {i.setName}.</p> : null}
                 </>
               ) : null}
             </li>
           );
         })}
       </ul>
-      <Button className="mt-2 h-12 w-full rounded-full text-[15px]" leadingIcon={<Check size={17} />} loading={m.isPending} onClick={submit}>
+      <Button className="mt-2 h-12 w-full rounded-full text-[15px]" disabled={locked} leadingIcon={<Check size={17} />} loading={m.isPending} onClick={submit}>
         {kept ? `Xác nhận ${kept} món, chuyển bếp` : 'Bỏ tất cả món'}
       </Button>
     </div>

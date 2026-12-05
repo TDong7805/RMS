@@ -114,7 +114,7 @@ export function SettingsPage() {
             {groups.length === 0 ? <p className="px-1 text-[12.5px] text-[var(--text-muted)]">Không có cài đặt phù hợp.</p> : null}
             {groups.map((g) => (
               <div key={g.group} className="shrink-0">
-                <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{g.group}</p>
+                <p className="mb-1 px-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{g.group}</p>
                 <ul className="flex gap-1 lg:block lg:space-y-0.5">
                   {g.items.map((i) => {
                     const active = i.tab === tab;
@@ -375,7 +375,7 @@ function BackupSection() {
                   <tr key={f.id} className="hover:bg-[var(--bg-subtle)]">
                     <Td>
                       <span className="block whitespace-nowrap font-mono text-[12.5px] font-semibold">{formatDateTime(f.createdAt)}</span>
-                      <span className="block truncate font-mono text-[11.5px] text-[var(--text-muted)]">{f.name}</span>
+                      <span className="block truncate font-mono text-[12px] text-[var(--text-muted)]">{f.name}</span>
                     </Td>
                     <Td><Badge variant={f.kind === 'auto' ? 'neutral' : 'info'}>{f.kind === 'auto' ? 'Tự động' : 'Thủ công'}</Badge></Td>
                     <Td className="text-right font-mono">{formatNumber(f.sizeKb)} KB</Td>
