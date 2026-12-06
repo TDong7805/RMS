@@ -50,7 +50,11 @@ public class ReceiptService {
                                 String by, String status, String cancelReason, String cancelledBy, String cancelledAt,
                                 boolean canCancel, String cannotCancelReason, List<ReceiptLine> lines) {}
 
-    public record ReceiveLine(String purchaseOrderItemId, BigDecimal qty, String note) {}
+    /** unitPrice: đơn giá thực tế theo đơn vị mua (#10); bỏ trống = giá trên phiếu mua. */
+    public record ReceiveLine(String purchaseOrderItemId, BigDecimal qty, String note, BigDecimal unitPrice) {}
+
+    /** #10: nhận dư tối đa gấp đôi số đặt của dòng (chặn gõ nhầm 100 thay vì 10). */
+    static final BigDecimal MAX_OVER_RATIO = BigDecimal.valueOf(2);
 
     public record ReceiveInput(List<ReceiveLine> lines, String note) {}
 
@@ -166,15 +170,31 @@ public class ReceiptService {
                 v.add(key + "qty", "Số lượng không hợp lệ");
                 continue;
             }
-            BigDecimal remaining = it.qtyOrdered().subtract(it.qtyReceived());
-            if (qty.compareTo(remaining) > 0) {
-                v.add(key + "qty", "Không được nhận quá số còn lại (" + WarehouseFormat.qty(remaining) + " " + it.purchaseUnit()
-                    + "). Hàng giao dư vui lòng trả lại nhà cung cấp hoặc nhập bằng Nhập kho không phiếu.");
+            if (qty.signum() == 0) continue;
+            // #10: nhà cung cấp giao DƯ — nhận được, bắt buộc ghi chú, tổng nhận tối đa gấp đôi số đặt.
+            BigDecimal remaining = it.qtyOrdered().subtract(it.qtyReceived()).max(BigDecimal.ZERO);
+            boolean over = qty.compareTo(remaining) > 0;
+            BigDecimal maxTotal = it.qtyOrdered().multiply(MAX_OVER_RATIO);
+            if (it.qtyReceived().add(qty).compareTo(maxTotal) > 0) {
+                v.add(key + "qty", "Nhận dư tối đa gấp đôi số đặt (" + WarehouseFormat.qty(maxTotal) + " " + it.purchaseUnit()
+                    + ", đã nhận " + WarehouseFormat.qty(it.qtyReceived()) + "). Phần dư hơn nữa hãy trả lại hoặc nhập bằng Nhập kho không phiếu.");
                 continue;
             }
-            if (qty.signum() == 0) continue;
-            lines.add(new NewLine(it.ingredientId(), it.id(), it.purchaseUnit(), it.factor(), qty, it.unitPrice(),
-                PurchaseMath.stockUnitCost(it.unitPrice(), it.factor(), discount, subtotal), lineNote));
+            // #10: giá thực tế khác giá phiếu mua — nhận theo giá thực tế (tính giá vốn, công nợ), bắt buộc ghi chú.
+            BigDecimal price = l.unitPrice() == null ? it.unitPrice() : l.unitPrice();
+            if (price == null || !WarehouseFormat.validMoney(price)) {
+                v.add(key + "unitPrice", "Đơn giá phải lớn hơn 0");
+                continue;
+            }
+            boolean priceDiff = it.unitPrice() == null || price.compareTo(it.unitPrice()) != 0;
+            if ((over || priceDiff) && lineNote.isEmpty()) {
+                v.add(key + "note", over && priceDiff ? "Ghi chú lý do nhận dư và giá khác phiếu mua"
+                    : over ? "Ghi chú lý do nhận dư số còn lại (" + WarehouseFormat.qty(remaining) + " " + it.purchaseUnit() + ")"
+                    : "Ghi chú lý do đơn giá khác phiếu mua (" + WarehouseFormat.money(it.unitPrice()) + ")");
+                continue;
+            }
+            lines.add(new NewLine(it.ingredientId(), it.id(), it.purchaseUnit(), it.factor(), qty, price,
+                PurchaseMath.stockUnitCost(price, it.factor(), discount, subtotal), lineNote));
         }
         if (v.isEmpty() && lines.isEmpty()) v.add("lines", "Vui lòng nhập số lượng nhận cho ít nhất một nguyên liệu");
         v.throwIfAny();
@@ -335,16 +355,16 @@ public class ReceiptService {
     /* ------------------------------------------------------------------ UC-KHO-19 (A): hủy phiếu nhập */
 
     private record Line(long itemId, long ingredientId, String ingredientName, Long poItemId, BigDecimal qty, BigDecimal stockQty,
-                        BigDecimal prevAvgCost) {}
+                        BigDecimal prevAvgCost, BigDecimal unitPrice) {}
 
     private List<Line> lines(long receiptId) {
         return jdbc.sql("""
-                SELECT gi.id, gi.ingredient_id, i.name, gi.purchase_order_item_id, gi.qty, gi.stock_qty, gi.prev_avg_cost
+                SELECT gi.id, gi.ingredient_id, i.name, gi.purchase_order_item_id, gi.qty, gi.stock_qty, gi.prev_avg_cost, gi.unit_price
                 FROM goods_receipt_items gi JOIN ingredients i ON i.id = gi.ingredient_id WHERE gi.receipt_id = ? ORDER BY gi.id
                 """).param(receiptId)
             .query((rs, n) -> new Line(rs.getLong("id"), rs.getLong("ingredient_id"), rs.getString("name"),
                 rs.getObject("purchase_order_item_id") == null ? null : rs.getLong("purchase_order_item_id"),
-                rs.getBigDecimal("qty"), rs.getBigDecimal("stock_qty"), rs.getBigDecimal("prev_avg_cost")))
+                rs.getBigDecimal("qty"), rs.getBigDecimal("stock_qty"), rs.getBigDecimal("prev_avg_cost"), rs.getBigDecimal("unit_price")))
             .list();
     }
 
@@ -378,14 +398,15 @@ public class ReceiptService {
 
     private BigDecimal payableAfterCancel(long receiptId, long poId) {
         Map<Long, BigDecimal> minus = new HashMap<>();
-        lines(receiptId).forEach(l -> minus.merge(l.poItemId(), l.qty(), BigDecimal::add));
+        // #10: trừ đúng tiền hàng của phiếu bị hủy (SL × đơn giá thực tế đã nhận).
+        lines(receiptId).forEach(l -> minus.merge(l.poItemId(), l.qty().multiply(l.unitPrice()), BigDecimal::add));
         PurchaseOrderService.Po po = purchases.po(poId);
         List<PurchaseOrderService.Item> items = purchases.items("WHERE poi.purchase_order_id = ?", poId);
         List<PurchaseMath.Line> pl = items.stream().map(i -> new PurchaseMath.Line(i.qtyOrdered(), i.unitPrice())).toList();
         List<BigDecimal> received = items.stream()
-            .map(i -> i.qtyReceived().subtract(minus.getOrDefault(i.id(), BigDecimal.ZERO))).toList();
+            .map(i -> i.amountReceived().subtract(minus.getOrDefault(i.id(), BigDecimal.ZERO))).toList();
         BigDecimal discount = PurchaseOrderService.money(po, items, BigDecimal.ZERO).totals().discount();
-        return PurchaseMath.payable(pl, received, discount, po.taxPercent(), po.otherCost());
+        return PurchaseMath.payableByAmount(pl, received, discount, po.taxPercent(), po.otherCost());
     }
 
     @Transactional

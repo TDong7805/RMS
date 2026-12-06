@@ -98,6 +98,7 @@ export type StockMoveType =
   | 'issue_kitchen'
   | 'issue_waste'
   | 'issue_other'
+  | 'issue_cancel'
   | 'stocktake';
 
 export interface StockMove {
@@ -459,7 +460,8 @@ export interface ReceiptDetail {
 }
 
 export interface ReceiveInput {
-  lines: { purchaseOrderItemId: string; qty: number; note: string }[];
+  /** unitPrice: đơn giá thực tế theo đơn vị mua (#10); null = giá trên phiếu mua. */
+  lines: { purchaseOrderItemId: string; qty: number; note: string; unitPrice: number | null }[];
   note: string;
 }
 
@@ -484,7 +486,11 @@ export interface IssueRow {
   value: number;
   by: string;
   itemNames: string;
+  /** #9: phiếu xuất hủy được (không xóa). */
+  status: IssueStatus;
 }
+
+export type IssueStatus = 'posted' | 'cancelled';
 
 export type IssuePage = Paged<IssueRow> & { totalValue: number };
 
@@ -505,6 +511,12 @@ export interface IssueDetail {
   note: string;
   value: number;
   by: string;
+  status: IssueStatus;
+  cancelReason: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  canCancel: boolean;
+  cannotCancelReason: string | null;
   lines: { id: string; ingredientId: string; ingredientCode: string; ingredientName: string; unit: string; qty: number; unitCost: number | null; value: number }[];
 }
 

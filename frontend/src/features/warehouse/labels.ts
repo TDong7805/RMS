@@ -78,6 +78,7 @@ export const STOCK_MOVE: Record<StockMoveType, { label: string; variant: BadgeVa
   issue_kitchen: { label: 'Xuất cho bếp', variant: 'info' },
   issue_waste: { label: 'Xuất hủy', variant: 'danger' },
   issue_other: { label: 'Xuất khác', variant: 'info' },
+  issue_cancel: { label: 'Hủy phiếu xuất', variant: 'warning' },
   stocktake: { label: 'Điều chỉnh kiểm kê', variant: 'warning' },
 };
 

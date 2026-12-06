@@ -11,6 +11,8 @@ import java.util.List;
  *  - Tổng cộng = Tạm tính − Giảm giá + Thuế + Chi phí khác.
  *  - Phải trả: Tạm tính nhận = Σ(SL đã nhận × Đơn giá); Giảm giá nhận = Giảm giá × Tạm tính nhận ÷ Tạm tính;
  *    Thuế nhận = (Tạm tính nhận − Giảm giá nhận) × % thuế; Chi phí khác tính đủ từ lần nhận đầu tiên.
+ *  - #10: nhận hàng được ghi ĐƠN GIÁ THỰC TẾ (khác giá phiếu mua) và nhận DƯ số đặt — "Tạm tính nhận" của mỗi dòng
+ *    là Σ(SL nhận × đơn giá thực tế) của các lần nhận; Giảm giá nhận không vượt Giảm giá của phiếu.
  * Làm tròn kiểu HALF_UP (từ 0,5 trở lên làm tròn lên).
  */
 public final class PurchaseMath {
@@ -50,20 +52,37 @@ public final class PurchaseMath {
         return new Totals(sub, disc, tax, other, sub.subtract(disc).add(tax).add(other));
     }
 
-    /** Phải trả theo hàng đã nhận; received[i] là SL đã nhận của dòng i (cùng đơn vị mua với lines[i]). */
+    /** Phải trả theo hàng đã nhận; received[i] là SL đã nhận của dòng i (cùng đơn vị mua với lines[i]), theo giá phiếu mua. */
     public static BigDecimal payable(List<Line> lines, List<BigDecimal> received, BigDecimal discount, BigDecimal taxPercent,
                                      BigDecimal otherCost) {
+        List<BigDecimal> amounts = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            BigDecimal r = received.get(i);
+            BigDecimal p = lines.get(i).price();
+            amounts.add(r == null || p == null ? BigDecimal.ZERO : r.multiply(p));
+        }
+        return payableByAmount(lines, amounts, discount, taxPercent, otherCost);
+    }
+
+    /**
+     * Phải trả theo hàng đã nhận; receivedAmount[i] = Σ(SL nhận × đơn giá thực tế) của dòng i, CHƯA làm tròn
+     * (cùng giá phiếu mua thì bằng đúng SL đã nhận × đơn giá như trước).
+     */
+    public static BigDecimal payableByAmount(List<Line> lines, List<BigDecimal> receivedAmount, BigDecimal discount,
+                                             BigDecimal taxPercent, BigDecimal otherCost) {
         BigDecimal sub = subtotal(lines);
         BigDecimal subRecv = BigDecimal.ZERO;
         boolean any = false;
         for (int i = 0; i < lines.size(); i++) {
-            BigDecimal r = received.get(i);
-            if (r != null && r.signum() > 0) any = true;
-            subRecv = subRecv.add(lineAmount(r, lines.get(i).price()));
+            BigDecimal a = receivedAmount.get(i);
+            if (a != null && a.signum() > 0) {
+                any = true;
+                subRecv = subRecv.add(money(a));
+            }
         }
         if (!any) return BigDecimal.ZERO;
         BigDecimal discRecv = sub.signum() == 0 ? BigDecimal.ZERO
-            : money(discount.multiply(subRecv).divide(sub, 6, RoundingMode.HALF_UP));
+            : money(discount.multiply(subRecv).divide(sub, 6, RoundingMode.HALF_UP)).min(money(discount));
         BigDecimal taxRecv = money(subRecv.subtract(discRecv).multiply(taxPercent).divide(HUNDRED, 6, RoundingMode.HALF_UP));
         return subRecv.subtract(discRecv).add(taxRecv).add(money(otherCost));
     }

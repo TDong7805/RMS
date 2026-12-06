@@ -89,7 +89,7 @@ public class PurchaseOrderService {
 
     record Item(long id, long poId, long ingredientId, String ingredientCode, String ingredientName, String stockUnit,
                 boolean ingredientActive, BigDecimal onHand, String purchaseUnit, BigDecimal factor, BigDecimal qtyOrdered,
-                BigDecimal qtyReceived, BigDecimal unitPrice) {}
+                BigDecimal qtyReceived, BigDecimal unitPrice, BigDecimal amountReceived) {}
 
     /** Số tiền của một phiếu: tổng theo phiếu, phải trả theo hàng đã nhận, đã trả (thanh toán còn hiệu lực). */
     record Money(PurchaseMath.Totals totals, BigDecimal payable, BigDecimal paid) {
@@ -144,7 +144,12 @@ public class PurchaseOrderService {
 
     List<Item> items(String where, Object... params) {
         return jdbc.sql("""
-                SELECT poi.*, i.code AS ing_code, i.name AS ing_name, i.unit AS stock_unit, i.is_active AS ing_active, i.stock_qty
+                SELECT poi.*, i.code AS ing_code, i.name AS ing_name, i.unit AS stock_unit, i.is_active AS ing_active, i.stock_qty,
+                       -- #10: tiền hàng đã nhận theo đơn giá thực tế = SL đã nhận × giá phiếu mua + phần chênh giá của các phiếu nhập
+                       COALESCE(poi.qty_received * poi.unit_price, 0) + COALESCE((
+                         SELECT SUM(gi.qty * (gi.unit_price - poi.unit_price)) FROM goods_receipt_items gi
+                         JOIN goods_receipts g ON g.id = gi.receipt_id AND g.status = 'posted'
+                         WHERE gi.purchase_order_item_id = poi.id), 0) AS amount_received
                 FROM purchase_order_items poi JOIN ingredients i ON i.id = poi.ingredient_id
                 %s ORDER BY poi.purchase_order_id, poi.sort_order, poi.id
                 """.formatted(where))
@@ -152,7 +157,8 @@ public class PurchaseOrderService {
             .query((rs, n) -> new Item(rs.getLong("id"), rs.getLong("purchase_order_id"), rs.getLong("ingredient_id"),
                 rs.getString("ing_code"), rs.getString("ing_name"), rs.getString("stock_unit"), rs.getBoolean("ing_active"),
                 rs.getBigDecimal("stock_qty"), Vi.trim(rs.getString("purchase_unit")), rs.getBigDecimal("factor"),
-                rs.getBigDecimal("qty_ordered"), rs.getBigDecimal("qty_received"), rs.getBigDecimal("unit_price")))
+                rs.getBigDecimal("qty_ordered"), rs.getBigDecimal("qty_received"), rs.getBigDecimal("unit_price"),
+                rs.getBigDecimal("amount_received")))
             .list();
     }
 
@@ -168,7 +174,7 @@ public class PurchaseOrderService {
         List<PurchaseMath.Line> lines = items.stream().map(i -> new PurchaseMath.Line(i.qtyOrdered(), i.unitPrice())).toList();
         PurchaseMath.Totals t = PurchaseMath.totals(lines, po.discountPercent(), po.discount(), po.taxPercent(), po.otherCost());
         BigDecimal payable = "ordered".equals(po.status())
-            ? PurchaseMath.payable(lines, items.stream().map(Item::qtyReceived).toList(), t.discount(), po.taxPercent(), po.otherCost())
+            ? PurchaseMath.payableByAmount(lines, items.stream().map(Item::amountReceived).toList(), t.discount(), po.taxPercent(), po.otherCost())
             : BigDecimal.ZERO;
         return new Money(t, payable, paid == null ? BigDecimal.ZERO : paid);
     }
