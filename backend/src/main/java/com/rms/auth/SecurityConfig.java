@@ -82,6 +82,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/kho/ingredients", "/api/kho/ingredients/*", "/api/kho/ingredients/*/moves",
                     "/api/kho/purchase-orders", "/api/kho/purchase-orders/*")
                     .hasAnyRole("WAREHOUSE", "MANAGER")
+                // #9: Quản lý xem và HỦY phiếu xuất kho (điều kiện hủy ở IssueService.cancelBlocker).
+                .requestMatchers(HttpMethod.GET, "/api/kho/issues", "/api/kho/issues/*").hasAnyRole("WAREHOUSE", "MANAGER")
+                .requestMatchers(HttpMethod.PATCH, "/api/kho/issues/*/cancel").hasAnyRole("WAREHOUSE", "MANAGER")
                 .requestMatchers("/api/toi/**").hasAnyAuthority("ROLE_WAITER", "CASHIER_SELF", "KITCHEN_SELF")
                 .requestMatchers("/api/phuc-vu/**").hasRole("WAITER")
                 .requestMatchers("/api/kho/**").hasRole("WAREHOUSE")

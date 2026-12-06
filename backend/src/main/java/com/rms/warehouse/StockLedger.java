@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
  *      giá mới = (tồn × giá vốn + SL nhập × đơn giá nhập) / (tồn + SL nhập), làm tròn 2 chữ số;
  *    tồn ≤ 0 hoặc chưa có giá vốn thì giá vốn = đơn giá nhập.
  *  - Xuất, điều chỉnh kiểm kê, hủy phiếu nhập: không đổi giá vốn, ghi theo giá vốn hiện tại.
+ *  - Hủy phiếu xuất (#9): cộng trả tồn theo giá vốn lúc xuất và tính lại giá vốn bình quân như một lần nhập
+ *    (nếu giá vốn chưa đổi từ lúc xuất thì kết quả giữ nguyên).
  *  - Sau mỗi lần ghi: kiểm tra mức tồn, gửi thông báo sắp hết / hết hàng nếu vừa chuyển mức (không gửi trùng).
  *
  * Lưu ý MySQL 1442: câu INSERT vào stock_transactions không được đọc bảng ingredients (trigger đang ghi bảng đó),
@@ -26,7 +28,9 @@ import org.springframework.stereotype.Component;
 public class StockLedger {
     public static final Set<String> RECEIPT_TYPES = Set.of("opening", "po_receipt", "direct_receipt");
     public static final List<String> ALL_TYPES = List.of("opening", "po_receipt", "direct_receipt", "receipt_cancel",
-        "issue_kitchen", "issue_waste", "issue_other", "stocktake");
+        "issue_kitchen", "issue_waste", "issue_other", "issue_cancel", "stocktake");
+    /** Các loại xuất kho (không gồm "issue_cancel" — hủy phiếu xuất là điều chỉnh tăng). */
+    public static final Set<String> ISSUE_TYPES = Set.of("issue_kitchen", "issue_waste", "issue_other");
 
     private final JdbcClient jdbc;
     private final CurrentUserService currentUser;
@@ -64,9 +68,9 @@ public class StockLedger {
                        String reason, Long purchaseOrderItemId, Long receiptId, Long issueId, Long stocktakeId) {
         Snapshot before = snapshot(ingredientId);
         boolean receipt = RECEIPT_TYPES.contains(moveType);
-        BigDecimal cost = receipt ? unitCost.setScale(2, RoundingMode.HALF_UP) : before.avgCost();
-        String txnType = receipt ? "import" : moveType.startsWith("issue_") ? "export" : "adjust";
-        if ("receipt_cancel".equals(moveType)) txnType = "adjust";
+        boolean issueCancel = "issue_cancel".equals(moveType) && unitCost != null;
+        BigDecimal cost = receipt || issueCancel ? unitCost.setScale(2, RoundingMode.HALF_UP) : before.avgCost();
+        String txnType = receipt ? "import" : ISSUE_TYPES.contains(moveType) ? "export" : "adjust";
 
         jdbc.sql("""
                 INSERT INTO stock_transactions (ingredient_id, txn_type, move_type, doc_code, quantity_change, unit_cost,
@@ -77,7 +81,7 @@ public class StockLedger {
                 stocktakeId, reason, currentUser.get().id())
             .update();
 
-        if (receipt && qtyChange.signum() > 0) {
+        if ((receipt || issueCancel) && qtyChange.signum() > 0) {
             BigDecimal newCost;
             if (before.qty().signum() <= 0 || before.avgCost() == null) newCost = cost;
             else {

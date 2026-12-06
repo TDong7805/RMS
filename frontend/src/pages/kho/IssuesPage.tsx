@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Layers, PackageMinus, Plus, Trash2 } from 'lucide-react';
+import { Ban, Layers, PackageMinus, Plus, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -18,6 +18,7 @@ import { createIssue } from '@/api/warehouse-issues';
 import { useIngredientOptions, useIssue, useIssues, useWarehouseEmployees, wk } from '@/features/warehouse/queries';
 import { formatQty, ISSUE_REASON } from '@/features/warehouse/labels';
 import { dateKeyOffset, InfoItem, parseQty } from '@/features/warehouse/parts';
+import { CancelIssueDialog, IssueCancelInfo } from '@/features/warehouse/IssueCancel';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
@@ -27,6 +28,8 @@ import { enterNext } from '@/lib/enterNext';
 import type { IssueInput, IssueReason } from '@/types';
 
 const REASONS = Object.keys(ISSUE_REASON) as IssueReason[];
+/** Dòng phiếu đã hủy: mờ đi nhưng vẫn bấm mở được. */
+const withMuted = (p: ReturnType<typeof rowLink>, muted: boolean) => (muted ? { ...p, className: `${p.className} opacity-60` } : p);
 const dayDiff = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 
 /** UC-KHO-21: lịch sử xuất kho — trang chính của menu Xuất kho. */
@@ -53,7 +56,7 @@ export function IssuesPage() {
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Xuất kho"
-          description="Lịch sử phiếu xuất: cho bếp, xuất hủy, lý do khác. Phiếu xuất không sửa, không xóa, không hủy — xuất nhầm thì điều chỉnh qua kiểm kê."
+          description="Lịch sử phiếu xuất: cho bếp, xuất hủy, lý do khác. Phiếu xuất không sửa, không xóa; xuất nhầm thì người lập hủy phiếu trong hạn (Quản lý hủy được sau đó), đã kiểm kê thì điều chỉnh qua kiểm kê."
           actions={<Button leadingIcon={<PackageMinus size={15} />} onClick={() => navigate('/kho/xuat-kho/them')}>Tạo phiếu xuất</Button>}
         />
         <Card className="overflow-hidden">
@@ -87,19 +90,22 @@ export function IssuesPage() {
                 <thead><tr><Th>Mã PX</Th><Th>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th>Người nhận</Th><Th className="text-right">Giá trị</Th><Th>Người xuất</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} {...rowLink(() => navigate(`/kho/xuat-kho/${r.id}`))}>
+                    <tr key={r.id} {...withMuted(rowLink(() => navigate(`/kho/xuat-kho/${r.id}`)), r.status === 'cancelled')}>
                       <Td><Link to={`/kho/xuat-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
-                      <Td><Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge></Td>
+                      <Td>
+                        <Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge>
+                        {r.status === 'cancelled' ? <> <Badge variant="neutral">Đã hủy</Badge></> : null}
+                      </Td>
                       <Td className="max-w-[260px] text-[13px]"><span className="line-clamp-2">{r.itemNames}</span></Td>
                       <Td className="whitespace-nowrap text-[13px]">{r.receiver || '—'}</Td>
-                      <Td className="text-right font-mono font-semibold">{formatCurrency(r.value)}</Td>
+                      <Td className={`text-right font-mono font-semibold${r.status === 'cancelled' ? ' line-through' : ''}`}>{formatCurrency(r.value)}</Td>
                       <Td className="whitespace-nowrap text-[13px]">{r.by}</Td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
-              <div className="border-t border-[var(--border)] px-5 py-2 text-[13px]">Tổng giá trị xuất: <b className="font-mono">{formatCurrency(list.data.totalValue)}</b></div>
+              <div className="border-t border-[var(--border)] px-5 py-2 text-[13px]">Tổng giá trị xuất (không tính phiếu đã hủy): <b className="font-mono">{formatCurrency(list.data.totalValue)}</b></div>
               <Pagination page={list.data.page} pageCount={list.data.pageCount} total={list.data.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu xuất" />
             </div>
           )}
@@ -109,12 +115,13 @@ export function IssuesPage() {
   );
 }
 
-/** UC-KHO-21: chi tiết phiếu xuất (chỉ đọc). */
+/** UC-KHO-21: chi tiết phiếu xuất; #9: hủy phiếu xuất (không xóa). */
 export function IssueDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const detail = useIssue(id);
   const r = detail.data;
+  const [cancelOpen, setCancelOpen] = useState(false);
   return (
     <AppShell meta={{ label: r ? r.code : 'Chi tiết phiếu xuất', parent: 'Xuất kho', parentTo: '/kho/xuat-kho' }}>
       <div className="min-w-0 space-y-4">
@@ -126,10 +133,21 @@ export function IssueDetailPage() {
           <>
             <SubPageHeader
               title={`Phiếu xuất ${r.code}`}
-              badge={<Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge>}
+              badge={
+                <span className="flex gap-1.5">
+                  <Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge>
+                  {r.status === 'cancelled' ? <Badge variant="neutral">Đã hủy</Badge> : null}
+                </span>
+              }
               description={`${formatDateTime(r.at)} · ${r.by}`}
               backTo="/kho/xuat-kho"
+              actions={
+                r.status === 'posted' && r.canCancel ? (
+                  <Button variant="danger" leadingIcon={<Ban size={15} />} onClick={() => setCancelOpen(true)}>Hủy phiếu xuất</Button>
+                ) : null
+              }
             />
+            <IssueCancelInfo issue={r} />
             <div className="grid gap-3 sm:grid-cols-3">
               <StatTile label="Người xuất" value={<span className="font-sans text-[18px]">{r.by}</span>} hint={formatDateTime(r.at)} />
               <StatTile label="Giá trị (theo giá vốn lúc xuất)" value={formatCurrency(r.value)} hint={`${r.lines.length} nguyên liệu`} />
@@ -155,6 +173,7 @@ export function IssueDetailPage() {
           </>
         )}
       </div>
+      {r ? <CancelIssueDialog issue={r} open={cancelOpen} onClose={() => setCancelOpen(false)} invalidate={[wk.all]} /> : null}
     </AppShell>
   );
 }
@@ -314,7 +333,7 @@ export function IssueFormPage() {
         onOpenChange={(o) => !o && setConfirming(false)}
         tone="primary"
         title="Xác nhận xuất kho?"
-        description={`${ISSUE_REASON[reason].label} · ${rows.length} nguyên liệu · tổng giá trị ${formatCurrency(total)}. Sau khi xuất kho, phiếu xuất không sửa hay xóa được.`}
+        description={`${ISSUE_REASON[reason].label} · ${rows.length} nguyên liệu · tổng giá trị ${formatCurrency(total)}. Sau khi xuất kho, phiếu xuất không sửa hay xóa được (xuất nhầm thì hủy phiếu).`}
         confirmLabel="Xuất kho"
         loading={mutation.isPending}
         onConfirm={() => mutation.mutate({ reason, receiverId, note, lines: parsed.map(({ row, qty }) => ({ ingredientId: row.ingredientId, qty })) })}

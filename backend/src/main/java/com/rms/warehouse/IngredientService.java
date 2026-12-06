@@ -275,8 +275,8 @@ public class IngredientService {
         if (Vi.blank(filter) || "all".equals(filter)) return true;
         return switch (filter) {
             case "in" -> StockLedger.RECEIPT_TYPES.contains(moveType);
-            case "out" -> moveType.startsWith("issue_");
-            case "adjust" -> "stocktake".equals(moveType) || "receipt_cancel".equals(moveType);
+            case "out" -> StockLedger.ISSUE_TYPES.contains(moveType);
+            case "adjust" -> "stocktake".equals(moveType) || "receipt_cancel".equals(moveType) || "issue_cancel".equals(moveType);
             default -> true;
         };
     }

@@ -6,6 +6,7 @@ import com.rms.common.CurrentUserService;
 import com.rms.common.Db;
 import com.rms.common.Ids;
 import com.rms.common.Paged;
+import com.rms.common.SystemSettings;
 import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
@@ -24,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * UC-KHO-20 (tạo phiếu xuất) và UC-KHO-21 (lịch sử xuất kho).
- * Phiếu xuất không sửa, không xóa, không hủy; giá trị xuất = SL × giá vốn lúc xuất; xuất không đổi giá vốn.
+ * Phiếu xuất không sửa, không xóa; giá trị xuất = SL × giá vốn lúc xuất; xuất không đổi giá vốn.
+ * #9: phiếu xuất HỦY được (không xóa) — xem cancel(): trả tồn, tính lại giá vốn, ghi ai / lúc nào / vì sao.
  * Xuất được nguyên liệu đã ngừng sử dụng (còn tồn). Xuất hủy bắt buộc ghi chú, tính vào "Hao hụt" của Dashboard.
  */
 @Service
@@ -38,7 +40,7 @@ public class IssueService {
     private static final String NOT_FOUND = "Không tìm thấy phiếu xuất";
 
     public record IssueRow(String id, String code, String at, String reason, String receiver, int itemCount, double value,
-                           String by, String itemNames) {}
+                           String by, String itemNames, String status) {}
 
     public record IssuePage(List<IssueRow> items, int total, int page, int pageCount, double totalValue) {}
 
@@ -46,7 +48,12 @@ public class IssueService {
                             double qty, Double unitCost, double value) {}
 
     public record IssueDetail(String id, String code, String at, String reason, String receiver, String note, double value,
-                              String by, List<IssueLine> lines) {}
+                              String by, String status, String cancelReason, String cancelledBy, String cancelledAt,
+                              boolean canCancel, String cannotCancelReason, List<IssueLine> lines) {}
+
+    public record CancelInput(String reason) {}
+
+    static final String CANCEL_HOURS_KEY = "warehouse.issue_cancel_hours";
 
     public record Employee(String id, String fullName, String role) {}
 
@@ -59,14 +66,16 @@ public class IssueService {
     private final CurrentUserService currentUser;
     private final WarehouseCodes codes;
     private final StockLedger ledger;
+    private final SystemSettings settings;
 
     public IssueService(JdbcClient jdbc, AuditService audit, CurrentUserService currentUser, WarehouseCodes codes,
-                        StockLedger ledger) {
+                        StockLedger ledger, SystemSettings settings) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.currentUser = currentUser;
         this.codes = codes;
         this.ledger = ledger;
+        this.settings = settings;
     }
 
     /** Nhân viên đang hoạt động (chọn người nhận khi xuất cho bếp). */
@@ -147,21 +156,25 @@ public class IssueService {
     }
 
     private record Head(long id, String code, LocalDateTime at, String reason, String receiver, String note, BigDecimal value,
-                        String by, int itemCount, String itemNames) {}
+                        String by, int itemCount, String itemNames, Long createdById, String status, String cancelReason,
+                        String cancelledBy, LocalDateTime cancelledAt) {}
 
     private List<Head> heads(String where, Object... params) {
         return jdbc.sql("""
-                SELECT i.*, ru.full_name AS receiver_name, u.full_name AS by_name,
+                SELECT i.*, ru.full_name AS receiver_name, u.full_name AS by_name, cu.full_name AS cancelled_name,
                        (SELECT COUNT(*) FROM stock_issue_items x WHERE x.issue_id = i.id) AS item_count,
                        (SELECT GROUP_CONCAT(g.name SEPARATOR '|') FROM stock_issue_items x JOIN ingredients g ON g.id = x.ingredient_id
                          WHERE x.issue_id = i.id) AS item_names
                 FROM stock_issues i LEFT JOIN users ru ON ru.id = i.receiver_id LEFT JOIN users u ON u.id = i.created_by
+                LEFT JOIN users cu ON cu.id = i.cancelled_by
                 %s ORDER BY i.created_at DESC, i.id DESC
                 """.formatted(where))
             .params(params)
             .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("code"), Db.dateTime(rs, "created_at"), rs.getString("reason"),
                 Vi.trim(rs.getString("receiver_name")), Vi.trim(rs.getString("note")), rs.getBigDecimal("total_value"),
-                Vi.trim(rs.getString("by_name")), rs.getInt("item_count"), Vi.trim(rs.getString("item_names"))))
+                Vi.trim(rs.getString("by_name")), rs.getInt("item_count"), Vi.trim(rs.getString("item_names")),
+                rs.getObject("created_by") == null ? null : rs.getLong("created_by"), rs.getString("status"),
+                Vi.trim(rs.getString("cancel_reason")), Vi.trim(rs.getString("cancelled_name")), Db.dateTime(rs, "cancelled_at")))
             .list();
     }
 
@@ -179,9 +192,9 @@ public class IssueService {
             .filter(h -> Vi.blank(reason) || "all".equals(reason) || h.reason().equals(reason))
             .filter(h -> k.isEmpty() || Vi.matches(h.code(), k) || Vi.matches(h.itemNames(), k))
             .map(h -> new IssueRow(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.receiver(), h.itemCount(),
-                h.value().doubleValue(), h.by(), h.itemNames().replace("|", ", ")))
+                h.value().doubleValue(), h.by(), h.itemNames().replace("|", ", "), h.status()))
             .toList();
-        double total = rows.stream().mapToDouble(IssueRow::value).sum();
+        double total = rows.stream().filter(r -> "posted".equals(r.status())).mapToDouble(IssueRow::value).sum();
         Paged<IssueRow> p = Paged.of(rows, page, PAGE_SIZE);
         return new IssuePage(p.items(), p.total(), p.page(), p.pageCount(), total);
     }
@@ -198,7 +211,92 @@ public class IssueService {
                 rs.getBigDecimal("unit_cost") == null ? null : rs.getBigDecimal("unit_cost").doubleValue(),
                 rs.getBigDecimal("value").doubleValue()))
             .list();
+        String blocker = "posted".equals(h.status()) ? cancelBlocker(h) : "Phiếu xuất đã được hủy";
         return new IssueDetail(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.receiver(), h.note(),
-            h.value().doubleValue(), h.by(), lines);
+            h.value().doubleValue(), h.by(), h.status(), h.cancelReason().isEmpty() ? null : h.cancelReason(),
+            h.cancelledBy().isEmpty() ? null : h.cancelledBy(), h.cancelledAt() == null ? null : Times.iso(h.cancelledAt()),
+            blocker == null, blocker, lines);
+    }
+
+    /* ------------------------------------------------------------------ #9: hủy phiếu xuất */
+
+    private record CancelLine(long ingredientId, String name, String unit, BigDecimal qty, BigDecimal unitCost) {}
+
+    private List<CancelLine> cancelLines(long issueId) {
+        return jdbc.sql("""
+                SELECT x.ingredient_id, g.name, g.unit, x.qty, x.unit_cost FROM stock_issue_items x
+                JOIN ingredients g ON g.id = x.ingredient_id WHERE x.issue_id = ? ORDER BY x.id
+                """).param(issueId)
+            .query((rs, n) -> new CancelLine(rs.getLong("ingredient_id"), rs.getString("name"), rs.getString("unit"),
+                rs.getBigDecimal("qty"), rs.getBigDecimal("unit_cost")))
+            .list();
+    }
+
+    /**
+     * Lý do không hủy được (null = hủy được), trừ điều kiện "có lý do":
+     *  - Quyền: Quản lý hủy mọi lúc; thủ kho chỉ hủy phiếu DO MÌNH LẬP, trong {@value #CANCEL_HOURS_KEY} giờ (mặc định 24).
+     *  - Chốt kỳ: nguyên liệu của phiếu đã được kiểm kê (phiếu kiểm kê duyệt / khớp sổ từ lúc xuất trở đi — cùng giây cũng tính,
+     *    vì DATETIME chỉ lưu tới giây) → không hủy, sửa sai bằng kiểm kê.
+     *  - Đang kiểm kê: nguyên liệu nằm trong phiếu kiểm kê chưa duyệt (nháp / chờ duyệt / bị từ chối) → hủy sẽ làm lệch
+     *    "tồn sổ sách" đã ghi trong phiếu kiểm kê đó.
+     */
+    private String cancelBlocker(Head h) {
+        var me = currentUser.get();
+        if (!"manager".equals(me.role())) {
+            if (h.createdById() == null || h.createdById() != me.id()) {
+                return "Chỉ người lập phiếu hoặc Quản lý được hủy phiếu xuất này";
+            }
+            int hours = Math.max(0, settings.integer(CANCEL_HOURS_KEY, 24));
+            if (h.at().plusHours(hours).isBefore(Times.now())) {
+                return "Đã quá " + hours + " giờ kể từ lúc xuất — chỉ Quản lý được hủy phiếu này";
+            }
+        }
+        String checked = jdbc.sql("""
+                SELECT CONCAT(g.name, ' (', s.code, ')') FROM stocktake_items si JOIN stocktakes s ON s.id = si.stocktake_id
+                JOIN ingredients g ON g.id = si.ingredient_id
+                WHERE s.status IN ('approved','matched') AND COALESCE(s.approved_at, s.submitted_at) >= ?
+                  AND si.ingredient_id IN (SELECT x.ingredient_id FROM stock_issue_items x WHERE x.issue_id = ?)
+                ORDER BY COALESCE(s.approved_at, s.submitted_at) LIMIT 1
+                """).params(h.at(), h.id()).query(String.class).optional().orElse(null);
+        if (checked != null) {
+            return "Không thể hủy: " + checked + " đã được kiểm kê sau phiếu này (đã chốt kỳ). Hãy điều chỉnh qua kiểm kê.";
+        }
+        String counting = jdbc.sql("""
+                SELECT CONCAT(g.name, ' (', s.code, ')') FROM stocktake_items si JOIN stocktakes s ON s.id = si.stocktake_id
+                JOIN ingredients g ON g.id = si.ingredient_id
+                WHERE s.status IN ('draft','pending','rejected')
+                  AND si.ingredient_id IN (SELECT x.ingredient_id FROM stock_issue_items x WHERE x.issue_id = ?)
+                ORDER BY s.id LIMIT 1
+                """).param(h.id()).query(String.class).optional().orElse(null);
+        if (counting != null) {
+            return "Không thể hủy: " + counting + " đang trong phiếu kiểm kê chưa duyệt. Duyệt hoặc hủy phiếu kiểm kê trước.";
+        }
+        return null;
+    }
+
+    @Transactional
+    public IssueDetail cancel(String idText, CancelInput in) {
+        long id = Ids.parse(idText, NOT_FOUND);
+        String reason = Vi.trim(in == null ? null : in.reason());
+        if (reason.length() < 5) throw new ValidationException("reason", "Vui lòng nhập lý do hủy (ít nhất 5 ký tự)");
+        if (reason.length() > 300) throw new ValidationException("reason", "Lý do tối đa 300 ký tự");
+        boolean exists = jdbc.sql("SELECT id FROM stock_issues WHERE id = ? FOR UPDATE").param(id).query(Long.class).optional().isPresent();
+        if (!exists) throw BusinessException.notFound(NOT_FOUND);
+        Head h = heads("WHERE i.id = ?", id).get(0);
+        if (!"posted".equals(h.status())) throw new BusinessException("Phiếu xuất đã được hủy");
+        String blocker = cancelBlocker(h);
+        if (blocker != null) throw new BusinessException(blocker);
+
+        List<CancelLine> lines = cancelLines(id);
+        for (CancelLine l : lines) {
+            // Trả tồn theo giá vốn lúc xuất; sổ kho tính lại giá vốn bình quân.
+            ledger.record(l.ingredientId(), "issue_cancel", l.qty(), l.unitCost(), h.code(), "Hủy phiếu xuất " + h.code() + ": " + reason,
+                null, null, id, null);
+        }
+        jdbc.sql("UPDATE stock_issues SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
+            .params(reason, currentUser.get().id(), Times.now(), id).update();
+        audit.log("warehouse", "Hủy phiếu xuất", "Hủy " + h.code() + " (" + LABEL.get(h.reason()) + ", " + lines.size()
+            + " nguyên liệu, " + WarehouseFormat.money(h.value()) + "): " + reason, "stock_issues", id);
+        return detail(Ids.str(id));
     }
 }

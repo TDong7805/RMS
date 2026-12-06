@@ -140,7 +140,7 @@ public class WarehouseDashboardService {
                 return new PendingPo(p.id(), p.code(), p.supplierName(), p.expectedDate(), p.receiveStatus(), due);
             }).toList();
 
-        BigDecimal issueValue = sum("SELECT COALESCE(SUM(total_value), 0) FROM stock_issues WHERE created_at >= ? AND created_at < ?", r.start(), r.end());
+        BigDecimal issueValue = sum("SELECT COALESCE(SUM(total_value), 0) FROM stock_issues WHERE status = 'posted' AND created_at >= ? AND created_at < ?", r.start(), r.end());
 
         // Hao hụt theo nguyên liệu: xuất hủy + chênh lệch giảm kiểm kê đã duyệt trong kỳ.
         Map<String, double[]> lossMap = new LinkedHashMap<>();
@@ -148,7 +148,7 @@ public class WarehouseDashboardService {
         jdbc.sql("""
                 SELECT x.ingredient_id, g.name, g.unit, SUM(x.qty) AS qty, SUM(x.value) AS value
                 FROM stock_issue_items x JOIN stock_issues i ON i.id = x.issue_id JOIN ingredients g ON g.id = x.ingredient_id
-                WHERE i.reason IN ('damaged','expired') AND i.created_at >= ? AND i.created_at < ?
+                WHERE i.status = 'posted' AND i.reason IN ('damaged','expired') AND i.created_at >= ? AND i.created_at < ?
                 GROUP BY x.ingredient_id, g.name, g.unit
                 """).params(r.start(), r.end())
             .query((rs, n) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4), rs.getBigDecimal(5)})
@@ -185,7 +185,7 @@ public class WarehouseDashboardService {
             .params(r.start(), r.end())
             .query((rs, n) -> Map.entry(rs.getObject("d", LocalDate.class), rs.getBigDecimal("v").doubleValue()))
             .list().forEach(e -> byDay.computeIfPresent(e.getKey(), (k, v) -> { v[0] = e.getValue(); return v; }));
-        jdbc.sql("SELECT DATE(created_at) d, SUM(total_value) v FROM stock_issues WHERE created_at >= ? AND created_at < ? GROUP BY DATE(created_at)")
+        jdbc.sql("SELECT DATE(created_at) d, SUM(total_value) v FROM stock_issues WHERE status = 'posted' AND created_at >= ? AND created_at < ? GROUP BY DATE(created_at)")
             .params(r.start(), r.end())
             .query((rs, n) -> Map.entry(rs.getObject("d", LocalDate.class), rs.getBigDecimal("v").doubleValue()))
             .list().forEach(e -> byDay.computeIfPresent(e.getKey(), (k, v) -> { v[1] = e.getValue(); return v; }));
@@ -213,8 +213,8 @@ public class WarehouseDashboardService {
                 SELECT ingredient_id,
                        SUM(CASE WHEN created_at < ? THEN quantity_change ELSE 0 END) AS opening,
                        SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('opening','po_receipt','direct_receipt') THEN quantity_change ELSE 0 END) AS in_qty,
-                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type LIKE 'issue\\_%' THEN -quantity_change ELSE 0 END) AS out_qty,
-                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('stocktake','receipt_cancel') THEN quantity_change ELSE 0 END) AS adj_qty
+                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('issue_kitchen','issue_waste','issue_other') THEN -quantity_change ELSE 0 END) AS out_qty,
+                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('stocktake','receipt_cancel','issue_cancel') THEN quantity_change ELSE 0 END) AS adj_qty
                 FROM stock_transactions WHERE created_at < ? GROUP BY ingredient_id
                 """)
             .params(r.start(), r.start(), r.end(), r.start(), r.end(), r.start(), r.end(), r.end())

@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Eye } from 'lucide-react';
+import { Ban, Eye } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
+import { Button } from '@/components/common/Button';
+import { Modal } from '@/components/common/Modal';
+import { Skeleton } from '@/components/common/Skeleton';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput, SelectInput, TextInput } from '@/components/common/Form';
 import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
@@ -12,16 +15,18 @@ import { getInvoices } from '@/api/ordering';
 import { getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
 import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { getPurchaseOrders } from '@/api/warehouse-purchases';
+import { getIssue, getIssues } from '@/api/warehouse-issues';
+import { CancelIssueDialog, IssueCancelInfo } from '@/features/warehouse/IssueCancel';
 import { getCancelledItems } from '@/api/manager-reports';
 import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
 import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
-import { INGREDIENT_GROUPS, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
+import { formatQty, INGREDIENT_GROUPS, ISSUE_REASON, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
 import { toDateKey } from '@/lib/mock';
 
-type Tab = 'invoices' | 'cancelled' | 'attendance' | 'payroll' | 'stock' | 'purchases';
+type Tab = 'invoices' | 'cancelled' | 'attendance' | 'payroll' | 'stock' | 'purchases' | 'issues';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'invoices', label: 'Hóa đơn' },
   { value: 'cancelled', label: 'Món hủy' },
@@ -29,11 +34,13 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'payroll', label: 'Bảng lương' },
   { value: 'stock', label: 'Tồn kho' },
   { value: 'purchases', label: 'Phiếu mua' },
+  { value: 'issues', label: 'Phiếu xuất' },
 ];
 
 /**
  * #13 — /quan-ly/so-lieu: Quản lý CHỈ XEM số liệu của thu ngân và kho (hóa đơn, món hủy, chấm công, bảng lương, tồn kho,
- * phiếu mua). Không có nút thêm / sửa / xóa; máy chủ cũng chỉ mở GET cho Quản lý (SecurityConfig).
+ * phiếu mua, phiếu xuất). Không có nút thêm / sửa / xóa; máy chủ cũng chỉ mở GET cho Quản lý (SecurityConfig).
+ * Ngoại lệ #9: Quản lý HỦY được phiếu xuất kho (thủ kho chỉ hủy phiếu mình lập trong hạn giờ).
  */
 export default function ManagerReportsPage() {
   const [params, setParams] = useSearchParams();
@@ -41,7 +48,7 @@ export default function ManagerReportsPage() {
   return (
     <AppShell meta={{ label: 'Xem số liệu', parent: 'Vận hành' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Xem số liệu" description="Chỉ xem — muốn sửa thì nhờ thu ngân (hóa đơn, chấm công, lương) hoặc quản lý kho (tồn kho, phiếu mua)." />
+        <PageHeader title="Xem số liệu" description="Chỉ xem — muốn sửa thì nhờ thu ngân (hóa đơn, chấm công, lương) hoặc quản lý kho (tồn kho, phiếu mua). Riêng phiếu xuất kho: Quản lý hủy được khi xuất nhầm." />
         <PageTabs ariaLabel="Loại số liệu" items={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         {tab === 'invoices' ? <InvoicesTab /> : null}
         {tab === 'cancelled' ? <CancelledTab /> : null}
@@ -49,6 +56,7 @@ export default function ManagerReportsPage() {
         {tab === 'payroll' ? <PayrollTab /> : null}
         {tab === 'stock' ? <StockTab /> : null}
         {tab === 'purchases' ? <PurchasesTab /> : null}
+        {tab === 'issues' ? <IssuesTab /> : null}
       </div>
     </AppShell>
   );
@@ -332,5 +340,103 @@ function PurchasesTab() {
       </DataTable>
       {d ? <Pagination page={d.page} pageCount={d.pageCount} total={d.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu" /> : null}
     </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------- Phiếu xuất (#9: Quản lý hủy được) */
+
+function IssuesTab() {
+  const { from, to, inputs } = useRange(30);
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ['quan-ly', 'issues', from, to, page],
+    queryFn: () => getIssues({ keyword: '', reason: 'all', from, to, page }),
+  });
+  const d = q.data;
+  return (
+    <Panel
+      q={q}
+      cols={7}
+      empty={!d?.items.length}
+      toolbar={inputs}
+      summary={d ? <>{formatNumber(d.total)} phiếu xuất · giá trị (không tính phiếu đã hủy) <b className="text-[var(--text-primary)]">{formatCurrency(d.totalValue)}</b></> : null}
+    >
+      <DataTable minWidth={900}>
+        <thead><tr><Th>Mã</Th><Th>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th className="text-right">Giá trị</Th><Th>Người xuất</Th><Th className="text-right"><span className="sr-only">Thao tác</span></Th></tr></thead>
+        <tbody>
+          {d?.items.map((r) => (
+            <tr key={r.id} className={r.status === 'cancelled' ? 'opacity-60' : undefined}>
+              <Td className="font-mono">{r.code}</Td>
+              <Td className="whitespace-nowrap">{formatDateTime(r.at)}</Td>
+              <Td>
+                <Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge>
+                {r.status === 'cancelled' ? <> <Badge variant="neutral">Đã hủy</Badge></> : null}
+              </Td>
+              <Td className="max-w-[260px] truncate" title={r.itemNames}>{r.itemNames}</Td>
+              <Td className={`text-right${r.status === 'cancelled' ? ' line-through' : ''}`}>{money(r.value)}</Td>
+              <Td>{r.by}</Td>
+              <Td className="text-right"><Button size="sm" variant="outline" onClick={() => setOpenId(r.id)}>Xem</Button></Td>
+            </tr>
+          ))}
+        </tbody>
+      </DataTable>
+      {d ? <Pagination page={d.page} pageCount={d.pageCount} total={d.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu" /> : null}
+      <IssueModal id={openId} onClose={() => setOpenId(null)} />
+    </Panel>
+  );
+}
+
+function IssueModal({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const q = useQuery({ queryKey: ['quan-ly', 'issues', 'detail', id], queryFn: () => getIssue(id!), enabled: Boolean(id), retry: false });
+  const r = q.data;
+  const [cancelOpen, setCancelOpen] = useState(false);
+  return (
+    <>
+      <Modal
+        open={Boolean(id) && !cancelOpen}
+        onOpenChange={(o) => !o && onClose()}
+        size="lg"
+        title={r ? `Phiếu xuất ${r.code}` : 'Phiếu xuất'}
+        footer={
+          r && r.status === 'posted' && r.canCancel ? (
+            <Button variant="danger" leadingIcon={<Ban size={15} />} onClick={() => setCancelOpen(true)}>Hủy phiếu xuất</Button>
+          ) : null
+        }
+      >
+        {q.isError ? (
+          <BlockError message="Không tải được phiếu xuất" onRetry={() => void q.refetch()} />
+        ) : !r ? (
+          <Skeleton className="h-40" />
+        ) : (
+          <div className="space-y-3 text-[13.5px]">
+            <p className="text-[var(--text-secondary)]">
+              {ISSUE_REASON[r.reason].label} · {formatDateTime(r.at)} · {r.by}{r.receiver ? ` · nhận: ${r.receiver}` : ''}{r.note ? ` · ${r.note}` : ''}
+            </p>
+            <IssueCancelInfo issue={r} />
+            <DataTable minWidth={520}>
+              <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Số lượng</Th><Th className="text-right">Giá trị</Th></tr></thead>
+              <tbody>
+                {r.lines.map((l) => (
+                  <tr key={l.id}>
+                    <Td>{l.ingredientName}</Td>
+                    <Td className="text-right font-mono">{formatQty(l.qty, l.unit)}</Td>
+                    <Td className="text-right">{money(l.value)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+        )}
+      </Modal>
+      {r ? (
+        <CancelIssueDialog
+          issue={r}
+          open={cancelOpen}
+          onClose={() => setCancelOpen(false)}
+          invalidate={[['quan-ly', 'issues'], ['quan-ly', 'stock'], ['kho']]}
+        />
+      ) : null}
+    </>
   );
 }

@@ -19,3 +19,8 @@ export function createIssue(input: IssueInput): Promise<IssueDetail> {
 export function getWarehouseEmployees(): Promise<WarehouseEmployee[]> {
   return api.get<WarehouseEmployee[]>('/api/kho/employees');
 }
+
+/** #9: hủy phiếu xuất (không xóa) — tồn trả lại kho, giá vốn tính lại. Thủ kho: phiếu mình lập, trong hạn giờ; Quản lý: mọi lúc. */
+export function cancelIssue(id: string, reason: string): Promise<IssueDetail> {
+  return api.patch<IssueDetail>(`/api/kho/issues/${encodeURIComponent(id)}/cancel`, { reason });
+}
