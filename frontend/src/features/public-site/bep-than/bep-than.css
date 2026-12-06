@@ -13,6 +13,7 @@
   --bt-fire-b: #ff7a2f;
   --bt-brown-a: #3a1d12;
   --bt-brown-b: #24140e;
+  --bt-lamp-off: #150b08; /* chặng Ra đĩa khi đèn còn tắt (nâu than phủ tối 85%) */
   --bt-ash: #3a322e; /* tro ấm: phần Giới thiệu (mốc Quán), giữa nâu than và khói sáng */
   --bt-smoke: #ede6da;
   --bt-cta: #ff6a1f;
@@ -185,6 +186,253 @@
 /* ------------------------------------------------------------ 3. Ra đĩa */
 .bt-plate {
   background: linear-gradient(180deg, var(--bt-brown-a), var(--bt-brown-b));
+}
+/* Dính lâu hơn các chặng khác: phần mở đầu (đèn bật, đặt đĩa) rồi quãng xoay qua 3 món (kể cả điện thoại).
+ * --R = bán kính mặt bàn, dùng chung cho bàn, vùng đèn và hơi nóng. */
+.bt-stage.bt-plate {
+  height: 250svh;
+}
+.bt-plate .bt-sticky {
+  --R: min(41vw, 66svh, 640px);
+  min-height: 600px;
+}
+
+/* Bàn xoay: tâm bàn ở trên mép trên màn hình (-0.1R) nên chỉ thấy nửa dưới và một món phía trước. */
+.bt-turntable {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--R) * -0.1);
+  width: calc(var(--R) * 2);
+  height: calc(var(--R) * 2);
+  transform: translate(-50%, -50%); /* JS: hạ nhẹ khi chặng trồi lên */
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bt-turntable[data-dragging] {
+  cursor: grabbing;
+}
+/* Bóng đổ, viền và ánh sáng từ trên bên trái đứng yên, không xoay theo bàn. */
+.bt-turntable::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+.bt-turntable-spin {
+  position: absolute;
+  inset: 0;
+  will-change: transform; /* JS: góc xoay */
+}
+.bt-turntable-wood {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+/* Cắt hình tròn lọt trong mép bàn của ảnh gốc 2048: tâm (1021,1012), bán kính 720. */
+.bt-turntable-wood img {
+  position: absolute;
+  width: 142.22%;
+  max-width: none;
+  left: -20.9%;
+  top: -20.28%;
+  pointer-events: none;
+}
+.bt-turntable-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 calc(var(--R) * 0.022) #2a1710,
+    inset 0 0 0 calc(var(--R) * 0.03) rgba(255, 220, 180, 0.1),
+    inset 0 calc(var(--R) * -0.05) calc(var(--R) * 0.12) rgba(0, 0, 0, 0.45);
+  background: radial-gradient(circle at 28% 22%, rgba(255, 230, 200, 0.13), transparent 55%);
+}
+/* Món đặt quanh bàn theo góc --a, cách tâm 0.6R; tự xoay để khi ra phía trước thì đứng thẳng. */
+.bt-turntable-dish {
+  --size: calc(var(--R) * 0.76);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  transform: rotate(var(--a)) translateX(calc(var(--R) * 0.6)) rotate(-90deg);
+  pointer-events: none;
+}
+.bt-turntable-dish img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  will-change: transform, opacity; /* JS: cỡ (kể cả phần phóng k) + độ hiện lúc đặt xuống */
+}
+/* Bóng đĩa: vòng tròn mờ cố định (rẻ hơn lọc bóng trên ảnh lớn); JS dời theo hướng đèn, to và nhạt hơn khi đĩa còn nhấc lên. */
+.bt-turntable-shadow {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  width: 92%;
+  height: 92%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.75);
+  filter: blur(calc(var(--R) * 0.028));
+  will-change: transform, opacity;
+}
+
+/* Đèn treo: lớp tối phủ cả chặng chừa vùng sáng trên bàn (JS vẽ theo độ sáng), thêm quầng vàng ấm. Nằm dưới phần chữ. */
+/* Đèn treo, chỉ dùng lớp phủ cả màn hình và đổi độ mờ / cỡ (máy vẽ lại rất nhẹ):
+ * - .bt-lamp-dark: phòng tối khi đèn tắt, mờ dần khi đèn sáng (JS);
+ * - .bt-lamp-vignette: viền tối nhẹ quanh vùng đèn, luôn có;
+ * - .bt-lamp-glow: quầng vàng ấm trên bàn, to dần và sáng dần theo đèn (JS). */
+.bt-lamp-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(12, 7, 5, 0.85);
+  will-change: opacity;
+}
+.bt-lamp-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse calc(var(--R) * 2.1) calc(var(--R) * 1.5) at 50% calc(var(--R) * 0.5), transparent 45%, rgba(12, 7, 5, 0.32) 100%);
+}
+.bt-lamp-glow {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--R) * 0.5);
+  width: calc(var(--R) * 2.2);
+  height: calc(var(--R) * 1.6);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(closest-side, rgba(255, 196, 120, 0.75), rgba(255, 160, 80, 0.25) 55%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Hơi nóng trên món phía trước: đứng yên trên màn hình (không xoay theo bàn). Nhìn từ trên xuống nên là những mảng sáng mờ
+ * trôi chậm qua mặt món rồi tan lên phía trên; blend "screen" để thấy được cả trên đĩa màu kem. */
+.bt-steam {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--R) * 0.5);
+  width: calc(var(--R) * 0.62);
+  height: calc(var(--R) * 0.8);
+  translate: -50% -66%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 700ms ease;
+  mix-blend-mode: screen;
+}
+.bt-steam[data-on] {
+  opacity: var(--steam-o, 0.8);
+}
+.bt-steam i {
+  position: absolute;
+  bottom: 4%;
+  width: 38%;
+  height: 46%;
+  border-radius: 50%;
+  /* Mép mềm bằng chính dải màu (không dùng blur: nhẹ máy hơn). */
+  background: radial-gradient(ellipse at 50% 55%, var(--steam-c, rgba(255, 255, 255, 0.8)), rgba(255, 255, 255, 0.12) 45%, transparent 70%);
+  opacity: 0;
+  animation: bt-steam 5s ease-in-out infinite;
+  /* Chỉ chạy khi hơi nóng đang hiện (không tốn máy lúc ẩn hay khi chặng khuất). */
+  animation-play-state: paused;
+}
+.bt-steam[data-on] i {
+  animation-play-state: running;
+}
+.bt-steam i:nth-child(1) {
+  left: 10%;
+}
+.bt-steam i:nth-child(2) {
+  left: 34%;
+  animation-delay: 1.25s;
+  animation-duration: 5.6s;
+}
+.bt-steam i:nth-child(3) {
+  left: 54%;
+  animation-delay: 2.5s;
+  animation-duration: 4.6s;
+}
+.bt-steam i:nth-child(4) {
+  left: 26%;
+  animation-delay: 3.7s;
+  animation-duration: 5.3s;
+}
+@keyframes bt-steam {
+  0% {
+    transform: translate(0, 10%) scale(0.55, 0.45) rotate(0deg);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(16%, -45%) scale(1, 0.9) rotate(18deg);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(-12%, -110%) scale(1.45, 1.3) rotate(-10deg);
+    opacity: 0;
+  }
+}
+
+/* Chữ ở nửa dưới: tiêu đề bên trái, tên món đang ở phía trước bên phải; nằm trên khung chữ chạy. */
+.bt-plate-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 64px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 24px 56px;
+  padding-bottom: 40px;
+  pointer-events: none;
+}
+.bt-plate-copy a {
+  pointer-events: auto;
+}
+.bt-plate-info {
+  justify-self: end;
+  max-width: 460px;
+  text-align: right;
+}
+.bt-plate-text {
+  overflow: hidden;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+.bt-plate-line {
+  min-height: 3.1em;
+  margin-left: auto;
+}
+@media (max-width: 767px) {
+  .bt-plate .bt-sticky {
+    --R: min(100vw, 46svh);
+  }
+  .bt-plate-copy {
+    bottom: 52px;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding-bottom: 28px;
+  }
+  .bt-plate-info {
+    justify-self: start;
+    text-align: left;
+  }
+  .bt-plate-line {
+    margin-left: 0;
+  }
 }
 
 /* Khung chữ chạy tên món ở đáy chặng Ra đĩa: nền than, chữ trắng ngà đứng đậm, chấm ngăn màu lửa (không dùng cam đặt bàn).

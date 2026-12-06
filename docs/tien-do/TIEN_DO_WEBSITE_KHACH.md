@@ -195,3 +195,24 @@ Kế hoạch: `docs/ke-hoach/2026-11-30-website-dong-bo-bep-than-ke-hoach.md` (c
   - 12 món: món bán chạy trước, thiếu thì lấy lần lượt từng nhóm; bỏ món hết hàng và mục gộp nhiều loại; bỏ phần gram / trong ngoặc;
   - dùng chung dữ liệu với sách thực đơn (`usePublicMenu`); chạy đều, không bấm được, không làm trang lệch ngang hay nhảy;
   - nút "Tư vấn món" tự nâng lên trên khung khi khung đang hiện.
+
+## Chặng Ra đĩa thành bàn xoay 3 món (06/12/2026)
+- `bep-than/StagePlate.tsx` (CSS `.bt-turntable*`, `.bt-plate-*`): mặt bàn gỗ tròn nhìn từ trên xuống ở nửa trên, tâm bàn nằm trên mép
+  màn hình nên mỗi lúc chỉ thấy một món phía trước; chữ ở nửa dưới (tiêu đề "Ra đĩa", tên món đang xem, một câu, nút Xem thực đơn);
+  giữ khung chữ chạy tên món ở đáy và thanh mốc Sống · Lửa · Đĩa · Quán · Bàn.
+- 3 món: Thăn ngoại bò Úc (`dia.webp`), Phở bò Úc tái nạm (`dia-pho.webp`), Gỏi bò tái chanh (`dia-goi.webp`); mặt bàn `ban-go.webp`
+  (trang cắt hình tròn bên trong nên phần viền thừa của ảnh gốc không hiện).
+- Chặng dính 250svh (cả điện thoại): lướt xuống bàn xoay đưa món kế tiếp ra, có quãng dừng ở mỗi món; kéo ngang trên bàn cũng xoay,
+  thả tay thì trượt về món gần nhất; con lăn và vuốt dọc luôn cuộn trang. Không có chấm hay nút mũi tên.
+- Mở đầu: dải chuyển màu sau chặng Lửa tắt dần vào phòng tối (`--bt-lamp-off`), bàn lờ mờ hạ xuống; khi chặng phủ kín màn hình
+  thì đèn treo bật, chớp 2 cái rồi sáng hẳn (vùng sáng vàng ấm trên bàn); đĩa được đặt xuống, bóng thu lại sát chân đĩa và nảy
+  nhẹ (bóng luôn đổ theo hướng đèn dù bàn xoay); chữ hiện sau cùng. Lướt ngược lên thì chạy ngược lại, lần sau đèn chớp lại.
+- Hơi nóng trên món phía trước khi bàn dừng đúng món: phở rõ, thăn bò nhẹ, gỏi không có. Tên món trượt theo chiều quay.
+- Luôn chuyển động, kể cả khi máy bật giảm chuyển động (quy tắc K3).
+- Ảnh trang chủ (6 ảnh `bep-than/`) nén sang WebP, giữ nền trong suốt: tổng ~5,8 MB → ~0,95 MB.
+- Lướt nhanh không giật: bàn và phần mở đầu đuổi theo vị trí lướt (trễ ~0,12 giây, quay nhanh nhất 1 món / 0,4 giây); tên món
+  chỉ đổi khi bàn đã gần dừng ở món mới. Mỗi khung hình chỉ đổi vị trí / độ mờ của các lớp (bóng đĩa là vòng tròn mờ riêng, đèn
+  là lớp tối mờ dần + quầng sáng), hơi nóng chỉ chạy khi đang hiện, nên nhẹ máy.
+- Không tua theo tay lướt mà "chạm mốc là tự chạy hết": phần mở đầu tự chạy trọn 1,2 giây khi chặng gần phủ kín màn hình
+  (lướt ngược thì tự tắt trọn 0,6 giây); quãng lướt chia 3 vùng, sang vùng nào bàn tự quay hẳn tới món đó. Dừng tay ở đâu cũng
+  thấy trọn một món, không còn cảnh đèn nửa tối, đĩa nửa hiện hay nửa món này nửa món kia.

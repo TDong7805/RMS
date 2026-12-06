@@ -36,7 +36,8 @@ export default function HomePage() {
       <StageRaw site={site} />
       <div className="bt-blend" style={{ background: 'linear-gradient(var(--bt-coal), var(--bt-fire-a))' }} aria-hidden />
       <StageFire />
-      <div className="bt-blend" style={{ background: 'linear-gradient(#b23a14, var(--bt-brown-a))' }} aria-hidden />
+      {/* Lửa tàn dần vào phòng tối: chặng Ra đĩa mở đầu khi đèn còn tắt (màu nâu than phủ tối), rồi đèn bật. */}
+      <div className="bt-blend" style={{ background: 'linear-gradient(#b23a14, #3a1a0e 55%, var(--bt-lamp-off))' }} aria-hidden />
       <StagePlate />
       <div className="bt-blend" style={{ background: 'linear-gradient(var(--bt-brown-b), var(--bt-ash))' }} aria-hidden />
       <StageAbout site={site} />

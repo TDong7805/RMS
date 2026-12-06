@@ -71,3 +71,37 @@ Mẹo với Z-Image Turbo: điều quan trọng đặt **đầu câu**; viết r
 ## 3. `dia.png` — Ra đĩa
 
 > One boneless grilled ribeye steak cut into six thick slices, each slice showing a juicy pink medium-rare center and a dark seared edge, slices fanned in a neat row on a round matte dark grey stoneware plate, a small pinch of flaky salt beside them, nothing else on the plate, top-down view, light from the upper left, the whole plate fully visible in the center of the frame with empty space around it
+
+---
+
+# Đợt 2 (06/12/2026): bàn xoay "Ra đĩa"
+
+## A. Ba ảnh cho bàn xoay: **tách nền** như trên, lưu vào `frontend/public/images/site/bep-than/`
+
+Ảnh `dia.png` đang dùng thật ra là **đĩa gốm màu kem lấm tấm**, chụp **thẳng từ trên xuống**, nhiều món kèm (sốt tiêu,
+tỏi nướng, măng tây, khoai bi). Hai đĩa mới phải **cùng kiểu đĩa, cùng góc thẳng từ trên xuống, cùng ánh sáng từ trên bên
+trái**, thì đặt chung trên bàn mới không lệch. Dùng **đuôi chung** ở trên.
+
+| File | Là gì |
+|---|---|
+| `dia-pho.png` | Tô phở bò Úc tái nạm (món nước) |
+| `dia-goi.png` | Đĩa gỏi bò tái chanh (món trộn, nhiều rau) |
+| `ban-go.jpg` | Mặt bàn gỗ tròn, trống, nhìn từ trên xuống |
+
+Đổi ngày 06/12: ba món đều là thịt nướng thì trông giống nhau, nên lấy một món nước và một món trộn cho khác màu, khác dáng.
+Thay thế nếu muốn: Bún bò Huế (nước đỏ cam) cho món nước, Bò Úc tataki sốt ponzu cho món trộn.
+
+**`dia-pho.png`**
+
+> Top-down flat lay, camera directly above. A round matte cream speckled stoneware bowl of Vietnamese beef pho, clear golden broth, soft white rice noodles, thin slices of rare pink beef fanned on top next to slices of brisket, sprinkled with chopped green onion, thin white onion rings and cilantro, the bowl sitting on a small matching cream speckled saucer with a few Thai basil leaves, a lime wedge and fresh red chili slices beside it, light from the upper left, the whole bowl and saucer fully visible in the center of the frame with empty space around it
+
+**`dia-goi.png`**
+
+> Top-down flat lay, camera directly above. A round matte cream speckled stoneware plate of Vietnamese rare beef salad, thin slices of lime-cured beef that are pink in the middle and pale at the edges, mixed with lots of fresh mint, Thai basil and sawtooth herb, thinly sliced red onion, fried shallots, crushed roasted peanuts and red chili slices, a few lime wedges on the side of the plate, glossy and fresh, light from the upper left, the whole plate fully visible in the center of the frame with empty space around it
+
+**`ban-go.jpg`**: trên trang mặt bàn hiện rất to (rộng khoảng 1200–1600px), nên tạo **1024×1024 rồi phóng to ×2** (ô
+Upscale trong ComfyUI) trước khi tách nền. Bàn phải **tròn đều và trống hoàn toàn**.
+
+> Top-down flat lay, camera directly above. A large perfectly circular solid wooden tabletop, completely empty with nothing on it, dark walnut wood with visible natural straight grain, warm oiled matte surface with slight wear, a thin slightly darker rounded edge around the rim, the whole circle fully visible in the center of the frame with empty space around it, light from the upper left
+
+Tạo xong thì nén cả 3 ảnh sang **WebP cùng tên** (`dia-pho.webp`, `dia-goi.webp`, `ban-go.webp`) rồi mới chép vào thư mục trên; trang chỉ dùng bản `.webp`.

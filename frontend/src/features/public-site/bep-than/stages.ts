@@ -14,13 +14,18 @@ export const STAGES: readonly StageDef[] = [
 ];
 
 /**
- * Ảnh từng chặng: PNG đã tách nền (nền trong suốt để màu nền của chặng hiện quanh miếng bò), nguồn ở NGUON_ANH.md;
- * tạo lại theo backend/database/seed-images/website/PROMPT_ANH_BEP_THAN.md, giữ nguyên tên file.
+ * Ảnh từng chặng: đã tách nền (nền trong suốt để màu nền của chặng hiện quanh món), nguồn ở NGUON_ANH.md; tạo lại theo
+ * backend/database/seed-images/website/PROMPT_ANH_BEP_THAN.md. Lưu dạng WebP cho nhẹ (ảnh gốc PNG/JPEG nén lại, giữ nền trong
+ * suốt): thay ảnh thì nén sang .webp cùng tên.
  */
 export const BT_IMG = {
-  song: '/images/site/bep-than/song.png',
-  vi: '/images/site/bep-than/vi.png',
-  dia: '/images/site/bep-than/dia.png',
+  song: '/images/site/bep-than/song.webp',
+  vi: '/images/site/bep-than/vi.webp',
+  dia: '/images/site/bep-than/dia.webp',
+  diaPho: '/images/site/bep-than/dia-pho.webp',
+  diaGoi: '/images/site/bep-than/dia-goi.webp',
+  /** Mặt bàn gỗ tròn (ảnh vuông 2048, có viền thừa ngoài mép bàn; trang cắt lấy hình tròn bên trong). */
+  banGo: '/images/site/bep-than/ban-go.webp',
 } as const;
 
 /** "90 phút" → "1 giờ 30 phút"; tròn giờ thì chỉ ghi giờ. */
