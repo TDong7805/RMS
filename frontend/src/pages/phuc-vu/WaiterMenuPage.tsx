@@ -227,7 +227,7 @@ export default function WaiterMenuPage() {
                         aria-label={`Ghi chú ${l.name}`}
                         onChange={(e) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, note: e.target.value } : x)))}
                         placeholder="Thêm ghi chú (ít cay, không hành…)"
-                        className="mt-1 h-8 w-full rounded-full bg-[var(--bg-surface)] px-3 text-[12.5px] outline-none placeholder:text-[var(--text-muted)]"
+                        className="mt-1 h-11 w-full rounded-full bg-[var(--bg-surface)] px-3 text-[16px] outline-none placeholder:text-[var(--text-muted)]"
                       />
                     )}
                   </div>
