@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AnimatePresence, motion, useDragControls, useReducedMotionConfig } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
@@ -156,55 +156,27 @@ function AddOrStepper({ dish, inCart, onAdd, onChangeQty }: { dish: MenuDish; in
 /* ---------------------------------------------------------------- Danh mục: dải ngang gọn dính đầu trang */
 
 /**
- * Dải danh mục (cao ~64px, dính đầu trang): mỗi mục là viên bo tròn gồm ảnh món tách nền tròn 40px + tên; mục đang chọn
- * tô đậm (màu solid). Bấm một mục: cuộn trang tới mục đó. Mục đang xem (do cuộn trang) tự trượt vào tầm nhìn.
+ * Dải danh mục (08/12/2026): ảnh tròn to 84px + tên bên dưới, vuốt ngang; cuộn theo trang (không dính), không có "Tất cả".
+ * Bấm một mục: trang cuộn xuống mục đó.
  */
-export function CategoryArc({ categories, active, onPick }: { categories: MenuCategory[]; active: string; onPick: (id: string) => void }) {
-  // "Tất cả" dùng logo quán (lò nướng + lửa + RB) thay cho ảnh ghép 4 danh mục.
-  const items: MenuCategory[] = [{ id: 'all', name: 'Tất cả', image: '/images/brand/logo-rb.png' }, ...categories];
-  const scroller = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotionConfig();
-
-  const reveal = useCallback((id: string, smooth: boolean) => {
-    const sc = scroller.current;
-    const el = sc?.querySelector<HTMLElement>(`[data-chip="${id}"]`);
-    if (!sc || !el) return;
-    const left = el.offsetLeft - 16;
-    const right = el.offsetLeft + el.offsetWidth + 16 - sc.clientWidth;
-    const to = sc.scrollLeft > left ? left : sc.scrollLeft < right ? right : sc.scrollLeft;
-    if (to !== sc.scrollLeft) sc.scrollTo({ left: to, behavior: smooth && !reduce ? 'smooth' : 'auto' });
-  }, [reduce]);
-
-  const first = useRef(true);
-  useLayoutEffect(() => {
-    reveal(active, !first.current);
-    first.current = false;
-  }, [active, reveal, categories.length]);
-
+export function CategoryArc({ categories, onPick }: { categories: MenuCategory[]; active?: string; onPick: (id: string) => void }) {
   return (
-    <div ref={scroller} className="qr-arc-scroller flex gap-1.5 overflow-x-auto border-b border-[var(--qr-line)] px-4 py-2" role="tablist" aria-label="Danh mục món">
-      {items.map((c) => {
-        const on = active === c.id;
-        return (
-          <button
-            key={c.id}
-            type="button"
-            role="tab"
-            data-chip={c.id}
-            aria-selected={on}
-            onClick={() => onPick(c.id)}
-            className={cn(
-              'flex h-12 shrink-0 items-center gap-2 rounded-full pl-1 pr-4 text-[14px] font-semibold transition-colors duration-200',
-              on ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'text-[var(--qr-muted)]',
-            )}
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white">
-              <CategoryPicture category={c} />
-            </span>
-            <span className="whitespace-nowrap">{c.name}</span>
-          </button>
-        );
-      })}
+    <div className="qr-arc-scroller flex gap-1 overflow-x-auto px-3 pb-2 pt-1" aria-label="Danh mục món">
+      {categories.map((c) => (
+        <motion.button
+          key={c.id}
+          type="button"
+          data-chip={c.id}
+          whileTap={{ scale: 0.94 }}
+          onClick={() => onPick(c.id)}
+          className="flex w-[92px] shrink-0 flex-col items-center gap-2 px-1 py-1"
+        >
+          <span className="grid h-[84px] w-[84px] shrink-0 place-items-center overflow-hidden rounded-full bg-white shadow-[0_8px_18px_-10px_rgba(26,18,16,0.45)]">
+            <CategoryPicture category={c} />
+          </span>
+          <span className="line-clamp-2 text-center text-[14px] font-semibold leading-[1.2] text-[var(--qr-text)]">{c.name}</span>
+        </motion.button>
+      ))}
     </div>
   );
 }

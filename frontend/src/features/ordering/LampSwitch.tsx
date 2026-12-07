@@ -5,9 +5,15 @@ import { cn } from '@/lib/cn';
 /**
  * Nút sáng / tối dạng đèn chụp hình nón (cùng kiểu đèn của màn hình chờ), treo cạnh khối ghi chú đầu trang, có sợi dây kéo.
  * Kéo núm dây xuống rồi thả (hoặc bấm núm / bấm đèn / phím Enter) để bật – tắt: đèn sáng = nền sáng, tắt = nền tối.
- * Thả tay thì dây nảy lên, đèn đung đưa vài nhịp. onToggle nhận vị trí núm để màn hình đổi màu lan ra từ đó.
+ * Thả tay thì dây nảy lên, đèn đung đưa vài nhịp (chùm sáng xoay cùng đèn). onToggle nhận vị trí núm để màn hình đổi màu lan ra từ đó.
  */
-export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle: (origin: { x: number; y: number }) => void; className?: string }) {
+export function LampSwitch({ on, onToggle, className, beam }: {
+  on: boolean;
+  onToggle: (origin: { x: number; y: number }) => void;
+  className?: string;
+  /** Cỡ chùm sáng lớn (băng chào). Không truyền: vệt sáng nhỏ như cũ. */
+  beam?: { width: number; height: number };
+}) {
   const reduce = useReducedMotionConfig();
   const pull = useMotionValue(0);
   const cordLen = useTransform(pull, (v) => 16 + Math.max(0, v));
@@ -36,11 +42,17 @@ export function LampSwitch({ on, onToggle, className }: { on: boolean; onToggle:
           <path d="M16.5 4.5 L19 4.5 L7 23 L2 23 Z" fill="var(--qr-on-solid)" opacity="0.14" />
           <rect x="1.5" y="22.5" width="37" height="2.5" rx="1.2" fill={on ? '#ffd9a0' : 'var(--qr-muted)'} />
         </svg>
-        {/* Vệt sáng hắt xuống khi đèn bật */}
+        {/* Chùm sáng rọi xuống khi đèn bật: nằm TRONG khối xoay nên đung đưa cùng đèn (một chùm duy nhất). */}
         <span
           aria-hidden
-          className={cn('pointer-events-none absolute left-1/2 top-[25px] h-[44px] w-[76px] -translate-x-1/2 transition-opacity duration-500', on ? 'opacity-100' : 'opacity-0')}
-          style={{ background: 'linear-gradient(rgba(226,130,43,0.32), transparent)', clipPath: 'polygon(25% 0, 75% 0, 100% 100%, 0 100%)' }}
+          className={cn('pointer-events-none absolute left-1/2 top-[24px] -translate-x-1/2 transition-opacity duration-500', on ? 'opacity-100' : 'opacity-0')}
+          style={{
+            width: beam?.width ?? 76,
+            height: beam?.height ?? 44,
+            background: `linear-gradient(rgba(255,216,156,${beam ? 0.42 : 0.32}), transparent ${beam ? '92%' : '100%'})`,
+            clipPath: beam ? 'polygon(43% 0, 57% 0, 100% 100%, 0 100%)' : 'polygon(25% 0, 75% 0, 100% 100%, 0 100%)',
+            mixBlendMode: beam ? 'screen' : undefined,
+          }}
         />
       </button>
       {/* Dây kéo + núm */}

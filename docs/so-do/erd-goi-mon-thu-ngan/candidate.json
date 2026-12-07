@@ -1,0 +1,1338 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "CSDL vùng Gọi món – Thu ngân (Royal Beef RMS)",
+    "locale": "vi",
+    "output": "docs/so-do/erd-goi-mon-thu-ngan/erd-goi-mon-thu-ngan.html",
+    "quality_profile": "standard",
+    "repository": {
+      "url": "https://github.com/TDong7805/RMS.git",
+      "provider": "github",
+      "revision": "56a9112b5b535f9b80721c92597f6e431d0e6bdf"
+    },
+    "views": [
+      {
+        "id": "dat_ban",
+        "label": "Đặt bàn và xếp bàn",
+        "focus": [
+          "reservations",
+          "areas",
+          "dining_tables",
+          "customers"
+        ],
+        "note": "Lịch đặt bắt buộc có khu, còn bàn thì có thể để trống (table_id NULL = chưa xếp bàn)."
+      },
+      {
+        "id": "goi_mon",
+        "label": "Gọi món",
+        "focus": [
+          "orders",
+          "order_items",
+          "order_sets",
+          "dishes",
+          "combos"
+        ],
+        "note": "Mỗi món trong đơn chép lại tên và giá lúc gọi, nên đổi giá thực đơn không làm sai đơn cũ."
+      },
+      {
+        "id": "thu_tien",
+        "label": "Thu tiền",
+        "focus": [
+          "invoices",
+          "payments",
+          "orders",
+          "users"
+        ],
+        "note": "Một đơn có thể có nhiều hóa đơn (hủy rồi lập lại); một hóa đơn trả bằng nhiều hình thức."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 170,
+    "gapY": 56
+  },
+  "entities": [
+    {
+      "id": "areas",
+      "label": "areas",
+      "sublabel": "Khu vực",
+      "tag": "Khu & bàn",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "floor_id",
+          "type": "bigint unsigned"
+        },
+        {
+          "name": "name",
+          "type": "varchar(50)",
+          "key": "uk"
+        },
+        {
+          "name": "description",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "is_active",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint"
+        },
+        {
+          "name": "zone_x",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "zone_y",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "zone_w",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "zone_h",
+          "type": "tinyint unsigned"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 214,
+          "end_line": 221,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V28__so_do_tang.sql",
+          "line": 33,
+          "end_line": 63,
+          "label": "V28 thêm tầng"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "dining_tables",
+      "label": "dining_tables",
+      "sublabel": "Bàn ăn",
+      "tag": "Khu & bàn",
+      "row": 1,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "varchar(10)",
+          "key": "uk"
+        },
+        {
+          "name": "area_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "areas.id"
+        },
+        {
+          "name": "seats",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "shape",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "pos_x",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "pos_y",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "qr_token",
+          "type": "char(32)",
+          "key": "uk"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 223,
+          "end_line": 241,
+          "label": "V1 tạo bảng"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "users",
+      "label": "users",
+      "sublabel": "Nhân viên",
+      "tag": "Nhân viên",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "username",
+          "type": "varchar(30)",
+          "key": "uk"
+        },
+        {
+          "name": "password_hash",
+          "type": "varchar(255)"
+        },
+        {
+          "name": "full_name",
+          "type": "varchar(100)"
+        },
+        {
+          "name": "email",
+          "type": "varchar(150)",
+          "key": "uk"
+        },
+        {
+          "name": "phone",
+          "type": "varchar(15)"
+        },
+        {
+          "name": "role_id",
+          "type": "bigint unsigned"
+        },
+        {
+          "name": "shared_screen",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "must_change_password",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "hourly_rate",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "base_salary",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "avatar_url",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "last_login_at",
+          "type": "datetime"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "deleted_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 67,
+          "end_line": 89,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V30__tai_khoan_man_hinh_chung.sql",
+          "line": 12,
+          "end_line": 14,
+          "label": "V30 màn hình chung"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "customers",
+      "label": "customers",
+      "sublabel": "Khách hàng",
+      "tag": "Đặt bàn",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "full_name",
+          "type": "varchar(100)"
+        },
+        {
+          "name": "phone",
+          "type": "varchar(15)",
+          "key": "uk"
+        },
+        {
+          "name": "email",
+          "type": "varchar(150)"
+        },
+        {
+          "name": "password_hash",
+          "type": "varchar(255)"
+        },
+        {
+          "name": "note",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 91,
+          "end_line": 101,
+          "label": "V1 tạo bảng"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "reservations",
+      "label": "reservations",
+      "sublabel": "Lịch đặt bàn",
+      "tag": "Đặt bàn",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)",
+          "key": "uk"
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "customers.id"
+        },
+        {
+          "name": "customer_name",
+          "type": "varchar(80)"
+        },
+        {
+          "name": "phone",
+          "type": "varchar(15)"
+        },
+        {
+          "name": "email",
+          "type": "varchar(150)"
+        },
+        {
+          "name": "guests",
+          "type": "smallint unsigned"
+        },
+        {
+          "name": "reserved_at",
+          "type": "datetime"
+        },
+        {
+          "name": "duration_minutes",
+          "type": "smallint unsigned"
+        },
+        {
+          "name": "area_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "areas.id"
+        },
+        {
+          "name": "table_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "dining_tables.id"
+        },
+        {
+          "name": "note",
+          "type": "varchar(300)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(12)"
+        },
+        {
+          "name": "source",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "created_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 247,
+          "end_line": 277,
+          "label": "V1 tạo bảng"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "invoices",
+      "label": "invoices",
+      "sublabel": "Hóa đơn",
+      "tag": "Thu ngân",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)",
+          "key": "uk"
+        },
+        {
+          "name": "order_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "subtotal",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "discount_amount",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "tax_amount",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "total_amount",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "vat_company_name",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "vat_tax_code",
+          "type": "varchar(14)"
+        },
+        {
+          "name": "cashier_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "paid_at",
+          "type": "datetime"
+        },
+        {
+          "name": "cancel_reason",
+          "type": "varchar(300)"
+        },
+        {
+          "name": "cancelled_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 536,
+          "end_line": 558,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V11__thu_ngan_thanh_toan.sql",
+          "line": 18,
+          "end_line": 27,
+          "label": "V11 hủy hóa đơn"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "payments",
+      "label": "payments",
+      "sublabel": "Khoản thu",
+      "tag": "Thu ngân",
+      "row": 3,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "invoice_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "invoices.id"
+        },
+        {
+          "name": "method",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "amount",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "cash_given",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "transaction_ref",
+          "type": "varchar(100)"
+        },
+        {
+          "name": "paid_at",
+          "type": "datetime"
+        },
+        {
+          "name": "received_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 560,
+          "end_line": 573,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V11__thu_ngan_thanh_toan.sql",
+          "line": 29,
+          "end_line": 30,
+          "label": "V11 tiền khách đưa"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "orders",
+      "label": "orders",
+      "sublabel": "Đơn gọi món",
+      "tag": "Gọi món",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)",
+          "key": "uk"
+        },
+        {
+          "name": "table_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "dining_tables.id"
+        },
+        {
+          "name": "reservation_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "reservations.id"
+        },
+        {
+          "name": "guests",
+          "type": "smallint unsigned"
+        },
+        {
+          "name": "customer_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "customers.id"
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "source",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "note",
+          "type": "varchar(300)"
+        },
+        {
+          "name": "created_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "closed_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 462,
+          "end_line": 484,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V15__so_khach_cua_ban.sql",
+          "line": 6,
+          "end_line": 8,
+          "label": "V15 số khách"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "order_items",
+      "label": "order_items",
+      "sublabel": "Món trong đơn",
+      "tag": "Gọi món",
+      "row": 1,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "order_set_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "order_sets.id"
+        },
+        {
+          "name": "batch_no",
+          "type": "smallint unsigned"
+        },
+        {
+          "name": "dish_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "dishes.id"
+        },
+        {
+          "name": "dish_name",
+          "type": "varchar(120)"
+        },
+        {
+          "name": "unit_price",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "quantity",
+          "type": "smallint unsigned"
+        },
+        {
+          "name": "note",
+          "type": "varchar(300)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(12)"
+        },
+        {
+          "name": "added_via",
+          "type": "varchar(15)"
+        },
+        {
+          "name": "confirmed_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "confirmed_at",
+          "type": "datetime"
+        },
+        {
+          "name": "confirm_reminded_at",
+          "type": "datetime"
+        },
+        {
+          "name": "kitchen_user_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "started_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "served_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "started_at",
+          "type": "datetime"
+        },
+        {
+          "name": "completed_at",
+          "type": "datetime"
+        },
+        {
+          "name": "recalled_at",
+          "type": "datetime"
+        },
+        {
+          "name": "served_at",
+          "type": "datetime"
+        },
+        {
+          "name": "cancel_source",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "cancel_reason",
+          "type": "varchar(200)"
+        },
+        {
+          "name": "cancelled_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 486,
+          "end_line": 509,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V10__dat_mon_bep.sql",
+          "line": 16,
+          "end_line": 27,
+          "label": "V10 bếp, hủy món"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V22__xac_nhan_don_vao_ca.sql",
+          "line": 13,
+          "end_line": 20,
+          "label": "V22 phục vụ xác nhận"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "order_sets",
+      "label": "order_sets",
+      "sublabel": "Set khách gọi",
+      "tag": "Gọi món",
+      "row": 2,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "combo_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "combos.id"
+        },
+        {
+          "name": "set_name",
+          "type": "varchar(100)"
+        },
+        {
+          "name": "set_price",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V19__nhom_mon_va_set.sql",
+          "line": 48,
+          "end_line": 59,
+          "label": "V19 tạo bảng"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "dish_categories",
+      "label": "dish_categories",
+      "sublabel": "Danh mục món",
+      "tag": "Thực đơn",
+      "row": 0,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "name",
+          "type": "varchar(50)",
+          "key": "uk"
+        },
+        {
+          "name": "is_active",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "show_on_website",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint"
+        },
+        {
+          "name": "image_url",
+          "type": "varchar(255)"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 283,
+          "end_line": 289,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V17__anh_danh_muc_mon.sql",
+          "line": 3,
+          "label": "V17 ảnh danh mục"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V24__website_khach_hang.sql",
+          "line": 51,
+          "end_line": 52,
+          "label": "V24 hiện trên website"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "dishes",
+      "label": "dishes",
+      "sublabel": "Món ăn",
+      "tag": "Thực đơn",
+      "row": 1,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "varchar(10)",
+          "key": "uk"
+        },
+        {
+          "name": "name",
+          "type": "varchar(120)"
+        },
+        {
+          "name": "category_id",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "dish_categories.id"
+        },
+        {
+          "name": "group_id",
+          "type": "bigint unsigned"
+        },
+        {
+          "name": "variant_label",
+          "type": "varchar(40)"
+        },
+        {
+          "name": "price",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "description",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "image_url",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "status",
+          "type": "varchar(10)"
+        },
+        {
+          "name": "ingredients_text",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "spicy_level",
+          "type": "tinyint unsigned"
+        },
+        {
+          "name": "ai_enabled",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "show_on_website",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "status_updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "sold_out_date",
+          "type": "date"
+        },
+        {
+          "name": "sold_out_by",
+          "type": "bigint unsigned",
+          "key": "fk",
+          "references": "users.id"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 291,
+          "end_line": 313,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V10__dat_mon_bep.sql",
+          "line": 11,
+          "end_line": 14,
+          "label": "V10 hết món"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V19__nhom_mon_va_set.sql",
+          "line": 26,
+          "end_line": 29,
+          "label": "V19 nhóm món"
+        }
+      ],
+      "width": 280
+    },
+    {
+      "id": "combos",
+      "label": "combos",
+      "sublabel": "Set món",
+      "tag": "Thực đơn",
+      "row": 2,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint unsigned",
+          "key": "pk"
+        },
+        {
+          "name": "name",
+          "type": "varchar(100)",
+          "key": "uk"
+        },
+        {
+          "name": "description",
+          "type": "varchar(500)"
+        },
+        {
+          "name": "price",
+          "type": "decimal(14,2)"
+        },
+        {
+          "name": "image_url",
+          "type": "varchar(255)"
+        },
+        {
+          "name": "note",
+          "type": "varchar(300)"
+        },
+        {
+          "name": "is_active",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "on_menu",
+          "type": "tinyint(1)"
+        },
+        {
+          "name": "sell_from",
+          "type": "time"
+        },
+        {
+          "name": "sell_to",
+          "type": "time"
+        },
+        {
+          "name": "sort_order",
+          "type": "smallint"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/src/main/resources/db/migration/V1__khoi_tao.sql",
+          "line": 723,
+          "end_line": 729,
+          "label": "V1 tạo bảng"
+        },
+        {
+          "path": "backend/src/main/resources/db/migration/V19__nhom_mon_va_set.sql",
+          "line": 31,
+          "end_line": 33,
+          "label": "V19 giá, giờ bán"
+        }
+      ],
+      "width": 280
+    }
+  ],
+  "relationships": [
+    {
+      "id": "tables_area",
+      "from": "dining_tables",
+      "to": "areas",
+      "label": "thuộc khu",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "res_customer",
+      "from": "reservations",
+      "to": "customers",
+      "label": "của khách",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "res_area",
+      "from": "reservations",
+      "to": "areas",
+      "label": "giữ chỗ ở khu",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "res_table",
+      "from": "reservations",
+      "to": "dining_tables",
+      "label": "xếp bàn (có thể trống)",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "res_user",
+      "from": "reservations",
+      "to": "users",
+      "label": "người tạo",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "order_table",
+      "from": "orders",
+      "to": "dining_tables",
+      "label": "ngồi bàn",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "order_res",
+      "from": "orders",
+      "to": "reservations",
+      "label": "từ lịch đặt",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "order_customer",
+      "from": "orders",
+      "to": "customers",
+      "label": "của khách",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "order_user",
+      "from": "orders",
+      "to": "users",
+      "label": "người mở",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "item_order",
+      "from": "order_items",
+      "to": "orders",
+      "label": "thuộc đơn",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "item_set",
+      "from": "order_items",
+      "to": "order_sets",
+      "label": "món trong set",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "item_dish",
+      "from": "order_items",
+      "to": "dishes",
+      "label": "là món",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "item_users",
+      "from": "order_items",
+      "to": "users",
+      "label": "xác nhận, làm, bưng, hủy",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "set_order",
+      "from": "order_sets",
+      "to": "orders",
+      "label": "thuộc đơn",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "set_combo",
+      "from": "order_sets",
+      "to": "combos",
+      "label": "theo set",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "dish_cat",
+      "from": "dishes",
+      "to": "dish_categories",
+      "label": "thuộc danh mục",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "dish_user",
+      "from": "dishes",
+      "to": "users",
+      "label": "báo hết món",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "inv_order",
+      "from": "invoices",
+      "to": "orders",
+      "label": "thu cho đơn",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "inv_users",
+      "from": "invoices",
+      "to": "users",
+      "label": "thu ngân, người hủy",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    },
+    {
+      "id": "pay_inv",
+      "from": "payments",
+      "to": "invoices",
+      "label": "trả cho",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "pay_user",
+      "from": "payments",
+      "to": "users",
+      "label": "người nhận tiền",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "toOptional": true
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách đọc",
+      "items": [
+        "Vẽ 13 bảng của vùng Gọi món – Thu ngân, đủ mọi cột sau tất cả migration tới V34 trên main.",
+        "Ba cột trỏ ra bảng ngoài vùng vẽ không đánh dấu khóa ngoại: areas.floor_id → floors, users.role_id → roles, dishes.group_id → dish_groups.",
+        "Một đường tới users gộp nhiều cột người làm; ví dụ order_items có 5 cột: confirmed_by, kitchen_user_id, started_by, served_by, cancelled_by."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Chỗ đáng chú ý",
+      "items": [
+        "reservations.table_id được để trống (chưa xếp bàn). Lịch kiểu này không chiếm bàn nào, nên phần kiểm tra chỗ trống phải tự tính thêm (lỗi #1).",
+        "Không có cột nối từ hóa đơn sang lịch đặt; muốn lịch chuyển Hoàn tất khi thu tiền thì phải đi qua orders.reservation_id (lỗi #2).",
+        "Từ V11, một đơn có thể có nhiều hóa đơn (đã bỏ ràng buộc duy nhất order_id), để hủy rồi lập lại."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Trạng thái",
+      "items": [
+        "orders.status: open, completed, cancelled.",
+        "order_items.status: unconfirmed, pending, cooking, done, served, cancelled.",
+        "reservations.status: pending, confirmed, seated, completed, cancelled, no_show.",
+        "invoices.status: unpaid, paid, cancelled; payments.method: cash, card, transfer, ewallet."
+      ]
+    }
+  ]
+}

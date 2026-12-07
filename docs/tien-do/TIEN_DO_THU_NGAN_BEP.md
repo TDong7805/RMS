@@ -485,3 +485,26 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
   - bộ dò lỗi Impeccable trên trang thật không còn lỗi tương phản / chữ nhỏ / bóng phát sáng;
   - tsc, lint, build đạt.
 - **Để đợt sau:** bán món tự trừ kho và giới hạn số lượng theo kho (đã chốt hướng, làm trong đợt sửa quản lý / kho; xem `docs/ke-hoach/2026-12-02-qr-viec-mai.md` mục E).
+
+## Đầu trang QR: băng chào đầu bếp + danh mục ảnh to (07–08/12/2026)
+- **Hàng trên cùng:**
+  - chữ lớn "ROYAL BEEF" (trước đây là số bàn), dòng dưới là "Bàn … · khu";
+  - chuông và "Món của tôi" giữ nguyên;
+  - bỏ khung ghi chú "Gửi món xong, nhân viên xác nhận…".
+- **Băng chào** (`features/ordering/QrBanner.tsx`):
+  - nền xanh mực có nét vẽ dao / nĩa / bít tết rải mờ, viền đứt;
+  - mái hiên sọc kem – xanh trời mép vỏ sò, quầy kẻ ô cờ;
+  - câu chữ: "Mỗi món ăn là một câu chuyện" / "Lật thực đơn, chọn chuyện bàn mình".
+- **Đầu bếp len dạ, 2 tư thế** (`public/images/qr/dau-bep-bat-den.webp`, `dau-bep-tat-den.webp`, chủ dự án tạo):
+  - đèn treo dưới mái hiên là công tắc sáng / tối của trang;
+  - đèn bật: đầu bếp mở mắt cười;
+  - đèn tắt: đầu bếp ngủ gật, nền băng tối lại, chữ vẫn sáng rõ.
+- **Chùm sáng:** nằm trong phần lắc của đèn (`LampSwitch`, thuộc tính `beam`), nên đung đưa cùng đèn. Chỉ còn một chùm sáng.
+- **Danh mục** (`CategoryArc` trong `QrParts.tsx`):
+  - bỏ mục "Tất cả";
+  - ảnh tròn 84px, tên bên dưới;
+  - cuộn theo trang, không dính đầu trang nữa;
+  - bấm một mục thì trang cuộn xuống mục đó.
+- `public/images/brand/logo-rb.png` không còn dùng (trước đây là ảnh của mục "Tất cả").
+- **Bản mẫu đã so:** `docs/ke-hoach/mau-noi-bo/qr-dau-trang/`.
+- **Kiểm tra:** tsc đạt; chụp nền sáng / tối khung 390px; bấm đèn thì đổi chế độ và đổi ảnh đúng.

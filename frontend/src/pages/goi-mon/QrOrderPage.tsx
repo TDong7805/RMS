@@ -27,7 +27,7 @@ import {
 } from '@/features/ordering/QrParts';
 import { AnimatedNumber, FlyProvider, dishEmoji, useFly, useFlyBump } from '@/features/ordering/qrMotion';
 import { BestCarousel } from '@/features/ordering/BestCarousel';
-import { LampSwitch } from '@/features/ordering/LampSwitch';
+import { QrBanner } from '@/features/ordering/QrBanner';
 import { CartScreen, DishDetailScreen, MyOrderScreen, SentScreen } from '@/features/ordering/QrScreens';
 import { AddonStrip, GroupPickSheet, QuickPickSheet, SetDetailScreen, SetSection, needsQuickPick } from '@/features/ordering/QrMenuExtras';
 import { qrToast as toast } from '@/features/ordering/qrToast';
@@ -417,8 +417,8 @@ function QrOrderView() {
   const scrollToCategory = useCallback((id: string) => {
     const el = id === 'all' ? listTop.current : sectionRefs.current[id];
     if (!el) return;
-    // Trừ chiều cao thanh danh mục dính đầu trang để tiêu đề mục không bị che.
-    const offset = id === 'all' ? 0 : (chipBar.current?.offsetHeight ?? 0) + 8;
+    // Thanh danh mục không dính nữa → chỉ chừa một khoảng nhỏ phía trên tiêu đề mục.
+    const offset = id === 'all' ? 0 : 12;
     pauseSpy();
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' });
   }, [pauseSpy]);
@@ -440,14 +440,14 @@ function QrOrderView() {
       },
       // Vạch dò mảnh ngay dưới dải danh mục dính: mục nào đang cắt qua vạch đó là mục đang xem (trước đây dải dò rộng 40%
       // màn hình nên mục trên còn sáng dù mục dưới đã chiếm gần hết màn hình).
-      { rootMargin: `-${(chipBar.current?.offsetHeight ?? 64) + 8}px 0px -${Math.max(0, window.innerHeight - (chipBar.current?.offsetHeight ?? 64) - 24)}px 0px` },
+      { rootMargin: `-${8}px 0px -${Math.max(0, window.innerHeight - 24)}px 0px` },
     );
     Object.values(sectionRefs.current).forEach((el) => el && obs.observe(el));
     // Cuộn lên trên các mục món (vùng Bán chạy / Set / đầu trang) → sáng lại "Tất cả".
     const firstCat = Object.entries(sectionRefs.current).find(([k, el]) => k !== 'all' && el)?.[1];
     const onTop = () => {
       if (Date.now() < spyPausedUntil.current || !firstCat) return;
-      if (firstCat.getBoundingClientRect().top > (chipBar.current?.offsetHeight ?? 64) + 8) setActiveCat('all');
+      if (firstCat.getBoundingClientRect().top > 8) setActiveCat('all');
     };
     window.addEventListener('scroll', onTop, { passive: true });
     return () => { obs.disconnect(); window.removeEventListener('scroll', onTop); };
@@ -616,11 +616,11 @@ function QrOrderView() {
 
   return (
     <Shell mode={mode}>
-      {/* Đầu trang: bàn (chữ đứng), khu vực ghi đủ; chuông gọi nhân viên + Món của tôi (nút viền, có số món đã gọi). */}
+      {/* Đầu trang: tên quán (chữ đứng), dòng dưới là bàn + khu; chuông gọi nhân viên + Món của tôi (nút viền, có số món đã gọi). */}
       <header className="flex items-start gap-2 px-4 pb-3 pt-4">
         <div className="min-w-0 flex-1">
-          <h1 className="qr-display text-[30px]">Bàn {t.tableCode}</h1>
-          <p className="mt-0.5 text-[13px] text-[var(--qr-muted)]">{t.areaName}</p>
+          <h1 className="qr-display text-[30px] leading-none">Royal Beef</h1>
+          <p className="mt-1.5 text-[13px] text-[var(--qr-muted)]">Bàn {t.tableCode} · {t.areaName}</p>
         </div>
         <motion.button whileTap={{ scale: 0.92 }} type="button" aria-label={t.support ? 'Đang chờ nhân viên' : 'Gọi nhân viên'} onClick={() => setStaffOpen(true)} className={cn(Q.iconBtn, 'relative shrink-0', t.support && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
           <span className={cn('inline-flex', t.support && 'qr-wiggle')}><BellRinging size={22} /></span>
@@ -656,13 +656,8 @@ function QrOrderView() {
         })}
       </AnimatePresence>
 
-      {/* Ghi chú luồng (nói đúng luồng thật) + nút đèn đổi sáng / tối treo bên phải. */}
-      <div className="relative mx-4 mb-3">
-        <p className={cn(Q.card, 'min-h-[100px] py-2.5 pl-3 pr-16 text-[14px] leading-[1.45]')}>
-          <strong className="font-semibold">Gửi món xong, nhân viên xác nhận rồi chuyển xuống bếp.</strong> Thanh toán tại quầy khi dùng bữa xong.
-        </p>
-        <LampSwitch on={mode === 'light'} onToggle={toggleMode} className="right-1" />
-      </div>
+      {/* Băng chào: đầu bếp + đèn treo (đèn = công tắc sáng / tối của trang). */}
+      <QrBanner lampOn={mode === 'light'} onLamp={toggleMode} />
 
       {/* Tìm kiếm + lọc */}
       <div className="flex gap-2 px-4 pb-3">
@@ -683,9 +678,9 @@ function QrOrderView() {
         </motion.button>
       </div>
 
-      {/* Danh mục (dính đầu trang khi cuộn) */}
+      {/* Danh mục: cuộn theo trang (không dính); bấm một mục thì trang cuộn xuống mục đó. */}
       <div ref={listTop} />
-      <div ref={chipBar} className="sticky top-0 z-20 bg-[var(--qr-ground)]">
+      <div ref={chipBar}>
         <CategoryArc categories={categories} active={activeCat} onPick={pickCategory} />
       </div>
 

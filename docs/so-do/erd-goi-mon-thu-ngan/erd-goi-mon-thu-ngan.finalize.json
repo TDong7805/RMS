@@ -1,0 +1,1590 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "erd",
+  "quality": "standard",
+  "startedAt": "2026-12-06T18:34:40.828Z",
+  "specification": {
+    "path": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\candidate.json",
+    "sha256": "27d30ea270281c80f1d024904d2915123df290d933ca44593906fd9f1608afa8",
+    "bytes": 31625
+  },
+  "artifact": {
+    "path": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+    "sha256": "e76e48283b98bae55fdf6e911d8379758521224c9070580c27d3d0f1e894ab4f",
+    "bytes": 1063229
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\ACER\\.claude\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "erd",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\candidate.json",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "--quality",
+        "standard",
+        "--repo-root",
+        "D:\\Git\\project\\RMS",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "27d30ea270281c80f1d024904d2915123df290d933ca44593906fd9f1608afa8",
+          "bytes": 31625
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "standard",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 7,
+          "compositionIssues": [
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_customer",
+                "from": "reservations",
+                "to": "customers",
+                "label": "của khách",
+                "collectionIndex": 1,
+                "artifactIndex": 2
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                641,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_area",
+                "from": "reservations",
+                "to": "areas",
+                "label": "giữ chỗ ở khu",
+                "collectionIndex": 2,
+                "artifactIndex": 3
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                406.5,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "set_order",
+                "from": "order_sets",
+                "to": "orders",
+                "label": "thuộc đơn",
+                "collectionIndex": 13,
+                "artifactIndex": 14
+              },
+              "point": [
+                927,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "inv_order",
+                "from": "invoices",
+                "to": "orders",
+                "label": "thu cho đơn",
+                "collectionIndex": 17,
+                "artifactIndex": 18
+              },
+              "point": [
+                866,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "set_combo",
+                "from": "order_sets",
+                "to": "combos",
+                "label": "theo set",
+                "collectionIndex": 14,
+                "artifactIndex": 15
+              },
+              "otherRelationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "point": [
+                1377,
+                1142
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "otherRelationship": {
+                "id": "pay_inv",
+                "from": "payments",
+                "to": "invoices",
+                "label": "trả cho",
+                "collectionIndex": 19,
+                "artifactIndex": 20
+              },
+              "point": [
+                641,
+                1404
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/desktop-readability",
+              "nodeId": "areas",
+              "owner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "viewportWidth": 1440,
+              "viewportHeight": 900,
+              "availableDiagramWidth": 930,
+              "budgetBasis": "legacy-930",
+              "readerContract": "declared-wide-v1",
+              "requestedTargetPx": 7.5,
+              "requestedTargetMet": false,
+              "budgetLimit": "legacy",
+              "viewBoxWidth": 1705,
+              "scale": 0.5454545454545454,
+              "text": "PK",
+              "detail": "context",
+              "sourceFontPx": 9,
+              "projectedFontPx": 4.909090909090908,
+              "minimumProjectedFontPx": 6
+            }
+          ]
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 1226,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\ACER\\.claude\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "erd",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\candidate.json",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "--quality",
+        "standard",
+        "--repo-root",
+        "D:\\Git\\project\\RMS",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "dc57b2c3-05de-4c69-b51d-7be11bae9d73",
+        "ok": true,
+        "command": "deliver",
+        "type": "erd",
+        "input": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\candidate.json",
+        "output": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "specification": {
+          "sha256": "27d30ea270281c80f1d024904d2915123df290d933ca44593906fd9f1608afa8",
+          "bytes": 31625
+        },
+        "artifact": {
+          "sha256": "e76e48283b98bae55fdf6e911d8379758521224c9070580c27d3d0f1e894ab4f",
+          "bytes": 1063229
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "standard",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 7,
+          "compositionIssues": [
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_customer",
+                "from": "reservations",
+                "to": "customers",
+                "label": "của khách",
+                "collectionIndex": 1,
+                "artifactIndex": 2
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                641,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_area",
+                "from": "reservations",
+                "to": "areas",
+                "label": "giữ chỗ ở khu",
+                "collectionIndex": 2,
+                "artifactIndex": 3
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                406.5,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "set_order",
+                "from": "order_sets",
+                "to": "orders",
+                "label": "thuộc đơn",
+                "collectionIndex": 13,
+                "artifactIndex": 14
+              },
+              "point": [
+                927,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "inv_order",
+                "from": "invoices",
+                "to": "orders",
+                "label": "thu cho đơn",
+                "collectionIndex": 17,
+                "artifactIndex": 18
+              },
+              "point": [
+                866,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "set_combo",
+                "from": "order_sets",
+                "to": "combos",
+                "label": "theo set",
+                "collectionIndex": 14,
+                "artifactIndex": 15
+              },
+              "otherRelationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "point": [
+                1377,
+                1142
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "otherRelationship": {
+                "id": "pay_inv",
+                "from": "payments",
+                "to": "invoices",
+                "label": "trả cho",
+                "collectionIndex": 19,
+                "artifactIndex": 20
+              },
+              "point": [
+                641,
+                1404
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/desktop-readability",
+              "nodeId": "areas",
+              "owner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "viewportWidth": 1440,
+              "viewportHeight": 900,
+              "availableDiagramWidth": 930,
+              "budgetBasis": "legacy-930",
+              "readerContract": "declared-wide-v1",
+              "requestedTargetPx": 7.5,
+              "requestedTargetMet": false,
+              "budgetLimit": "legacy",
+              "viewBoxWidth": 1705,
+              "scale": 0.5454545454545454,
+              "text": "PK",
+              "detail": "context",
+              "sourceFontPx": 9,
+              "projectedFontPx": 4.909090909090908,
+              "minimumProjectedFontPx": 6
+            }
+          ]
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/TDong7805/RMS",
+          "revision": "56a9112b5b535f9b80721c92597f6e431d0e6bdf",
+          "references": 25
+        },
+        "diagnostics": [
+          {
+            "code": "i18n/locale-fallback",
+            "severity": "warning",
+            "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+            "subject": {
+              "diagramType": "erd",
+              "path": "/meta/locale"
+            },
+            "evidence": {
+              "locale": "vi",
+              "bundledLocales": [
+                "en",
+                "zh-CN",
+                "zh-TW",
+                "es",
+                "ko",
+                "ar",
+                "ru",
+                "th"
+              ]
+            },
+            "supportedFixes": [
+              "Supply meta.translations for this locale.",
+              "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru, th."
+            ]
+          }
+        ],
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "stderr": "archify: meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English."
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 350,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\ACER\\.claude\\skills\\archify\\bin\\archify.mjs",
+        "check",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "artifact": {
+          "sha256": "e76e48283b98bae55fdf6e911d8379758521224c9070580c27d3d0f1e894ab4f",
+          "bytes": 1063229
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": [
+              "[composition/proper-crossing] standard relationship id \"res_customer\" (\"reservations\" -> \"customers\") crosses relationship id \"order_table\" (\"orders\" -> \"dining_tables\") at [641, 364]",
+              "[composition/proper-crossing] standard relationship id \"res_area\" (\"reservations\" -> \"areas\") crosses relationship id \"order_table\" (\"orders\" -> \"dining_tables\") at [406.5, 364]",
+              "[composition/proper-crossing] standard relationship id \"item_users\" (\"order_items\" -> \"users\") crosses relationship id \"set_order\" (\"order_sets\" -> \"orders\") at [927, 976]",
+              "[composition/proper-crossing] standard relationship id \"item_users\" (\"order_items\" -> \"users\") crosses relationship id \"inv_order\" (\"invoices\" -> \"orders\") at [866, 976]",
+              "[composition/proper-crossing] standard relationship id \"set_combo\" (\"order_sets\" -> \"combos\") crosses relationship id \"dish_user\" (\"dishes\" -> \"users\") at [1377, 1142]",
+              "[composition/proper-crossing] standard relationship id \"dish_user\" (\"dishes\" -> \"users\") crosses relationship id \"pay_inv\" (\"payments\" -> \"invoices\") at [641, 1404]"
+            ]
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "standard",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 7
+          },
+          "metrics": {
+            "properCrossings": 6,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 4,
+            "desktopReadabilityIssues": 1,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 4.909090909090908,
+            "maxBends": 3,
+            "routesOverSuggestedBends": 2,
+            "maxStretch": 1.058,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 16,
+            "minInteriorSegmentPx": 60,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "order_user",
+                  "from": "orders",
+                  "to": "users",
+                  "label": "người mở",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "bends": 3,
+                "stretch": 1
+              },
+              {
+                "relationship": {
+                  "id": "dish_user",
+                  "from": "dishes",
+                  "to": "users",
+                  "label": "báo hết món",
+                  "collectionIndex": 16,
+                  "artifactIndex": 17
+                },
+                "bends": 3,
+                "stretch": 1.024
+              }
+            ]
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": false,
+            "hardFloorPx": 6,
+            "hardFloorMet": false,
+            "minimumOwner": {
+              "kind": "node",
+              "id": "areas"
+            },
+            "minimumSourceTextPx": 9,
+            "minimumProjectedTextPx": 4.909090909090908,
+            "semanticTextCount": 421
+          },
+          "issues": [
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_customer",
+                "from": "reservations",
+                "to": "customers",
+                "label": "của khách",
+                "collectionIndex": 1,
+                "artifactIndex": 2
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                641,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "res_area",
+                "from": "reservations",
+                "to": "areas",
+                "label": "giữ chỗ ở khu",
+                "collectionIndex": 2,
+                "artifactIndex": 3
+              },
+              "otherRelationship": {
+                "id": "order_table",
+                "from": "orders",
+                "to": "dining_tables",
+                "label": "ngồi bàn",
+                "collectionIndex": 5,
+                "artifactIndex": 6
+              },
+              "point": [
+                406.5,
+                364
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "set_order",
+                "from": "order_sets",
+                "to": "orders",
+                "label": "thuộc đơn",
+                "collectionIndex": 13,
+                "artifactIndex": 14
+              },
+              "point": [
+                927,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "item_users",
+                "from": "order_items",
+                "to": "users",
+                "label": "xác nhận, làm, bưng, hủy",
+                "collectionIndex": 12,
+                "artifactIndex": 13
+              },
+              "otherRelationship": {
+                "id": "inv_order",
+                "from": "invoices",
+                "to": "orders",
+                "label": "thu cho đơn",
+                "collectionIndex": 17,
+                "artifactIndex": 18
+              },
+              "point": [
+                866,
+                976
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "set_combo",
+                "from": "order_sets",
+                "to": "combos",
+                "label": "theo set",
+                "collectionIndex": 14,
+                "artifactIndex": 15
+              },
+              "otherRelationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "point": [
+                1377,
+                1142
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/proper-crossing",
+              "relationship": {
+                "id": "dish_user",
+                "from": "dishes",
+                "to": "users",
+                "label": "báo hết món",
+                "collectionIndex": 16,
+                "artifactIndex": 17
+              },
+              "otherRelationship": {
+                "id": "pay_inv",
+                "from": "payments",
+                "to": "invoices",
+                "label": "trả cho",
+                "collectionIndex": 19,
+                "artifactIndex": 20
+              },
+              "point": [
+                641,
+                1404
+              ]
+            },
+            {
+              "severity": "warning",
+              "code": "composition/desktop-readability",
+              "nodeId": "areas",
+              "owner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "viewportWidth": 1440,
+              "viewportHeight": 900,
+              "availableDiagramWidth": 930,
+              "budgetBasis": "legacy-930",
+              "readerContract": "declared-wide-v1",
+              "requestedTargetPx": 7.5,
+              "requestedTargetMet": false,
+              "budgetLimit": "legacy",
+              "viewBoxWidth": 1705,
+              "scale": 0.5454545454545454,
+              "text": "PK",
+              "detail": "context",
+              "sourceFontPx": 9,
+              "projectedFontPx": 4.909090909090908,
+              "minimumProjectedFontPx": 6
+            }
+          ]
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "dc57b2c3-05de-4c69-b51d-7be11bae9d73"
+      }
+    },
+    "browser-check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 4141,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\ACER\\.claude\\skills\\archify\\bin\\archify.mjs",
+        "browser-check",
+        "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "pass",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "dc57b2c3-05de-4c69-b51d-7be11bae9d73",
+        "artifact": {
+          "path": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.html",
+          "sha256": "e76e48283b98bae55fdf6e911d8379758521224c9070580c27d3d0f1e894ab4f",
+          "bytes": 1063229
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+        },
+        "diagnostics": [],
+        "containment": {
+          "status": "pass",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1476,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 1334,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.104985337243401,
+              "minimumProjectedNonEdgeTextPx": 7.104985337243401,
+              "minimumProjectedEdgeTextPx": 7.104985337243401,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1635,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1471,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "themeStates": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            }
+          ]
+        },
+        "readability": {
+          "status": "pass",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1476,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 1334,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.104985337243401,
+              "minimumProjectedNonEdgeTextPx": 7.104985337243401,
+              "minimumProjectedEdgeTextPx": 7.104985337243401,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1635,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1471,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "viewerChrome": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 1476,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 1334,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.104985337243401,
+              "minimumProjectedNonEdgeTextPx": 7.104985337243401,
+              "minimumProjectedEdgeTextPx": 7.104985337243401,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1617,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1451,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1635,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "ok": true,
+              "readerWidth": 1471,
+              "diagramWidth": 1421,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1408,
+                "cardsPx": 0,
+                "viewBoxHeight": 1690
+              },
+              "viewBoxWidth": 1705,
+              "minimumProjectedNodeTextPx": 7.500879765395894,
+              "minimumProjectedNonEdgeTextPx": 7.500879765395894,
+              "minimumProjectedEdgeTextPx": 7.500879765395894,
+              "minimumProjectedNodeText": "PK",
+              "minimumProjectedNodeTextDetail": "context",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "node",
+                "id": "areas"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "erd-goi-mon-thu-ngan.browser-check.json",
+          "files": []
+        }
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "erd",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar",
+          "ru",
+          "th"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru, th."
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.finalize.json",
+    "summaryReceipt": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Git\\project\\RMS\\docs\\so-do\\erd-goi-mon-thu-ngan\\erd-goi-mon-thu-ngan.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "56a9112b5b535f9b80721c92597f6e431d0e6bdf",
+    "count": 25
+  },
+  "finishedAt": "2026-12-06T18:34:47.533Z",
+  "durationMs": 6704,
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "disabled"
+  }
+}
