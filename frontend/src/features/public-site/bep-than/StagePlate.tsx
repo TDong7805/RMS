@@ -81,6 +81,15 @@ function flicker(msSinceOn: number): number {
   return 1;
 }
 
+/** Tên món mới trượt vào từ phía ngược chiều quay. */
+function slideIn(box: HTMLElement, dir: number) {
+  box.getAnimations().forEach((a) => a.cancel());
+  box.animate([{ transform: `translateX(${dir * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], {
+    duration: 300,
+    easing: 'cubic-bezier(.2,.8,.2,1)',
+  });
+}
+
 /**
  * Chặng 3 · Ra đĩa: mặt bàn gỗ tròn nhìn từ trên xuống ở nửa trên, mỗi lúc chỉ thấy một món ở phía trước. Chặng dính 250svh:
  * - Lúc chặng trồi lên: phòng tối (dải chuyển màu trước đó đã tắt dần lửa), bàn lờ mờ hạ xuống.
@@ -108,6 +117,8 @@ export function StagePlate() {
   /** Chiều trượt chữ của lần đổi món gần nhất: 1 = bàn quay theo chiều kim đồng hồ. */
   const slideDir = useRef(0);
   const [shown, setShown] = useState(0);
+  const shownRef = useRef(0);
+  shownRef.current = shown;
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -154,7 +165,10 @@ export function StagePlate() {
       out.onfinish = () => {
         if (token !== swap) return;
         slideDir.current = dir;
-        setShown(idx);
+        // Quay đi rồi quay lại đúng món đang hiện trước khi chữ trượt ra xong: setShown không làm render lại nên
+        // useLayoutEffect không chạy, chữ sẽ kẹt ở trạng thái ẩn (fill: forwards) → tự cho chữ trượt vào.
+        if (shownRef.current === idx) slideIn(box, dir);
+        else setShown(idx);
       };
     };
 
@@ -294,11 +308,7 @@ export function StagePlate() {
     const box = textRef.current;
     const dir = slideDir.current;
     if (!box || !dir) return;
-    box.getAnimations().forEach((a) => a.cancel());
-    box.animate([{ transform: `translateX(${dir * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], {
-      duration: 300,
-      easing: 'cubic-bezier(.2,.8,.2,1)',
-    });
+    slideIn(box, dir);
   }, [shown]);
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, useDragControls, useReducedMotionConfig } from 'motion/react';
-import { Check, Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
+import { Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { lockScroll } from './scrollLock';

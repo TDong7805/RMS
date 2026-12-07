@@ -31,7 +31,8 @@ cần có trong ảnh.
      Lần đầu chạy nó tự tải model về, hơi lâu.
    - Save Image lưu PNG, giữ nguyên phần trong suốt.
 4. Kiểm tra: mở ảnh bằng trình xem ảnh, nền phải là ô caro (trong suốt), mép vỉ / đĩa không bị gặm.
-5. Đổi tên đúng `song.png`, `vi.png`, `dia.png`, chép vào `frontend/public/images/site/bep-than/`.
+5. Nén sang **WebP** (giữ nền trong suốt), đặt tên đúng `song.webp`, `vi.webp`, `dia.webp`, rồi chép vào
+   `frontend/public/images/site/bep-than/`. Trang chỉ đọc `.webp` (xem `BT_IMG` trong `features/public-site/bep-than/stages.ts`).
 6. Sửa dòng `bep-than` cuối [../NGUON_ANH.md](../NGUON_ANH.md): "Tạo bằng AI — Z-Image Turbo (ComfyUI), tách nền BEN2".
 
 Có ảnh rồi thì báo Claude: trang sẽ đổi từ ảnh `.jpg` trong khung sang ảnh `.png` không khung (bóng đổ theo đúng hình
