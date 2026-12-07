@@ -195,7 +195,7 @@ public class KitchenService {
 
     /**
      * Nhân viên phục vụ lấy món ở quầy bếp → bếp bấm "Đã lấy": Đã xong → Đã mang ra (khách thấy ngay).
-     * Nhân viên phục vụ không có tài khoản nên bếp là người xác nhận (thu ngân không thấy lúc món rời bếp).
+     * Bếp xác nhận lúc món rời quầy (thu ngân không thấy lúc món rời bếp).
      */
     @Transactional
     public Queue serve(IdsInput in) {
@@ -216,7 +216,13 @@ public class KitchenService {
     /** Hoàn tác "Hoàn thành" bấm nhầm: trong 30 phút, món chưa được mang ra. */
     @Transactional
     public Queue undo(String idText) {
+        // Khóa bàn trước món (cùng thứ tự với lập hóa đơn / thu tiền) để không lọt giữa lúc thu ngân lập hóa đơn.
+        core.lockTable(core.tableOfItem(Ids.parse(idText, "Không tìm thấy món")));
         Row r = lock(List.of(idText)).get(0);
+        // KT-01: món đã nằm trong hóa đơn chờ thanh toán thì không cho quay lại bếp (thu tiền xong món sẽ kẹt "Đang chế biến").
+        if (core.isLocked(r.orderId())) {
+            throw new BusinessException("Bàn " + r.tableCode() + " đã lập hóa đơn, không hoàn tác được. Nhờ thu ngân hủy hóa đơn trước nếu cần làm lại món.");
+        }
         if (!"done".equals(r.status())) {
             throw new BusinessException("served".equals(r.status()) ? "Món đã được mang ra, không hoàn tác được" : "Món không ở trạng thái Đã xong");
         }

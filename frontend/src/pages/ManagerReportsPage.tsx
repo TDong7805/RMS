@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, Eye } from 'lucide-react';
@@ -9,7 +9,8 @@ import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Skeleton } from '@/components/common/Skeleton';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
-import { SearchInput, SelectInput, TextInput } from '@/components/common/Form';
+import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
 import { getInvoices } from '@/api/ordering';
 import { getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
@@ -17,7 +18,9 @@ import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients
 import { getPurchaseOrders } from '@/api/warehouse-purchases';
 import { getIssue, getIssues } from '@/api/warehouse-issues';
 import { CancelIssueDialog, IssueCancelInfo } from '@/features/warehouse/IssueCancel';
-import { getCancelledItems } from '@/api/manager-reports';
+import { getCancelledItems, voidPaidInvoice } from '@/api/manager-reports';
+import { useApiMutation } from '@/hooks/use-api-mutation';
+import type { InvoiceRow } from '@/types';
 import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
 import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
 import { formatQty, INGREDIENT_GROUPS, ISSUE_REASON, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
@@ -48,7 +51,7 @@ export default function ManagerReportsPage() {
   return (
     <AppShell meta={{ label: 'Xem số liệu', parent: 'Vận hành' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Xem số liệu" description="Chỉ xem — muốn sửa thì nhờ thu ngân (hóa đơn, chấm công, lương) hoặc quản lý kho (tồn kho, phiếu mua). Riêng phiếu xuất kho: Quản lý hủy được khi xuất nhầm." />
+        <PageHeader title="Xem số liệu" description="Chỉ xem — muốn sửa thì nhờ thu ngân (hóa đơn, chấm công, lương) hoặc quản lý kho (tồn kho, phiếu mua). Riêng phiếu xuất kho và hóa đơn đã thanh toán: Quản lý hủy được khi làm nhầm (kèm lý do)." />
         <PageTabs ariaLabel="Loại số liệu" items={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         {tab === 'invoices' ? <InvoicesTab /> : null}
         {tab === 'cancelled' ? <CancelledTab /> : null}
@@ -114,16 +117,18 @@ function InvoicesTab() {
   const kw = useDebounced(keyword, 300);
   const q = useQuery({ queryKey: ['quan-ly', 'invoices', kw, from, to], queryFn: () => getInvoices({ keyword: kw, from, to }) });
   const d = q.data;
+  const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
   return (
+    <>
     <Panel
       q={q}
-      cols={7}
+      cols={9}
       empty={!d?.items.length}
       toolbar={<>{inputs}<SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm mã hóa đơn, bàn…" className="w-full sm:w-[260px]" /></>}
       summary={d ? <>{formatNumber(d.count)} hóa đơn · đã thu <b className="text-[var(--text-primary)]">{formatCurrency(d.paidTotal)}</b></> : null}
     >
-      <DataTable minWidth={860}>
-        <thead><tr><Th>Mã</Th><Th>Bàn · đơn</Th><Th>Lập lúc</Th><Th>Thu lúc</Th><Th>Hình thức</Th><Th>Thu ngân</Th><Th className="text-right">Tổng</Th><Th>Trạng thái</Th></tr></thead>
+      <DataTable minWidth={940}>
+        <thead><tr><Th>Mã</Th><Th>Bàn · đơn</Th><Th>Lập lúc</Th><Th>Thu lúc</Th><Th>Hình thức</Th><Th>Thu ngân</Th><Th className="text-right">Tổng</Th><Th>Trạng thái</Th><Th><span className="sr-only">Thao tác</span></Th></tr></thead>
         <tbody>
           {d?.items.map((r) => (
             <tr key={r.id}>
@@ -135,11 +140,67 @@ function InvoicesTab() {
               <Td>{r.cashierName ?? '—'}</Td>
               <Td className="text-right">{money(r.total)}</Td>
               <Td><Badge variant={INVOICE_STATUS[r.status].variant}>{INVOICE_STATUS[r.status].label}</Badge></Td>
+              <Td className="text-right">
+                {r.status === 'paid' ? (
+                  <Button size="sm" variant="ghost" leadingIcon={<Ban size={14} />} onClick={() => setVoiding(r)}>Hủy</Button>
+                ) : null}
+              </Td>
             </tr>
           ))}
         </tbody>
       </DataTable>
     </Panel>
+    {voiding ? <VoidInvoiceDialog invoice={voiding} onClose={() => setVoiding(null)} /> : null}
+    </>
+  );
+}
+
+/** KT-03: Quản lý hủy hóa đơn đã thanh toán — bắt buộc lý do; đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại. */
+function VoidInvoiceDialog({ invoice, onClose }: { invoice: InvoiceRow; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setReason('');
+    setError('');
+  }, [invoice.id]);
+  const mutation = useApiMutation(() => voidPaidInvoice(invoice.id, reason), {
+    invalidate: [['quan-ly', 'invoices']],
+    success: () => `Đã hủy hóa đơn ${invoice.code}. Thu ngân đã được báo để thu lại.`,
+    onFieldErrors: (f) => setError(f.reason ?? Object.values(f)[0] ?? ''),
+    onSuccess: onClose,
+  });
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Hủy hóa đơn ${invoice.code}?`}
+      description={`Hóa đơn ${formatCurrency(invoice.total)} của bàn ${invoice.tableCode} đã thanh toán sẽ chuyển sang "Đã hủy" và không còn tính vào doanh thu. Đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại. Bàn đang có khách khác thì không hủy được.`}
+      cancelLabel="Đóng"
+      confirmLabel="Hủy hóa đơn"
+      loading={mutation.isPending}
+      onConfirm={() => {
+        if (reason.trim().length < 5) {
+          setError('Vui lòng nhập lý do hủy (ít nhất 5 ký tự)');
+          return;
+        }
+        mutation.mutate(undefined);
+      }}
+    >
+      <Field label="Lý do hủy" htmlFor="inv-void" required error={error} hint={`${reason.length}/300 ký tự`}>
+        <TextArea
+          id="inv-void"
+          rows={2}
+          maxLength={300}
+          value={reason}
+          invalid={Boolean(error)}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setError('');
+          }}
+          placeholder="VD: Thu nhầm hình thức (chuyển khoản ghi thành tiền mặt)"
+        />
+      </Field>
+    </ConfirmDialog>
   );
 }
 

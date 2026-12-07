@@ -8,6 +8,7 @@ import com.rms.common.Ids;
 import com.rms.common.IpNetworks;
 import com.rms.common.SystemSettings;
 import com.rms.common.Times;
+import com.rms.notification.NotificationService;
 import com.rms.shift.DutyService;
 import com.rms.shift.DutyService.Duty;
 import com.rms.storage.ImageStore;
@@ -34,6 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Tan ca — cùng các bước kiểm tra, đóng lần vào ca đang mở: giờ ra, ảnh, số phút về sớm.
  * Quên tan ca → dòng "Thiếu giờ ra" (sẵn có), thu ngân sửa tay ở trang Chấm công. Lương tính theo giờ thực tế.
  * Ảnh tự xóa sau N ngày (cấu hình), giờ chấm công giữ nguyên.
+ *
+ * KT-04 — chống chấm công hộ: mã khuôn mặt do trình duyệt tính rồi gửi lên, nên máy chủ thêm hai lớp:
+ * - Mã gửi lên gần như TRÙNG HẲN mã đăng ký (độ lệch < {@link #REPLAY_DISTANCE}) → từ chối và báo Quản lý: ảnh chụp mới qua
+ *   camera không bao giờ trùng tới mức đó, đây là dấu hiệu gửi lại dữ liệu cũ thay vì chụp thật.
+ * - Khớp nhưng sát ngưỡng (trong khoảng {@link #REVIEW_MARGIN} dưới ngưỡng) → vẫn cho chấm, báo Quản lý xem ảnh chấm công.
  */
 @Service
 public class ClockService {
@@ -44,6 +50,17 @@ public class ClockService {
     static final String FOLDER = "cham-cong";
     /** Vào ca quá số giờ này mà chưa tan ca → không cho tan ca bằng khuôn mặt nữa (thu ngân sửa tay). */
     static final int MAX_SHIFT_HOURS = 16;
+    /** Độ lệch nhỏ hơn mức này = trùng hẳn mã đăng ký (không thể có từ ảnh chụp mới) → nghi gửi lại dữ liệu cũ. */
+    static final double REPLAY_DISTANCE = 0.02;
+    /** Khớp trong khoảng này sát dưới ngưỡng → báo Quản lý xem lại ảnh. */
+    static final double REVIEW_MARGIN = 0.05;
+
+    /** Bị chặn vì nghi chấm công hộ — giao dịch vẫn lưu (nhật ký + thông báo Quản lý) dù yêu cầu bị từ chối. */
+    static final class SuspiciousFace extends BusinessException {
+        SuspiciousFace(String message) {
+            super(message);
+        }
+    }
 
     public record ClockInput(List<Double> descriptor, String photo, Boolean liveness) {}
 
@@ -69,9 +86,11 @@ public class ClockService {
     private final AuditService audit;
     private final ImageStore images;
     private final StorageService storage;
+    private final NotificationService notifications;
 
     public ClockService(JdbcClient jdbc, DutyService duty, FaceService faces, SystemSettings settings, CurrentUserService currentUser,
-                        AuditService audit, ImageStore images, StorageService storage) {
+                        AuditService audit, ImageStore images, StorageService storage,
+                        NotificationService notifications) {
         this.jdbc = jdbc;
         this.duty = duty;
         this.faces = faces;
@@ -80,6 +99,7 @@ public class ClockService {
         this.audit = audit;
         this.images = images;
         this.storage = storage;
+        this.notifications = notifications;
     }
 
     /** Ngưỡng riêng của thu ngân / bếp (V30) — chặt hơn phục vụ. */
@@ -182,14 +202,35 @@ public class ClockService {
             log.info("Chấm công: khuôn mặt không khớp user={} dist={} limit={}", userId, String.format("%.3f", dist), limit);
             throw new BusinessException("Khuôn mặt không khớp với khuôn mặt đã đăng ký. Hãy đứng nơi đủ sáng, nhìn thẳng camera rồi thử lại.");
         }
+        if (dist < REPLAY_DISTANCE) {
+            var me = currentUser.get();
+            log.warn("Chấm công: mã khuôn mặt trùng hẳn mã đăng ký user={} dist={} ip={}", userId, String.format("%.4f", dist), ip);
+            audit.log("attendance", "Chặn chấm công nghi gửi lại dữ liệu", me.fullName() + ": mã khuôn mặt trùng hẳn dữ liệu đăng ký (độ lệch "
+                + String.format("%.4f", dist) + ", IP " + ip + ")", "users", userId);
+            notifications.sendToRoles("attendance", "Nghi chấm công hộ: " + me.fullName(),
+                "Mã khuôn mặt gửi lên trùng hẳn dữ liệu đăng ký (không phải ảnh chụp mới) — đã chặn. Kiểm tra với nhân viên.",
+                "users", userId, List.of("manager"));
+            throw new SuspiciousFace("Không chấm công được: dữ liệu khuôn mặt không phải ảnh chụp mới. Hãy mở lại camera và chụp lại; "
+                + "nếu vẫn bị chặn, báo quản lý.");
+        }
         return dist;
+    }
+
+    /** Khớp sát ngưỡng → báo Quản lý xem ảnh chấm công (vẫn cho chấm). */
+    private void reviewIfBorderline(double dist, long attendanceId, String action) {
+        double limit = thresholdFor(currentUser.get().role());
+        if (dist <= limit - REVIEW_MARGIN) return;
+        var me = currentUser.get();
+        notifications.sendToRoles("attendance", "Xem lại ảnh " + action + ": " + me.fullName(),
+            "Khuôn mặt khớp sát ngưỡng (độ lệch " + String.format("%.3f", dist) + " / ngưỡng " + String.format("%.2f", limit)
+                + ") — mở Chấm công xem ảnh để chắc đúng người.", "attendances", attendanceId, List.of("manager"));
     }
 
     private static BigDecimal dec(double v) {
         return BigDecimal.valueOf(v).setScale(4, RoundingMode.HALF_UP);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = SuspiciousFace.class)
     public ClockStatus checkIn(String ip, ClockInput in) {
         var me = currentUser.get();
         jdbc.sql("SELECT id FROM users WHERE id = ? FOR UPDATE").param(me.id()).query(Long.class).single(); // một lần chấm tại một thời điểm
@@ -216,10 +257,11 @@ public class ClockService {
         long id = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         audit.log("attendance", "Vào ca", me.fullName() + " vào " + d.shiftName() + " lúc " + Times.hhmm(now.toLocalTime())
             + (late > 0 ? " (trễ " + late + " phút)" : ""), "attendances", id);
+        reviewIfBorderline(dist, id, "vào ca");
         return status(ip);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = SuspiciousFace.class)
     public ClockStatus checkOut(String ip, ClockInput in) {
         var me = currentUser.get();
         jdbc.sql("SELECT id FROM users WHERE id = ? FOR UPDATE").param(me.id()).query(Long.class).single();
@@ -241,6 +283,7 @@ public class ClockService {
                 """).params(now, photo, ip, dec(dist), early, me.id(), now, open.id()).update();
         audit.log("attendance", "Tan ca", me.fullName() + " tan ca lúc " + Times.hhmm(now.toLocalTime())
             + (early != null && early > 0 ? " (về sớm " + early + " phút)" : ""), "attendances", open.id());
+        reviewIfBorderline(dist, open.id(), "tan ca");
         return status(ip);
     }
 

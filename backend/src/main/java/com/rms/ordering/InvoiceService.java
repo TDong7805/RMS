@@ -8,6 +8,7 @@ import com.rms.common.Ids;
 import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
+import com.rms.notification.NotificationService;
 import com.rms.ordering.PaymentSettingsService.TransferQr;
 import com.rms.ordering.ServiceRequestService.Request;
 import com.rms.warehouse.WarehouseCodes;
@@ -76,9 +77,11 @@ public class InvoiceService {
     private final WarehouseCodes codes;
     private final PaymentSettingsService paymentSettings;
     private final ServiceRequestService requests;
+    private final NotificationService notifications;
 
     public InvoiceService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          WarehouseCodes codes, PaymentSettingsService paymentSettings, ServiceRequestService requests) {
+                          WarehouseCodes codes, PaymentSettingsService paymentSettings, ServiceRequestService requests,
+                          NotificationService notifications) {
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -87,6 +90,7 @@ public class InvoiceService {
         this.codes = codes;
         this.paymentSettings = paymentSettings;
         this.requests = requests;
+        this.notifications = notifications;
     }
 
     private static String iso(LocalDateTime t) {
@@ -295,6 +299,12 @@ public class InvoiceService {
         Locked inv = lock(idText);
         core.lockTable(inv.tableId());
         if (!"unpaid".equals(inv.status())) throw new BusinessException("Hóa đơn đã được xử lý");
+        // KT-01: phòng khi món bị đưa lại bếp sau lúc lập hóa đơn — không thu tiền khi đơn còn món chưa xong.
+        List<String> wait = blockers(inv.orderId());
+        if (!wait.isEmpty()) {
+            throw new BusinessException("Còn " + wait.size() + " món chưa xong: " + String.join(", ", wait)
+                + ". Hủy hóa đơn rồi lập lại sau khi bếp hoàn thành.");
+        }
         if (sum != inv.total()) {
             throw new ValidationException(Map.of("payments", "Tổng tiền thu chưa khớp"),
                 "Tổng tiền thu (" + vnd(sum) + ") chưa khớp tổng cộng (" + vnd(inv.total()) + ")");
@@ -338,6 +348,44 @@ public class InvoiceService {
             .params(reason, currentUser.get().id(), Times.now(), inv.id()).update();
         audit.log("cashier", "Hủy hóa đơn", inv.code() + ": " + reason, "invoices", inv.id());
         live.publish(LiveEvents.CASHIER, LiveEvents.table(inv.tableId()));
+        return get(inv.id());
+    }
+
+    /* ------------------------------------------------------------------ KT-03: Quản lý hủy hóa đơn đã thanh toán */
+
+    /**
+     * Chỉ Quản lý (POST /api/quan-ly/hoa-don/{id}/huy). Hóa đơn chuyển "Đã hủy" (giữ phiếu thu để đối chiếu, không còn tính
+     * doanh thu vì mọi báo cáo chỉ tính hóa đơn đã thanh toán), đơn mở lại và bàn có khách lại để thu ngân lập hóa đơn đúng
+     * rồi thu lại. Bàn đang có khách khác thì không mở lại được.
+     */
+    @Transactional
+    public Invoice voidPaid(String idText, CancelInput in) {
+        String reason = Vi.collapse(in == null ? null : in.reason());
+        if (reason.length() < 5) throw new ValidationException("reason", "Vui lòng nhập lý do hủy (ít nhất 5 ký tự)");
+        if (reason.length() > 300) throw new ValidationException("reason", "Lý do tối đa 300 ký tự");
+        Locked inv = lock(idText);
+        core.lockTable(inv.tableId());
+        if (!"paid".equals(inv.status())) {
+            throw new BusinessException("cancelled".equals(inv.status()) ? "Hóa đơn đã bị hủy" : "Hóa đơn chưa thanh toán — thu ngân tự hủy được");
+        }
+        String orderStatus = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(inv.orderId()).query(String.class).single();
+        if (!"completed".equals(orderStatus)) throw new BusinessException("Đơn của hóa đơn này không ở trạng thái Hoàn tất");
+        var table = core.table(inv.tableId());
+        Optional<Long> other = core.openOrderId(inv.tableId());
+        if (other.isPresent()) {
+            throw new BusinessException("Bàn " + table.code() + " đang có khách khác. Hãy chờ bàn trống (hoặc chuyển khách sang bàn khác) rồi hủy lại.");
+        }
+        LocalDateTime now = Times.now();
+        long user = currentUser.get().id();
+        jdbc.sql("UPDATE invoices SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
+            .params(reason, user, now, inv.id()).update();
+        jdbc.sql("UPDATE orders SET status = 'open', closed_at = NULL WHERE id = ?").param(inv.orderId()).update();
+        jdbc.sql("UPDATE dining_tables SET status = 'occupied' WHERE id = ?").param(inv.tableId()).update();
+        audit.log("cashier", "Hủy hóa đơn đã thanh toán", inv.code() + " – " + vnd(inv.total()) + " – bàn " + table.code() + ": " + reason,
+            "invoices", inv.id());
+        notifications.sendToRoles("system", "Hóa đơn " + inv.code() + " (bàn " + table.code() + ") đã bị Quản lý hủy",
+            "Đơn đã mở lại — lập hóa đơn đúng rồi thu lại. Lý do: " + reason, "orders", inv.orderId(), List.of("cashier"));
+        live.publish(LiveEvents.CASHIER, LiveEvents.KITCHEN, LiveEvents.table(inv.tableId()));
         return get(inv.id());
     }
 

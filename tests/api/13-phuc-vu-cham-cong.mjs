@@ -352,6 +352,10 @@ r = await pv.post('/api/toi/clock/in', { descriptor: FACE, photo: PHOTO, livenes
 ok('chưa xác nhận người thật → chặn', r.status === 409 && /người thật/.test(r.body?.message), r);
 r = await pv.post('/api/toi/clock/in', { descriptor: OTHER, photo: PHOTO, liveness: true });
 ok('khuôn mặt người khác → chặn', r.status === 409 && /không khớp/.test(r.body?.message), r);
+r = await pv.post('/api/toi/clock/in', { descriptor: FACE, photo: PHOTO, liveness: true });
+ok('KT-04: gửi lại đúng mã đăng ký (không phải ảnh mới) → chặn', r.status === 409 && /không phải ảnh chụp mới/.test(r.body?.message), r);
+ok('KT-04: quản lý nhận thông báo nghi chấm công hộ',
+  Number(sql(`SELECT COUNT(*) FROM notifications WHERE title LIKE 'Nghi chấm công hộ%'`)) > 0);
 r = await pv.post('/api/toi/clock/in', { descriptor: SAME, photo: PHOTO, liveness: true });
 ok('vào ca bằng khuôn mặt', r.status === 200 && r.body.open && r.body.current === null, r);
 const att = sql(`SELECT id FROM attendances WHERE user_id=${uid('nam.hoang')} AND source='camera' ORDER BY id DESC LIMIT 1`);

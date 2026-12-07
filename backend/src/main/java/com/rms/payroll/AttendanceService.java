@@ -160,9 +160,10 @@ public class AttendanceService {
         if (String.valueOf(currentUser.get().id()).equals(userIdText)) throw new BusinessException(SELF_EDIT);
     }
 
-    private Map<String, UserRef> userIndex() {
+    /** withDeleted: gồm cả tài khoản đã xóa — chỉ dùng khi sửa tay dòng chấm công cũ (checkManual đã giới hạn đúng người). */
+    private Map<String, UserRef> userIndex(boolean withDeleted) {
         Map<String, UserRef> m = new HashMap<>();
-        jdbc.sql("SELECT id, username, email, full_name FROM users WHERE deleted_at IS NULL").query((rs, n) -> {
+        jdbc.sql("SELECT id, username, email, full_name FROM users" + (withDeleted ? "" : " WHERE deleted_at IS NULL")).query((rs, n) -> {
             UserRef u = new UserRef(rs.getLong("id"), rs.getString("full_name"));
             m.put(rs.getString("username").toLowerCase(Locale.ROOT), u);
             if (rs.getString("email") != null) m.put(rs.getString("email").toLowerCase(Locale.ROOT), u);
@@ -199,7 +200,7 @@ public class AttendanceService {
 
     /** @param excludeId dòng đang sửa (không so chồng giờ với chính nó) */
     private List<Checked> check(List<RawLine> raws, Long excludeId) {
-        Map<String, UserRef> users = userIndex();
+        Map<String, UserRef> users = userIndex(excludeId != null);
         long me = currentUser.get().id();
         Map<String, Optional<String>> closedCache = new HashMap<>();
         Map<Long, List<Interval>> dbCache = new HashMap<>();
@@ -501,7 +502,12 @@ public class AttendanceService {
         if (Vi.blank(in.checkIn())) v.add("checkIn", "Vui lòng nhập giờ vào");
         if (Vi.blank(in.note())) v.add("note", "Vui lòng nhập ghi chú");
         v.throwIfAny();
-        String username = jdbc.sql("SELECT username FROM users WHERE id = ? AND deleted_at IS NULL").param(userId).query(String.class)
+        // KT-02: nhân viên đã nghỉ (xóa tài khoản) không thêm chấm công mới được, nhưng vẫn sửa được dòng cũ của chính họ
+        // (vd. bổ sung giờ ra còn thiếu để chốt được kỳ lương).
+        String username = jdbc.sql("""
+                SELECT username FROM users
+                WHERE id = ? AND (deleted_at IS NULL OR id = (SELECT user_id FROM attendances WHERE id = ?))
+                """).params(userId, selfId == null ? 0L : selfId).query(String.class)
             .optional().orElseThrow(() -> new ValidationException("userId", "Không tìm thấy nhân viên"));
         LocalDate d = Times.parseDate(in.date());
         RawLine raw = new RawLine(0, username, d == null ? in.date() : d.format(DMY), in.checkIn(), in.checkOut(), in.note());
