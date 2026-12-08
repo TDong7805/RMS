@@ -9,6 +9,9 @@
 @import '@fontsource/barlow-condensed/vietnamese-800.css';
 @import '@fontsource/barlow-condensed/latin-800.css';
 @import '@fontsource/barlow-condensed/latin-ext-800.css';
+/* Chữ viết tay cho băng chào đầu trang (08/12/2026) — chỉ dùng trong QrBanner. */
+@import '@fontsource/dancing-script/vietnamese-700.css';
+@import '@fontsource/dancing-script/latin-700.css';
 
 .qr-theme {
   --qr-font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;

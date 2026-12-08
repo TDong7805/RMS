@@ -508,3 +508,16 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - `public/images/brand/logo-rb.png` không còn dùng (trước đây là ảnh của mục "Tất cả").
 - **Bản mẫu đã so:** `docs/ke-hoach/mau-noi-bo/qr-dau-trang/`.
 - **Kiểm tra:** tsc đạt; chụp nền sáng / tối khung 390px; bấm đèn thì đổi chế độ và đổi ảnh đúng.
+
+### Chỉnh băng chào: chữ nghệ thuật + chi tiết quanh đầu bếp (08/12/2026)
+- **Chữ xếp tầng lệch** (bỏ kiểu căn trái như văn bản):
+  - "Mỗi món ăn" / "là một" viết tay (font Dancing Script, gói `@fontsource/dancing-script`, nạp trong `qr-theme.css`);
+  - "CÂU CHUYỆN" chữ in đậm to, nghiêng nhẹ, có nét gạch vẽ tay màu xanh trời;
+  - câu phụ tách 2 dòng.
+- **Quanh đầu bếp:**
+  - đèn bật: 3 sợi hơi nóng bốc lên từ đĩa;
+  - đèn tắt: chữ Zzz bay lên;
+  - muôi, chảo nhỏ, dao chặt treo dưới mái hiên, lắc theo đèn mỗi lần bấm;
+  - cối tiêu, thớt, chậu hương thảo trên quầy (nét vẽ cùng kiểu hoạ tiết nền).
+- Người dùng bật "giảm chuyển động" thì hơi nóng / Zzz đứng yên, dụng cụ không lắc.
+- **Bản mẫu:** `docs/ke-hoach/mau-noi-bo/qr-dau-trang/chu-nghe-thuat.html`.
