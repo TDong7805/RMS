@@ -97,6 +97,8 @@ public class InvoiceService {
     /** KT-08: giá bán đã gồm VAT x% (0 = không in dòng VAT). */
     static final String VAT_INCLUDED_KEY = "invoice.vat_included_percent";
     static final String DISCOUNT_ACTION = "Giảm giá hóa đơn";
+    /** KT-12: bắt buộc mã giao dịch với chuyển khoản / thẻ / ví (mặc định bật; "false" để tắt). */
+    static final String REQUIRE_REF_KEY = "payment.require_ref";
 
     public InvoiceService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
                           WarehouseCodes codes, PaymentSettingsService paymentSettings, ServiceRequestService requests,
@@ -308,6 +310,7 @@ public class InvoiceService {
     @Transactional
     public Invoice pay(String idText, PayInput in) {
         List<PaymentLine> lines = in.payments() == null ? List.of() : in.payments();
+        boolean requireRef = !"false".equalsIgnoreCase(settings.string(REQUIRE_REF_KEY, "true").trim());
         var v = new ValidationException.Collector();
         if (lines.isEmpty()) v.add("payments", "Chưa có khoản thu");
         if (lines.size() > 5) v.add("payments", "Tối đa 5 khoản thu");
@@ -324,6 +327,8 @@ public class InvoiceService {
                 else if (p.cashGiven() < amount) v.add(f + "cashGiven", "Tiền khách đưa chưa đủ");
             }
             if (Vi.trim(p.transactionRef()).length() > 100) v.add(f + "transactionRef", "Mã giao dịch tối đa 100 ký tự");
+            else if (requireRef && p.method() != null && !"cash".equals(p.method()) && Vi.trim(p.transactionRef()).isEmpty())
+                v.add(f + "transactionRef", "Nhập mã giao dịch để đối soát (chuyển khoản / thẻ / ví)");
         }
         v.throwIfAny();
 

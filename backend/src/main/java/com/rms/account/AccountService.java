@@ -212,12 +212,12 @@ public class AccountService {
         String suffix = "~" + id;
         jdbc.sql("""
                 UPDATE users
-                SET deleted_at = NOW(), status = 'locked',
+                SET deleted_at = ?, status = 'locked',
                     username = CONCAT(LEFT(username, ? ), ?),
                     email = CONCAT(LEFT(email, ?), ?)
                 WHERE id = ?
                 """)
-            .params(30 - suffix.length(), suffix, 150 - suffix.length(), suffix, id)
+            .params(Times.now(), 30 - suffix.length(), suffix, 150 - suffix.length(), suffix, id) // KT-16: giờ nhà hàng, không dùng NOW() của MySQL
             .update();
         // Nhân viên nghỉ việc: hủy các ca từ hôm nay trở đi; lịch sử các ngày đã qua giữ nguyên.
         int removed = shifts.removeFutureAssignments(id);

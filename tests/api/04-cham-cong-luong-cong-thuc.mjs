@@ -31,6 +31,12 @@ const ql = await login('tuan.nguyen');
 /* ---------------- Dữ liệu mẫu */
 let periods = await tn.get('/api/thu-ngan/payroll');
 ok('có kỳ lương tháng trước đã chốt (mẫu)', periods.body.length === 1 && periods.body[0].status === 'closed' && periods.body[0].total > 0, periods.body);
+// KT-15: file att-test.xlsx có dòng 8 ngày 10/10/2026 phải rơi vào kỳ lương ĐÃ CHỐT. Kỳ mẫu đã chốt là "tháng trước"
+// tính theo ngày chạy → chạy từ 12/2026 trở đi thì tháng 10/2026 không còn chốt. Thêm kỳ 10/2026 đã chốt nếu chưa có kỳ nào trùng.
+sql(`INSERT INTO payroll_periods (name, start_date, end_date, status, created_by, created_at, closed_by, closed_at)
+     SELECT 'Tháng 10/2026', '2026-10-01', '2026-10-31', 'closed', u.id, '2026-11-01 09:00:00', u.id, '2026-11-02 10:00:00'
+     FROM users u WHERE u.username = 'linh.tran'
+       AND NOT EXISTS (SELECT 1 FROM payroll_periods p WHERE p.start_date <= '2026-10-31' AND p.end_date >= '2026-10-01'); SELECT 1`);
 let att = await tn.get('/api/thu-ngan/attendance');
 ok('chấm công tháng này có dữ liệu, 2 dòng thiếu giờ ra', att.body.items.length > 20 && att.body.missingOutCount === 2, { n: att.body.items.length, m: att.body.missingOutCount });
 
@@ -141,7 +147,8 @@ r = await tn.post('/api/thu-ngan/attendance', { userId: khoa.id, date: '2026-09-
 ok('thêm chấm công vào kỳ đã chốt → 409', r.status === 409 && /đã chốt/.test(r.body.message), r.body);
 r = await tn.get(`/api/thu-ngan/payroll/${sep.period.id}/lines/${linhLine.userId}/payslip`);
 ok('phiếu lương có chi tiết ngày công', r.status === 200 && r.body.days.length === 1 && r.body.restaurant.name, r.body.days?.length);
-r = await tn.post('/api/thu-ngan/payroll', { name: 'Tháng sau', startDate: '2026-12-01', endDate: '2026-12-31' });
+// KT-15: "tháng sau" tính theo ngày chạy (trước đây cố định 12/2026 nên hỏng từ tháng 12/2026).
+r = await tn.post('/api/thu-ngan/payroll', { name: 'Tháng sau', startDate: sql("SELECT DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')"), endDate: sql('SELECT LAST_DAY(CURDATE() + INTERVAL 1 MONTH)') });
 ok('kỳ chưa bắt đầu → 422', r.status === 422, r.body);
 r = await tn.post('/api/thu-ngan/payroll', { name: 'Tháng 11', startDate: sql("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01')"), endDate: sql('SELECT LAST_DAY(CURDATE())') });
 r = await ql.post(`/api/quan-ly/bang-luong/${r.body.period.id}/chot`);

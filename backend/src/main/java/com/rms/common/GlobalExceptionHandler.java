@@ -1,6 +1,9 @@
 package com.rms.common;
 
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import java.io.IOException;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,6 +30,19 @@ public class GlobalExceptionHandler {
 
     public record ErrorBody(String message, Map<String, String> fields) {}
 
+    /** Client ngắt kết nối: ClientAbortException (Tomcat), AsyncRequestNotUsableException (Spring) hoặc IOException "aborted/reset/broken pipe". */
+    static boolean clientGone(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            String name = t.getClass().getSimpleName();
+            if (name.equals("ClientAbortException") || name.equals("AsyncRequestNotUsableException")) return true;
+            if (t instanceof IOException) {
+                String m = String.valueOf(t.getMessage()).toLowerCase();
+                if (m.contains("aborted") || m.contains("broken pipe") || m.contains("connection reset")) return true;
+            }
+        }
+        return false;
+    }
+
     @ExceptionHandler(ValidationException.class)
     ResponseEntity<ErrorBody> validation(ValidationException e) {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ErrorBody(e.getMessage(), e.fields()));
@@ -37,8 +53,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(e.status()).body(new ErrorBody(e.getMessage(), Map.of()));
     }
 
+    /** KT-11: giá trị sai kiểu trong JSON (vd. số lượng 1.5 cho ô số nguyên) → 422 tại đúng ô (items.0.qty). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ErrorBody> unreadable(HttpMessageNotReadableException e) {
+        if (e.getCause() instanceof MismatchedInputException m && !m.getPath().isEmpty()) {
+            String field = m.getPath().stream()
+                .map(r -> r.getFieldName() != null ? r.getFieldName() : String.valueOf(r.getIndex()))
+                .collect(Collectors.joining("."));
+            boolean integer = m.getTargetType() != null && (m.getTargetType() == Integer.class || m.getTargetType() == Long.class
+                || m.getTargetType() == int.class || m.getTargetType() == long.class);
+            String msg = integer ? "Vui lòng nhập số nguyên" : "Giá trị không hợp lệ";
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ErrorBody(msg, Map.of(field, msg)));
+        }
+        return ResponseEntity.badRequest().body(new ErrorBody("Yêu cầu không hợp lệ", Map.of()));
+    }
+
     @ExceptionHandler({
-        HttpMessageNotReadableException.class,
         MethodArgumentNotValidException.class,
         MethodArgumentTypeMismatchException.class,
         MissingServletRequestParameterException.class
@@ -86,6 +116,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorBody> unexpected(Exception e) {
+        // KT-13: trình duyệt đã đóng kết nối (thường là luồng SSE) — không phải lỗi hệ thống, không ghi được phản hồi nữa.
+        if (clientGone(e)) {
+            log.debug("Client đã ngắt kết nối: {}", e.toString());
+            return null;
+        }
         log.error("Lỗi không mong đợi", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(new ErrorBody("Đã có lỗi xảy ra, vui lòng thử lại", Map.of()));

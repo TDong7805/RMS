@@ -106,6 +106,8 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   const missing = sql(`SELECT id FROM attendances WHERE user_id=${uid} AND check_out IS NULL`);
   r = await ql.del(`/api/accounts/${uid}`);
   ok('KT-02 chuẩn bị: xóa tài khoản nhân viên đã nghỉ', r.status === 204 || r.status === 200, r);
+  ok('KT-16: deleted_at theo giờ nhà hàng (+07:00)', Number(sql(`SELECT ABS(TIMESTAMPDIFF(MINUTE, deleted_at, UTC_TIMESTAMP() + INTERVAL 7 HOUR)) FROM users WHERE id=${uid}`)) <= 2,
+    sql(`SELECT deleted_at FROM users WHERE id=${uid}`));
 
   r = await tnSelf.post('/api/thu-ngan/payroll', { name: 'Kỳ KT-02', startDate: '2025-01-01', endDate: '2025-01-31' });
   ok('KT-02: tạo kỳ lương', r.status === 200, r);
@@ -124,6 +126,19 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   r = await ql.post(`/api/quan-ly/bang-luong/${period.id}/chot`, {});
   line = r.body?.lines?.find((l) => l.userId === uid);
   ok('KT-02: chốt kỳ, người đã nghỉ được trả 12 giờ', r.status === 200 && line?.hours === 12 && line.total === 360000, r);
+}
+
+/* ---------------------------------------------------------------- KT-11 */
+{
+  const t = freeTable();
+  await cashier.post(`/api/thu-ngan/tables/${t}/open`, {});
+  const menu = (await pub(token(t) + '/menu')).body;
+  const dish = menu.dishes.find((d) => !d.soldOut && !d.groupId);
+  r = await pub(token(t) + '/orders', { items: [{ dishId: dish.id, qty: 1.5 }] });
+  ok('KT-11: số lượng 1.5 → 422 tại ô số lượng', r.status === 422 && r.body?.fields?.['items.0.qty'], r);
+  ok('KT-11: không tạo món nào', Number(sql(`SELECT COUNT(*) FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.table_id=${t} AND o.status='open'`)) === 0);
+  const o = sql(`SELECT id FROM orders WHERE table_id=${t} AND status='open'`);
+  if (o) await cashier.post(`/api/thu-ngan/orders/${o}/close`, {});
 }
 
 /* ---------------------------------------------------------------- KT-05, KT-08, KT-09 */
@@ -164,6 +179,8 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   const shared = sql("SELECT id FROM users WHERE username='khu.thu.ngan'");
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: shared, payments: [{ method: 'cash', amount: total }] });
   ok('KT-09: chọn tài khoản màn quầy chung làm người thu → 422', r.status === 422 && r.body?.fields?.cashierId, r);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'transfer', amount: total, transactionRef: '  ' }] });
+  ok('KT-12: chuyển khoản thiếu mã giao dịch → 422', r.status === 422 && r.body?.fields?.['payments.0.transactionRef'], r);
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: total }] });
   ok('KT-09: thu tiền ghi đúng người thu', r.status === 200 && sql(`SELECT GROUP_CONCAT(DISTINCT received_by) FROM payments WHERE invoice_id=${inv.id}`) === LINH_ID
     && sql(`SELECT cashier_id FROM invoices WHERE id=${inv.id}`) === LINH_ID, r);

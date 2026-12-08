@@ -550,8 +550,9 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                 ) : (
                   <div className="mt-2 grid gap-2 sm:grid-cols-[150px_1fr]">
                     <span className="hidden sm:block" />
-                    <Field label="Mã giao dịch (không bắt buộc)" error={errors[`payments.${i}.transactionRef`]}>
-                      <TextInput value={l.ref} maxLength={100} onChange={(e) => set(i, { ref: e.target.value })} aria-label="Mã giao dịch" />
+                    {/* KT-12: bắt buộc mã giao dịch để đối soát sao kê (tắt bằng cấu hình payment.require_ref = false). */}
+                    <Field label="Mã giao dịch" required error={errors[`payments.${i}.transactionRef`]}>
+                      <TextInput value={l.ref} maxLength={100} onChange={(e) => set(i, { ref: e.target.value })} aria-label="Mã giao dịch" placeholder="VD: FT24123456789" invalid={Boolean(errors[`payments.${i}.transactionRef`])} />
                     </Field>
                   </div>
                 )}
