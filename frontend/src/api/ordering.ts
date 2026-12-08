@@ -15,6 +15,7 @@ import type {
   OrderListStatus,
   OrderView,
   PaymentLineInput,
+  CashierChoice,
   PayMethod,
   QrMenu,
   QrTableInfo,
@@ -207,8 +208,19 @@ export function getInvoice(id: string): Promise<Invoice> {
   return api.get<Invoice>(tn(`invoices/${enc(id)}`));
 }
 
-export function payInvoice(id: string, payments: PaymentLineInput[]): Promise<Invoice> {
-  return api.post<Invoice>(tn(`invoices/${enc(id)}/pay`), { payments });
+/** cashierId: người thu tiền — bắt buộc khi thu ở màn quầy dùng chung (KT-09). */
+export function payInvoice(id: string, payments: PaymentLineInput[], cashierId?: string | null): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/pay`), { payments, cashierId: cashierId ?? null });
+}
+
+/** KT-08: giảm giá hóa đơn chưa thanh toán (thu ngân tối đa N% — vượt thì nhờ Quản lý). amount = 0 → bỏ giảm giá. */
+export function discountInvoice(id: string, amount: number, reason: string): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/discount`), { amount, reason });
+}
+
+/** KT-09: danh sách thu ngân (người đang trong ca xếp trước) + có bắt buộc chọn không. */
+export function getCashiers(): Promise<CashierChoice> {
+  return api.get<CashierChoice>(tn('cashiers'));
 }
 
 export function cancelInvoice(id: string, reason: string): Promise<Invoice> {
@@ -297,5 +309,5 @@ export const CASHIER_RES_KEY = (date: string) => ['thu-ngan', 'reservations', da
 export const getCashierReservations = (date: string) => api.get<CashierReservation[]>(tn('reservations'), { date });
 export const createCashierReservation = (input: CashierReservationInput & { source: 'phone' | 'walk_in' }) => api.post<{ id: string; code: string }>(tn('reservations'), input);
 export const updateCashierReservation = (id: string, input: CashierReservationInput) => api.put<{ id: string; code: string }>(tn(`reservations/${enc(id)}`), input);
-export const setCashierReservationStatus = (id: string, status: 'confirmed' | 'cancelled' | 'no_show') =>
+export const setCashierReservationStatus = (id: string, status: 'confirmed' | 'cancelled' | 'no_show' | 'completed') =>
   api.patch<{ id: string }>(tn(`reservations/${enc(id)}/status`), { status });

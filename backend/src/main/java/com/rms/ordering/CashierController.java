@@ -137,6 +137,18 @@ public class CashierController {
         return invoices.pay(id, in);
     }
 
+    /** KT-08: thu ngân giảm giá hóa đơn chưa thanh toán (tối đa N% — cấu hình). */
+    @PostMapping("/api/thu-ngan/invoices/{id}/discount")
+    public InvoiceService.Invoice discount(@PathVariable String id, @RequestBody InvoiceService.DiscountInput in) {
+        return invoices.discount(id, in, false);
+    }
+
+    /** KT-09: danh sách thu ngân chọn làm người thu tiền ở màn quầy dùng chung. */
+    @GetMapping("/api/thu-ngan/cashiers")
+    public InvoiceService.CashierChoice cashiers() {
+        return invoices.cashiers();
+    }
+
     @PostMapping("/api/thu-ngan/invoices/{id}/cancel")
     public Invoice cancelInvoice(@PathVariable String id, @RequestBody InvoiceService.CancelInput in) {
         return invoices.cancel(id, in);

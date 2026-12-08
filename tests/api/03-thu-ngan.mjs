@@ -29,6 +29,7 @@ function crc16(s) {
 }
 
 const tn = await login('khu.thu.ngan');
+const LINH_ID = sql("SELECT id FROM users WHERE username='linh.tran'"); // KT-09: màn quầy chung phải chọn người thu tiền
 const waiter = await login('nam.hoang');
 const bep = await login('khu.bep');
 const ql = await login('tuan.nguyen');
@@ -125,9 +126,9 @@ r = await tn.post(`/api/thu-ngan/orders/${orderId}/invoice`, { vatCompany: '', v
 ok('lập hóa đơn lần 2 → 409', r.status === 409, r);
 
 /* ---------------- Thu tiền: lỗi */
-r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: expected - 1000 }] });
+r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: expected - 1000 }] });
 ok('tổng thu chưa khớp → 422', r.status === 422 && /chưa khớp/.test(r.body.message), r);
-r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: expected, cashGiven: expected - 1 }] });
+r = await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: expected, cashGiven: expected - 1 }] });
 ok('tiền khách đưa chưa đủ → 422', r.status === 422, r);
 
 /* ---------------- Hủy hóa đơn, lập lại */
@@ -143,7 +144,7 @@ ok('lập lại hóa đơn mới', r.status === 200 && inv2.code !== inv.code, r
 
 /* ---------------- Thu tiền: hai hình thức */
 const cashPart = 100000;
-r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/pay`, { payments: [
+r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/pay`, { cashierId: LINH_ID, payments: [
   { method: 'cash', amount: cashPart, cashGiven: 200000 },
   { method: 'transfer', amount: expected - cashPart, transactionRef: 'FT123' },
 ] });
@@ -154,7 +155,7 @@ ok('bàn T04 về Trống', sql("SELECT status FROM dining_tables WHERE code='T0
 ok('yêu cầu thanh toán tự Hoàn thành', sql(`SELECT status FROM service_requests WHERE id=${payReqId}`) === 'done');
 info = await pub(T05);
 ok('khách thấy "Cảm ơn quý khách"', info.body.order === null && info.body.paid?.code === inv2.code, info.body);
-r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/pay`, { payments: [{ method: 'cash', amount: expected }] });
+r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: expected }] });
 ok('thanh toán lại → 409 đã xử lý', r.status === 409 && /đã được xử lý/.test(r.body.message), r);
 r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/cancel`, { reason: 'Thử hủy hóa đơn đã trả' });
 ok('hủy hóa đơn đã thanh toán → 409', r.status === 409, r);

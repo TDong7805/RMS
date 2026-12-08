@@ -15,6 +15,7 @@ async function login(user) {
   return { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH'), del: call('DELETE') };
 }
 const tn = await login('khu.thu.ngan');
+const LINH_ID = sql("SELECT id FROM users WHERE username='linh.tran'"); // KT-09: màn quầy chung phải chọn người thu tiền
 const ql = await login('tuan.nguyen');
 const bep = await login('khu.bep');
 const table = (code) => ({ id: sql(`SELECT id FROM dining_tables WHERE code='${code}'`), token: sql(`SELECT qr_token FROM dining_tables WHERE code='${code}'`) });
@@ -105,7 +106,7 @@ const inv = r.body;
 const setLine = inv?.lines?.find((l) => l.name === 'Set Lẩu nhóm 4 người');
 ok('hóa đơn: 1 dòng set, tiền = giá set trừ món đã hủy, có danh sách món', r.status === 200 && setLine?.qty === 1 && setLine.amount === 1090000 - roll.price && /Lẩu bò Úc sa tế/.test(setLine.detail), inv?.lines);
 ok('hóa đơn: không có dòng món lẻ của set, tổng đúng', inv.lines.length === 2 && inv.total === ord.subtotal, inv.lines);
-await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: inv.total, cashGiven: inv.total }] });
+await tn.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: inv.total, cashGiven: inv.total }] });
 
 /* ---------------- Set: món con tạm hết → ẩn set; ngoài giờ bán → không gửi được */
 await bep.patch(`/api/bep/dishes/${dishId('MA003')}/sold-out`, { soldOut: true });

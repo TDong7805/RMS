@@ -168,6 +168,16 @@ public class OrderCore {
             Times.iso(h.createdAt()), subtotal, pending, ready, items, sets(orderId), unconfirmed);
     }
 
+    /**
+     * KT-05: đổi trạng thái phiếu đặt bàn gắn với đơn (orders.reservation_id) khi đơn đổi trạng thái:
+     * thanh toán / hủy đơn có món → seated → completed; đóng bàn chưa gọi món (mở nhầm, tự đóng) → seated → confirmed
+     * (mở lại được theo phiếu); Quản lý hủy hóa đơn đã thu (đơn mở lại) → completed → seated.
+     */
+    public void moveReservation(long orderId, String from, String to) {
+        jdbc.sql("UPDATE reservations r JOIN orders o ON o.reservation_id = r.id SET r.status = ? WHERE o.id = ? AND r.status = ?")
+            .params(to, orderId, from).update();
+    }
+
     /** Bàn của một món (để phát sự kiện tới đúng trang khách). */
     public long tableOfItem(long itemId) {
         return jdbc.sql("SELECT o.table_id FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.id = ?")

@@ -4,13 +4,15 @@ import { toast } from 'sonner';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { Modal, ConfirmDialog } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
-import { Field, TextArea, TextInput } from '@/components/common/Form';
+import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
   cancelInvoice,
   cashierCancelItem,
   cashierCancelOrder,
   createInvoice,
+  discountInvoice,
+  getCashiers,
   getInvoicePreview,
   getMoveTargets,
   moveOrder,
@@ -28,6 +30,7 @@ import type { CashierCancelReason, CashierOrderDetail, Invoice, MoveTarget, Orde
 export const PAY_METHOD_LABEL: Record<PayMethod, string> = { cash: 'Tiền mặt', card: 'Thẻ', transfer: 'Chuyển khoản', ewallet: 'Ví điện tử' };
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 /* ---------------------------------------------------------------- Hủy món / hủy đơn */
 
@@ -178,7 +181,8 @@ export function MoveTableDialog({
     (targets.data ?? []).forEach((t) => m.set(t.areaName, [...(m.get(t.areaName) ?? []), t]));
     return [...m.entries()];
   }, [targets.data]);
-  const submit = () => (!merge && picked?.status === 'reserved' && picked.reservation ? setConfirmReserved(true) : m.mutate());
+  // KT-06: hỏi lại khi bàn đích có lịch đặt sắp tới (lấy từ lịch đặt thật — trạng thái bàn không còn đặt 'reserved').
+  const submit = () => (!merge && picked?.reservation ? setConfirmReserved(true) : m.mutate());
 
   return (
     <>
@@ -214,11 +218,11 @@ export function MoveTableDialog({
                       onClick={() => setPicked(t)}
                       className={cn(
                         'rounded-item border-2 p-2.5 text-left',
-                        picked?.id === t.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : t.status === 'reserved' ? 'border-[var(--info)] bg-[var(--info-soft)]' : 'border-[var(--border)]',
+                        picked?.id === t.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : !merge && (t.reservation || t.status === 'reserved') ? 'border-[var(--info)] bg-[var(--info-soft)]' : 'border-[var(--border)]',
                       )}
                     >
                       <p className="text-[16px] font-extrabold">{t.code}</p>
-                      <p className="text-[12px] text-[var(--text-muted)]">{t.seats} chỗ · {merge ? 'Có khách' : t.status === 'reserved' ? 'Đặt trước' : 'Trống'}</p>
+                      <p className="text-[12px] text-[var(--text-muted)]">{t.seats} chỗ · {merge ? 'Có khách' : t.reservation ? `Có lịch ${hhmm(t.reservation.time)}` : t.status === 'reserved' ? 'Đặt trước' : 'Trống'}</p>
                     </button>
                   ))}
                 </div>
@@ -235,7 +239,7 @@ export function MoveTableDialog({
         description={
           picked?.reservation ? (
             <>
-              Bàn <b>{picked.code}</b> đang được giữ cho lịch đặt {new Date(picked.reservation.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} – {picked.reservation.customerName}. Vẫn chuyển?
+              Bàn <b>{picked.code}</b> đang được giữ cho lịch đặt {hhmm(picked.reservation.time)} – {picked.reservation.customerName} ({picked.reservation.guests} khách). Chuyển vào thì khách đặt có thể không còn bàn. Vẫn chuyển?
             </>
           ) : null
         }
@@ -374,10 +378,14 @@ function quickCash(amount: number): number[] {
   return [...new Set([amount, up(10_000), up(50_000), up(100_000), up(500_000)])].filter((v) => v >= amount).slice(0, 5);
 }
 
-export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice | null; onClose: () => void; onPaid: (inv: Invoice) => void }) {
+export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: Invoice | null; onClose: () => void; onPaid: (inv: Invoice) => void }) {
+  // KT-08: giảm giá trả về hóa đơn mới (tổng mới) → giữ bản hiện tại trong hộp.
+  const [invoice, setInvoice] = useState<Invoice | null>(initial);
+  useEffect(() => setInvoice(initial), [initial]);
   const [lines, setLines] = useState<Line[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
+  const [cashierId, setCashierId] = useState('');
   useEffect(() => {
     if (invoice) {
       setLines([{ method: invoice.requestedMethod ?? 'cash', amount: String(invoice.total), cashGiven: '', ref: '' }]);
@@ -385,6 +393,13 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
       setFormError('');
     }
   }, [invoice]);
+  // KT-09: ở màn quầy dùng chung phải chọn thu ngân thật đang thu tiền.
+  const cashiersQ = useQuery({ queryKey: ['thu-ngan', 'cashiers'], queryFn: getCashiers, enabled: Boolean(initial), staleTime: 30_000 });
+  const needCashier = Boolean(cashiersQ.data?.required);
+  useEffect(() => {
+    if (initial && needCashier) setCashierId((cur) => cur || cashiersQ.data?.items.find((c) => c.onDuty)?.id || '');
+  }, [initial, needCashier, cashiersQ.data]);
+  const blocked = needCashier && !cashierId;
   const sum = lines.reduce((s, l) => s + num(l.amount), 0);
   const remaining = (invoice?.total ?? 0) - sum;
   const cashLine = lines.find((l) => l.method === 'cash' && l.cashGiven);
@@ -396,6 +411,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
       payInvoice(
         invoice!.id,
         lines.map((l) => ({ method: l.method, amount: num(l.amount), cashGiven: l.method === 'cash' && l.cashGiven ? num(l.cashGiven) : null, transactionRef: l.method === 'cash' ? '' : l.ref })),
+        needCashier ? cashierId : null,
       ),
     onMutate: () => setFormError(''),
     onSuccess: (inv) => {
@@ -429,7 +445,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={remaining !== 0} title="Phím tắt: Enter" onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={remaining !== 0 || blocked} title={blocked ? 'Chọn thu ngân đang thu tiền' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
@@ -439,17 +455,42 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
           className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}
           // #32: Enter trong ô nhập = Xác nhận thanh toán (khi đã đủ tiền).
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && remaining === 0 && !m.isPending) {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLElement).dataset.noSubmit === undefined && remaining === 0 && !blocked && !m.isPending) {
               e.preventDefault();
               m.mutate();
             }
           }}
         >
           <div className="space-y-3">
-            <div className="flex items-baseline justify-between rounded-item bg-[var(--accent-soft)] px-4 py-3">
-              <span className="text-[14px] font-semibold">Tổng cộng</span>
-              <b className="font-mono text-[24px] text-[var(--accent)]">{formatCurrency(invoice.total)}</b>
+            <div className="rounded-item bg-[var(--accent-soft)] px-4 py-3">
+              {invoice.discount > 0 ? (
+                <div className="mb-1 space-y-0.5 text-[13px] text-[var(--text-secondary)]">
+                  <div className="flex justify-between"><span>Tạm tính</span><span className="font-mono">{formatCurrency(invoice.subtotal)}</span></div>
+                  <div className="flex justify-between gap-3">
+                    <span className="truncate">Giảm giá{invoice.discountReason ? ` · ${invoice.discountReason}` : ''}</span>
+                    <span className="font-mono">−{formatCurrency(invoice.discount)}</span>
+                  </div>
+                </div>
+              ) : null}
+              <div className="flex items-baseline justify-between">
+                <span className="text-[14px] font-semibold">Tổng cộng</span>
+                <b className="font-mono text-[24px] text-[var(--accent)]">{formatCurrency(invoice.total)}</b>
+              </div>
+              {invoice.vatPercent > 0 ? <p className="text-right text-[12px] text-[var(--text-muted)]">Đã gồm VAT {invoice.vatPercent}%: {formatCurrency(invoice.vatIncluded)}</p> : null}
             </div>
+            <DiscountBox invoice={invoice} onChanged={setInvoice} />
+            {needCashier ? (
+              <Field label="Thu ngân thu tiền" error={errors.cashierId} hint="Máy quầy dùng chung — chọn người đang đứng quầy để phiếu thu ghi đúng tên.">
+                <SelectInput
+                  value={cashierId}
+                  onChange={(e) => setCashierId(e.target.value)}
+                  aria-label="Thu ngân thu tiền"
+                  invalid={Boolean(errors.cashierId)}
+                  placeholder="— Chọn thu ngân —"
+                  options={(cashiersQ.data?.items ?? []).map((c) => ({ value: c.id, label: c.onDuty ? `${c.name} (đang trong ca)` : c.name }))}
+                />
+              </Field>
+            ) : null}
             {lines.map((l, i) => (
               <div key={i} className="rounded-item border border-[var(--border)] p-3">
                 <div className="grid gap-2 sm:grid-cols-[150px_1fr_auto]">
@@ -539,7 +580,7 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
                 </div>
               ) : null}
             </div>
-            {formError && !Object.keys(errors).some((k) => k.startsWith('payments.')) ? <p role="alert" className="text-[13px] text-[var(--danger)]">{formError}</p> : null}
+            {formError && !Object.keys(errors).some((k) => k.startsWith('payments.') || k === 'cashierId') ? <p role="alert" className="text-[13px] text-[var(--danger)]">{formError}</p> : null}
             {hasTransfer ? <p className="text-[12.5px] text-[var(--text-muted)]">Kiểm tra tiền đã về tài khoản trước khi xác nhận khoản chuyển khoản.</p> : null}
           </div>
           {hasTransfer && invoice.transfer ? (
@@ -551,6 +592,73 @@ export function PaymentDialog({ invoice, onClose, onPaid }: { invoice: Invoice |
         </div>
       ) : null}
     </Modal>
+  );
+}
+
+/* ---------------------------------------------------------------- KT-08: giảm giá trong hộp thu tiền */
+
+function DiscountBox({ invoice, onChanged }: { invoice: Invoice; onChanged: (inv: Invoice) => void }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setOpen(false);
+    setErrors({});
+  }, [invoice.id]);
+  const start = () => {
+    setAmount(invoice.discount > 0 ? String(invoice.discount) : '');
+    setReason(invoice.discountReason ?? '');
+    setErrors({});
+    setOpen(true);
+  };
+  const m = useMutation({
+    mutationFn: (v: number) => discountInvoice(invoice.id, v, v === 0 ? '' : reason),
+    onSuccess: (inv) => {
+      toast.success(inv.discount > 0 ? `Đã giảm ${formatCurrency(inv.discount)} cho ${inv.code}` : `Đã bỏ giảm giá ${inv.code}`);
+      setOpen(false);
+      onChanged(inv);
+    },
+    onError: (e) => {
+      if (e instanceof ValidationError) setErrors(e.fields);
+      else toast.error(errorText(e, 'Không giảm giá được'));
+    },
+  });
+  const pct = invoice.subtotal > 0 && num(amount) > 0 ? Math.round((num(amount) * 100) / invoice.subtotal) : 0;
+
+  if (!open) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={start}>{invoice.discount > 0 ? 'Sửa giảm giá' : 'Giảm giá'}</Button>
+        {invoice.discount > 0 ? (
+          <Button variant="ghost" size="sm" loading={m.isPending} onClick={() => m.mutate(0)}>Bỏ giảm giá</Button>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-item border border-[var(--border)] p-3">
+      <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+        <Field label={`Số tiền giảm${pct ? ` (${pct}%)` : ''}`} error={errors.amount}>
+          <TextInput
+            data-no-submit=""
+            value={num(amount) ? num(amount).toLocaleString('vi-VN') : ''}
+            onChange={(e) => setAmount(String(num(e.target.value)))}
+            inputMode="numeric"
+            aria-label="Số tiền giảm"
+            invalid={Boolean(errors.amount)}
+          />
+        </Field>
+        <Field label="Lý do (bắt buộc)" error={errors.reason}>
+          <TextInput data-no-submit="" value={reason} maxLength={250} onChange={(e) => setReason(e.target.value)} aria-label="Lý do giảm giá" invalid={Boolean(errors.reason)} placeholder="VD: khách quen, món ra chậm…" />
+        </Field>
+      </div>
+      <p className="text-[12px] text-[var(--text-muted)]">Thu ngân giảm tối đa theo cấu hình (mặc định 10% tạm tính). Giảm nhiều hơn nhờ Quản lý: Xem số liệu → Hóa đơn.</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Thôi</Button>
+        <Button size="sm" loading={m.isPending} onClick={() => m.mutate(num(amount))}>Áp dụng</Button>
+      </div>
+    </div>
   );
 }
 
@@ -626,8 +734,8 @@ body{font-family:sans-serif;font-size:13px;padding:12px;max-width:320px;margin:a
 <div>Bàn: ${esc(inv.tableCode)} (${esc(inv.areaName)}) · Đơn: ${esc(inv.orderCode)}</div>
 <div>Lập lúc: ${dt(inv.createdAt)}</div>${inv.paidAt ? `<div>Thanh toán: ${dt(inv.paidAt)}</div>` : ''}<div>Thu ngân: ${esc(inv.cashierName ?? '')}</div>
 ${inv.vatCompany ? `<div>Công ty: ${esc(inv.vatCompany)}</div><div>MST: ${esc(inv.vatTaxCode)}</div>` : ''}<hr/>
-<table>${rows}</table><hr/><table><tr><td><b>TỔNG CỘNG</b></td><td class="r"><b>${money(inv.total)} đ</b></td></tr>${pays}</table><hr/>
-<div class="c">Giá đã bao gồm thuế. Cảm ơn quý khách, hẹn gặp lại!</div><script>window.print()</script></body></html>`);
+<table>${rows}</table><hr/><table>${inv.discount > 0 ? `<tr><td>Tạm tính</td><td class="r">${money(inv.subtotal)} đ</td></tr><tr><td>Giảm giá${inv.discountReason ? `<br/><small>${esc(inv.discountReason)}</small>` : ''}</td><td class="r">-${money(inv.discount)} đ</td></tr>` : ''}<tr><td><b>TỔNG CỘNG</b></td><td class="r"><b>${money(inv.total)} đ</b></td></tr>${pays}</table><hr/>
+<div class="c">${inv.vatPercent > 0 ? `Giá đã bao gồm VAT ${inv.vatPercent}%: ${money(inv.vatIncluded)} đ.<br/>` : 'Giá đã bao gồm thuế. '}Cảm ơn quý khách, hẹn gặp lại!</div><script>window.print()</script></body></html>`);
   w.document.close();
 }
 

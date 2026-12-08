@@ -72,12 +72,23 @@ public class PayrollService {
 
     /* ------------------------------------------------------------------ Đọc */
 
-    private static final String PERIOD_SELECT = """
-        SELECT p.*, cu.full_name AS created_name, xu.full_name AS closed_name,
-               (SELECT COUNT(*) FROM payrolls r WHERE r.period_id = p.id) AS employee_count,
-               (SELECT COALESCE(SUM(r.total_amount), 0) FROM payrolls r WHERE r.period_id = p.id) AS total
-        FROM payroll_periods p LEFT JOIN users cu ON cu.id = p.created_by LEFT JOIN users xu ON xu.id = p.closed_by
-        """;
+    /** KT-07: dòng lương của Quản lý chỉ Quản lý xem; thu ngân không thấy (kể cả trong tổng). */
+    private static final String NOT_MANAGER =
+        " AND r.user_id NOT IN (SELECT mu.id FROM users mu JOIN roles mr ON mr.id = mu.role_id WHERE mr.code = 'manager')";
+
+    private boolean hideManagers() {
+        return !"manager".equals(currentUser.get().role());
+    }
+
+    private String periodSelect() {
+        String f = hideManagers() ? NOT_MANAGER : "";
+        return """
+            SELECT p.*, cu.full_name AS created_name, xu.full_name AS closed_name,
+                   (SELECT COUNT(*) FROM payrolls r WHERE r.period_id = p.id%s) AS employee_count,
+                   (SELECT COALESCE(SUM(r.total_amount), 0) FROM payrolls r WHERE r.period_id = p.id%s) AS total
+            FROM payroll_periods p LEFT JOIN users cu ON cu.id = p.created_by LEFT JOIN users xu ON xu.id = p.closed_by
+            """.formatted(f, f);
+    }
 
     private static Period mapPeriod(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new Period(Ids.str(rs.getLong("id")), rs.getString("name"), rs.getDate("start_date").toLocalDate().toString(),
@@ -87,11 +98,11 @@ public class PayrollService {
     }
 
     public List<Period> periods() {
-        return jdbc.sql(PERIOD_SELECT + " ORDER BY p.start_date DESC, p.id DESC").query((rs, n) -> mapPeriod(rs)).list();
+        return jdbc.sql(periodSelect() + " ORDER BY p.start_date DESC, p.id DESC").query((rs, n) -> mapPeriod(rs)).list();
     }
 
     private Period period(long id) {
-        return jdbc.sql(PERIOD_SELECT + " WHERE p.id = ?").param(id).query((rs, n) -> mapPeriod(rs)).optional()
+        return jdbc.sql(periodSelect() + " WHERE p.id = ?").param(id).query((rs, n) -> mapPeriod(rs)).optional()
             .orElseThrow(() -> BusinessException.notFound("Không tìm thấy kỳ lương"));
     }
 
@@ -109,8 +120,8 @@ public class PayrollService {
         Map<Long, Integer> missing = missingOut(LocalDate.parse(p.startDate()), LocalDate.parse(p.endDate()));
         List<Line> lines = jdbc.sql("""
                 SELECT r.*, u.full_name, u.username FROM payrolls r JOIN users u ON u.id = r.user_id
-                WHERE r.period_id = ? ORDER BY u.full_name
-                """).param(id)
+                WHERE r.period_id = ?%s ORDER BY u.full_name
+                """.formatted(hideManagers() ? NOT_MANAGER : "")).param(id)
             .query((rs, n) -> new Line(Ids.str(rs.getLong("user_id")), rs.getString("full_name"), rs.getString("username"),
                 rs.getString("role_name"), rs.getBigDecimal("worked_hours").doubleValue(), money(rs.getBigDecimal("hourly_rate")),
                 money(rs.getBigDecimal("base_salary")), money(rs.getBigDecimal("allowance")), money(rs.getBigDecimal("deduction")),
@@ -234,6 +245,10 @@ public class PayrollService {
         // #12: không tự đặt phụ cấp / khấu trừ cho chính mình.
         if (userId == currentUser.get().id())
             throw new BusinessException("Không tự sửa dòng lương của chính mình — nhờ thu ngân khác hoặc quản lý");
+        // KT-07: thu ngân không xem / sửa dòng lương của Quản lý.
+        if (hideManagers() && jdbc.sql("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.code = 'manager'")
+            .param(userId).query(Integer.class).single() > 0)
+            throw BusinessException.notFound("Không tìm thấy nhân viên trong bảng lương");
         Period p = lockDraft(id);
         long allowance = in.allowance() == null ? 0 : in.allowance();
         long deduction = in.deduction() == null ? 0 : in.deduction();

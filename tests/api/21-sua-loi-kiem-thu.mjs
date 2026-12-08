@@ -22,6 +22,7 @@ const cashier = await login('khu.thu.ngan');
 const bep = await login('khu.bep');
 const ql = await login('tuan.nguyen');
 const tnSelf = await login('linh.tran');
+const LINH_ID = sql("SELECT id FROM users WHERE username='linh.tran'"); // KT-09
 
 const freeTable = () => sql(`SELECT t.id FROM dining_tables t JOIN areas a ON a.id=t.area_id WHERE a.is_active=1 AND t.status='available'
   AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.table_id=t.id AND o.status='open') ORDER BY t.id DESC LIMIT 1`);
@@ -50,10 +51,10 @@ ok('KT-01: bếp hoàn tác món khi đã lập hóa đơn → chặn', r.status
 ok('KT-01: món vẫn "Đã xong"', sql(`SELECT status FROM order_items WHERE id=${A.itemId}`) === 'done');
 // Món bị đưa lại bếp bằng đường khác (giả lập) → thu tiền phải chặn.
 sql(`UPDATE order_items SET status='cooking' WHERE id=${A.itemId}; SELECT 1`);
-r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { payments: [{ method: 'cash', amount: invA.total }] });
+r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: invA.total }] });
 ok('KT-01: thu tiền khi đơn còn món đang làm → chặn', r.status === 409 && /chưa xong/.test(r.body?.message), r);
 sql(`UPDATE order_items SET status='done' WHERE id=${A.itemId}; SELECT 1`);
-r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { payments: [{ method: 'cash', amount: invA.total }] });
+r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: invA.total }] });
 ok('KT-01: món xong hết → thu tiền được', r.status === 200 && r.body.status === 'paid', r);
 
 /* ---------------------------------------------------------------- KT-03 */
@@ -87,7 +88,7 @@ ok('KT-03: thu ngân lập hóa đơn mới cho đơn mở lại', r.status === 
 const invB = r.body;
 r = await ql.post(voidUrl(invB.id), { reason: 'Hóa đơn chưa thu thử' });
 ok('KT-03: hóa đơn chưa thanh toán → Quản lý không dùng API này', r.status === 409, r);
-r = await cashier.post(`/api/thu-ngan/invoices/${invB.id}/pay`, { payments: [{ method: 'transfer', amount: invB.total, transactionRef: 'FT123' }] });
+r = await cashier.post(`/api/thu-ngan/invoices/${invB.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'transfer', amount: invB.total, transactionRef: 'FT123' }] });
 ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 200 && sql(`SELECT status FROM orders WHERE id=${A.orderId}`) === 'completed', r);
 
 /* ---------------------------------------------------------------- KT-02 */
@@ -111,15 +112,83 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   const period = r.body.period;
   let line = r.body.lines.find((l) => l.userId === uid);
   ok('KT-02: người đã nghỉ vẫn có dòng lương (8 giờ × 30.000)', line && line.hours === 8 && line.total === 240000, r.body.lines.map((l) => l.userName));
-  r = await tnSelf.post(`/api/thu-ngan/payroll/${period.id}/close`, {});
+  ok('KT-07: thu ngân không thấy dòng lương Quản lý', !r.body.lines.some((l) => l.username === 'tuan.nguyen'), r.body.lines.map((l) => l.username));
+  r = await tnSelf.post(`/api/quan-ly/bang-luong/${period.id}/chot`, {});
+  ok('KT-07: thu ngân chốt kỳ → 403', r.status === 403, r.status);
+  r = await ql.post(`/api/quan-ly/bang-luong/${period.id}/chot`, {});
   ok('KT-02: còn dòng thiếu giờ ra → chưa chốt được', r.status === 409 && /thiếu giờ ra/.test(r.body?.message), r);
   r = await tnSelf.put(`/api/thu-ngan/attendance/${missing}`, { userId: uid, date: '2025-01-11', checkIn: '08:00', checkOut: '12:00', note: 'Bổ sung giờ ra (KT-02)' });
   ok('KT-02: thu ngân sửa giờ ra của người đã nghỉ', r.status === 200, r);
   r = await tnSelf.post('/api/thu-ngan/attendance', { userId: uid, date: '2025-01-12', checkIn: '08:00', checkOut: '12:00', note: 'Thêm mới' });
   ok('KT-02: không thêm chấm công MỚI cho người đã nghỉ', r.status === 422 && r.body?.fields?.userId, r);
-  r = await tnSelf.post(`/api/thu-ngan/payroll/${period.id}/close`, {});
+  r = await ql.post(`/api/quan-ly/bang-luong/${period.id}/chot`, {});
   line = r.body?.lines?.find((l) => l.userId === uid);
   ok('KT-02: chốt kỳ, người đã nghỉ được trả 12 giờ', r.status === 200 && line?.hours === 12 && line.total === 360000, r);
+}
+
+/* ---------------------------------------------------------------- KT-05, KT-08, KT-09 */
+{
+  const C = await servedTable();
+  // KT-05: đơn gắn lịch đặt bàn "Đã đến".
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, area_id, status, source)
+       SELECT CONCAT('KT05-', ${C.orderId}), 'Khách KT05', '0901234567', 2, NOW(), area_id, 'seated', 'phone' FROM dining_tables WHERE id=${C.table};
+       UPDATE orders SET reservation_id = LAST_INSERT_ID() WHERE id=${C.orderId}; SELECT 1`);
+  const resId = sql(`SELECT reservation_id FROM orders WHERE id=${C.orderId}`);
+  r = await cashier.post(`/api/thu-ngan/orders/${C.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' });
+  const inv = r.body;
+  ok('KT-08 chuẩn bị: hóa đơn có VAT đã gồm', r.status === 200 && inv.vatPercent === 8 && inv.vatIncluded === Math.round((inv.total * 8) / 108), inv);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: Math.floor(inv.subtotal * 0.5), reason: 'Khách quen lâu năm' });
+  ok('KT-08: thu ngân giảm quá 10% → 409', r.status === 409 && /tối đa 10%/.test(r.body?.message), r);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: 1000, reason: '' });
+  ok('KT-08: thiếu lý do → 422', r.status === 422 && r.body?.fields?.reason, r);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: inv.subtotal + 1, reason: 'Giảm quá tạm tính' });
+  ok('KT-08: giảm quá tạm tính → 422', r.status === 422 && r.body?.fields?.amount, r);
+  const small = Math.floor(inv.subtotal / 10);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: small, reason: 'Món ra chậm' });
+  ok('KT-08: thu ngân giảm ≤ 10% được', r.status === 200 && r.body.discount === small && r.body.total === inv.subtotal - small && r.body.discountReason === 'Món ra chậm', r.body);
+  ok('KT-08: ghi nhật ký giảm giá', Number(sql(`SELECT COUNT(*) FROM audit_logs WHERE action='Giảm giá hóa đơn' AND ref_id=${inv.id}`)) === 1);
+  r = await tnSelf.post(`/api/quan-ly/hoa-don/${inv.id}/giam-gia`, { amount: 0, reason: '' });
+  ok('KT-08: thu ngân gọi API giảm giá của Quản lý → 403', r.status === 403, r.status);
+  const big = Math.floor(inv.subtotal / 2);
+  r = await ql.post(`/api/quan-ly/hoa-don/${inv.id}/giam-gia`, { amount: big, reason: 'Khách VIP của nhà hàng' });
+  ok('KT-08: Quản lý giảm 50%', r.status === 200 && r.body.total === inv.subtotal - big, r.body);
+  const total = r.body.total;
+
+  // KT-09
+  r = await cashier.get('/api/thu-ngan/cashiers');
+  ok('KT-09: màn quầy chung → bắt buộc chọn thu ngân, có linh.tran', r.status === 200 && r.body.required === true && r.body.items.some((c) => c.id === LINH_ID), r.body);
+  r = await tnSelf.get('/api/thu-ngan/cashiers');
+  ok('KT-09: tài khoản riêng không vào được màn quầy', r.status === 403, r.status);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { payments: [{ method: 'cash', amount: total }] });
+  ok('KT-09: thu tiền thiếu người thu → 422', r.status === 422 && r.body?.fields?.cashierId, r);
+  const shared = sql("SELECT id FROM users WHERE username='khu.thu.ngan'");
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: shared, payments: [{ method: 'cash', amount: total }] });
+  ok('KT-09: chọn tài khoản màn quầy chung làm người thu → 422', r.status === 422 && r.body?.fields?.cashierId, r);
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: total }] });
+  ok('KT-09: thu tiền ghi đúng người thu', r.status === 200 && sql(`SELECT GROUP_CONCAT(DISTINCT received_by) FROM payments WHERE invoice_id=${inv.id}`) === LINH_ID
+    && sql(`SELECT cashier_id FROM invoices WHERE id=${inv.id}`) === LINH_ID, r);
+  ok('KT-05: thu tiền xong → lịch đặt bàn "Hoàn tất"', sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'completed');
+  r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: 0, reason: '' });
+  ok('KT-08: hóa đơn đã thanh toán không giảm giá được → 409', r.status === 409, r);
+  r = await ql.post(`/api/quan-ly/hoa-don/${inv.id}/huy`, { reason: 'Thử hủy để mở lại đơn' });
+  ok('KT-05: Quản lý hủy hóa đơn → lịch quay về "Đã đến"', r.status === 200 && sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'seated', r);
+  r = await cashier.post(`/api/thu-ngan/orders/${C.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' });
+  r = await cashier.post(`/api/thu-ngan/invoices/${r.body.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: r.body.total }] });
+  ok('KT-05: thu lại → lịch "Hoàn tất"', r.status === 200 && sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'completed', r);
+
+  // KT-05: đóng bàn trống → lịch về "Đã xác nhận"; thu ngân tự đóng lịch kẹt "Đã đến".
+  const t2 = freeTable();
+  await cashier.post(`/api/thu-ngan/tables/${t2}/open`, {});
+  const o2 = sql(`SELECT id FROM orders WHERE table_id=${t2} AND status='open'`);
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, area_id, status, source)
+       SELECT CONCAT('KT05B-', ${o2}), 'Khách KT05B', '0901234568', 2, NOW(), area_id, 'seated', 'phone' FROM dining_tables WHERE id=${t2};
+       UPDATE orders SET reservation_id = LAST_INSERT_ID() WHERE id=${o2}; SELECT 1`);
+  const res2 = sql(`SELECT reservation_id FROM orders WHERE id=${o2}`);
+  r = await cashier.post(`/api/thu-ngan/orders/${o2}/close`, {});
+  ok('KT-05: đóng bàn trống → lịch về "Đã xác nhận"', r.status === 200 && sql(`SELECT status FROM reservations WHERE id=${res2}`) === 'confirmed', r);
+  sql(`UPDATE reservations SET status='seated' WHERE id=${res2}; SELECT 1`);
+  r = await cashier.patch(`/api/thu-ngan/reservations/${res2}/status`, { status: 'completed' });
+  ok('KT-05: thu ngân đóng tay lịch "Đã đến" → Hoàn tất', r.status === 200 && r.body.status === 'completed', r);
 }
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

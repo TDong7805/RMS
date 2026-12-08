@@ -81,8 +81,9 @@ export function updatePayrollLine(id: string, userId: string, body: { allowance:
   return api.put<PayrollDetail>(`/api/thu-ngan/payroll/${enc(id)}/lines/${enc(userId)}`, body);
 }
 
+/** KT-07: chỉ Quản lý chốt kỳ lương (trang Xem số liệu → Bảng lương). */
 export function closePayroll(id: string): Promise<PayrollDetail> {
-  return api.post<PayrollDetail>(`/api/thu-ngan/payroll/${enc(id)}/close`);
+  return api.post<PayrollDetail>(`/api/quan-ly/bang-luong/${enc(id)}/chot`);
 }
 
 export function getPayslip(id: string, userId: string): Promise<Payslip> {

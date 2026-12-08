@@ -328,6 +328,7 @@ public class CashierService {
             .params(now, note.length() > 300 ? note.substring(0, 300) : note, orderId).update();
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(h.tableId()).update();
         requests.cancelAllOfTable(h.tableId());
+        core.moveReservation(orderId, "seated", "completed"); // KT-05: khách đã đến, phiếu đặt kết thúc
         audit.log(module(), "Hủy đơn", "Hủy đơn " + h.code() + ": " + reason, "orders", orderId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
         return detail(orderId);
@@ -393,6 +394,8 @@ public class CashierService {
 
     private void closeEmpty(long orderId, long tableId, String note) {
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?").params(Times.now(), note, orderId).update();
+        // KT-05: mở nhầm / chưa gọi món → phiếu đặt về "Đã xác nhận" để mở lại được (hoặc báo Không đến).
+        core.moveReservation(orderId, "seated", "confirmed");
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(tableId).update();
         requests.cancelAllOfTable(tableId);
         live.publish(LiveEvents.CASHIER, LiveEvents.table(tableId));
@@ -517,6 +520,12 @@ public class CashierService {
                                     ELSE LEAST(99, COALESCE(t.guests, 0) + COALESCE(s.guests, 0)) END
                 WHERE t.id = ?
                 """).params(orderId, targetOrder).update();
+        // KT-05: phiếu đặt của đơn bị ghép đi theo đơn đích (nếu đơn đích chưa có phiếu); đơn đích đã có thì phiếu này kết thúc.
+        int movedRes = jdbc.sql("""
+                UPDATE orders t JOIN orders s ON s.id = ? SET t.reservation_id = s.reservation_id
+                WHERE t.id = ? AND t.reservation_id IS NULL AND s.reservation_id IS NOT NULL
+                """).params(orderId, targetOrder).update();
+        if (movedRes == 0) core.moveReservation(orderId, "seated", "completed");
         String note = "Ghép vào đơn " + targetCode + " (bàn " + to.code() + ")";
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?").params(Times.now(), note, orderId).update();
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(h.tableId()).update();

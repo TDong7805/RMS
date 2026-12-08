@@ -18,6 +18,12 @@ public class ManagerInvoiceController {
         this.invoices = invoices;
     }
 
+    /** KT-08: Quản lý giảm giá hóa đơn chưa thanh toán (không giới hạn %, vẫn bắt buộc lý do). */
+    @PostMapping("/api/quan-ly/hoa-don/{id}/giam-gia")
+    public InvoiceService.Invoice discount(@PathVariable String id, @RequestBody InvoiceService.DiscountInput in) {
+        return invoices.discount(id, in, true);
+    }
+
     @PostMapping("/api/quan-ly/hoa-don/{id}/huy")
     public InvoiceService.Invoice voidPaid(@PathVariable String id, @RequestBody InvoiceService.CancelInput in) {
         return invoices.voidPaid(id, in);

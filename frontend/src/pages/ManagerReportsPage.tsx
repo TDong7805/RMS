@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, Eye } from 'lucide-react';
+import { Ban, Eye, Lock, Percent } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -13,12 +13,12 @@ import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/componen
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
 import { getInvoices } from '@/api/ordering';
-import { getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
+import { closePayroll, getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
 import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { getPurchaseOrders } from '@/api/warehouse-purchases';
 import { getIssue, getIssues } from '@/api/warehouse-issues';
 import { CancelIssueDialog, IssueCancelInfo } from '@/features/warehouse/IssueCancel';
-import { getCancelledItems, voidPaidInvoice } from '@/api/manager-reports';
+import { discountInvoiceAsManager, getCancelledItems, voidPaidInvoice } from '@/api/manager-reports';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import type { InvoiceRow } from '@/types';
 import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
@@ -118,6 +118,7 @@ function InvoicesTab() {
   const q = useQuery({ queryKey: ['quan-ly', 'invoices', kw, from, to], queryFn: () => getInvoices({ keyword: kw, from, to }) });
   const d = q.data;
   const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
+  const [discounting, setDiscounting] = useState<InvoiceRow | null>(null);
   return (
     <>
     <Panel
@@ -143,6 +144,8 @@ function InvoicesTab() {
               <Td className="text-right">
                 {r.status === 'paid' ? (
                   <Button size="sm" variant="ghost" leadingIcon={<Ban size={14} />} onClick={() => setVoiding(r)}>Hủy</Button>
+                ) : r.status === 'unpaid' ? (
+                  <Button size="sm" variant="ghost" leadingIcon={<Percent size={14} />} onClick={() => setDiscounting(r)}>Giảm giá</Button>
                 ) : null}
               </Td>
             </tr>
@@ -151,7 +154,68 @@ function InvoicesTab() {
       </DataTable>
     </Panel>
     {voiding ? <VoidInvoiceDialog invoice={voiding} onClose={() => setVoiding(null)} /> : null}
+    {discounting ? <DiscountInvoiceDialog invoice={discounting} onClose={() => setDiscounting(null)} /> : null}
     </>
+  );
+}
+
+/** KT-08: Quản lý giảm giá hóa đơn chưa thanh toán — không giới hạn %, bắt buộc lý do (thu ngân chỉ tự giảm tới mức cấu hình). */
+function DiscountInvoiceDialog({ invoice, onClose }: { invoice: InvoiceRow; onClose: () => void }) {
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const value = Number(amount.replace(/\D/g, '')) || 0;
+  const mutation = useApiMutation(() => discountInvoiceAsManager(invoice.id, value, reason), {
+    invalidate: [['quan-ly', 'invoices']],
+    success: (r) => (r.discount > 0 ? `Đã giảm ${formatCurrency(r.discount)} — ${r.code} còn ${formatCurrency(r.total)}` : `Đã bỏ giảm giá ${r.code}`),
+    onFieldErrors: setErrors,
+    onSuccess: onClose,
+  });
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Giảm giá hóa đơn ${invoice.code}`}
+      description={`Bàn ${invoice.tableCode} · tổng hiện tại ${formatCurrency(invoice.total)}. Số tiền giảm tính trên tạm tính (thay mức giảm cũ nếu có); nhập 0 để bỏ giảm giá.`}
+      cancelLabel="Đóng"
+      confirmLabel="Áp dụng"
+      loading={mutation.isPending}
+      onConfirm={() => {
+        if (value > 0 && reason.trim().length < 5) {
+          setErrors({ reason: 'Vui lòng nhập lý do giảm giá (ít nhất 5 ký tự)' });
+          return;
+        }
+        mutation.mutate(undefined);
+      }}
+    >
+      <div className="space-y-3">
+        <Field label="Số tiền giảm" htmlFor="inv-discount" required error={errors.amount}>
+          <TextInput
+            id="inv-discount"
+            inputMode="numeric"
+            value={value ? value.toLocaleString('vi-VN') : amount === '0' ? '0' : ''}
+            invalid={Boolean(errors.amount)}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/\D/g, '') || '');
+              setErrors({});
+            }}
+          />
+        </Field>
+        <Field label="Lý do" htmlFor="inv-discount-reason" required error={errors.reason}>
+          <TextInput
+            id="inv-discount-reason"
+            maxLength={250}
+            value={reason}
+            invalid={Boolean(errors.reason)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setErrors({});
+            }}
+            placeholder="VD: Khách VIP, sự cố phục vụ"
+          />
+        </Field>
+      </div>
+    </ConfirmDialog>
   );
 }
 
@@ -282,6 +346,13 @@ function PayrollTab() {
   const id = picked || periods.data?.[0]?.id || '';
   const q = useQuery({ queryKey: ['quan-ly', 'payroll', id], queryFn: () => getPayroll(id), enabled: Boolean(id) });
   const d = q.data;
+  const [confirmClose, setConfirmClose] = useState(false);
+  // KT-07: chỉ Quản lý chốt kỳ lương (thu ngân lập, tính, nhập phụ cấp / khấu trừ).
+  const close = useApiMutation(() => closePayroll(id), {
+    invalidate: [['quan-ly', 'payroll']],
+    success: (r) => `Đã chốt bảng lương ${r.period.name}`,
+    onSuccess: () => setConfirmClose(false),
+  });
   if (periods.data && periods.data.length === 0) {
     return <Card padded><EmptyState icon={Eye} title="Chưa có kỳ lương nào" description="Thu ngân tạo kỳ lương ở Cổng nhân viên → Bảng lương." /></Card>;
   }
@@ -291,13 +362,28 @@ function PayrollTab() {
       cols={7}
       empty={!d?.lines.length}
       toolbar={
-        <SelectInput
-          aria-label="Kỳ lương"
-          value={id}
-          onChange={(e) => setPicked(e.target.value)}
-          options={(periods.data ?? []).map((p) => ({ value: p.id, label: `${p.name}${p.status === 'closed' ? ' · đã chốt' : ' · nháp'}` }))}
-          className="w-full sm:w-[280px]"
-        />
+        <>
+          <SelectInput
+            aria-label="Kỳ lương"
+            value={id}
+            onChange={(e) => setPicked(e.target.value)}
+            options={(periods.data ?? []).map((p) => ({ value: p.id, label: `${p.name}${p.status === 'closed' ? ' · đã chốt' : ' · nháp'}` }))}
+            className="w-full sm:w-[280px]"
+          />
+          {d?.period.status === 'draft' ? (
+            <Button leadingIcon={<Lock size={15} />} onClick={() => setConfirmClose(true)}>Chốt kỳ lương</Button>
+          ) : null}
+          <ConfirmDialog
+            open={confirmClose}
+            onOpenChange={setConfirmClose}
+            tone="primary"
+            title={d ? `Chốt bảng lương ${d.period.name}?` : 'Chốt bảng lương?'}
+            description={d ? <>{d.lines.length} nhân viên · thực lĩnh <b>{formatCurrency(d.total)}</b>. Sau khi chốt, bảng lương và chấm công từ <b>{formatDateOnly(d.period.startDate)}</b> đến <b>{formatDateOnly(d.period.endDate)}</b> không sửa được.</> : null}
+            confirmLabel="Chốt"
+            loading={close.isPending}
+            onConfirm={() => close.mutate(undefined)}
+          />
+        </>
       }
       summary={d ? <>{d.lines.length} nhân viên · {formatNumber(d.totalHours)} giờ · thực lĩnh <b className="text-[var(--text-primary)]">{formatCurrency(d.total)}</b>{d.period.status === 'draft' ? <span className="text-[var(--warning)]"> · kỳ chưa chốt, số liệu có thể đổi</span> : null}</> : null}
     >

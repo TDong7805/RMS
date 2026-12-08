@@ -438,6 +438,24 @@ export interface Invoice {
   requestedMethod: PayMethod | null;
   transfer: TransferQr | null;
   restaurant: { name: string; address: string; phone: string; taxCode: string };
+  /** KT-08: lý do giảm giá gần nhất (null khi không giảm). */
+  discountReason: string | null;
+  /** KT-08: giá bán đã gồm VAT vatPercent% — vatIncluded là phần thuế trong tổng (chỉ để in). */
+  vatPercent: number;
+  vatIncluded: number;
+}
+
+/** KT-09: thu ngân chọn làm người thu tiền ở màn quầy dùng chung. */
+export interface CashierOption {
+  id: string;
+  name: string;
+  onDuty: boolean;
+}
+
+export interface CashierChoice {
+  /** true = tài khoản đang dùng là màn quầy dùng chung → bắt buộc chọn. */
+  required: boolean;
+  items: CashierOption[];
 }
 
 export interface InvoiceRow {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarCheck, DoorOpen, Phone, Store, UserX, X } from 'lucide-react';
+import { CalendarCheck, CheckCheck, DoorOpen, Phone, Store, UserX, X } from 'lucide-react';
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
@@ -73,8 +73,8 @@ export function CashierReservationDialog({ floor, reservation, open, onClose }: 
     onError: onErr,
   });
   const status = useMutation({
-    mutationFn: (s: 'confirmed' | 'cancelled' | 'no_show') => setCashierReservationStatus(r!.id, s),
-    onSuccess: (_, s) => { toast.success(s === 'confirmed' ? 'Đã xác nhận lịch' : s === 'cancelled' ? 'Đã hủy lịch' : 'Đã đánh dấu khách không đến'); refresh(); onClose(); },
+    mutationFn: (s: 'confirmed' | 'cancelled' | 'no_show' | 'completed') => setCashierReservationStatus(r!.id, s),
+    onSuccess: (_, s) => { toast.success(s === 'confirmed' ? 'Đã xác nhận lịch' : s === 'cancelled' ? 'Đã hủy lịch' : s === 'completed' ? 'Đã hoàn tất lịch đặt' : 'Đã đánh dấu khách không đến'); refresh(); onClose(); },
     onError: onErr,
   });
   const seat = useMutation({
@@ -103,6 +103,8 @@ export function CashierReservationDialog({ floor, reservation, open, onClose }: 
             </>
           ) : null}
           <span className="flex-1" />
+          {/* KT-05: thanh toán / hủy đơn tự hoàn tất lịch; nút này để đóng tay lịch "Đã đến" còn sót. */}
+          {r?.status === 'seated' ? <Button variant="outline" leadingIcon={<CheckCheck size={15} />} loading={status.isPending && status.variables === 'completed'} onClick={() => status.mutate('completed')}>Hoàn tất lịch</Button> : null}
           {r?.status === 'pending' ? <Button variant="outline" leadingIcon={<CalendarCheck size={15} />} loading={status.isPending && status.variables === 'confirmed'} onClick={() => status.mutate('confirmed')}>Xác nhận lịch</Button> : null}
           {r?.status === 'confirmed' && isToday && r.tableId ? <Button variant="outline" leadingIcon={<DoorOpen size={15} />} loading={seat.isPending} onClick={() => seat.mutate()}>Khách đã đến – Mở bàn {r.tableCode}</Button> : null}
           {active ? <Button loading={save.isPending} onClick={() => save.mutate()}>{r ? 'Lưu thay đổi' : 'Thêm lịch đặt'}</Button> : <Button variant="outline" onClick={onClose}>Đóng</Button>}

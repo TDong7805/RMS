@@ -34,7 +34,8 @@ public class CashierReservationController {
     public record CreateInput(String customerName, String phone, Integer guests, String date, String time, String areaId,
                               String tableId, String note, String source) {}
 
-    private static final Set<String> STATUSES = Set.of("confirmed", "cancelled", "no_show");
+    /** KT-05: thêm "completed" — đóng tay phiếu đã nhận bàn (dữ liệu cũ còn kẹt "Đã đến"). "seated" chỉ đi qua Mở bàn. */
+    private static final Set<String> STATUSES = Set.of("confirmed", "cancelled", "no_show", "completed");
     private final ReservationService service;
 
     public CashierReservationController(ReservationService service) {

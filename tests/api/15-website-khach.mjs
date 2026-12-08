@@ -97,6 +97,9 @@ r = await guest('GET', '/api/public/site');
 ok('Website thấy ngay slogan, ảnh banner, đoạn giới thiệu mới', r.data.brand.slogan === 'Bò Úc ngon nhất phố' && r.data.brand.heroImage?.startsWith('/uploads/website/') && r.data.about.paragraphs.length === 2, JSON.stringify(r.data.brand));
 r = await m('PUT', '/api/website/content', { ...content, heroImage: null });
 ok('Bỏ ảnh banner → xóa file', r.status === 200 && r.data.heroImage === null && !existsSync(heroFile));
+// KT-10: trên CSDL mới, SeedImageLoader gắn ảnh banner mẫu → content.heroImage là URL ảnh mẫu đã bị thay ở trên.
+// Gửi lại URL cũ đó thì backend trả 422 "Ảnh không hợp lệ" (đúng) → các bước sau phải dùng banner hiện tại (null).
+content.heroImage = null;
 
 // ---------------------------------------------------------------- Album ảnh
 r = await guest('GET', '/api/public/site/gallery');

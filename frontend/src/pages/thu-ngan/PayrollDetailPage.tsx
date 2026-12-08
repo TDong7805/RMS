@@ -3,17 +3,17 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
-import { AlertTriangle, ArrowLeft, Lock, Pencil, Printer, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Pencil, Printer, RefreshCw } from 'lucide-react';
 import { PORTAL_PATHS, StaffPortalShell } from '@/features/self/StaffPortalShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Field, TextInput } from '@/components/common/Form';
-import { ConfirmDialog, Modal } from '@/components/common/Modal';
+import { Modal } from '@/components/common/Modal';
 import { DataTable, PageHeader, StatTile, Td, Th } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
-import { closePayroll, getPayroll, getPayslip, recalculatePayroll, updatePayrollLine } from '@/api/payroll';
+import { getPayroll, getPayslip, recalculatePayroll, updatePayrollLine } from '@/api/payroll';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { ValidationError } from '@/lib/mock';
@@ -32,7 +32,6 @@ export default function PayrollDetailPage() {
   const key = ['thu-ngan', 'payroll', id];
   const q = useQuery({ queryKey: key, queryFn: () => getPayroll(id), retry: false });
   const [editing, setEditing] = useState<PayrollLine | null>(null);
-  const [confirmClose, setConfirmClose] = useState(false);
   const apply = (d: PayrollDetail) => {
     qc.setQueryData(key, d);
     void qc.invalidateQueries({ queryKey: ['thu-ngan', 'payroll'], exact: true });
@@ -44,18 +43,6 @@ export default function PayrollDetailPage() {
       toast.success('Đã tính lại theo chấm công hiện tại');
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Không tính lại được'),
-  });
-  const close = useMutation({
-    mutationFn: () => closePayroll(id),
-    onSuccess: (d) => {
-      apply(d);
-      setConfirmClose(false);
-      toast.success(`Đã chốt bảng lương ${d.period.name}`);
-    },
-    onError: (e) => {
-      setConfirmClose(false);
-      toast.error(e instanceof Error ? e.message : 'Không chốt được');
-    },
   });
   const slip = useMutation({
     mutationFn: (userId: string) => getPayslip(id, userId),
@@ -84,10 +71,7 @@ export default function PayrollDetailPage() {
                   <Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate(PORTAL_PATHS.payroll)}>Danh sách kỳ</Button>
                   <Button variant="outline" size="sm" leadingIcon={<Printer size={15} />} onClick={() => printPayroll(d)}>In bảng lương</Button>
                   {draft ? (
-                    <>
-                      <Button variant="outline" size="sm" leadingIcon={<RefreshCw size={15} />} loading={recalc.isPending} onClick={() => recalc.mutate()}>Tính lại</Button>
-                      <Button size="sm" leadingIcon={<Lock size={15} />} onClick={() => setConfirmClose(true)}>Chốt bảng lương</Button>
-                    </>
+                    <Button variant="outline" size="sm" leadingIcon={<RefreshCw size={15} />} loading={recalc.isPending} onClick={() => recalc.mutate()}>Tính lại</Button>
                   ) : null}
                 </div>
               }
@@ -96,6 +80,12 @@ export default function PayrollDetailPage() {
               <p className="flex items-center gap-2 rounded-item bg-[var(--warning-soft)] px-4 py-2.5 text-[13.5px] text-[var(--warning)]">
                 <AlertTriangle size={16} />
                 Còn {d.missingOutCount} dòng chấm công thiếu giờ ra trong kỳ (tính 0 giờ). Sửa ở trang Chấm công, bấm Tính lại, rồi mới chốt được.
+              </p>
+            ) : null}
+            {/* KT-07: thu ngân lập và kiểm bảng lương; Quản lý chốt. */}
+            {draft ? (
+              <p className="rounded-item bg-[var(--bg-subtle)] px-4 py-2.5 text-[13.5px] text-[var(--text-secondary)]">
+                Kiểm tra xong thì báo Quản lý chốt kỳ (Quản lý → Xem số liệu → Bảng lương). Sau khi chốt, bảng lương và chấm công trong kỳ không sửa được.
               </p>
             ) : null}
             <div className="grid gap-3 sm:grid-cols-4">
@@ -147,16 +137,6 @@ export default function PayrollDetailPage() {
               </DataTable>
             </Card>
             <LineDialog periodId={id} line={editing} onClose={() => setEditing(null)} onSaved={apply} />
-            <ConfirmDialog
-              open={confirmClose}
-              onOpenChange={setConfirmClose}
-              tone="primary"
-              title="Chốt bảng lương?"
-              description={<>Sau khi chốt, bảng lương và chấm công từ <b>{dmy(p.startDate)}</b> đến <b>{dmy(p.endDate)}</b> không sửa được.</>}
-              confirmLabel="Chốt"
-              loading={close.isPending}
-              onConfirm={() => close.mutate()}
-            />
           </>
         )}
       </div>

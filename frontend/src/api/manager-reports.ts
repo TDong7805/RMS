@@ -30,6 +30,11 @@ export function getCancelledItems(params: { from?: string; to?: string }): Promi
  * KT-03: POST /api/quan-ly/hoa-don/{id}/huy — Quản lý hủy hóa đơn ĐÃ THANH TOÁN (lý do 5–300 ký tự).
  * Hóa đơn chuyển "Đã hủy", đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại.
  */
+/** KT-08: Quản lý giảm giá hóa đơn chưa thanh toán (không giới hạn %, bắt buộc lý do). amount = 0 → bỏ giảm giá. */
+export function discountInvoiceAsManager(id: string, amount: number, reason: string): Promise<{ code: string; subtotal: number; discount: number; total: number }> {
+  return api.post(`/api/quan-ly/hoa-don/${encodeURIComponent(id)}/giam-gia`, { amount, reason });
+}
+
 export function voidPaidInvoice(id: string, reason: string): Promise<unknown> {
   return api.post<unknown>(`/api/quan-ly/hoa-don/${encodeURIComponent(id)}/huy`, { reason });
 }

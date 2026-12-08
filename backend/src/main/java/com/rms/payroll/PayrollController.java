@@ -47,7 +47,7 @@ import org.springframework.web.multipart.MultipartFile;
  * GET    /api/thu-ngan/payroll/{id}                            bảng lương
  * POST   /api/thu-ngan/payroll/{id}/recalculate                tính lại
  * PUT    /api/thu-ngan/payroll/{id}/lines/{userId}             phụ cấp / khấu trừ {allowance, deduction, note}
- * POST   /api/thu-ngan/payroll/{id}/close                      chốt
+ * POST   /api/quan-ly/bang-luong/{id}/chot                    chốt — CHỈ Quản lý (KT-07)
  * GET    /api/thu-ngan/payroll/{id}/lines/{userId}/payslip     phiếu lương
  */
 @RestController
@@ -144,7 +144,8 @@ public class PayrollController {
         return payroll.updateLine(id, userId, in);
     }
 
-    @PostMapping("/api/thu-ngan/payroll/{id}/close")
+    /** KT-07: chỉ Quản lý chốt kỳ lương (/api/** = Quản lý). Thu ngân tạo, tính lại, nhập phụ cấp / khấu trừ. */
+    @PostMapping("/api/quan-ly/bang-luong/{id}/chot")
     public Detail close(@PathVariable String id) {
         return payroll.close(id);
     }
