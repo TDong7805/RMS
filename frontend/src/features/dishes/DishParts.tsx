@@ -2,25 +2,76 @@ import { useEffect, useState } from 'react';
 import { Flame, Pencil, UtensilsCrossed } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { Toggle } from '@/components/common/Form';
 import { Modal } from '@/components/common/Modal';
 import { DetailRow } from '@/components/common/PageParts';
+import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { DISH_STATUS, SPICY_LEVELS, formatDateTime } from '@/lib/labels';
 import type { Dish } from '@/types';
 
-export function DishThumb({ dish, size = 44 }: { dish: Pick<Dish, 'image' | 'name'>; size?: number }) {
-  // Ảnh lỗi (file đã mất…) thì hiện biểu tượng đĩa thay vì chữ thay thế bị cắt.
+/**
+ * Ảnh nhỏ của món / set / danh mục / nhóm. Không có ảnh (hoặc ảnh lỗi) thì hiện một ô xám có biểu tượng dao nĩa,
+ * giống nhau ở mọi tab. fit="contain": ảnh món tách nền (danh mục) nằm gọn trong ô, không bị cắt.
+ */
+export function DishThumb({ dish, size = 44, fit = 'cover' }: { dish: Pick<Dish, 'image' | 'name'>; size?: number; fit?: 'cover' | 'contain' }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [dish.image]);
+  const box = 'shrink-0 rounded-[var(--radius-icon,10px)]';
   return dish.image && !broken ? (
-    <img src={dish.image} alt={dish.name} onError={() => setBroken(true)} className="shrink-0 rounded-[10px] object-cover" style={{ width: size, height: size }} />
-  ) : (
-    <span
-      className="grid shrink-0 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]"
+    <img
+      src={dish.image}
+      alt={dish.name}
+      onError={() => setBroken(true)}
+      className={cn(box, fit === 'contain' ? 'border border-[var(--border)] bg-[var(--bg-surface)] object-contain p-0.5' : 'object-cover')}
       style={{ width: size, height: size }}
-      aria-hidden
+    />
+  ) : (
+    <span className={cn(box, 'grid place-items-center bg-[var(--bg-subtle)] text-[var(--text-muted)]')} style={{ width: size, height: size }} aria-hidden>
+      <UtensilsCrossed size={size * 0.4} strokeWidth={1.6} />
+    </span>
+  );
+}
+
+/**
+ * Một kiểu bật / tắt bán dùng chung cho món, set, danh mục: nút gạt + chữ thường (không kèm nhãn màu trùng ý).
+ * Tắt (khách không thấy nữa) thì trang gọi hỏi lại trước; bật lại thì làm ngay.
+ */
+export function SaleSwitch({
+  checked,
+  onLabel,
+  offLabel,
+  label,
+  disabled,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onLabel: string;
+  offLabel: string;
+  /** Tên cho trình đọc màn hình, vd. "Bán món Bia tươi". */
+  label: string;
+  disabled?: boolean;
+  onChange: (next: boolean) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <Toggle checked={checked} label={label} disabled={disabled} onChange={onChange} />
+      <span className={cn('text-[13px]', checked ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]')}>{checked ? onLabel : offLabel}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Bếp đã báo hết món trong hôm nay (tự hết hiệu lực qua ngày mới), khác "Ngừng bán" do Quản lý tắt hẳn. */
+export function SoldOutTag() {
+  return (
+    <span
+      className="inline-flex items-center rounded-[var(--radius-icon,6px)] bg-[var(--warning-soft)] px-1.5 py-0.5 text-[12px] font-semibold text-[var(--warning)]"
+      title="Bếp đã báo hết món trong hôm nay. Qua ngày mới món tự bán lại, không cần làm gì."
     >
-      <UtensilsCrossed size={size * 0.42} strokeWidth={1.6} />
+      Hết hôm nay
     </span>
   );
 }
@@ -68,13 +119,16 @@ export function DishDetailModal({
         <DishThumb dish={dish} size={96} />
         <div>
           <p className="font-mono text-[22px] font-bold text-[var(--accent)]">{formatCurrency(dish.price)}</p>
-          <Badge variant={DISH_STATUS[dish.status].variant}>{DISH_STATUS[dish.status].label}</Badge>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={DISH_STATUS[dish.status].variant}>{DISH_STATUS[dish.status].label}</Badge>
+            {dish.soldOutToday ? <SoldOutTag /> : null}
+          </span>
           <p className="mt-1 text-[12px] text-[var(--text-muted)]">Đổi trạng thái lúc {formatDateTime(dish.statusUpdatedAt)}</p>
         </div>
       </div>
       <dl>
         <DetailRow label="Mô tả">{dish.description || <Muted>Chưa có mô tả</Muted>}</DetailRow>
-        <DetailRow label="Thành phần">{dish.ingredients || <Muted>Chưa khai báo — AI sẽ không khẳng định thành phần</Muted>}</DetailRow>
+        <DetailRow label="Thành phần">{dish.ingredients || <Muted>Chưa khai báo (trợ lý sẽ không khẳng định thành phần)</Muted>}</DetailRow>
         <DetailRow label="Chất gây dị ứng">
           {dish.allergens.length ? (
             <span className="flex flex-wrap gap-1">{dish.allergens.map((a) => <Badge key={a} variant="warning">{a}</Badge>)}</span>
@@ -83,7 +137,7 @@ export function DishDetailModal({
           )}
         </DetailRow>
         <DetailRow label="Mức cay"><SpicyMeter level={dish.spicyLevel} /></DetailRow>
-        <DetailRow label="Giao dịch">{dish.usedInOrders ? 'Đã phát sinh trong đơn hàng (không thể xóa)' : 'Chưa phát sinh giao dịch'}</DetailRow>
+        <DetailRow label="Đã bán chưa">{dish.usedInOrders ? 'Đã có trong hóa đơn nên không xóa được, chỉ ngừng bán' : 'Chưa bán lần nào, có thể xóa'}</DetailRow>
         <DetailRow label="Cập nhật">{formatDateTime(dish.updatedAt)}</DetailRow>
       </dl>
     </Modal>

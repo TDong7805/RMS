@@ -44,7 +44,7 @@ export function RowActions({ name, primaryLabel = 'Sửa', onPrimary, items, inH
                 'grid place-items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                 inHeader
                   ? 'h-9 w-9 rounded-control border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
-                  : 'h-8 w-8 rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] data-[state=open]:bg-[var(--bg-subtle)] data-[state=open]:text-[var(--text-primary)]',
+                  : 'h-8 w-8 rounded-[var(--radius-icon,8px)] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] data-[state=open]:bg-[var(--bg-subtle)] data-[state=open]:text-[var(--text-primary)]',
               )}
             >
               <MoreHorizontal size={16} />
@@ -55,7 +55,7 @@ export function RowActions({ name, primaryLabel = 'Sửa', onPrimary, items, inH
               align="end"
               sideOffset={4}
               collisionPadding={12}
-              className="z-[60] min-w-[180px] rounded-[12px] border border-[var(--border)] bg-[var(--bg-surface)] p-1.5 shadow-overlay"
+              className="z-[60] min-w-[180px] rounded-[var(--radius-menu,12px)] border border-[var(--border)] bg-[var(--bg-surface)] p-1.5 shadow-overlay"
             >
               {normal.map((i) => <Item key={i.label} item={i} />)}
               {normal.length && danger.length ? <Menu.Separator className="my-1 h-px bg-[var(--border)]" /> : null}

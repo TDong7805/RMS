@@ -216,22 +216,22 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
       ) : null}
       {st.status === 'cancelled' && st.cancelReason ? <div className="rounded-item bg-[var(--bg-subtle)] px-4 py-3 text-[13.5px]"><b>Đã hủy:</b> {st.cancelReason}</div> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="Phạm vi" value={<span className="font-sans text-[18px]">{STOCKTAKE_SCOPE[st.scope]}</span>} hint={st.groups.length ? st.groups.map((g) => INGREDIENT_GROUPS[g]).join(', ') : undefined} />
         <StatTile label="Đã đếm" value={`${st.countedCount}/${st.itemCount}`} hint={`${st.diffCount} dòng chênh lệch`} />
         <StatTile label={`Giá trị tăng${valueLabel}`} value={formatCurrency(st.increaseValue)} tone="accent" />
         <StatTile label={`Giá trị giảm${valueLabel}`} value={formatCurrency(st.decreaseValue)} tone={st.decreaseValue > 0 ? 'danger' : 'default'} />
       </div>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card padded>
           <CardHeader title="Thông tin phiếu" />
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 @[560px]/card:grid-cols-3">
             <InfoItem label="Người lập">{st.createdBy} · {formatDateTime(st.createdAt)}</InfoItem>
             <InfoItem label="Gửi duyệt">{st.submittedAt ? formatDateTime(st.submittedAt) : '—'}</InfoItem>
             <InfoItem label="Người duyệt">{st.approvedBy ? `${st.approvedBy} · ${st.approvedAt ? formatDateTime(st.approvedAt) : ''}` : '—'}</InfoItem>
             {st.groups.length ? <InfoItem label="Nhóm">{st.groups.map((g) => INGREDIENT_GROUPS[g]).join(', ')}</InfoItem> : null}
-            <div className="sm:col-span-3"><InfoItem label="Ghi chú">{st.note || '—'}</InfoItem></div>
+            <div className="@[560px]/card:col-span-3"><InfoItem label="Ghi chú">{st.note || '—'}</InfoItem></div>
           </div>
         </Card>
         <Card padded>

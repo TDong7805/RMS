@@ -57,6 +57,10 @@ r = await tn.get(`/api/thu-ngan/reservations?date=${tomorrow}`);
 const listA = r.body.find((x) => x.id === A.id);
 ok('lịch trong ngày có tên khu + mã bàn, xếp theo giờ', listA?.areaName === 'Sảnh chính' && listA.tableCode && r.body.findIndex((x) => x.id === A.id) < r.body.findIndex((x) => x.id === B.id), r.body.map((x) => x.code));
 ok('Quản lý thấy lịch thu ngân tạo trong lịch sử', (await ql.get(`/api/reservations?keyword=KT Đặt bàn A`)).body.items?.some((x) => x.id === A.id));
+r = await ql.put(`/api/reservations/${A.id}`, { ...base, customerName: 'QL sửa', phone: '0901234567', guests: 2, time: '12:00', tableId: '', note: '' });
+ok('Quản lý chỉ xem: không còn API sửa lịch', r.status >= 400 && sql(`SELECT customer_name FROM reservations WHERE id = ${A.id}`) === 'KT Đặt bàn A', r.status);
+r = await ql.patch(`/api/reservations/${A.id}/status`, { status: 'cancelled' });
+ok('Quản lý chỉ xem: không còn API đổi trạng thái', r.status >= 400 && sql(`SELECT status FROM reservations WHERE id = ${A.id}`) !== 'cancelled', r.status);
 
 /* ------------------------------------------------------------------ Sửa, trạng thái */
 r = await tn.put(`/api/thu-ngan/reservations/${B.id}`, { ...base, customerName: 'KT Đặt bàn B', phone: '0907654321', guests: 3, time: '19:30', tableId: big, note: '' });

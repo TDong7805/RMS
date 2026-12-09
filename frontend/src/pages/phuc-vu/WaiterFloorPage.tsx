@@ -176,7 +176,7 @@ function TableCard({ t, selected, onClick }: { t: FloorTable; selected: boolean;
     : st === 'payment' ? 'Chờ thanh toán'
     : o ? `${g ? `${g} khách · ` : ''}${formatCurrency(o.subtotal)}`
     : soon ? `${soon.customerName} · ${hhmm(soon.time)}`
-    : st === 'inactive' ? 'Ngừng phục vụ' : `${t.seats} ghế · Trống`;
+    : st === 'inactive' ? 'Ngưng sử dụng' : `${t.seats} ghế · Trống`;
   return (
     <button
       type="button"

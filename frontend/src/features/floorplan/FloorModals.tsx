@@ -134,7 +134,7 @@ export function AreaModal({ state, floors, defaultFloorId, onClose, onSaved }: {
         <Field label="Mô tả" htmlFor="a-desc" error={errors.description}>
           <TextArea id="a-desc" rows={2} maxLength={200} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        <ToggleRow title="Đang phục vụ" description="Tắt để tạm ngưng nhận khách và đặt bàn ở khu vực này" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+        <ToggleRow title="Đang nhận khách" description="Tắt để tạm đóng khu này: không xếp khách và không nhận đặt bàn ở đây" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
       </form>
     </Modal>
   );

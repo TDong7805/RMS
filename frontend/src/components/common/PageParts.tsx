@@ -1,4 +1,4 @@
-import type { ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
+import { Fragment, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Skeleton } from './Skeleton';
@@ -13,9 +13,10 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 sm:flex-nowrap">
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Khung chữ cần tối thiểu ~24rem; hẹp hơn (vd 1024px nhiều nút) thì nút xuống dòng dưới, tiêu đề không bị cắt. */}
+      <div className="min-w-0 flex-[1_1_24rem]">
+        <h1 className="line-clamp-2 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
           {title}
         </h1>
         {description ? (
@@ -98,7 +99,7 @@ export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
+        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12.5px] font-semibold text-[var(--text-secondary)] first:pl-5 last:pr-5',
         className,
       )}
       {...rest}
@@ -223,6 +224,8 @@ export interface TabItem<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
+  /** Vạch ngăn nhỏ trước tab này để tách nhóm (VD nhóm quầy / nhóm kho). */
+  gapBefore?: boolean;
 }
 
 export function PageTabs<T extends string>({
@@ -241,8 +244,9 @@ export function PageTabs<T extends string>({
       {items.map((item) => {
         const active = item.value === value;
         return (
+          <Fragment key={item.value}>
+          {item.gapBefore ? <span aria-hidden className="mx-2 my-2.5 w-px shrink-0 bg-[var(--border-strong,var(--border))]" /> : null}
           <button
-            key={item.value}
             type="button"
             role="tab"
             aria-selected={active}
@@ -257,6 +261,7 @@ export function PageTabs<T extends string>({
             {item.icon}
             {item.label}
           </button>
+          </Fragment>
         );
       })}
     </div>

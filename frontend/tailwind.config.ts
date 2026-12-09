@@ -74,9 +74,9 @@ export default {
         mono: ['var(--font-mono)'],
       },
       borderRadius: {
-        card: '24px',
-        item: '16px',
-        control: '12px',
+        card: 'var(--radius-card)',
+        item: 'var(--radius-item)',
+        control: 'var(--radius-control)',
         pill: '999px',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

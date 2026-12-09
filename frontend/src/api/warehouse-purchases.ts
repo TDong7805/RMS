@@ -12,8 +12,8 @@ import type {
 const path = (id: string) => `/api/kho/purchase-orders/${encodeURIComponent(id)}`;
 
 /** UC-KHO-12: phiếu tạo gần nhất ở trên; status=waiting gồm Chưa nhận + Nhận một phần. */
-export function getPurchaseOrders(f: PurchaseOrderFilter): Promise<Paged<PurchaseOrderRow>> {
-  return api.get<Paged<PurchaseOrderRow>>('/api/kho/purchase-orders', { ...f });
+export function getPurchaseOrders(f: PurchaseOrderFilter): Promise<Paged<PurchaseOrderRow> & { totalValue: number; totalDebt: number }> {
+  return api.get<Paged<PurchaseOrderRow> & { totalValue: number; totalDebt: number }>('/api/kho/purchase-orders', { ...f });
 }
 
 /** Phiếu đang chờ nhận — chọn phiếu ở trang "Nhận hàng theo phiếu mua". */

@@ -87,7 +87,7 @@ export function NotificationsPage() {
             <div className="divide-y divide-[var(--border)]">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="flex gap-3 px-4 py-4 sm:px-5">
-                  <Skeleton className="h-9 w-9 shrink-0 rounded-[10px]" />
+                  <Skeleton className="h-9 w-9 shrink-0 rounded-item" />
                   <div className="flex-1 space-y-2">
                     <Skeleton className="h-2.5 w-20 rounded-full" />
                     <Skeleton className="h-3 w-3/5 rounded-full" />

@@ -134,11 +134,12 @@ export function Sidebar({
     );
   };
 
-  const badgeFor = (item: MenuItem): { count: number; variant: 'accent' | 'danger' } | null => {
+  const badgeFor = (item: MenuItem): { count: number; variant: 'neutral' | 'danger' } | null => {
     if (!item.badge) return null;
     const count = item.badge.source === 'notifications' ? unreadCount : item.badge.count ?? 0;
     if (count <= 0) return null;
-    return { count, variant: item.badge.variant ?? 'accent' };
+    // Menu Gọn: số đếm thường để xám, chỉ việc gấp mới đỏ.
+    return { count, variant: item.badge.variant === 'danger' ? 'danger' : 'neutral' };
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
@@ -167,11 +168,11 @@ export function Sidebar({
           onClick={onNavigate}
           aria-current={isActive ? 'page' : undefined}
           className={cn(
-            'group relative flex min-h-[36px] items-center rounded-[10px] px-3 py-2 text-[14px] leading-5 transition-colors duration-150',
+            'group relative flex min-h-[36px] items-center rounded-control px-3 py-2 text-[14px] leading-5 transition-colors duration-150',
             'before:absolute before:-left-[13px] before:top-1/2 before:h-[calc(100%-10px)] before:w-[3px] before:-translate-y-1/2 before:rounded-full before:transition-colors',
             isActive
               ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:bg-[var(--accent)]'
-              : 'text-[var(--text-secondary)] before:bg-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--accent)]',
+              : 'text-[var(--text-secondary)] before:bg-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
           )}
           aria-label={sub.label}
           data-parent={parentId}
@@ -202,7 +203,7 @@ export function Sidebar({
                     'relative flex h-11 w-full items-center justify-center rounded-control transition-colors duration-150',
                     containsActive || activeParentId === item.id
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                   )}
                 >
                   <Icon size={20} strokeWidth={1.75} aria-hidden />
@@ -240,7 +241,7 @@ export function Sidebar({
                     'relative flex h-11 w-full items-center justify-center rounded-control transition-colors duration-150',
                     isActive
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                   )
                 }
               >
@@ -277,14 +278,14 @@ export function Sidebar({
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex min-h-[44px] items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium transition-colors duration-150',
+                'flex min-h-[40px] items-center gap-3 rounded-control px-3 py-2 text-[14.5px] font-medium transition-colors duration-150',
                 isActive
                   ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
               )
             }
           >
-            <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               <Highlight text={item.label} keyword={query} />
             </span>
@@ -306,14 +307,14 @@ export function Sidebar({
           aria-expanded={open}
           aria-controls={`menu-${item.id}`}
           className={cn(
-            'flex min-h-[44px] w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-[15px] font-medium transition-colors duration-150',
+            'flex min-h-[40px] w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[14.5px] font-medium transition-colors duration-150',
             activeParentId === item.id && !open
               ? 'text-[var(--accent)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
             activeParentId === item.id && open && 'text-[var(--accent)]',
           )}
         >
-          <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
+          <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             <Highlight text={item.label} keyword={query} />
           </span>

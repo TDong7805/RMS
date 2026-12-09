@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Field, TextInput } from '@/components/common/Form';
-import { PageHeader } from '@/components/common/PageParts';
+import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { canLogin, createAccount, getAccount, updateAccount } from '@/api/accounts';
 import { qk } from '@/features/management/queries';
@@ -93,10 +93,10 @@ export function AccountFormPage() {
   return (
     <AppShell meta={{ label: isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản', parent: 'Tài khoản', parentTo: '/quan-ly/tai-khoan' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader
+        <SubPageHeader
           title={title}
           description={isEdit ? 'Cập nhật thông tin cơ bản và vai trò của tài khoản.' : 'Cấp tài khoản mới cho nhân viên và phân vai trò truy cập.'}
-          actions={<Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate('/quan-ly/tai-khoan')}>Về danh sách</Button>}
+          backTo="/quan-ly/tai-khoan"
         />
 
         {isEdit && accountQuery.isError ? (

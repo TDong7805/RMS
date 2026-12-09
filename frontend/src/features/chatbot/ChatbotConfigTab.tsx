@@ -143,7 +143,7 @@ export function ChatbotConfigTab() {
             <Field label="Hành động kèm theo" htmlFor="bot-fba">
               <SelectInput id="bot-fba" value={form.fallbackAction} onChange={(e) => set('fallbackAction', e.target.value as FallbackAction)} options={(Object.keys(FALLBACK_ACTION) as FallbackAction[]).map((k) => ({ value: k, label: FALLBACK_ACTION[k] }))} />
             </Field>
-            <Field label="Tone giọng" htmlFor="bot-tone" hint={BOT_TONE[form.tone].description}>
+            <Field label="Giọng điệu" htmlFor="bot-tone" hint={BOT_TONE[form.tone].description}>
               <SelectInput id="bot-tone" value={form.tone} onChange={(e) => set('tone', e.target.value as BotTone)} options={(Object.keys(BOT_TONE) as BotTone[]).map((k) => ({ value: k, label: BOT_TONE[k].label }))} />
             </Field>
             <Field label="Mô tả tính cách / phong cách giao tiếp" htmlFor="bot-per" error={errors.personality} className="sm:col-span-2">

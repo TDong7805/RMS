@@ -142,7 +142,7 @@ function OverviewBody({ d, fetching }: { d: WarehouseDashboard; fetching: boolea
               />
               <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5 }} />
               <Bar dataKey="inValue" name="Nhập" fill="var(--chart-line)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="outValue" name="Xuất" fill="var(--info)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="outValue" name="Xuất" fill="var(--chart-2)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

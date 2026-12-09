@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EyeOff, Globe, Newspaper, Pencil, Plus, Trash2 } from 'lucide-react';
+import { EyeOff, Globe, Newspaper, Plus, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -8,12 +8,14 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput, SelectInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { PageHeader, Pagination, TableSkeleton, Toolbar } from '@/components/common/PageParts';
+import { PageHeader, Pagination, TableSkeleton, Toolbar, rowLink } from '@/components/common/PageParts';
+import { RowActions } from '@/components/common/RowActions';
 import { Segmented } from '@/components/common/Segmented';
 import { POST_PAGE_SIZE, deletePost, setPostStatus } from '@/api/posts';
 import { qk, usePosts } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
+import { cn } from '@/lib/cn';
 import { POST_CATEGORY, POST_STATUS, formatDateTime } from '@/lib/labels';
 import type { Post, PostCategory, PostStatus } from '@/types';
 
@@ -87,8 +89,11 @@ export function PostsPage() {
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
               <ul className="divide-y divide-[var(--border)]">
-                {list.data.items.map((p) => (
-                  <li key={p.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                {list.data.items.map((p) => {
+                  // #38: bấm cả dòng mở trang sửa; nút Sửa / menu ⋯ trong dòng vẫn chạy việc riêng.
+                  const link = rowLink(() => navigate(`/quan-ly/bai-viet/${p.id}/sua`));
+                  return (
+                  <li key={p.id} onClick={link.onClick} className={cn(link.className, 'flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5')}>
                     <div className="grid h-[72px] w-full shrink-0 place-items-center overflow-hidden rounded-item bg-[var(--accent-soft)] text-[var(--accent)] sm:w-[120px]">
                       {p.coverImage ? <img src={p.coverImage} alt="" className="h-full w-full object-cover" /> : <Newspaper size={22} strokeWidth={1.6} />}
                     </div>
@@ -106,21 +111,21 @@ export function PostsPage() {
                         {p.publishedAt ? ` · xuất bản ${formatDateTime(p.publishedAt)}` : ''}
                       </p>
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      {p.status === 'published' ? (
-                        <Button size="sm" variant="outline" leadingIcon={<EyeOff size={14} />} loading={statusMutation.isPending && statusMutation.variables?.id === p.id} onClick={() => statusMutation.mutate({ id: p.id, status: 'hidden' })}>
-                          Ẩn
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="secondary" leadingIcon={<Globe size={14} />} loading={statusMutation.isPending && statusMutation.variables?.id === p.id} onClick={() => statusMutation.mutate({ id: p.id, status: 'published' })}>
-                          Xuất bản
-                        </Button>
-                      )}
-                      <Button size="sm" variant="ghost" aria-label={`Sửa ${p.title}`} onClick={() => navigate(`/quan-ly/bai-viet/${p.id}/sua`)}><Pencil size={14} /></Button>
-                      <Button size="sm" variant="ghost" aria-label={`Xóa ${p.title}`} onClick={() => setToDelete(p)}><Trash2 size={14} /></Button>
+                    <div className="flex shrink-0 justify-end">
+                      <RowActions
+                        name={p.title}
+                        onPrimary={() => navigate(`/quan-ly/bai-viet/${p.id}/sua`)}
+                        items={[
+                          p.status === 'published'
+                            ? { label: 'Ẩn bài viết', icon: <EyeOff size={15} />, disabled: statusMutation.isPending, onSelect: () => statusMutation.mutate({ id: p.id, status: 'hidden' }) }
+                            : { label: 'Xuất bản', icon: <Globe size={15} />, disabled: statusMutation.isPending, onSelect: () => statusMutation.mutate({ id: p.id, status: 'published' }) },
+                          { label: 'Xóa bài viết', icon: <Trash2 size={15} />, danger: true, onSelect: () => setToDelete(p) },
+                        ]}
+                      />
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <Pagination page={list.data.page} pageCount={list.data.pageCount} total={list.data.total} pageSize={POST_PAGE_SIZE} onChange={setPage} unit="bài viết" />
             </div>

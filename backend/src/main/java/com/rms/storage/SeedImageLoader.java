@@ -4,10 +4,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -30,6 +35,11 @@ import org.springframework.stereotype.Component;
  *  - Ảnh danh mục: {@code danh-muc/danh-sach.csv} (tên file,tên danh mục) — cùng quy tắc như ảnh món.
  *  - Ảnh nhóm món: {@code nhom/danh-sach.csv} (tên file,tên nhóm); ảnh set: {@code set/danh-sach.csv} (tên file,tên set).
  *  - Ảnh đã gắn mà file trong uploads bị mất (vd. xóa thư mục uploads) thì gắn lại từ ảnh mẫu.
+ *  - Ảnh mẫu được thay bằng bộ mới (món, danh mục, nhóm, set): mỗi lần gắn, ghi nhớ dấu vân tay file mẫu + khóa ảnh đã chép
+ *    ("dev.seed_image_versions"). Lần khởi động sau, file mẫu đổi mà mục vẫn dùng đúng ảnh đã chép thì tự thay ảnh mới
+ *    và xóa ảnh cũ; Quản lý đã đổi ảnh khác (khóa khác) thì không đụng.
+ *  - CSDL gắn ảnh từ trước khi có ghi nhớ trên: ảnh do bộ này gắn (có trong "dev.seed_images") và chưa ai sửa mục đó
+ *    qua giao diện (không có nhật ký "Cập nhật …") thì được chép lại một lần theo ảnh mẫu hiện tại.
  *  - Ảnh được thu nhỏ / làm sạch như ảnh tải lên (không giới hạn 2 MB vì là ảnh do nhóm chọn sẵn).
  */
 @Component
@@ -37,11 +47,15 @@ import org.springframework.stereotype.Component;
 public class SeedImageLoader implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SeedImageLoader.class);
     private static final String SETTING = "dev.seed_images";
+    private static final String VERSIONS = "dev.seed_image_versions";
     private static final List<String> EXTS = List.of("jpg", "jpeg", "png", "webp");
 
     private final JdbcClient jdbc;
     private final StorageService storage;
     private final String configuredDir;
+    /** mark → "dấu vân tay file mẫu@khóa ảnh đã chép" (đọc lúc chạy, ghi lại cuối lượt). */
+    private final Map<String, String> versions = new LinkedHashMap<>();
+    private int replaced;
 
     public SeedImageLoader(JdbcClient jdbc, StorageService storage, @Value("${rms.seed-images.dir:}") String configuredDir) {
         this.jdbc = jdbc;
@@ -58,6 +72,9 @@ public class SeedImageLoader implements ApplicationRunner {
         }
         try {
             Set<String> applied = readApplied();
+            versions.clear();
+            versions.putAll(readVersions());
+            replaced = 0;
             int dishes = applyDishes(dir.get(), applied);
             int cats = applyCategories(dir.get(), applied);
             int groups = applyNamed(dir.get(), applied, "nhom", "dish_groups", "groups", "grp");
@@ -65,6 +82,9 @@ public class SeedImageLoader implements ApplicationRunner {
             int cover = applyCover(dir.get(), applied);
             int web = applyWebsite(dir.get(), applied);
             saveApplied(applied);
+            saveSetting(VERSIONS, String.join(";", versions.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toList()),
+                "Chỉ môi trường dev: dấu vân tay ảnh mẫu đã chép (để tự thay khi đổi bộ ảnh mẫu)");
+            if (replaced > 0) log.info("Đã thay {} ảnh theo bộ ảnh mẫu mới", replaced);
             if (dishes + cats + groups + sets + cover + web > 0)
                 log.info("Đã gắn {} ảnh món, {} ảnh danh mục, {} ảnh nhóm món, {} ảnh set, {} ảnh bìa và {} ảnh website từ {}",
                     dishes, cats, groups, sets, cover, web, dir.get());
@@ -93,16 +113,14 @@ public class SeedImageLoader implements ApplicationRunner {
             String code = cols[0].trim();
             Optional<Path> file = imageFile(dir.resolve("mon"), cols[1].trim());
             if (file.isEmpty()) continue;
-            List<String> current = jdbc.sql("SELECT image_url FROM dishes WHERE code = ?").param(code)
-                .query((rs, n) -> rs.getString(1)).list();
+            var current = jdbc.sql("SELECT id, image_url FROM dishes WHERE code = ?").param(code)
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
             if (current.isEmpty()) continue; // món không có trong CSDL
-            String key = current.get(0);
-            boolean missingFile = key != null && storage.read(key) == null;
-            boolean fresh = key == null && !applied.contains(code);
-            if (!fresh && !missingFile) continue;
+            String key = current.get(0)[1];
+            if (!shouldApply(code, key, file.get(), applied, "dishes", current.get(0)[0], "Cập nhật món ăn")) continue;
             String newKey = save("dishes", file.get());
             jdbc.sql("UPDATE dishes SET image_url = ? WHERE code = ?").params(newKey, code).update();
-            applied.add(code);
+            remember(code, key, newKey, file.get(), applied);
             count++;
         }
         return count;
@@ -126,11 +144,10 @@ public class SeedImageLoader implements ApplicationRunner {
             if (row.isEmpty()) continue;
             String key = row.get(0)[1];
             String mark = "cat" + row.get(0)[0];
-            boolean missingFile = key != null && storage.read(key) == null;
-            boolean fresh = key == null && !applied.contains(mark);
-            if (!fresh && !missingFile) continue;
-            jdbc.sql("UPDATE dish_categories SET image_url = ? WHERE id = ?").params(save("categories", file.get()), row.get(0)[0]).update();
-            applied.add(mark);
+            if (!shouldApply(mark, key, file.get(), applied, "dish_categories", row.get(0)[0], "Cập nhật danh mục")) continue;
+            String newKey = save("categories", file.get());
+            jdbc.sql("UPDATE dish_categories SET image_url = ? WHERE id = ?").params(newKey, row.get(0)[0]).update();
+            remember(mark, key, newKey, file.get(), applied);
             count++;
         }
         return count;
@@ -155,11 +172,11 @@ public class SeedImageLoader implements ApplicationRunner {
             if (row.isEmpty()) continue;
             String key = row.get(0)[1];
             String mark = prefix + row.get(0)[0];
-            boolean missingFile = key != null && storage.read(key) == null;
-            boolean fresh = key == null && !applied.contains(mark);
-            if (!fresh && !missingFile) continue;
-            jdbc.sql("UPDATE " + table + " SET image_url = ? WHERE id = ?").params(save(storeFolder, file.get()), row.get(0)[0]).update();
-            applied.add(mark);
+            String editAction = "combos".equals(table) ? "Cập nhật set" : "Cập nhật nhóm món";
+            if (!shouldApply(mark, key, file.get(), applied, table, row.get(0)[0], editAction)) continue;
+            String newKey = save(storeFolder, file.get());
+            jdbc.sql("UPDATE " + table + " SET image_url = ? WHERE id = ?").params(newKey, row.get(0)[0]).update();
+            remember(mark, key, newKey, file.get(), applied);
             count++;
         }
         return count;
@@ -266,6 +283,59 @@ public class SeedImageLoader implements ApplicationRunner {
         return storage.save(folder, image.content(), image.extension());
     }
 
+    /**
+     * Có gắn / thay ảnh mẫu cho mục này không:
+     *  - chưa có ảnh: gắn nếu chưa từng gắn (Quản lý đã bỏ ảnh thì thôi);
+     *  - file ảnh trong uploads mất: gắn lại;
+     *  - đã ghi nhớ lần chép: thay khi file mẫu đổi VÀ mục vẫn dùng đúng ảnh đã chép;
+     *  - chưa ghi nhớ (CSDL cũ): thay một lần nếu ảnh do bộ này gắn và mục chưa từng được sửa qua giao diện.
+     */
+    private boolean shouldApply(String mark, String key, Path file, Set<String> applied, String refTable, String refId,
+                                String editAction) throws IOException {
+        if (key == null) return !applied.contains(mark);
+        if (storage.read(key) == null) return true;
+        String version = versions.get(mark);
+        if (version != null) {
+            int at = version.indexOf('@');
+            String hash = version.substring(0, at), copiedKey = version.substring(at + 1);
+            return copiedKey.equals(key) && !hash.equals(fingerprint(file));
+        }
+        if (!applied.contains(mark)) return false; // ảnh Quản lý tự thêm
+        boolean edited = jdbc.sql("SELECT COUNT(*) FROM audit_logs WHERE ref_table = ? AND ref_id = ? AND action = ?")
+            .params(refTable, Long.parseLong(refId), editAction).query(Long.class).single() > 0;
+        return !edited;
+    }
+
+    /** Ghi nhớ lần chép; ảnh cũ do bộ này chép (đã được thay) thì xóa khỏi kho ảnh. */
+    private void remember(String mark, String oldKey, String newKey, Path file, Set<String> applied) throws IOException {
+        if (oldKey != null && storage.read(oldKey) != null) {
+            storage.delete(oldKey);
+            replaced++;
+        }
+        versions.put(mark, fingerprint(file) + "@" + newKey);
+        applied.add(mark);
+    }
+
+    private static String fingerprint(Path file) throws IOException {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+            return HexFormat.of().formatHex(digest, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Map<String, String> readVersions() {
+        String v = jdbc.sql("SELECT setting_value FROM system_settings WHERE setting_key = ?").param(VERSIONS)
+            .query((rs, n) -> rs.getString(1)).list().stream().findFirst().orElse(null);
+        Map<String, String> out = new LinkedHashMap<>();
+        if (v != null) for (String part : v.split(";")) {
+            int eq = part.indexOf('='), at = part.indexOf('@');
+            if (eq > 0 && at > eq) out.put(part.substring(0, eq).trim(), part.substring(eq + 1).trim());
+        }
+        return out;
+    }
+
     private Set<String> readApplied() {
         String v = jdbc.sql("SELECT setting_value FROM system_settings WHERE setting_key = ?").param(SETTING)
             .query((rs, n) -> rs.getString(1)).list().stream().findFirst().orElse(null);
@@ -275,11 +345,14 @@ public class SeedImageLoader implements ApplicationRunner {
     }
 
     private void saveApplied(Set<String> applied) {
-        String v = String.join(",", applied);
-        int updated = jdbc.sql("UPDATE system_settings SET setting_value = ? WHERE setting_key = ?").params(v, SETTING).update();
+        saveSetting(SETTING, String.join(",", applied), "Chỉ môi trường dev: mã món / ảnh bìa đã gắn ảnh mẫu (không gắn lại)");
+    }
+
+    private void saveSetting(String settingKey, String value, String description) {
+        int updated = jdbc.sql("UPDATE system_settings SET setting_value = ? WHERE setting_key = ?").params(value, settingKey).update();
         if (updated == 0) {
             jdbc.sql("INSERT INTO system_settings (setting_key, setting_value, value_type, description) VALUES (?, ?, 'string', ?)")
-                .params(SETTING, v, "Chỉ môi trường dev: mã món / ảnh bìa đã gắn ảnh mẫu (không gắn lại)").update();
+                .params(settingKey, value, description).update();
         }
     }
 }

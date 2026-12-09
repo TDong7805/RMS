@@ -2,14 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Pause, Play, Plus, Soup, Trash2 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
-import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { Segmented } from '@/components/common/Segmented';
 import { RowActions } from '@/components/common/RowActions';
-import { DishThumb } from '@/features/dishes/DishParts';
+import { DishThumb, SaleSwitch } from '@/features/dishes/DishParts';
 import { MenuLayout } from '@/features/dishes/MenuLayout';
 import { deleteCombo, saveCombo } from '@/api/chatbot';
 import { qk, useChatbotMenu, useCombos } from '@/features/management/queries';
@@ -24,10 +24,10 @@ const comboInput = (c: Combo, patch: Partial<ComboInput> = {}): ComboInput => ({
   sellFrom: c.sellFrom?.slice(0, 5) ?? null, sellTo: c.sellTo?.slice(0, 5) ?? null, items: c.items.map((i) => ({ ...i })), ...patch,
 });
 
-function SetStatus({ c }: { c: Combo }) {
-  if (!c.active) return <Badge variant="neutral">Ngừng bán</Badge>;
-  return c.onMenu ? <Badge variant="accent">Trên thực đơn</Badge> : <Badge variant="info">Chỉ AI gợi ý</Badge>;
-}
+type SetView = 'all' | 'menu' | 'assistant' | 'off';
+
+/** Set đang bán + hiện trên thực đơn khách / đang bán nhưng chỉ để trợ lý gợi ý / đã tắt. */
+const setKind = (c: Combo): Exclude<SetView, 'all'> => (!c.active ? 'off' : c.onMenu ? 'menu' : 'assistant');
 
 /**
  * Thực đơn › tab Set menu (mục B8): danh sách đồng bộ với tab Món ăn — ảnh nhỏ · tên · "n món" (bấm mở xem món) ·
@@ -41,8 +41,12 @@ export function SetMenuPage() {
   const [keyword, setKeyword] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [toDelete, setToDelete] = useState<Combo | null>(null);
+  const [toTurnOff, setToTurnOff] = useState<Combo | null>(null);
+  const [view, setView] = useState<SetView>('all');
 
-  const rows = (combos.data ?? []).filter((c) => matchesKeyword(c.name, keyword));
+  const all = combos.data ?? [];
+  const count = (v: SetView) => all.filter((c) => v === 'all' || setKind(c) === v).length;
+  const rows = all.filter((c) => (view === 'all' || setKind(c) === view) && matchesKeyword(c.name, keyword));
   const toggleOpen = (id: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -54,7 +58,10 @@ export function SetMenuPage() {
   const setActive = useApiMutation((c: Combo) => saveCombo(c.id, comboInput(c, { active: !c.active })), {
     invalidate: [[...qk.chatbot, 'combos']],
     success: (c) => `${c.name}: ${c.active ? 'đang bán' : 'ngừng bán'}`,
+    onSuccess: () => setToTurnOff(null),
   });
+  /** Tắt set (khách và trợ lý không thấy nữa) thì hỏi lại; bật lại thì làm ngay. */
+  const requestToggle = (c: Combo) => (c.active ? setToTurnOff(c) : setActive.mutate(c));
   const del = useApiMutation((c: Combo) => deleteCombo(c.id), {
     invalidate: [[...qk.chatbot, 'combos']],
     success: (_r, c) => `Đã xóa ${c.name}`,
@@ -69,6 +76,17 @@ export function SetMenuPage() {
       <Card className="overflow-hidden">
         <Toolbar>
           <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm set…" className="w-full sm:w-[280px]" />
+          <Segmented<SetView>
+            ariaLabel="Lọc set"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'all', label: 'Tất cả', count: count('all') },
+              { value: 'menu', label: 'Trên thực đơn', count: count('menu') },
+              { value: 'assistant', label: 'Chỉ trợ lý gợi ý', count: count('assistant') },
+              { value: 'off', label: 'Ngừng bán', count: count('off') },
+            ]}
+          />
         </Toolbar>
         {combos.isError ? (
           <div className="p-5"><BlockError message="Không tải được danh sách set" onRetry={() => void combos.refetch()} /></div>
@@ -76,7 +94,11 @@ export function SetMenuPage() {
           <TableSkeleton cols={5} />
         ) : !rows.length ? (
           <div className="p-5">
-            <EmptyState icon={Soup} title={keyword ? 'Không có set phù hợp' : 'Chưa có set nào'} description={keyword ? 'Thử từ khóa khác.' : 'Set bán nhiều món với giá trọn gói. Bắt đầu bằng nút “Thêm set”.'} />
+            <EmptyState
+              icon={Soup}
+              title={keyword || view !== 'all' ? 'Không có set phù hợp' : 'Chưa có set nào'}
+              description={keyword || view !== 'all' ? 'Thử từ khóa khác hoặc chọn “Tất cả”.' : 'Set bán nhiều món với giá trọn gói. Bắt đầu bằng nút “Thêm set”.'}
+            />
           </div>
         ) : (
           <DataTable minWidth={900}>
@@ -106,7 +128,7 @@ export function SetMenuPage() {
                               type="button"
                               onClick={() => toggleOpen(c.id)}
                               aria-expanded={open}
-                              className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent)] hover:underline"
+                              className="-mx-1 mt-0.5 inline-flex min-h-[28px] items-center gap-1 rounded-[var(--radius-icon,6px)] px-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                             >
                               {count} món
                               <ChevronDown size={13} className={cn('transition-transform', open && 'rotate-180')} />
@@ -126,19 +148,28 @@ export function SetMenuPage() {
                             ) : null}
                           </span>
                         ) : (
-                          <span className="text-[13px] text-[var(--text-muted)]">Chưa có giá</span>
+                          <span className="text-[13px] text-[var(--text-muted)]">Không bán riêng</span>
                         )}
                       </Td>
                       <Td className="text-[13px]">{c.sellFrom ? `${c.sellFrom.slice(0, 5)}–${c.sellTo?.slice(0, 5)}` : <span className="text-[var(--text-muted)]">Cả ngày</span>}</Td>
-                      <Td><SetStatus c={c} /></Td>
+                      <Td>
+                        <SaleSwitch
+                          checked={c.active}
+                          onLabel={c.onMenu ? 'Trên thực đơn' : 'Chỉ trợ lý gợi ý'}
+                          offLabel="Ngừng bán"
+                          label={`Bán ${c.name}`}
+                          disabled={setActive.isPending}
+                          onChange={() => requestToggle(c)}
+                        />
+                      </Td>
                       <Td className="text-right">
                         <RowActions
                           name={c.name}
                           onPrimary={() => navigate(`/quan-ly/mon-an/set-menu/${c.id}/sua`)}
                           items={[
                             c.active
-                              ? { label: 'Tắt set', icon: <Pause size={15} />, onSelect: () => setActive.mutate(c), disabled: setActive.isPending }
-                              : { label: 'Bật lại set', icon: <Play size={15} />, onSelect: () => setActive.mutate(c), disabled: setActive.isPending },
+                              ? { label: 'Ngừng bán set', icon: <Pause size={15} />, onSelect: () => requestToggle(c), disabled: setActive.isPending }
+                              : { label: 'Bán lại set', icon: <Play size={15} />, onSelect: () => requestToggle(c), disabled: setActive.isPending },
                             { label: 'Xóa set', icon: <Trash2 size={15} />, danger: true, onSelect: () => setToDelete(c) },
                           ]}
                         />
@@ -172,8 +203,18 @@ export function SetMenuPage() {
           </DataTable>
         )}
       </Card>
-      <p className="text-[12.5px] text-[var(--text-muted)]">Set có món ngừng bán, tạm hết hoặc ngoài giờ bán sẽ tự ẩn khỏi thực đơn của khách.</p>
+      <p className="text-[13px] text-[var(--text-secondary)]">Set có món ngừng bán, bếp báo hết hoặc ngoài giờ bán sẽ tự ẩn khỏi thực đơn của khách. “Chỉ trợ lý gợi ý”: khách không thấy trên thực đơn, trợ lý vẫn gợi ý khi phù hợp.</p>
 
+      <ConfirmDialog
+        open={Boolean(toTurnOff)}
+        onOpenChange={(o) => !o && setToTurnOff(null)}
+        tone="primary"
+        title="Ngừng bán set này?"
+        description={`“${toTurnOff?.name ?? ''}” sẽ ẩn khỏi thực đơn và trợ lý ngừng gợi ý. Hóa đơn cũ vẫn giữ nguyên, muốn bán lại thì bật lên.`}
+        confirmLabel="Ngừng bán"
+        loading={setActive.isPending}
+        onConfirm={() => toTurnOff && setActive.mutate(toTurnOff)}
+      />
       <ConfirmDialog
         open={Boolean(toDelete)}
         onOpenChange={(o) => !o && setToDelete(null)}

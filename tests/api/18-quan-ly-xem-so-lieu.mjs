@@ -42,6 +42,17 @@ r = await ql.get('/api/kho/ingredients?status=active');
 ok('quản lý xem tồn kho', r.status === 200 && r.body.items.length > 0, r.status);
 r = await ql.get('/api/kho/purchase-orders');
 ok('quản lý xem phiếu mua', r.status === 200 && Array.isArray(r.body.items), r.status);
+// 09/12/2026: dòng tổng trang Xem số liệu → Phiếu mua: totalValue / totalDebt cộng MỌI trang, bỏ phiếu nháp và đã hủy.
+{
+  const first = r.body;
+  const all = [...first.items];
+  for (let p = 2; p <= first.pageCount; p++) all.push(...(await ql.get(`/api/kho/purchase-orders?page=${p}`)).body.items);
+  const counted = all.filter((x) => x.status !== 'draft' && x.status !== 'cancelled');
+  const sum = (k) => Math.round(counted.reduce((s, x) => s + x[k], 0));
+  ok('phiếu mua: có tổng tiền và còn nợ', typeof first.totalValue === 'number' && typeof first.totalDebt === 'number', first);
+  ok('phiếu mua: tổng tiền = cộng các phiếu (bỏ nháp, đã hủy)', Math.round(first.totalValue) === sum('total'), [first.totalValue, sum('total')]);
+  ok('phiếu mua: còn nợ = cộng các phiếu (bỏ nháp, đã hủy)', Math.round(first.totalDebt) === sum('debt'), [first.totalDebt, sum('debt')]);
+}
 r = await ql.get(`/api/quan-ly/mon-huy?from=${weekAgo}&to=${today}`);
 ok('quản lý xem món hủy', r.status === 200 && Array.isArray(r.body.items) && typeof r.body.totalAmount === 'number', r.body);
 r = await ql.get('/api/quan-ly/mon-huy?from=2026-01-01&to=2026-12-31');

@@ -24,7 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
  * GET    /api/employees?from=&to=                 nhân viên cho lịch phân công (status: active | locked | deleted)
  * GET    /api/shift-assignments?from=&to=         phân công trong khoảng ngày (YYYY-MM-DD, tối đa 62 ngày)
  * POST   /api/shift-assignments                   {"employeeId", "shiftId", "dates": ["YYYY-MM-DD", ...], "areaId"}
- * PUT    /api/shift-assignments/{id}/area         {"areaId"} khu vực phụ trách (nhân viên phục vụ; rỗng = bỏ gán)
+ * POST   /api/shift-assignments/copy-week         {"weekStart": "YYYY-MM-DD"} chép phân công tuần trước (ngày từ hôm nay)
+ * PUT    /api/shift-assignments/{id}/area        {"areaId"} khu vực phụ trách (nhân viên phục vụ; rỗng = bỏ gán)
  * DELETE /api/shift-assignments/{id}              hủy phân công (không hủy được ngày đã qua)
  */
 @RestController
@@ -69,6 +70,11 @@ public class ShiftController {
     @PostMapping("/api/shift-assignments")
     public List<Assignment> assign(@RequestBody AssignInput in) {
         return service.assign(in);
+    }
+
+    @PostMapping("/api/shift-assignments/copy-week")
+    public ShiftService.CopyWeekResult copyWeek(@RequestBody ShiftService.CopyWeekInput in) {
+        return service.copyWeek(in);
     }
 
     @PutMapping("/api/shift-assignments/{id}/area")

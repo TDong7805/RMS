@@ -138,7 +138,7 @@ export default function FacesPage() {
       />
 
       <Modal open={zoom !== null} onOpenChange={(o) => !o && setZoom(null)} title={zoom?.fullName ?? ''}>
-        {zoom ? <img src={facePhotoUrl(zoom.id)} alt={`Khuôn mặt ${zoom.fullName}`} className="mx-auto max-h-[70vh] rounded-[12px]" /> : null}
+        {zoom ? <img src={facePhotoUrl(zoom.id)} alt={`Khuôn mặt ${zoom.fullName}`} className="mx-auto max-h-[70vh] rounded-card" /> : null}
       </Modal>
     </AppShell>
   );

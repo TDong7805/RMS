@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Wifi } from 'lucide-react';
 import { Button } from '@/components/common/Button';
+import { Segmented } from '@/components/common/Segmented';
 import { TextInput } from '@/components/common/Form';
 import { SettingRow, SettingsSaveBar, SettingsSection, UnitInput } from '@/components/common/SettingsParts';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -48,7 +49,7 @@ export function AttendanceSettingsCard() {
     const ip = q.data?.currentIp;
     if (!ip) return;
     const list = f.allowedNetworks.split(/[,;\s]+/).filter(Boolean);
-    if (list.includes(ip)) return toast.info(`IP ${ip} đã có trong danh sách`);
+    if (list.includes(ip)) return toast.info('Mạng đang dùng đã có trong danh sách');
     set('allowedNetworks', [...list, ip].join(', '));
   };
 
@@ -65,15 +66,15 @@ export function AttendanceSettingsCard() {
       >
         <SettingRow
           stacked
-          label="Mạng của quán"
-          description="Chỉ cho chấm công khi điện thoại dùng mạng này. Nhập địa chỉ IP, cách nhau dấu phẩy; để trống = không kiểm tra. Đang ở quán thì bấm “Thêm IP hiện tại”."
+          label="Mạng wifi của quán"
+          description="Chỉ cho chấm công khi điện thoại bắt wifi của quán. Đang ở quán thì bấm “Thêm mạng đang dùng”. Để trống là không kiểm tra mạng."
           htmlFor="att-nets"
           error={errors.allowedNetworks}
         >
           <TextInput id="att-nets" value={f.allowedNetworks} invalid={Boolean(errors.allowedNetworks)} placeholder="Không kiểm tra mạng" onChange={(e) => set('allowedNetworks', e.target.value)} />
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
-            <Button type="button" size="sm" variant="outline" leadingIcon={<Wifi size={14} />} onClick={addCurrentIp}>Thêm IP hiện tại</Button>
-            <span className="text-[var(--text-muted)]">Máy bạn đang dùng IP <b className="font-mono">{q.data?.currentIp}</b>. IP nhà mạng có thể đổi khi khởi động lại modem.</span>
+            <Button type="button" size="sm" variant="outline" leadingIcon={<Wifi size={14} />} onClick={addCurrentIp}>Thêm mạng đang dùng</Button>
+            <span className="text-[var(--text-muted)]">Nếu nhân viên đang ở quán mà bị báo sai mạng (thường sau khi tắt mở lại cục wifi), bấm lại nút này.</span>
           </div>
         </SettingRow>
         <SettingRow label="Vào ca sớm tối đa" description="Chấm công vào ca sớm hơn giờ bắt đầu ca tối đa bao nhiêu phút (0–180)." htmlFor="att-early" error={errors.earlyMinutes}>
@@ -82,20 +83,18 @@ export function AttendanceSettingsCard() {
           </UnitInput>
         </SettingRow>
         <SettingRow
-          label="Độ chặt khi so khuôn mặt – phục vụ"
-          description="Số càng nhỏ càng chặt: 0,3 rất chặt – 0,7 dễ. Nên để 0,4."
-          htmlFor="att-th"
+          label="Độ chặt khi nhận khuôn mặt – phục vụ"
+          description="Chặt thì khó bị người khác chấm hộ, nhưng đôi khi phải chụp lại."
           error={errors.faceThreshold}
         >
-          <TextInput id="att-th" inputMode="decimal" value={f.faceThreshold} invalid={Boolean(errors.faceThreshold)} onChange={(e) => set('faceThreshold', e.target.value)} className="w-[96px]" />
+          <StrictnessPicker label="Độ chặt khi nhận khuôn mặt – phục vụ" levels={WAITER_LEVELS} value={f.faceThreshold} onChange={(v) => set('faceThreshold', v)} />
         </SettingRow>
         <SettingRow
-          label="Độ chặt khi so khuôn mặt – thu ngân, bếp"
-          description="Chặt hơn phục vụ: 0,2 rất chặt (người thật cũng hay bị từ chối) – 0,6 dễ. Nên để 0,3. Ảnh / video trên điện thoại bị chặn ở bước nhắm mắt + quay đầu theo lệnh ngẫu nhiên, không phải ở ngưỡng này."
-          htmlFor="att-thc"
+          label="Độ chặt khi nhận khuôn mặt – thu ngân, bếp"
+          description="Nên chặt hơn phục vụ. Ảnh hay video trên điện thoại đã bị chặn ở bước nhắm mắt, quay đầu, không phụ thuộc mức này."
           error={errors.faceThresholdCounter}
         >
-          <TextInput id="att-thc" inputMode="decimal" value={f.faceThresholdCounter} invalid={Boolean(errors.faceThresholdCounter)} onChange={(e) => set('faceThresholdCounter', e.target.value)} className="w-[96px]" />
+          <StrictnessPicker label="Độ chặt khi nhận khuôn mặt – thu ngân, bếp" levels={COUNTER_LEVELS} value={f.faceThresholdCounter} onChange={(v) => set('faceThresholdCounter', v)} />
         </SettingRow>
         <SettingRow label="Giữ ảnh chấm công" description="Ảnh cũ hơn số ngày này tự xóa; giờ chấm công vẫn giữ (7–365)." htmlFor="att-days" error={errors.photoRetentionDays}>
           <UnitInput unit="ngày">
@@ -106,4 +105,21 @@ export function AttendanceSettingsCard() {
       <SettingsSaveBar dirty={d.dirty} saving={save.isPending} errorCount={Object.values(errors).filter(Boolean).length} onSave={() => save.mutate()} onDiscard={() => { d.reset(); setErrors({}); }} />
     </div>
   );
+}
+
+/* Mức độ chặt → ngưỡng gửi máy chủ (số nhỏ = chặt). Máy chủ nhận 0,3–0,7 (phục vụ) và 0,2–0,6 (thu ngân, bếp). */
+type Level = { label: string; value: string };
+const WAITER_LEVELS: Level[] = [{ label: 'Dễ', value: '0,5' }, { label: 'Vừa (nên dùng)', value: '0,4' }, { label: 'Chặt', value: '0,3' }];
+const COUNTER_LEVELS: Level[] = [{ label: 'Dễ', value: '0,4' }, { label: 'Vừa (nên dùng)', value: '0,3' }, { label: 'Chặt', value: '0,2' }];
+
+/** Ba mức thay cho ô số. Ngưỡng đang lưu không trùng mức nào (đặt tay từ trước) thì hiện thêm "Đang đặt riêng". */
+function StrictnessPicker({ label, levels, value, onChange }: { label: string; levels: Level[]; value: string; onChange: (v: string) => void }) {
+  const norm = (v: string) => String(Number(v.replace(',', '.'))).replace('.', ',');
+  const current = norm(value);
+  const known = levels.some((l) => l.value === current);
+  const options = [
+    ...levels.map((l) => ({ value: l.value, label: l.label })),
+    ...(known ? [] : [{ value: current, label: `Đang đặt riêng (${current})` }]),
+  ];
+  return <Segmented ariaLabel={label} options={options} value={current} onChange={onChange} />;
 }

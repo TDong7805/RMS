@@ -65,6 +65,12 @@ public class ShiftService {
 
     public record AreaInput(String areaId) {}
 
+    /** weekStart: thứ Hai của tuần nhận (YYYY-MM-DD); chép từ 7 ngày trước đó. */
+    public record CopyWeekInput(String weekStart) {}
+
+    /** skipped: các lượt không chép được, mỗi dòng ghi rõ người, ca, ngày và lý do. */
+    public record CopyWeekResult(int copied, List<String> skipped) {}
+
     private record ShiftRow(long id, String name, LocalTime start, LocalTime end) {
         /** Khoảng thời gian thực tế của ca khi làm ngày {@code date}; ca qua đêm kết thúc ngày hôm sau. */
         LocalDateTime[] on(LocalDate date) {
@@ -331,6 +337,65 @@ public class ShiftService {
             out.add(new Assignment(Ids.str(ids.get(i++)), Ids.str(shiftId), Ids.str(userId), date.toString(), Ids.str(areaId)));
         }
         return out;
+    }
+
+    /**
+     * Chép phân công tuần trước sang tuần {@code weekStart} (cùng thứ trong tuần, cùng ca, cùng khu của phục vụ).
+     * Chỉ chép vào ngày từ hôm nay trở đi. Bỏ qua (không báo lỗi cả lượt) khi: người đã khóa / đã nghỉ,
+     * đã có đúng ca đó, hoặc trùng giờ với ca đã có. Mỗi lượt bỏ qua được ghi lý do để Quản lý xem lại.
+     */
+    @Transactional
+    public CopyWeekResult copyWeek(CopyWeekInput in) {
+        LocalDate start = Times.parseDate(in == null ? null : in.weekStart());
+        if (start == null) throw new ValidationException("weekStart", "Tuần không hợp lệ");
+        LocalDate end = start.plusDays(6), today = Times.today();
+        if (end.isBefore(today)) throw new BusinessException("Tuần này đã qua, không chép phân công vào được");
+
+        Map<Long, ShiftRow> shifts = shiftRows().stream().collect(Collectors.toMap(ShiftRow::id, Function.identity()));
+        record Person(String name, String state, String role) {}
+        Map<Long, Person> people = jdbc.sql("""
+                SELECT u.id, u.full_name, r.code AS role,
+                       CASE WHEN u.deleted_at IS NOT NULL OR u.shared_screen = 1 THEN 'deleted' ELSE u.status END AS state
+                FROM users u JOIN roles r ON r.id = u.role_id
+                WHERE u.id IN (SELECT a.user_id FROM shift_assignments a WHERE a.work_date BETWEEN ? AND ?)
+                """).params(start.minusDays(7), start.minusDays(1))
+            .query((rs, n) -> Map.entry(rs.getLong("id"), new Person(rs.getString("full_name"), rs.getString("state"), rs.getString("role"))))
+            .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        long creator = currentUser.get().id();
+        int copied = 0;
+        List<String> skipped = new ArrayList<>();
+        for (AssignmentRow src : assignmentsWhere("a.work_date BETWEEN ? AND ?", start.minusDays(7), start.minusDays(1))) {
+            LocalDate date = src.date().plusDays(7);
+            if (date.isBefore(today)) continue; // ngày đích đã qua: không tính là bỏ qua
+            ShiftRow shift = shifts.get(src.shiftId());
+            Person p = people.get(src.userId());
+            String who = (p == null ? "Nhân viên" : p.name()) + " – " + shift.name() + " " + date.format(DM);
+            if (p == null || !"active".equals(p.state())) {
+                skipped.add(who + ": tài khoản đã khóa hoặc đã nghỉ");
+                continue;
+            }
+            if (!assignmentsWhere("a.user_id = ? AND a.work_date = ? AND a.shift_id = ?", src.userId(), date, src.shiftId()).isEmpty()) {
+                skipped.add(who + ": đã có sẵn");
+                continue;
+            }
+            AssignmentRow clash = findClash(src.userId(), shift, date, shifts, 0);
+            if (clash != null) {
+                skipped.add(who + ": trùng giờ " + shifts.get(clash.shiftId()).name() + " " + clash.date().format(DM));
+                continue;
+            }
+            Long area = "waiter".equals(p.role()) ? src.areaId() : null;
+            jdbc.sql("INSERT INTO shift_assignments (shift_id, user_id, work_date, area_id, created_by) VALUES (?, ?, ?, ?, ?)")
+                .params(src.shiftId(), src.userId(), date, area, creator).update();
+            copied++;
+        }
+        if (copied > 0 || !skipped.isEmpty()) {
+            audit.log("shift", "Chép phân công tuần trước",
+                "Chép " + copied + " lượt sang tuần " + start.format(DM) + " – " + end.format(DMY)
+                    + (skipped.isEmpty() ? "" : ", bỏ qua " + skipped.size() + " lượt"));
+        }
+        if (copied > 0) live.publish(com.rms.ordering.LiveEvents.WAITER);
+        return new CopyWeekResult(copied, skipped);
     }
 
     /** Đổi khu vực phụ trách của một phân công (hôm nay hoặc sau này; chỉ nhân viên phục vụ). areaId rỗng = bỏ gán khu. */

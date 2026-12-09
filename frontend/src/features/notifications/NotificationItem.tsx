@@ -133,7 +133,7 @@ export function NotificationItem({
 
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="rounded-pill bg-[var(--bg-subtle)] px-2 py-[2px] text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+          <span className="rounded-pill bg-[var(--bg-subtle)] px-2 py-[2px] text-[12px] font-semibold text-[var(--text-muted)]">
             {meta.label}
           </span>
           {!item.read ? (

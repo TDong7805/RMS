@@ -98,7 +98,7 @@ export function ChatbotHistoryTab() {
               </div>
             ))}
             {open.addedToCart.length ? (
-              <p className="rounded-[10px] bg-[var(--accent-soft)] px-3 py-2 text-[12.5px] text-[var(--accent)]">
+              <p className="rounded-item bg-[var(--accent-soft)] px-3 py-2 text-[12.5px] text-[var(--accent)]">
                 Khách đã xác nhận thêm vào giỏ: {open.addedToCart.join(', ')}
               </p>
             ) : null}
@@ -158,7 +158,7 @@ export function ChatbotStatsTab() {
             <div className="mt-4 flex h-[220px] items-end gap-2 border-b border-[var(--chart-grid)] pb-px" role="img" aria-label="Biểu đồ cột số hội thoại theo ngày">
               {s.daily.map((d, i) => (
                 <div key={d.label} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-                  <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-[8px] bg-[var(--text-primary)] px-2 py-1 text-[12px] text-[var(--bg-surface)] shadow-overlay group-hover:block" style={{ bottom: `${(d.conversations / maxDaily) * 100}%` }}>
+                  <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-item bg-[var(--text-primary)] px-2 py-1 text-[12px] text-[var(--bg-surface)] shadow-overlay group-hover:block" style={{ bottom: `${(d.conversations / maxDaily) * 100}%` }}>
                     {d.label}: {d.conversations} hội thoại · {d.fallback} ngoài phạm vi
                   </span>
                   {i === s.daily.length - 1 ? <span className="mb-1 font-mono text-[12px] font-semibold text-[var(--text-secondary)]">{d.conversations}</span> : null}

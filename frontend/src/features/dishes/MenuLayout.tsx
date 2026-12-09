@@ -35,7 +35,7 @@ export function MenuLayout({ tab, action, children }: { tab: MenuTab; action?: R
     <AppShell meta={{ label: current.label, parent: 'Thực đơn', parentTo: MENU_HOME }}>
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
+          <h1 className="truncate text-[22px] font-bold leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
             Thực đơn
           </h1>
           {action ? <div className="flex items-center gap-2">{action}</div> : null}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Field, ImageUpload, SelectInput, TextArea, TextInput } from '@/components/common/Form';
-import { PageHeader } from '@/components/common/PageParts';
+import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { Segmented } from '@/components/common/Segmented';
 import { Skeleton } from '@/components/common/Skeleton';
 import { createPost, updatePost } from '@/api/posts';
@@ -65,10 +65,10 @@ export function PostFormPage() {
   return (
     <AppShell meta={{ label: title, parent: 'Bài viết', parentTo: '/quan-ly/bai-viet' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader
+        <SubPageHeader
           title={title}
           description={isEdit && postQuery.data ? `Tác giả ${postQuery.data.author} · cập nhật ${formatDateTime(postQuery.data.updatedAt)}` : 'Soạn tin tức, ưu đãi hoặc sự kiện cho website nhà hàng.'}
-          actions={<Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate('/quan-ly/bai-viet')}>Về danh sách</Button>}
+          backTo="/quan-ly/bai-viet"
         />
 
         {isEdit && postQuery.isError ? (

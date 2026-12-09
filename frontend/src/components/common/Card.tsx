@@ -54,7 +54,7 @@ export function CardHeader({
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
           <span
-            className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]"
+            className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-icon,10px)] bg-[var(--accent-soft)] text-[var(--accent)]"
             aria-hidden
           >
             {icon}

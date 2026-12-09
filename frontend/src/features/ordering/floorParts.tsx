@@ -24,7 +24,7 @@ export const STATE: Record<TableState, { label: string; bg: string; fg: string }
   confirm: { label: 'Chờ xác nhận', bg: '#db2777', fg: '#ffffff' },
   payment: { label: 'Chờ thanh toán', bg: '#eab308', fg: '#1f1600' },
   late: { label: 'Quá giờ', bg: '#dc2626', fg: '#ffffff' },
-  inactive: { label: 'Ngừng phục vụ', bg: '#9ca3af', fg: '#ffffff' },
+  inactive: { label: 'Ngưng sử dụng', bg: '#9ca3af', fg: '#ffffff' },
 };
 /** Tên trạng thái món — dùng chung sơ đồ thu ngân, trang đơn, khu phục vụ (#30: trước mỗi nơi gọi một kiểu). */
 export const ITEM_LABEL: Record<OrderItemStatus, string> = {
@@ -53,6 +53,8 @@ export const SIMPLE_OF: Record<TableState, SimpleState> = {
   late: 'attention',
   inactive: 'inactive',
 };
+/** Nhóm màu trên sơ đồ Quản lý: như SIMPLE_OF, thêm đơn mở quá một ngày → "Cần xử lý". */
+export const simpleOf = (t: FloorTable): SimpleState => (isStale(t) && t.status !== 'inactive' ? 'attention' : SIMPLE_OF[stateOf(t)]);
 export const SIMPLE_LEGEND: SimpleState[] = ['available', 'reserved', 'occupied', 'attention', 'inactive'];
 export const SIMPLE_STATE: Record<SimpleState, { label: string; bg: string; fg: string }> = {
   available: STATE.available,
@@ -67,10 +69,26 @@ export const SOON_MS = 2 * 60 * 60_000; // đặt bàn trong 2 giờ tới thì 
 
 export const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const DAY_MIN = 24 * 60;
+const ddmm = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+};
+/** Đã ngồi bao lâu, dạng gọn trên sơ đồ: 45′, 1h20; quá một ngày thì ghi ngày mở đơn ("từ 16/11") thay vì "525h51". */
 export const elapsed = (iso: string) => {
   const m = minutesSince(iso);
+  if (m >= DAY_MIN) return `từ ${ddmm(iso)}`;
   return m < 60 ? `${m}′` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
 };
+/** Dạng đầy đủ cho khung chi tiết: "45 phút", "1 giờ 20 phút", "từ 16/11 (21 ngày)". */
+export const elapsedLong = (iso: string) => {
+  const m = minutesSince(iso);
+  if (m >= DAY_MIN) return `từ ${ddmm(iso)} (${Math.floor(m / DAY_MIN)} ngày)`;
+  if (m < 60) return `${m} phút`;
+  return `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ''}`;
+};
+/** Đơn mở quá một ngày: gần như chắc là quên đóng — sơ đồ Quản lý tính là "Cần xử lý". */
+export const isStale = (t: FloorTable) => Boolean(t.order && minutesSince(t.order.openedAt) >= DAY_MIN);
 
 /** Bàn trống có khách đặt sắp tới (trong 2 giờ tới, hoặc đã tới giờ nhưng chưa nhận bàn). */
 export function soonReservation(t: FloorTable) {
@@ -226,7 +244,7 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
   if (!tables.length && !fl) return <p className="py-16 text-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p>;
   const zones = zonesOf(floor.areas, floorId).map((z) => (showZoneNames ? z : { ...z, name: '' }));
   return (
-    <div className="relative mx-auto rounded-[18px] border border-[var(--border)] bg-[var(--bg-surface)]" style={style}>
+    <div className="relative mx-auto rounded-[var(--radius-menu,18px)] border border-[var(--border)] bg-[var(--bg-surface)]" style={style}>
       <PlanBackdrop win={win} cell={cell} walls={fl?.walls ?? []} zones={zones} />
       {tables.length === 0 ? <p className="absolute inset-0 grid place-items-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p> : null}
       {tables.map((t) => (
@@ -271,7 +289,7 @@ export function chairs(shape: FloorTable['shape'], seats: number, w: number, h: 
 /* #31: chữ trên sơ đồ tối thiểu 12px (mã bàn 14px) dù thu nhỏ — trước đây xuống tới 8,5px. */
 export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void; simple?: boolean }) {
   const st = stateOf(t);
-  const s = simple ? SIMPLE_STATE[SIMPLE_OF[st]] : STATE[st];
+  const s = simple ? SIMPLE_STATE[simpleOf(t)] : STATE[st];
   const base = 78 * zoom;
   const w = t.shape === 'rect' ? base * 1.45 : base;
   const h = t.shape === 'rect' ? base * 0.85 : base;
@@ -290,7 +308,7 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
         onClick();
       }}
       aria-label={`Bàn ${t.code}: ${stateLabel(t)}`}
-      title={label ? `Bàn ${t.code} · ${label}` : undefined}
+      title={label ? `Bàn ${t.code} · ${t.seats} ghế · ${label}` : `Bàn ${t.code} · ${t.seats} ghế`}
       aria-pressed={selected}
       data-table={t.code}
       className="group relative flex flex-col items-center outline-none"
@@ -312,12 +330,13 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
           }}
         >
           <span className="text-center leading-none">
-            <span className="block font-extrabold" style={{ fontSize: Math.max(14, 19 * zoom) }}>{t.code}</span>
-            <span className="mt-0.5 block font-mono font-semibold opacity-90" style={{ fontSize: Math.max(12, 10.5 * zoom) }}>{g ? `${g}/${t.seats}` : `${t.seats} ghế`}</span>
+            {/* Thu nhỏ (< 60%): chỉ hiện mã bàn cho vừa bàn; số ghế xem khi bấm bàn / di chuột (title). */}
+            <span className="block whitespace-nowrap font-extrabold" style={{ fontSize: small ? Math.max(12, 19 * zoom) : Math.max(14, 19 * zoom) }}>{t.code}</span>
+            {small ? null : <span className="mt-0.5 block whitespace-nowrap font-mono font-semibold opacity-90" style={{ fontSize: Math.max(12, 10.5 * zoom) }}>{g ? `${g}/${t.seats}` : `${t.seats} ghế`}</span>}
           </span>
         </span>
         {t.order ? (
-          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: Math.min(-10 * zoom, -badgeFs), fontSize: badgeFs, color: st === 'late' ? '#dc2626' : 'var(--text-primary)' }}>
+          <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--bg-surface)] px-1.5 font-mono font-bold shadow-sm" style={{ top: small ? -(badgeFs + 8) : Math.min(-10 * zoom, -badgeFs), fontSize: badgeFs, color: st === 'late' || isStale(t) ? 'var(--danger)' : 'var(--text-primary)' }}>
             {elapsed(t.order.openedAt)}
           </span>
         ) : null}

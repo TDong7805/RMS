@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import * as Tooltip from '@radix-ui/react-tooltip';
@@ -114,6 +114,13 @@ export function AppShell({ meta, children }: AppShellProps) {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [mobileNavOpen, setMobileNavOpen]);
 
+  // Bộ màu chàm + bo góc nhỏ chỉ cho khu Quản lý / Kho (biến ghi đè trong styles/tokens.css theo html[data-shell]).
+  // Gắn lên <html> chứ không lên khung này để hộp thoại, menu thả xuống (gắn vào body) cũng đổi màu theo.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-shell', 'noi-bo');
+    return () => document.documentElement.removeAttribute('data-shell');
+  }, []);
+
   // Chuyển trang thì đóng menu đang mở nổi.
   useEffect(() => { setPeek(false); }, [location.pathname]);
 
@@ -204,7 +211,7 @@ export function AppShell({ meta, children }: AppShellProps) {
               onMouseLeave={isTablet ? undefined : closePeekSoon}
               style={{ width: 'var(--sidebar-w)' }}
               className={cn(
-                'fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
+                'fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-card border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
                 peek ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-[calc(100%+16px)] opacity-0',
               )}
             >

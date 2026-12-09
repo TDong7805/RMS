@@ -147,7 +147,7 @@ export function AccountsPage() {
                               {a.fullName.split(' ').slice(-2).map((w) => w[0]).join('')}
                             </span>
                             <div className="min-w-0">
-                              <p className="font-semibold">
+                              <p className="whitespace-nowrap font-semibold">
                                 {a.fullName}
                                 {self ? <span className="ml-1.5 text-[12px] font-medium text-[var(--accent)]">(bạn)</span> : null}
                               </p>
@@ -159,7 +159,7 @@ export function AccountsPage() {
                           <p className="text-[13px]">{a.email}</p>
                           <p className="font-mono text-[12px] text-[var(--text-muted)]">{a.phone || '—'}</p>
                         </Td>
-                        <Td>{ROLES[a.role].label}</Td>
+                        <Td className="whitespace-nowrap">{ROLES[a.role].label}</Td>
                         <Td>
                           <Badge variant={ACCOUNT_STATUS[a.status].variant}>{ACCOUNT_STATUS[a.status].label}</Badge>
                           {a.mustChangePassword && loginRole && a.status === 'active' ? (
@@ -277,7 +277,7 @@ function MenuItem({
       disabled={disabled}
       onSelect={onSelect}
       className={cn(
-        'flex cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-2 text-[13.5px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-[var(--bg-subtle)]',
+        'flex cursor-pointer items-center gap-2 rounded-item px-2.5 py-2 text-[13.5px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-[var(--bg-subtle)]',
         danger ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]',
       )}
     >

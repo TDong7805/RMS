@@ -3,14 +3,16 @@ import { Layers, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
-import { Field, ImageUpload, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, ImageUpload, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
-import { DataTable, TableSkeleton, Td, Th } from '@/components/common/PageParts';
+import { DataTable, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
 import { RowActions } from '@/components/common/RowActions';
+import { DishThumb } from '@/features/dishes/DishParts';
 import { MenuLayout } from '@/features/dishes/MenuLayout';
 import { deleteDishGroup, saveDishGroup } from '@/api/dishes';
 import { qk, useCategories, useDishGroups } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
+import { matchesKeyword } from '@/lib/normalize';
 import type { DishGroup, DishGroupInput } from '@/types';
 
 const EMPTY: DishGroupInput = { name: '', categoryId: '', description: '', image: null };
@@ -27,6 +29,8 @@ export function MenuGroupsPage() {
   const [form, setForm] = useState<DishGroupInput>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toDelete, setToDelete] = useState<DishGroup | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const rows = (groups.data ?? []).filter((g) => matchesKeyword(`${g.name} ${catName.get(g.categoryId) ?? ''}`, keyword));
 
   const start = (g: DishGroup | 'new') => {
     setEditing(g);
@@ -53,6 +57,11 @@ export function MenuGroupsPage() {
   return (
     <MenuLayout tab="groups" action={<Button leadingIcon={<Plus size={15} />} onClick={() => start('new')}>Thêm nhóm</Button>}>
       <Card className="overflow-hidden">
+        {groups.data && groups.data.length > 0 ? (
+          <Toolbar>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm nhóm hoặc danh mục…" className="w-full sm:w-[280px]" />
+          </Toolbar>
+        ) : null}
         {groups.isError ? (
           <div className="p-5"><BlockError onRetry={() => void groups.refetch()} retrying={groups.isFetching} /></div>
         ) : groups.isLoading || !groups.data ? (
@@ -61,6 +70,8 @@ export function MenuGroupsPage() {
           <div className="p-5">
             <EmptyState icon={Layers} title="Chưa có nhóm món" description="Nhóm gộp các món cùng loại (vd. các loại nước ngọt) thành một thẻ trên trang gọi món." />
           </div>
+        ) : !rows.length ? (
+          <div className="p-5"><EmptyState icon={Layers} title="Không có nhóm phù hợp" description="Thử từ khóa khác." /></div>
         ) : (
           <DataTable minWidth={620}>
             <thead>
@@ -72,11 +83,11 @@ export function MenuGroupsPage() {
               </tr>
             </thead>
             <tbody>
-              {groups.data.map((g) => (
+              {rows.map((g) => (
                 <tr key={g.id} className="hover:bg-[var(--bg-subtle)]">
                   <Td>
                     <div className="flex min-w-0 items-center gap-3">
-                      {g.image ? <img src={g.image} alt="" className="h-11 w-11 shrink-0 rounded-[10px] object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-[10px] bg-[var(--bg-subtle)]" />}
+                      <DishThumb dish={{ image: g.image, name: g.name }} />
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{g.name}</span>
                         {g.description ? <span className="block max-w-[340px] truncate text-[12px] text-[var(--text-muted)]">{g.description}</span> : null}
@@ -84,7 +95,13 @@ export function MenuGroupsPage() {
                     </div>
                   </Td>
                   <Td>{catName.get(g.categoryId) ?? '—'}</Td>
-                  <Td className="text-right font-mono">{g.dishCount}</Td>
+                  <Td className="text-right">
+                    {g.dishCount > 0 ? (
+                      <span className="font-mono">{g.dishCount}</span>
+                    ) : (
+                      <span className="text-[13px] text-[var(--text-muted)]" title="Khách chưa thấy nhóm này. Gắn món vào nhóm ở trang sửa món.">Chưa có món</span>
+                    )}
+                  </Td>
                   <Td className="text-right">
                     <RowActions
                       name={g.name}

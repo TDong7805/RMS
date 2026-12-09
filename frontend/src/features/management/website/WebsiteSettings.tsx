@@ -51,7 +51,7 @@ const wq = {
 export function WebsiteSettings() {
   return (
     <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex flex-col gap-3 rounded-[var(--radius-card,14px)] border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <p className="text-[13px] text-[var(--text-secondary)]">
           Website lấy <b>tên, logo, địa chỉ, điện thoại, email</b> từ mục <b>Thông tin</b>, <b>giờ mở cửa</b> từ mục <b>Giờ hoạt động</b>,
           số tầng / bàn / chỗ ngồi từ <b>Sơ đồ bàn</b>. Mục nào để trống thì website ẩn mục đó.
@@ -95,7 +95,7 @@ function WebsiteContentForm() {
   const text = (key: keyof ContentDraft, label: string, opts: { description?: string; placeholder?: string; max?: number; wide?: boolean } = {}) => (
     <SettingRow label={label} description={opts.description} htmlFor={`wc-${key}`} error={errors[key]}>
       <TextInput id={`wc-${key}`} value={(form[key] as string) ?? ''} placeholder={opts.placeholder} maxLength={opts.max}
-        invalid={Boolean(errors[key])} onChange={(e) => set(key, e.target.value)} className={opts.wide ? 'w-full sm:w-[380px]' : 'w-full sm:w-[280px]'} />
+        invalid={Boolean(errors[key])} onChange={(e) => set(key, e.target.value)} className={opts.wide ? 'w-full @[600px]/settings:w-[380px]' : 'w-full @[600px]/settings:w-[280px]'} />
     </SettingRow>
   );
   const image = (key: keyof ContentDraft, label: string, description: string, opts: { wide?: boolean; large?: boolean } = {}) => (
@@ -110,20 +110,20 @@ function WebsiteContentForm() {
   return (
     <div className="space-y-6">
       {/* #40: website mới (giao diện "Bếp Than") chỉ dùng các mục ở đầu trang này; mục của giao diện cũ gom xuống dưới. */}
-      <SettingsSection title="Tiêu đề & bìa sách thực đơn" description={query.data ? `Website mới dùng các mục này · sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : 'Website mới dùng các mục này'}>
+      <SettingsSection title="Tiêu đề & bìa sách thực đơn" description={query.data ? `Sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined}>
         {text('slogan', 'Khẩu hiệu', { description: 'Hiện ở tiêu đề tab trình duyệt và bìa sách thực đơn.', placeholder: 'Bò Úc thượng hạng – nướng đúng độ chín', max: 200, wide: true })}
         {text('award', 'Danh hiệu / giải thưởng', { description: 'Hiện nhỏ trên bìa sách thực đơn. Để trống nếu không có.', placeholder: 'Michelin Selected 2026', max: 100 })}
-        {image('heroImage', 'Ảnh bìa sách thực đơn', 'Ảnh ngang, tên quán chữ lớn nằm đè lên — nên chọn ảnh tối. Để trống thì dùng ảnh bìa ở Cấu hình → Thông tin (ảnh mẫu đỏ nhung là của giao diện cũ, nên thay).', { wide: true, large: true })}
+        {image('heroImage', 'Ảnh bìa sách thực đơn', 'Ảnh ngang, tên quán chữ lớn nằm đè lên — nên chọn ảnh tối. Để trống thì dùng ảnh bìa ở mục Thông tin.', { wide: true, large: true })}
       </SettingsSection>
 
       <MenuVisibilityCard />
 
       <details className="rounded-item border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3">
         <summary className="cursor-pointer text-[14px] font-semibold text-[var(--text-secondary)]">
-          Mục của giao diện website cũ — website hiện không hiển thị
+          Các mục website hiện không hiển thị
         </summary>
         <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-          Câu chuyện, lời bếp trưởng, món đặc trưng, trải nghiệm, album, ảnh cạnh form đặt bàn, mạng xã hội và bản đồ không còn hiện trên website mới.
+          Câu chuyện, lời bếp trưởng, món đặc trưng, trải nghiệm, album, ảnh cạnh form đặt bàn, mạng xã hội và bản đồ hiện không có trên website.
           Dữ liệu vẫn được giữ để dùng lại khi website có lại các mục này.
         </p>
         <div className="mt-4 space-y-6">
@@ -492,11 +492,11 @@ function MenuVisibilityCard() {
     .filter((c) => !k || c.dishes.length);
 
   return (
-    <Card padded className="min-w-0">
+    <Card padded container className="min-w-0">
       <CardHeader
         title="Thực đơn trên website"
         icon={<UtensilsCrossed size={17} />}
-        description="Website chỉ hiện món Đang bán của danh mục đang bật. Tắt công tắc để ẩn khỏi website mà không ngừng bán (trang gọi món QR không đổi)."
+        description="Bật hay tắt công tắc là lưu ngay, không cần bấm Lưu. Website chỉ hiện món đang bán của danh mục đang bật; tắt món ở đây không ngừng bán (trang gọi món QR không đổi)."
         actions={<SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm món…" className="w-full sm:w-[220px]" />}
       />
       <div className="mt-4">
@@ -507,7 +507,7 @@ function MenuVisibilityCard() {
         ) : !categories.length ? (
           <EmptyState icon={UtensilsCrossed} title={k ? 'Không tìm thấy món' : 'Chưa có danh mục món'} />
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 @[760px]/card:grid-cols-2">
             {categories.map((c) => (
               <section key={c.id} className="rounded-[var(--radius-item)] border border-[var(--border)]">
                 <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">

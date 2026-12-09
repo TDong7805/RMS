@@ -19,7 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * GET    /api/dishes?keyword=&categoryId=&status=&page=   danh sách (10 món/trang, mới cập nhật trước)
+ * GET    /api/dishes?keyword=&categoryId=&status=&page=   danh sách (10 món/trang, theo thứ tự danh mục rồi tên món;
+ *                                    soldOutToday = bếp báo hết hôm nay)
  * GET    /api/dishes/{id}
  * POST   /api/dishes                 thêm (JSON; trường image là data URL "data:image/...;base64,..." hoặc null)
  * PUT    /api/dishes/{id}            sửa (image: giữ nguyên địa chỉ ảnh cũ = không đổi ảnh; null = bỏ ảnh)
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET    /api/dish-categories        danh mục kèm số món
  * POST   /api/dish-categories        {"name", "active"}
  * PUT    /api/dish-categories/{id}   {"name", "active"}
+ * PUT    /api/dish-categories/order  {"ids": [...]} đủ mọi danh mục theo thứ tự mới
  * GET    /api/allergens              danh sách dị nguyên được khai báo
  */
 @RestController
@@ -81,6 +83,13 @@ public class DishController {
     @PostMapping("/api/dish-categories")
     public Category createCategory(@RequestBody CategoryInput in) {
         return service.saveCategory(null, in);
+    }
+
+    public record CategoryOrder(List<String> ids) {}
+
+    @PutMapping("/api/dish-categories/order")
+    public List<Category> reorderCategories(@RequestBody CategoryOrder body) {
+        return service.reorderCategories(body.ids());
     }
 
     @PutMapping("/api/dish-categories/{id}")

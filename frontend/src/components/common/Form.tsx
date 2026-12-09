@@ -68,6 +68,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   ref,
 ) {
   if (rest.type === 'date') return <DateInput ref={ref} invalid={invalid} className={className} {...rest} />;
+  if (rest.type === 'time') return <TimeInput ref={ref} invalid={invalid} className={className} {...rest} />;
   return (
     <input
       ref={ref}
@@ -183,6 +184,78 @@ const DateInput = forwardRef<HTMLInputElement, TextInputProps>(function DateInpu
   );
 });
 
+/* ------------------------------------------------------------------ Ô giờ 24h hh:mm (09/12/2026) */
+
+/** Gõ số → tự chèn dấu ":" sau giờ. */
+function maskTime(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  return digits.length <= 2 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+/** "hh:mm" (giờ 0–23, phút 0–59) → giữ nguyên, ngược lại null. */
+const validTime = (text: string) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(text);
+  return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? text : null;
+};
+
+/** Lúc rời ô: "9" → "09:00", "930" → "09:30"; làm tròn theo bước (giây) nếu có. */
+function finishTime(text: string, stepSec?: number): string | null {
+  const digits = text.replace(/\D/g, '');
+  const padded = digits.length <= 2 ? `${digits.padStart(2, '0')}00` : digits.length === 3 ? `0${digits}` : digits;
+  const t = validTime(`${padded.slice(0, 2)}:${padded.slice(2, 4)}`);
+  if (!t || !stepSec || stepSec < 60) return t;
+  const step = Math.round(stepSec / 60);
+  const total = Math.min(Math.round((Number(t.slice(0, 2)) * 60 + Number(t.slice(3))) / step) * step, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Ô giờ luôn hiện 24 giờ "22:00" (ô type="time" gốc hiện theo ngôn ngữ máy — máy tiếng Anh ra "10:00 PM" và hay bị cắt chữ).
+ * Giá trị vào / ra vẫn là "hh:mm" như ô gốc, nên chỗ dùng TextInput type="time" không phải sửa.
+ */
+const TimeInput = forwardRef<HTMLInputElement, TextInputProps>(function TimeInput(
+  { invalid, className, value, onChange, step, placeholder, type: _type, onBlur, ...rest },
+  ref,
+) {
+  const current = typeof value === 'string' ? value.slice(0, 5) : '';
+  const [text, setText] = useState(current);
+  useEffect(() => setText(current), [current]);
+  const stepSec = step ? Number(step) : undefined;
+  const emit = (next: string) => {
+    if (next === current) return;
+    onChange?.({ target: { value: next }, currentTarget: { value: next } } as unknown as ChangeEvent<HTMLInputElement>);
+  };
+  return (
+    <input
+      ref={ref}
+      {...rest}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      maxLength={5}
+      placeholder={placeholder ?? 'hh:mm'}
+      aria-invalid={invalid || undefined}
+      className={cn(controlClass(invalid), 'h-10 px-3 font-mono tabular-nums', className)}
+      value={text}
+      onChange={(e) => {
+        const next = maskTime(e.target.value);
+        setText(next);
+        if (next === '') emit('');
+        const t = validTime(next);
+        if (t && finishTime(t, stepSec) === t) emit(t);
+      }}
+      onBlur={(e) => {
+        // Gõ dở → tự điền cho đủ ("9" → 09:00); không hợp lệ → trả về giờ đang dùng.
+        if (text !== '') {
+          const t = finishTime(text, stepSec);
+          if (t) { setText(t); emit(t); } else setText(current);
+        }
+        onBlur?.(e);
+      }}
+    />
+  );
+});
+
 export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   invalid?: boolean;
 }
@@ -204,8 +277,36 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 
 export interface SelectInputProps extends SelectHTMLAttributes<HTMLSelectElement> {
   invalid?: boolean;
-  options: { value: string; label: string; disabled?: boolean }[];
+  /** `group`: các lựa chọn liền nhau cùng nhóm được gom dưới một tiêu đề (optgroup). */
+  options: { value: string; label: string; disabled?: boolean; group?: string }[];
   placeholder?: string;
+}
+
+type SelectOption = SelectInputProps['options'][number];
+
+function renderOptions(options: SelectOption[]) {
+  const item = (o: SelectOption) => (
+    <option key={o.value} value={o.value} disabled={o.disabled}>
+      {o.label}
+    </option>
+  );
+  if (!options.some((o) => o.group)) return options.map(item);
+  const groups: { name: string; list: SelectOption[] }[] = [];
+  for (const o of options) {
+    const name = o.group ?? '';
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.list.push(o);
+    else groups.push({ name, list: [o] });
+  }
+  return groups.map((g, i) =>
+    g.name ? (
+      <optgroup key={`${g.name}-${i}`} label={g.name}>
+        {g.list.map(item)}
+      </optgroup>
+    ) : (
+      g.list.map(item)
+    ),
+  );
 }
 
 export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(function SelectInput(
@@ -221,11 +322,7 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(funct
         {...rest}
       >
         {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
+        {renderOptions(options)}
       </select>
       <ChevronDown
         size={15}
@@ -434,7 +531,7 @@ export function ImageUpload({
           >
             <ImagePlus size={22} strokeWidth={1.6} />
             <span className="text-[12.5px] font-semibold">{label}</span>
-            <span className="text-[12px]">JPG, PNG, WebP · tối đa {large ? '15' : '2'} MB</span>
+            <span className="px-2 text-center text-[12px] leading-4">JPG, PNG, WebP · tối đa {large ? '15' : '2'} MB</span>
           </button>
         )}
       </div>

@@ -143,7 +143,7 @@ export function ReservationFormPage() {
                   <ToggleRow title="Bắt buộc nhập email" description="Dùng để gửi xác nhận đặt bàn qua email" checked={form.requireEmail} onChange={(v) => set('requireEmail', v)} />
                   <ToggleRow title="Cho phép khách chọn khu vực" description={`Hiện danh sách: ${areas.filter((a) => a.active).map((a) => a.name).join(', ')}`} checked={form.allowAreaChoice} onChange={(v) => set('allowAreaChoice', v)} />
                   <ToggleRow title="Cho phép ghi chú" description="Khách nhập yêu cầu đặc biệt (sinh nhật, ghế em bé, dị ứng…)" checked={form.allowNote} onChange={(v) => set('allowNote', v)} />
-                  <ToggleRow title="Tự động xác nhận" description="Tắt: lịch mới ở trạng thái Chờ xác nhận để quản lý gọi lại cho khách" checked={form.autoConfirm} onChange={(v) => set('autoConfirm', v)} />
+                  <ToggleRow title="Tự động xác nhận" description="Tắt: lịch mới ở trạng thái Chờ xác nhận, thu ngân gọi xác nhận với khách" checked={form.autoConfirm} onChange={(v) => set('autoConfirm', v)} />
                 </div>
                 <Field label="Lưu ý hiển thị cho khách" htmlFor="f-notice" error={errors.notice} hint={`${form.notice.length}/500 ký tự`} className="mt-4">
                   <TextArea id="f-notice" rows={3} value={form.notice} maxLength={500} invalid={Boolean(errors.notice)} onChange={(e) => set('notice', e.target.value)} />
@@ -175,7 +175,7 @@ export function ReservationFormPage() {
                 {form.allowAreaChoice ? <PreviewInput label="Khu vực" value="Tầng 1, Sân vườn…" /> : null}
                 {form.allowNote ? <PreviewInput label="Ghi chú" tall /> : null}
                 {form.notice ? (
-                  <p className="rounded-[10px] bg-[var(--warning-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--warning)]">{form.notice}</p>
+                  <p className="rounded-item bg-[var(--warning-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--warning)]">{form.notice}</p>
                 ) : null}
                 <div className="rounded-control bg-[var(--accent)] py-2 text-center text-[13px] font-semibold text-[var(--accent-contrast)]">
                   {form.autoConfirm ? 'Đặt bàn ngay' : 'Gửi yêu cầu đặt bàn'}
@@ -193,7 +193,7 @@ function PreviewInput({ label, value, tall }: { label: string; value?: string; t
   return (
     <div>
       <p className="mb-1 text-[12px] font-semibold text-[var(--text-secondary)]">{label}</p>
-      <div className={`rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-muted)] ${tall ? 'h-14 py-1.5' : 'flex h-8 items-center'}`}>
+      <div className={`rounded-control border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-muted)] ${tall ? 'h-14 py-1.5' : 'flex h-8 items-center'}`}>
         {value ?? ''}
       </div>
     </div>

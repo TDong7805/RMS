@@ -1,24 +1,27 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Boxes, ChefHat, Clock3, Info, Minus, PieChart as PieIcon, Receipt, TrendingUp, Users, Wallet,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { Card, CardHeader } from '@/components/common/Card';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Info, Minus } from 'lucide-react';
+import { Card } from '@/components/common/Card';
 import { CountUp } from '@/components/common/CountUp';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Segmented } from '@/components/common/Segmented';
-import { Badge } from '@/components/common/Badge';
-import { DishThumb } from '@/features/dishes/DishParts';
+import { getCancelledItems } from '@/api/manager-reports';
 import { cn } from '@/lib/cn';
-import { formatCompactCurrency, formatCurrency, formatNumber, formatPercent, formatQuantity, statusLabel } from '@/lib/format';
-import type { DishKind, DishStat, HourLoad, InventoryResponse, Kpi, OverviewResponse, PeriodKey, Slice } from '@/types';
+import { formatCompactCurrency, formatCurrency, formatNumber, formatPercent, formatQuantity } from '@/lib/format';
+import type { DayStat, DishKind, DishStat, HourLoad, InventoryResponse, Kpi, OverviewResponse, PeriodKey, Slice } from '@/types';
 import { LineChart } from './LineChart';
+import { periodRange } from './period';
+
+/*
+ * Các khung Tổng quan Quản lý theo cách thể hiện của bản mẫu v3 (chốt 08/12/2026,
+ * docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md): dải số liệu liền, doanh thu theo giờ + dải giờ đông khách,
+ * bảng món bán nhiều nhất, thanh doanh thu theo nhóm món + ô thanh toán, kho sắp hết.
+ */
 
 /** Câu "so với …" theo kỳ đang xem. */
-export const COMPARE_LABEL: Record<PeriodKey, string> = {
+const COMPARE_LABEL: Record<PeriodKey, string> = {
   today: 'so với hôm qua',
   yesterday: 'so với hôm kia',
   last7: 'so với 7 ngày trước đó',
@@ -27,112 +30,263 @@ export const COMPARE_LABEL: Record<PeriodKey, string> = {
   lastMonth: 'so với tháng trước nữa',
 };
 
-/* ------------------------------------------------------------------ 1. Thẻ số chính */
-
-function ChangePill({ change }: { change: number | null }) {
-  if (change === null) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-pill bg-[var(--bg-subtle)] px-2 py-0.5 text-[12px] font-semibold text-[var(--text-muted)]">
-        <Minus size={12} strokeWidth={2.2} aria-hidden />
-        Kỳ trước chưa có
-      </span>
-    );
-  }
-  const dir = change > 0.05 ? 'up' : change < -0.05 ? 'down' : 'flat';
-  const Icon = dir === 'up' ? ArrowUpRight : dir === 'down' ? ArrowDownRight : Minus;
+/** Tiêu đề khung gọn kiểu v3: chữ đậm, chữ phụ xám, liên kết bên phải. */
+function BlockHead({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums',
-        dir === 'up' && 'bg-[var(--success-soft)] text-[var(--success)]',
-        dir === 'down' && 'bg-[var(--danger-soft)] text-[var(--danger)]',
-        dir === 'flat' && 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
-      )}
-    >
-      <Icon size={12} strokeWidth={2.4} aria-hidden />
-      {formatPercent(change)}
-    </span>
-  );
-}
-
-function KpiCard({ icon: Icon, label, kpi, format, compareLabel, note, emptyText, footnote }: {
-  icon: LucideIcon; label: string; kpi: Kpi; format: (n: number) => string; compareLabel: string; note?: string;
-  /** Chưa có số liệu đo được (vd. chưa đơn nào ghi số khách): hiện chữ này thay cho số 0. */
-  emptyText?: string;
-  /** Dòng giải thích luôn hiện dưới số (không chỉ trong tooltip). */
-  footnote?: string;
-}) {
-  return (
-    <Card padded className="min-w-0">
-      <div className="flex items-center gap-2 text-[var(--text-muted)]">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[var(--accent-soft)] text-[var(--accent)]" aria-hidden>
-          <Icon size={16} strokeWidth={1.9} />
-        </span>
-        <span className="text-[13px] font-medium leading-4 text-[var(--text-secondary)]">{label}</span>
-        {note ? (
-          <span title={note} aria-label={note} className="shrink-0 cursor-help text-[var(--text-muted)]">
-            <Info size={14} strokeWidth={1.9} />
-          </span>
-        ) : null}
+    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h2 className="truncate text-[15.5px] font-semibold text-[var(--text-primary)]">{title}</h2>
+        {sub ? <span className="truncate text-[12.5px] text-[var(--text-muted)]">{sub}</span> : null}
       </div>
-      <p className="mt-3 truncate font-mono text-[18px] font-semibold leading-tight tabular-nums text-[var(--text-primary)] sm:text-[26px]">
-        {emptyText ? <span className="font-sans text-[var(--text-secondary)]">{emptyText}</span> : <CountUp value={kpi.value} format={format} />}
-      </p>
-      {emptyText ? null : (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <ChangePill change={kpi.change} />
-          <span className="hidden truncate text-[12px] text-[var(--text-muted)] sm:inline">{compareLabel}</span>
-        </div>
-      )}
-      {footnote ? <p className="mt-1.5 text-[12px] leading-4 text-[var(--text-secondary)]">{footnote}</p> : null}
-    </Card>
-  );
-}
-
-export function KpiRow({ data, period }: { data: OverviewResponse; period: PeriodKey }) {
-  const cmp = COMPARE_LABEL[period];
-  return (
-    <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <KpiCard icon={TrendingUp} label="Doanh thu" kpi={data.revenue} format={formatCurrency} compareLabel={cmp} />
-      <KpiCard icon={Receipt} label="Số đơn đã thanh toán" kpi={data.orders} format={formatNumber} compareLabel={cmp} />
-      <KpiCard icon={Wallet} label="Trung bình mỗi đơn" kpi={data.avgOrder} format={formatCurrency} compareLabel={cmp} />
-      <KpiCard
-        icon={Users}
-        label="Số khách"
-        kpi={data.guests}
-        format={formatNumber}
-        compareLabel={cmp}
-        note={data.guestsMissing > 0 ? 'Chỉ đếm đơn có ghi số khách (nhập khi mở bàn hoặc ở trang đơn của thu ngân).' : undefined}
-        emptyText={data.guestsMissing > 0 && data.guests.value === 0 ? 'Chưa ghi' : undefined}
-        footnote={data.guestsMissing > 0
-          ? `${formatNumber(data.guestsMissing)}/${formatNumber(data.orders.value)} đơn chưa ghi số khách`
-          : undefined}
-      />
+      {action}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ 2a. Doanh thu theo thời gian */
+function HeadLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:underline">
+      {children} <ArrowRight size={13} aria-hidden />
+    </Link>
+  );
+}
 
-export function RevenueBlock({ data, comparing }: { data: OverviewResponse; comparing: boolean }) {
+/* ------------------------------------------------------------------ 1. Dải số liệu */
+
+function Change({ change, compare, title }: { change: number | null; compare: string; title?: string }) {
+  if (change === null) return <span className="text-[var(--text-muted)]">Kỳ trước chưa có</span>;
+  const dir = change > 0.05 ? 'up' : change < -0.05 ? 'down' : 'flat';
+  const Icon = dir === 'up' ? ArrowUpRight : dir === 'down' ? ArrowDownRight : Minus;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1" title={title}>
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center gap-0.5 font-mono font-semibold tabular-nums',
+          dir === 'up' && 'text-[var(--success)]',
+          dir === 'down' && 'text-[var(--danger)]',
+          dir === 'flat' && 'text-[var(--text-muted)]',
+        )}
+      >
+        <Icon size={13} strokeWidth={2.4} aria-hidden />
+        {formatPercent(change)}
+      </span>
+      <span className="truncate text-[var(--text-muted)]">{compare}</span>
+    </span>
+  );
+}
+
+type DayKey = 'revenue' | 'orders' | 'avgOrder' | 'guests' | 'cancelled';
+
+/** Cột nhỏ 7 ngày dưới con số (ngày cuối tô đậm), nhãn thứ bên dưới. Chỉ để nhìn xu hướng, số chính xác ở chú thích. */
+function MiniBars({ days, field, format }: { days: DayStat[]; field: DayKey; format: (n: number) => string }) {
+  if (!days?.length) return null;
+  const max = Math.max(0, ...days.map((d) => d[field]));
+  return (
+    <div className="mt-2" aria-hidden>
+      <div className="flex h-[22px] items-end gap-[3px]">
+        {days.map((d, i) => {
+          const last = i === days.length - 1;
+          const h = max > 0 ? Math.max(d[field] > 0 ? 12 : 4, (d[field] * 100) / max) : 4;
+          return (
+            <span
+              key={d.date}
+              title={`${d.label} ${d.date.slice(8, 10)}/${d.date.slice(5, 7)}: ${format(d[field])}`}
+              className={cn('min-w-0 flex-1 rounded-[2px]', last ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-bar)]')}
+              style={{ height: `${h}%` }}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-0.5 flex gap-[3px]">
+        {days.map((d, i) => (
+          <span
+            key={d.date}
+            className={cn(
+              'min-w-0 flex-1 text-center font-mono text-[10px] leading-3',
+              i === days.length - 1 ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-muted)]',
+            )}
+          >
+            {d.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KpiCell({ label, children, foot, note, bars }: {
+  label: string; children: React.ReactNode; foot: React.ReactNode; note?: string; bars?: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0 bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
+      <p className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
+        {label}
+        {note ? (
+          <span title={note} aria-label={note} className="cursor-help text-[var(--text-muted)]">
+            <Info size={13} strokeWidth={1.9} />
+          </span>
+        ) : null}
+      </p>
+      <p className="mt-1 truncate font-mono text-[21px] font-semibold leading-tight tabular-nums tracking-[-0.01em] text-[var(--text-primary)] 2xl:text-[25px]">
+        {children}
+      </p>
+      {bars}
+      <p className="mt-1.5 truncate text-[12.5px]">{foot}</p>
+    </div>
+  );
+}
+
+export function KpiStrip({ data, period }: { data: OverviewResponse; period: PeriodKey }) {
+  // Ô hẹp: chỉ ghi "so kỳ trước", câu đầy đủ ("so với 30 ngày trước đó") để ở chú thích khi rê chuột.
+  const cmp = 'so kỳ trước';
+  const range = periodRange(period);
+  const cancelled = useQuery({
+    queryKey: ['quan-ly', 'cancelled', range.from, range.to],
+    queryFn: () => getCancelledItems(range),
+    staleTime: 60_000,
+  });
+  const noGuests = data.guestsMissing > 0 && data.guests.value === 0;
+  const kpi = (k: Kpi, format: (n: number) => string) => <CountUp value={k.value} format={format} />;
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="grid min-w-0 grid-cols-2 gap-px bg-[var(--border)] sm:grid-cols-3 xl:grid-cols-5">
+        <KpiCell label="Doanh thu" bars={<MiniBars days={data.days} field="revenue" format={formatCurrency} />} foot={<Change change={data.revenue.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
+          {kpi(data.revenue, formatCurrency)}
+        </KpiCell>
+        <KpiCell label="Hóa đơn đã thu" bars={<MiniBars days={data.days} field="orders" format={formatNumber} />} foot={<Change change={data.orders.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
+          {kpi(data.orders, formatNumber)}
+        </KpiCell>
+        <KpiCell label="Bình quân / đơn" bars={<MiniBars days={data.days} field="avgOrder" format={formatCurrency} />} foot={<Change change={data.avgOrder.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
+          {kpi(data.avgOrder, formatCurrency)}
+        </KpiCell>
+        <KpiCell
+          label="Khách"
+          bars={<MiniBars days={data.days} field="guests" format={formatNumber} />}
+          note={data.guestsMissing > 0 ? 'Chỉ đếm đơn có ghi số khách (nhập khi mở bàn hoặc ở trang đơn của thu ngân).' : undefined}
+          foot={
+            data.guestsMissing > 0 ? (
+              <span className="text-[var(--text-secondary)]">
+                {formatNumber(data.guestsMissing)}/{formatNumber(data.orders.value)} đơn chưa ghi số khách
+              </span>
+            ) : (
+              <Change change={data.guests.change} compare={cmp} title={COMPARE_LABEL[period]} />
+            )
+          }
+        >
+          {noGuests ? <span className="font-sans text-[var(--text-secondary)]">Chưa ghi</span> : kpi(data.guests, formatNumber)}
+        </KpiCell>
+        <KpiCell
+          label="Món bị hủy"
+          bars={<MiniBars days={data.days} field="cancelled" format={formatNumber} />}
+          foot={
+            cancelled.data && cancelled.data.count > 0 ? (
+              <Link to="/quan-ly/so-lieu?tab=cancelled" className="text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline">
+                trị giá {formatCompactCurrency(cancelled.data.totalAmount)} · xem chi tiết
+              </Link>
+            ) : (
+              <span className="text-[var(--text-muted)]">{cancelled.isLoading ? 'Đang tải…' : 'Không có món nào bị hủy'}</span>
+            )
+          }
+        >
+          {cancelled.data ? formatNumber(cancelled.data.count) : '–'}
+        </KpiCell>
+      </div>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ 2. Doanh thu theo giờ + dải giờ đông khách */
+
+type LoadMode = 'orders' | 'guests';
+
+function HeatStrip({ hours }: { hours: HourLoad[] }) {
+  const [mode, setMode] = useState<LoadMode>('orders');
+  const max = Math.max(0, ...hours.map((h) => h[mode]));
+  const busiest = hours.find((h) => max > 0 && h[mode] === max);
+  return (
+    <div className="mt-4 border-t border-[var(--border)] pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px]">
+          <span className="font-semibold text-[var(--text-primary)]">Giờ đông khách</span>
+          <span className="ml-2 text-[var(--text-muted)]">
+            {busiest
+              ? `đông nhất ${String(busiest.hour).padStart(2, '0')}:00–${String(busiest.hour + 1).padStart(2, '0')}:00`
+              : mode === 'guests' ? 'các đơn chưa ghi số khách' : 'chưa có đơn'}
+          </span>
+        </p>
+        <Segmented<LoadMode>
+          ariaLabel="Đếm theo"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'orders', label: 'Số đơn' },
+            { value: 'guests', label: 'Số khách' },
+          ]}
+        />
+      </div>
+      <ol className="mt-2.5 flex gap-1" aria-label={`Số ${mode === 'orders' ? 'đơn' : 'khách'} theo giờ`}>
+        {hours.map((h) => {
+          const v = h[mode];
+          const ratio = max > 0 ? v / max : 0;
+          return (
+            <li key={h.hour} className="min-w-0 flex-1 text-center">
+              <span
+                title={`${String(h.hour).padStart(2, '0')}:00 · ${formatNumber(h.orders)} đơn · ${formatNumber(h.guests)} khách`}
+                className={cn(
+                  'grid h-9 place-items-center rounded-[4px] font-mono text-[12.5px] font-semibold tabular-nums',
+                  v === 0 && 'border border-dashed border-[var(--border-strong)] text-transparent',
+                  v > 0 && ratio > 0.55 ? 'text-[var(--accent-contrast)]' : 'text-[var(--text-primary)]',
+                )}
+                style={v > 0 ? { background: `color-mix(in srgb, var(--chart-line) ${Math.round(14 + ratio * 80)}%, var(--bg-surface))` } : undefined}
+              >
+                {v > 0 ? formatNumber(v) : '·'}
+              </span>
+              <span className="mt-1 block font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {h.hour % 2 === 0 ? `${h.hour}h` : ' '}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+const hourText = (label: string) => (/^\d{2}:00$/.test(label) ? `${Number(label.slice(0, 2))}h` : label);
+
+export function RevenueBlock({ data, period, comparing }: { data: OverviewResponse; period: PeriodKey; comparing: boolean }) {
   const reduce = useReducedMotion();
-  const peak = data.series.reduce((best, p) => (p.current > best.current ? p : best), data.series[0]);
+  const byHour = period === 'today' || period === 'yesterday';
+  // Hôm nay: đường dừng ở giờ hiện tại (không vẽ các giờ chưa tới về 0), ghi nhãn số của giờ đó.
+  const nowIndex = useMemo(() => {
+    if (period !== 'today') return undefined;
+    const hour = new Date().getHours();
+    let idx = -1;
+    data.series.forEach((p, i) => { if (Number(p.label.slice(0, 2)) <= hour) idx = i; });
+    return idx;
+  }, [data.series, period]);
+  const peakIndex = data.series.reduce((best, p, i, arr) => (p.current > arr[best].current ? i : best), 0);
+  const markIndex = nowIndex !== undefined && nowIndex >= 0 ? nowIndex : peakIndex;
+  const markPoint = data.series[markIndex];
+  const marker = markPoint && markPoint.current > 0
+    ? { index: markIndex, text: `${hourText(markPoint.label)} · ${formatCompactCurrency(markPoint.current)}` }
+    : null;
+
   return (
     <Card padded className="flex min-w-0 flex-col">
-      <CardHeader
-        title="Doanh thu theo thời gian"
-        description={peak && peak.current > 0 ? `Cao nhất ${peak.label}: ${formatCurrency(peak.current)}` : 'Hóa đơn đã thanh toán trong kỳ.'}
-        icon={<TrendingUp size={17} strokeWidth={1.9} />}
-        actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
-            <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+      <BlockHead
+        title={byHour ? 'Doanh thu theo giờ' : 'Doanh thu theo ngày'}
+        action={
+          <div className="flex items-center gap-4 text-[12.5px] text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
               <span className="h-[2px] w-5 rounded-full bg-[var(--chart-line)]" aria-hidden />
               Kỳ này
             </span>
             {comparing ? (
-              <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
-                  className="h-[2px] w-5 rounded-full"
+                  className="h-[2px] w-5"
                   style={{ backgroundImage: 'repeating-linear-gradient(90deg, var(--chart-line-previous) 0 4px, transparent 4px 7px)' }}
                   aria-hidden
                 />
@@ -142,199 +296,89 @@ export function RevenueBlock({ data, comparing }: { data: OverviewResponse; comp
           </div>
         }
       />
-      <div className="mt-3 min-h-[248px] min-w-0 flex-1">
-        <LineChart data={data.series} comparing={comparing} dense={data.series.length > 8} animate={!reduce} fill />
+      <div className="mt-2 min-h-[248px] min-w-0 flex-1">
+        <LineChart
+          data={data.series}
+          comparing={comparing}
+          dense={data.series.length > 8}
+          animate={!reduce}
+          fill
+          lastIndex={nowIndex !== undefined && nowIndex >= 0 ? nowIndex : undefined}
+          marker={marker}
+        />
       </div>
+      <HeatStrip hours={data.peakHours} />
     </Card>
   );
 }
 
-/* ------------------------------------------------------------------ 2b. Cơ cấu doanh thu */
+/* ------------------------------------------------------------------ 3. Kho sắp hết */
 
-const SLICE_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
-const OTHER_COLOR = 'var(--chart-line-previous)';
-
-/** Tối đa 5 phần lớn nhất, còn lại gộp thành "Khác". */
-function topSlices(slices: Slice[]): Slice[] {
-  const sorted = [...slices].filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
-  if (sorted.length <= 6) return sorted;
-  const rest = sorted.slice(5).reduce((sum, s) => sum + s.value, 0);
-  return [...sorted.slice(0, 5), { key: 'other', label: 'Khác', value: rest }];
-}
-
-type MixMode = 'category' | 'payment';
-
-export function RevenueMixBlock({ data }: { data: OverviewResponse }) {
-  const [mode, setMode] = useState<MixMode>('category');
-  const reduce = useReducedMotion();
-  const slices = useMemo(() => topSlices(mode === 'category' ? data.byCategory : data.byPayment), [data, mode]);
-  const total = slices.reduce((sum, s) => sum + s.value, 0);
-  const colorOf = (s: Slice, i: number) => (s.key === 'other' ? OTHER_COLOR : SLICE_COLORS[i % SLICE_COLORS.length]);
-
+export function StockBlock({ data }: { data: InventoryResponse | undefined }) {
+  const need = data ? data.lowStockCount + data.outOfStockCount : 0;
   return (
-    <Card padded className="min-w-0">
-      <CardHeader title="Cơ cấu doanh thu" icon={<PieIcon size={17} strokeWidth={1.9} />} />
-      <div className="mt-3">
-        <Segmented<MixMode>
-          ariaLabel="Xem cơ cấu doanh thu theo"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'category', label: 'Theo danh mục' },
-            { value: 'payment', label: 'Theo cách trả tiền' },
-          ]}
-        />
-      </div>
-      {total <= 0 ? (
-        <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">Chưa có số liệu để chia.</p>
+    <Card padded className="flex min-w-0 flex-col">
+      <BlockHead
+        title="Kho sắp hết"
+        sub={data ? (need > 0 ? `${formatNumber(need)} nguyên liệu` : 'đủ hàng') : undefined}
+        action={<HeadLink to="/quan-ly/so-lieu?tab=stock">Xem kho</HeadLink>}
+      />
+      {!data ? (
+        <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">Đang tải…</p>
       ) : (
         <>
-          <div className="relative mx-auto mt-3 h-[188px] w-[188px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={slices}
-                  dataKey="value"
-                  nameKey="label"
-                  innerRadius={62}
-                  outerRadius={90}
-                  paddingAngle={slices.length > 1 ? 1.5 : 0}
-                  stroke="none"
-                  isAnimationActive={!reduce}
-                  animationDuration={450}
-                >
-                  {slices.map((s, i) => <Cell key={s.key} fill={colorOf(s, i)} />)}
-                </Pie>
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const s = payload[0].payload as Slice;
-                    return (
-                      <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[12.5px] shadow-overlay">
-                        <p className="font-semibold text-[var(--text-primary)]">{s.label}</p>
-                        <p className="font-mono tabular-nums text-[var(--text-secondary)]">
-                          {formatCurrency(s.value)} · {Math.round((s.value * 100) / total)}%
-                        </p>
-                      </div>
-                    );
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-              <div>
-                <p className="text-[12px] text-[var(--text-muted)]">Tổng</p>
-                <p className="font-mono text-[16px] font-semibold tabular-nums text-[var(--text-primary)]">
-                  <CountUp value={total} format={formatCompactCurrency} />
-                </p>
-              </div>
-            </div>
+          {data.lowStock.length === 0 ? (
+            <p className="mt-4 flex-1 text-[13px] text-[var(--text-muted)]">Nguyên liệu nào cũng còn đủ.</p>
+          ) : (
+            <ul className="mt-2 flex-1 space-y-2.5">
+              {data.lowStock.slice(0, 5).map((item) => {
+                const ratio = item.minLevel > 0 ? Math.min(1, item.onHand / item.minLevel) : 0;
+                return (
+                  <li key={item.id} className="min-w-0">
+                    <div className="flex min-w-0 items-baseline justify-between gap-2 text-[13.5px]">
+                      <span className="truncate text-[var(--text-primary)]">{item.name}</span>
+                      <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-[var(--text-secondary)]">
+                        {item.status === 'out' ? <b className="font-semibold text-[var(--danger)]">Hết · </b> : null}
+                        {formatQuantity(item.onHand, item.unit)} / {formatQuantity(item.minLevel, item.unit)}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]" role="presentation">
+                      <div
+                        className={cn('h-full rounded-full', item.status === 'out' ? 'bg-[var(--danger)]' : 'bg-[var(--chart-2)]')}
+                        style={{ width: `${Math.max(item.status === 'out' ? 100 : 6, ratio * 100)}%`, opacity: item.status === 'out' ? 0.35 : 1 }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2.5 text-[13px] text-[var(--text-secondary)]">
+            <p>
+              Phiếu mua chờ nhận hàng: <b className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{formatNumber(data.pendingReceipts)}</b>
+            </p>
+            <p>
+              Nợ nhà cung cấp:{' '}
+              <Link to="/quan-ly/cong-no" className="font-mono font-semibold tabular-nums text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline">
+                {formatCompactCurrency(data.supplierDebt)}
+              </Link>
+            </p>
           </div>
-          <ul className="mt-3 space-y-1.5">
-            {slices.map((s, i) => (
-              <li key={s.key} className="flex min-w-0 items-center gap-2 text-[12.5px]">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(s, i) }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">{s.label}</span>
-                <span className="font-mono tabular-nums text-[var(--text-primary)]">{formatCompactCurrency(s.value)}</span>
-                <span className="w-10 text-right font-mono tabular-nums text-[var(--text-muted)]">{Math.round((s.value * 100) / total)}%</span>
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </Card>
   );
 }
 
-/* ------------------------------------------------------------------ 3a. Giờ cao điểm */
-
-type LoadMode = 'orders' | 'guests';
-
-export function PeakHoursBlock({ hours }: { hours: HourLoad[] }) {
-  const [mode, setMode] = useState<LoadMode>('orders');
-  const reduce = useReducedMotion();
-  const total = hours.reduce((sum, h) => sum + h[mode], 0);
-  const busiest = hours.reduce<HourLoad | null>((best, h) => (h[mode] > (best?.[mode] ?? 0) ? h : best), null);
-  const unit = mode === 'orders' ? 'đơn' : 'khách';
-
-  return (
-    <Card padded className="flex min-w-0 flex-col">
-      <CardHeader
-        title="Giờ đông khách"
-        description={
-          busiest && total > 0
-            ? `Đông nhất ${String(busiest.hour).padStart(2, '0')}:00–${String(busiest.hour + 1).padStart(2, '0')}:00 · ${Math.round((busiest[mode] * 100) / total)}% ${unit}`
-            : 'Tính theo giờ khách vào bàn.'
-        }
-        icon={<Clock3 size={17} strokeWidth={1.9} />}
-        actions={
-          <Segmented<LoadMode>
-            ariaLabel="Đếm theo"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'orders', label: 'Số đơn' },
-              { value: 'guests', label: 'Số khách' },
-            ]}
-          />
-        }
-      />
-      {total <= 0 ? (
-        <p className="mt-6 grid flex-1 place-items-center text-center text-[13px] text-[var(--text-muted)]">
-          {mode === 'guests' ? 'Các đơn trong kỳ chưa ghi số khách.' : 'Chưa có đơn nào trong kỳ.'}
-        </p>
-      ) : (
-        <div className="mt-4 min-h-[220px] w-full min-w-0 flex-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={hours} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                interval={hours.length > 12 ? 1 : 0}
-                tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
-              />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-              <Tooltip
-                cursor={{ fill: 'var(--bg-subtle)' }}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const h = payload[0].payload as HourLoad;
-                  return (
-                    <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[12.5px] shadow-overlay">
-                      <p className="font-mono text-[12px] text-[var(--text-muted)]">
-                        {String(h.hour).padStart(2, '0')}:00–{String(h.hour + 1).padStart(2, '0')}:00
-                      </p>
-                      <p className="text-[var(--text-primary)]">
-                        <b className="font-mono tabular-nums">{formatNumber(h.orders)}</b> đơn · <b className="font-mono tabular-nums">{formatNumber(h.guests)}</b> khách
-                      </p>
-                    </div>
-                  );
-                }}
-              />
-              <Bar dataKey={mode} radius={[5, 5, 0, 0]} isAnimationActive={!reduce} animationDuration={450}>
-                {hours.map((h) => (
-                  <Cell key={h.hour} fill={busiest && h.hour === busiest.hour ? 'var(--chart-line)' : 'var(--chart-bar)'} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------------ 3b. Món bán chạy / bán chậm */
+/* ------------------------------------------------------------------ 4. Món bán nhiều nhất (bảng) */
 
 type DishTab = 'best' | 'slow';
-export type DishScope = 'food' | 'drink' | 'all';
+type DishScope = 'food' | 'drink' | 'all';
 
 const inScope = (d: DishStat, scope: DishScope) => scope === 'all' || d.kind === (scope as DishKind);
 
-export function rankDishes(dishes: DishStat[], scope: DishScope) {
+function rankDishes(dishes: DishStat[], scope: DishScope) {
   const list = dishes.filter((d) => inScope(d, scope));
-  const max = Math.max(0, ...list.map((d) => d.quantity));
   const best = list
     .filter((d) => d.quantity > 0)
     .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
@@ -345,64 +389,33 @@ export function rankDishes(dishes: DishStat[], scope: DishScope) {
     .filter((d) => d.selling && !bestIds.has(d.id))
     .sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name, 'vi'))
     .slice(0, 5);
-  return { best, slow, max };
+  return { best, slow };
 }
 
-function DishRow({ dish, index, mode, max }: { dish: DishStat; index: number; mode: DishTab; max: number }) {
-  const share = max > 0 ? (dish.quantity * 100) / max : 0;
-  const unsold = mode === 'slow' && dish.quantity === 0;
+/** Cột "so kỳ trước": chênh số phần (thay cho khung "Món đang lên / xuống" cũ). */
+function QtyDiff({ dish }: { dish: DishStat }) {
+  if (dish.prevQuantity === 0 && dish.quantity > 0) return <span className="text-[var(--success)]">mới bán</span>;
+  const diff = dish.quantity - dish.prevQuantity;
+  if (diff === 0) return <span className="text-[var(--text-muted)]">như cũ</span>;
   return (
-    <li className="flex min-w-0 items-center gap-3 py-2.5">
-      <span className="w-4 shrink-0 text-center font-mono text-[12px] font-semibold tabular-nums text-[var(--text-muted)]">{index + 1}</span>
-      <DishThumb dish={{ image: dish.imageUrl ?? '', name: dish.name }} size={38} />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-primary)]" title={dish.name}>{dish.name}</p>
-          <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-            {formatNumber(dish.quantity)} <span className="text-[12px] font-medium text-[var(--text-muted)]">phần</span>
-          </span>
-        </div>
-        <div className="mt-1 flex min-w-0 items-center gap-2">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]" role="presentation">
-            {unsold ? null : (
-              <div
-                className={cn(
-                  'h-full rounded-full transition-[width] duration-500',
-                  mode === 'slow' ? 'bg-[var(--warning)] opacity-70' : index === 0 ? 'bg-[var(--accent)]' : 'bg-[var(--chart-bar)]',
-                )}
-                style={{ width: `${Math.max(4, share)}%` }}
-              />
-            )}
-          </div>
-          {unsold ? (
-            <span className="shrink-0 text-[12px] font-semibold text-[var(--danger)]">Chưa bán</span>
-          ) : (
-            <span className="w-[64px] shrink-0 text-right font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
-              {formatCompactCurrency(dish.revenue)}
-            </span>
-          )}
-        </div>
-      </div>
-    </li>
+    <span className={cn('font-mono font-semibold tabular-nums', diff > 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]')}>
+      {diff > 0 ? '+' : '−'}{formatNumber(Math.abs(diff))}
+    </span>
   );
 }
 
-export function DishesBlock({ dishes }: { dishes: DishStat[] }) {
+export function DishTable({ dishes }: { dishes: DishStat[] }) {
   const [tab, setTab] = useState<DishTab>('best');
   const [scope, setScope] = useState<DishScope>('food');
-  const { best, slow, max } = useMemo(() => rankDishes(dishes, scope), [dishes, scope]);
+  const { best, slow } = useMemo(() => rankDishes(dishes, scope), [dishes, scope]);
   const rows = tab === 'best' ? best : slow;
 
   return (
-    <Card padded className="min-w-0">
-      <CardHeader
-        title={tab === 'best' ? 'Món bán chạy' : 'Món bán chậm'}
-        description={tab === 'best' ? 'Theo số phần bán trong kỳ.' : 'Món đang bán có số phần ít nhất, kể cả món chưa bán được phần nào.'}
-        icon={<ChefHat size={17} strokeWidth={1.9} />}
-      />
+    <Card padded className="flex min-w-0 flex-col">
+      <BlockHead title={tab === 'best' ? 'Món bán nhiều nhất' : 'Món bán ít nhất'} action={<HeadLink to="/quan-ly/mon-an">Cả thực đơn</HeadLink>} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented<DishTab>
-          ariaLabel="Bán chạy hay bán chậm"
+          ariaLabel="Bán nhiều hay bán ít"
           value={tab}
           onChange={setTab}
           options={[
@@ -426,144 +439,105 @@ export function DishesBlock({ dishes }: { dishes: DishStat[] }) {
           {tab === 'best' ? 'Chưa bán được món nào thuộc loại này trong kỳ.' : 'Không có món nào để xếp.'}
         </p>
       ) : (
-        <ul className="mt-2 divide-y divide-[var(--border)]">
-          {rows.map((d, i) => <DishRow key={d.id} dish={d} index={i} mode={tab} max={max} />)}
-        </ul>
+        <table className="mt-3 w-full table-fixed text-[13.5px]">
+          <thead>
+            <tr className="border-b border-[var(--border)] text-left text-[12px] text-[var(--text-muted)]">
+              <th className="w-8 pb-1.5 font-medium" aria-label="Hạng" />
+              <th className="pb-1.5 font-medium">Món</th>
+              <th className="w-14 pb-1.5 text-right font-medium">Phần</th>
+              <th className="w-[92px] pb-1.5 text-right font-medium">Doanh thu</th>
+              <th className="w-[84px] pb-1.5 text-right font-medium">So kỳ trước</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border)]">
+            {rows.map((d, i) => (
+              <tr key={d.id}>
+                <td className="py-2.5">
+                  <span
+                    className={cn(
+                      'grid h-6 w-6 place-items-center rounded-[4px] font-mono text-[12px] font-semibold tabular-nums',
+                      tab === 'best' && i === 0 ? 'bg-[var(--accent)] text-[var(--accent-contrast)]' : 'bg-[var(--accent-soft)] text-[var(--accent)]',
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                </td>
+                <td className="truncate py-2.5 pr-2 text-[var(--text-primary)]" title={d.name}>{d.name}</td>
+                <td className="py-2.5 text-right font-mono tabular-nums text-[var(--text-primary)]">
+                  {d.quantity === 0 ? <span className="font-sans text-[12.5px] font-semibold text-[var(--danger)]">chưa bán</span> : formatNumber(d.quantity)}
+                </td>
+                <td className="py-2.5 text-right font-mono tabular-nums text-[var(--text-secondary)]">{formatCompactCurrency(d.revenue)}</td>
+                <td className="py-2.5 text-right text-[12.5px]"><QtyDiff dish={d} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </Card>
   );
 }
 
-/* ------------------------------------------------------------------ 4a. Đang lên / đang xuống */
+/* ------------------------------------------------------------------ 5. Doanh thu theo nhóm món + Thanh toán */
 
-/** Món có ít nhất 3 phần ở một trong hai kỳ mới xét, tránh "tăng 100%" chỉ vì bán 1 → 2 phần. */
-const MIN_QTY = 3;
-
-export function trending(dishes: DishStat[]) {
-  const rows = dishes
-    .filter((d) => d.kind !== 'extra' && Math.max(d.quantity, d.prevQuantity) >= MIN_QTY)
-    .map((d) => ({ dish: d, change: d.prevQuantity > 0 ? ((d.quantity - d.prevQuantity) * 100) / d.prevQuantity : null }));
-  const up = rows
-    .filter((r) => r.change === null || r.change > 0)
-    .sort((a, b) => (b.change ?? Infinity) - (a.change ?? Infinity) || b.dish.quantity - a.dish.quantity)
-    .slice(0, 3);
-  const down = rows
-    .filter((r) => r.change !== null && r.change < 0)
-    .sort((a, b) => (a.change ?? 0) - (b.change ?? 0))
-    .slice(0, 3);
-  return { up, down };
+/** Tối đa 4 nhóm lớn nhất, còn lại gộp thành "Còn lại". */
+function topSlices(slices: Slice[], keep = 4): Slice[] {
+  const sorted = [...slices].filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
+  if (sorted.length <= keep + 1) return sorted;
+  const rest = sorted.slice(keep).reduce((sum, s) => sum + s.value, 0);
+  return [...sorted.slice(0, keep), { key: 'other', label: 'Còn lại', value: rest }];
 }
 
-function TrendRow({ dish, change }: { dish: DishStat; change: number | null }) {
-  const up = change === null || change > 0;
-  return (
-    <li className="flex min-w-0 items-center gap-2.5 py-2">
-      <DishThumb dish={{ image: dish.imageUrl ?? '', name: dish.name }} size={32} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]" title={dish.name}>{dish.name}</p>
-        <p className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
-          {formatNumber(dish.prevQuantity)} → {formatNumber(dish.quantity)} phần
-        </p>
-      </div>
-      <span
-        className={cn(
-          'inline-flex shrink-0 items-center gap-0.5 rounded-pill px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums',
-          up ? 'bg-[var(--success-soft)] text-[var(--success)]' : 'bg-[var(--danger-soft)] text-[var(--danger)]',
-        )}
-      >
-        {up ? <ArrowUpRight size={12} strokeWidth={2.4} aria-hidden /> : <ArrowDownRight size={12} strokeWidth={2.4} aria-hidden />}
-        {change === null ? 'Mới bán' : formatPercent(change, 0)}
-      </span>
-    </li>
-  );
-}
+const PAY_TONE = [
+  'bg-[var(--accent-soft)] text-[var(--accent)]',
+  'bg-[var(--warning-soft)] text-[var(--warning)]',
+  'bg-[var(--success-soft)] text-[var(--success)]',
+  'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+];
 
-export function TrendingBlock({ dishes, period }: { dishes: DishStat[]; period: PeriodKey }) {
-  const { up, down } = useMemo(() => trending(dishes), [dishes]);
+export function CategoryBlock({ data }: { data: OverviewResponse }) {
+  const cats = useMemo(() => topSlices(data.byCategory), [data.byCategory]);
+  const pays = useMemo(() => [...data.byPayment].filter((s) => s.value > 0).sort((a, b) => b.value - a.value).slice(0, 4), [data.byPayment]);
+  const total = cats.reduce((s, c) => s + c.value, 0);
+  const payTotal = pays.reduce((s, c) => s + c.value, 0);
+  const max = Math.max(0, ...cats.map((c) => c.value));
+
   return (
     <Card padded className="flex min-w-0 flex-col">
-      <CardHeader
-        title="Món đang lên / đang xuống"
-        description={`Số phần bán ${COMPARE_LABEL[period]}.`}
-        icon={<TrendingUp size={17} strokeWidth={1.9} />}
-      />
-      {up.length === 0 && down.length === 0 ? (
-        <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">Chưa đủ số liệu hai kỳ để so sánh.</p>
+      <BlockHead title="Doanh thu theo nhóm món" />
+      {total <= 0 ? (
+        <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">Chưa có số liệu để chia.</p>
       ) : (
-        <div className="mt-3 grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col">
-            <p className="overline text-[var(--accent)]">Đang lên</p>
-            {up.length ? (
-              <ul className="mt-1 flex flex-1 flex-col justify-around divide-y divide-[var(--border)]">{up.map((r) => <TrendRow key={r.dish.id} {...r} />)}</ul>
-            ) : (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">Không có món nào bán tăng.</p>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <p className="overline text-[var(--danger)]">Đang xuống</p>
-            {down.length ? (
-              <ul className="mt-1 flex flex-1 flex-col justify-around divide-y divide-[var(--border)]">{down.map((r) => <TrendRow key={r.dish.id} {...r} />)}</ul>
-            ) : (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">Không có món nào bán giảm.</p>
-            )}
+        <ul className="mt-3 space-y-3">
+          {cats.map((c) => (
+            <li key={c.key} className="grid min-w-0 grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto_2.75rem] items-center gap-3 text-[13.5px]">
+              <span className="truncate text-[var(--text-primary)]" title={c.label}>{c.label}</span>
+              <span className="h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]" role="presentation">
+                <span
+                  className={cn('block h-full rounded-full', c.key === 'other' ? 'bg-[var(--chart-4)]' : 'bg-[var(--chart-line)]')}
+                  style={{ width: `${Math.max(3, (c.value * 100) / max)}%` }}
+                />
+              </span>
+              <span className="text-right font-mono text-[12.5px] tabular-nums text-[var(--text-secondary)]">{formatNumber(c.value)}</span>
+              <span className="text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">{Math.round((c.value * 100) / total)}%</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {payTotal > 0 ? (
+        <div className="mt-auto pt-5">
+          <p className="text-[14px] font-semibold text-[var(--text-primary)]">Thanh toán</p>
+          <div className={cn('mt-2 grid gap-2', pays.length > 2 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>
+            {pays.map((p, i) => (
+              <div key={p.key} className={cn('min-w-0 rounded-item px-3 py-2.5', PAY_TONE[i % PAY_TONE.length])}>
+                <p className="truncate font-mono text-[16px] font-semibold tabular-nums">{formatNumber(p.value)}</p>
+                <p className="text-[12px] leading-4 opacity-90">
+                  {p.label} · {Math.round((p.value * 100) / payTotal)}%
+                </p>
+              </div>
+            ))}
           </div>
         </div>
-      )}
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------------ 4b. Kho cần chú ý */
-
-const STOCK_VARIANT = { out: 'danger', low: 'warning', ok: 'accent' } as const;
-
-export function StockWatchBlock({ data }: { data: InventoryResponse | undefined }) {
-  const need = data ? data.lowStockCount + data.outOfStockCount : 0;
-  return (
-    <Card padded className="min-w-0">
-      <CardHeader title="Kho cần chú ý" icon={<Boxes size={17} strokeWidth={1.9} />} />
-      {!data ? (
-        <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">Đang tải…</p>
-      ) : (
-        <>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Cần nhập thêm</p>
-              <p className={cn('font-mono text-[17px] font-semibold tabular-nums', need > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]')}>
-                {formatNumber(need)}
-              </p>
-            </div>
-            <div className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Phiếu chờ nhận</p>
-              <p className="font-mono text-[17px] font-semibold tabular-nums text-[var(--text-primary)]">{formatNumber(data.pendingReceipts)}</p>
-            </div>
-            <Link to="/quan-ly/cong-no" className="min-w-0 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5 hover:bg-[var(--bg-hover)]">
-              <p className="text-[12px] leading-4 text-[var(--text-muted)]">Nợ nhà cung cấp</p>
-              <p className="truncate font-mono text-[17px] font-semibold tabular-nums text-[var(--text-primary)]">{formatCompactCurrency(data.supplierDebt)}</p>
-            </Link>
-          </div>
-          {data.lowStock.length === 0 ? (
-            <p className="mt-4 text-[12.5px] text-[var(--text-muted)]">Nguyên liệu nào cũng còn đủ.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-[var(--border)]">
-              {data.lowStock.slice(0, 3).map((item) => (
-                <li key={item.id} className="flex min-w-0 items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-[var(--text-primary)]">{item.name}</span>
-                    <span className="block truncate font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
-                      Còn {formatQuantity(item.onHand, item.unit)} / tối thiểu {formatQuantity(item.minLevel, item.unit)}
-                    </span>
-                  </span>
-                  <Badge variant={STOCK_VARIANT[item.status]} className="shrink-0 whitespace-nowrap">{statusLabel(item.status)}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link to="/quan-ly/cong-no" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline">
-            Xem công nợ nhà cung cấp <ArrowRight size={13} aria-hidden />
-          </Link>
-        </>
-      )}
+      ) : null}
     </Card>
   );
 }

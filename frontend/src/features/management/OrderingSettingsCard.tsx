@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { TextInput, Toggle } from '@/components/common/Form';
@@ -13,12 +13,14 @@ const KEY = ['settings', 'ordering'] as const;
 /**
  * Cấu hình hệ thống → Gọi món tại bàn: tự đóng bàn đã mở mà khách chưa gọi món sau N phút (0 = tắt); bắt buộc nhân viên
  * phục vụ xác nhận món khách gửi qua QR trước khi chuyển bếp (V22) + số phút chờ trước khi nhắc lại.
+ * Tự đóng bàn hiện là công tắc + số phút (máy chủ vẫn nhận 0 = tắt).
  */
 export function OrderingSettingsCard() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: getOrderingSettings });
   const d = useDraft(q.data, (x) => ({ minutes: String(x.openTableTimeoutMinutes), requireConfirm: x.requireConfirm, remind: String(x.confirmRemindMinutes) }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const lastMinutes = useRef('');
   const save = useMutation({
     mutationFn: () => saveOrderingSettings({ openTableTimeoutMinutes: Number(d.draft!.minutes), requireConfirm: d.draft!.requireConfirm, confirmRemindMinutes: Number(d.draft!.remind) }),
     onSuccess: (data) => {
@@ -35,7 +37,10 @@ export function OrderingSettingsCard() {
 
   if (!d.draft) return <Skeleton className="h-60" />;
   const f = d.draft;
+  // Máy chủ vẫn lưu "0 phút" = tắt; ở đây hiện thành công tắc. Tắt rồi bật lại thì lấy lại số phút vừa dùng.
+  const autoClose = f.minutes !== '0';
   const change = (patch: Partial<typeof f>) => {
+    if (autoClose && patch.minutes === '0') lastMinutes.current = f.minutes;
     setErrors({});
     d.set(patch);
   };
@@ -44,14 +49,21 @@ export function OrderingSettingsCard() {
       <SettingsSection title="Gọi món tại bàn" description="Mã QR trên bàn chỉ gửi được món khi thu ngân đã mở bàn.">
         <SettingRow
           label="Tự đóng bàn chưa gọi món"
-          description="Bàn đã mở mà khách chưa gọi món sau số phút này thì tự đóng (khách bỏ về, mở nhầm bàn). 0 = không tự đóng."
-          htmlFor="open-timeout"
-          error={errors.openTableTimeoutMinutes}
+          description="Bàn đã mở mà khách chưa gọi món sau một thời gian thì tự đóng (khách bỏ về, mở nhầm bàn)."
         >
-          <UnitInput unit="phút">
-            <TextInput id="open-timeout" type="number" min={0} max={240} value={f.minutes} invalid={Boolean(errors.openTableTimeoutMinutes)} onChange={(e) => change({ minutes: e.target.value })} className="w-[96px]" />
-          </UnitInput>
+          <Toggle
+            checked={autoClose}
+            label="Tự đóng bàn chưa gọi món"
+            onChange={(v) => change({ minutes: v ? (lastMinutes.current || '30') : '0' })}
+          />
         </SettingRow>
+        {autoClose ? (
+          <SettingRow label="Đóng sau" description="Tính từ lúc mở bàn (1–240)." htmlFor="open-timeout" error={errors.openTableTimeoutMinutes}>
+            <UnitInput unit="phút">
+              <TextInput id="open-timeout" type="number" min={1} max={240} value={f.minutes} invalid={Boolean(errors.openTableTimeoutMinutes)} onChange={(e) => change({ minutes: e.target.value })} className="w-[96px]" />
+            </UnitInput>
+          </SettingRow>
+        ) : null}
         <SettingRow label="Phục vụ xác nhận món trước khi chuyển bếp" description="Món khách gửi qua QR chờ phục vụ của khu xác nhận. Tắt khi quán vắng người phục vụ.">
           <Toggle checked={f.requireConfirm} label="Phục vụ xác nhận món trước khi chuyển bếp" onChange={(v) => change({ requireConfirm: v })} />
         </SettingRow>

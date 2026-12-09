@@ -63,6 +63,11 @@ export function saveCategory(input: { id?: string; name: string; active: boolean
     : api.post<DishCategory>('/api/dish-categories', body);
 }
 
+/** PUT /api/dish-categories/order — đủ mọi danh mục theo thứ tự mới (thứ tự ở trang gọi món, thực đơn khách, danh sách món). */
+export function reorderCategories(ids: string[]): Promise<(DishCategory & { dishCount: number })[]> {
+  return api.put<(DishCategory & { dishCount: number })[]>('/api/dish-categories/order', { ids });
+}
+
 /** GET /api/allergens — danh sách dị nguyên nhà hàng khai báo (bảng allergens). */
 export function getAllergens(): Promise<string[]> {
   return api.get<string[]>('/api/allergens');

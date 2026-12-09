@@ -17,10 +17,11 @@ export function SubPageHeader({ title, description, backTo, backLabel = 'Quay l�
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 sm:flex-nowrap">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Khung chữ cần tối thiểu ~24rem; hẹp hơn (vd 1024px nhiều nút) thì nút xuống dòng dưới, tiêu đề không bị cắt. */}
+      <div className="min-w-0 flex-[1_1_24rem]">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="min-w-0 truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">{title}</h1>
+          <h1 className="line-clamp-2 min-w-0 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">{title}</h1>
           {badge}
         </div>
         {description ? <div className="mt-1 text-[13.5px] text-[var(--text-secondary)]">{description}</div> : null}

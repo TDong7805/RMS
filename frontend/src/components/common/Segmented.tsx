@@ -4,6 +4,8 @@ export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   count?: number;
+  /** Đơn vị sau số đếm, VD "bàn" → "8 bàn". */
+  countUnit?: string;
 }
 
 export interface SegmentedProps<T extends string> {
@@ -55,6 +57,7 @@ export function Segmented<T extends string>({
                 )}
               >
                 {option.count}
+                {option.countUnit ? <span className="font-sans"> {option.countUnit}</span> : null}
               </span>
             ) : null}
           </button>
