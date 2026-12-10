@@ -253,6 +253,19 @@ export function MoveTableDialog({
 
 /* ---------------------------------------------------------------- Lập hóa đơn */
 
+/** "Bò cuốn x1, Bò cuốn x1, Gỏi x2" → "Bò cuốn ×2, Gỏi ×2" (critique 10/12, T10). Tên dạng "Tên xN" do máy chủ gửi. */
+function groupNames(list: string[]): string {
+  const m = new Map<string, number>();
+  for (const s of list) {
+    const k = /^(.*?)\s*x(\d+)$/.exec(s);
+    const name = k ? k[1] : s, n = k ? Number(k[2]) : 1;
+    m.set(name, (m.get(name) ?? 0) + n);
+  }
+  return [...m].map(([name, n]) => `${name} ×${n}`).join(', ');
+}
+/** Tổng số phần trong danh sách "Tên xN" (khớp chữ "Còn N món" ở khung bàn). */
+const countPortions = (list: string[]) => list.reduce((n, s) => n + Number(/x(\d+)$/.exec(s)?.[1] ?? 1), 0);
+
 export function CreateInvoiceDialog({ orderId, open, onClose, onCreated }: { orderId: string; open: boolean; onClose: () => void; onCreated: (inv: Invoice) => void }) {
   const preview = useQuery({ queryKey: ['thu-ngan', 'invoice-preview', orderId], queryFn: () => getInvoicePreview(orderId), enabled: open, retry: false, gcTime: 0 });
   const [company, setCompany] = useState('');
@@ -302,7 +315,7 @@ export function CreateInvoiceDialog({ orderId, open, onClose, onCreated }: { ord
         <div className="space-y-4">
           {p.blockers.length ? (
             <p className="rounded-item bg-[var(--warning-soft)] px-3 py-2 text-[13.5px] text-[var(--warning)]">
-              Còn {p.blockers.length} món chưa xong: {p.blockers.join(', ')}. Hãy chờ bếp hoàn thành hoặc hủy món chưa làm.
+              Còn {countPortions(p.blockers)} món bếp chưa làm xong: {groupNames(p.blockers)}. Chờ bếp xong hoặc hủy món chưa làm rồi lập lại.
             </p>
           ) : null}
           {p.lines.length === 0 ? <p className="text-[13.5px] text-[var(--danger)]">Đơn không có món để lập hóa đơn. Bạn có thể hủy đơn.</p> : null}
@@ -328,7 +341,7 @@ export function InvoiceLines({ lines, total }: { lines: { name: string; price: n
         <thead className="bg-[var(--bg-subtle)] text-[12px] text-[var(--text-muted)]">
           <tr>
             <th className="px-3 py-2 text-left font-semibold">Món</th>
-            <th className="px-3 py-2 text-right font-semibold">SL</th>
+            <th className="px-3 py-2 text-right font-semibold">Số lượng</th>
             <th className="px-3 py-2 text-right font-semibold">Đơn giá</th>
             <th className="px-3 py-2 text-right font-semibold">Thành tiền</th>
           </tr>
@@ -405,6 +418,9 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
   const cashLine = lines.find((l) => l.method === 'cash' && l.cashGiven);
   const change = cashLine ? num(cashLine.cashGiven) - num(cashLine.amount) : null;
   const hasTransfer = lines.some((l) => l.method === 'transfer');
+  // #3: tiền mặt khách đưa ít hơn số phải trả thì khóa nút xác nhận (máy chủ vẫn chặn thêm một lớp).
+  const shortCash = change !== null && change < 0;
+  const canPay = remaining === 0 && !blocked && !shortCash;
 
   const m = useMutation({
     mutationFn: () =>
@@ -445,7 +461,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={remaining !== 0 || blocked} title={blocked ? 'Chọn thu ngân đang thu tiền' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={!canPay} title={blocked ? 'Chọn thu ngân đang thu tiền' : shortCash ? 'Tiền khách đưa chưa đủ' : remaining !== 0 ? 'Số tiền các cách trả chưa khớp tổng hóa đơn' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
@@ -455,7 +471,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
           className={cn('grid gap-5', hasTransfer && invoice.transfer ? 'md:grid-cols-[minmax(0,1fr)_260px]' : '')}
           // #32: Enter trong ô nhập = Xác nhận thanh toán (khi đã đủ tiền).
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLElement).dataset.noSubmit === undefined && remaining === 0 && !blocked && !m.isPending) {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLElement).dataset.noSubmit === undefined && canPay && !m.isPending) {
               e.preventDefault();
               m.mutate();
             }
@@ -504,7 +520,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                           role="radio"
                           aria-checked={l.method === k}
                           onClick={() => set(i, { method: k })}
-                          className={cn('h-9 rounded-control border px-1 text-[12.5px] font-semibold', l.method === k ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)]')}
+                          className={cn('h-11 rounded-control border px-1 text-[13px] font-semibold', l.method === k ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)]')}
                         >
                           {PAY_METHOD_LABEL[k]}
                         </button>
@@ -540,7 +556,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                       {/* #32: nút tiền nhanh — đủ tiền và các mệnh giá làm tròn lên. */}
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {quickCash(num(l.amount)).map((v) => (
-                          <button key={v} type="button" onClick={() => set(i, { cashGiven: String(v) })} className="h-8 rounded-full border border-[var(--border-strong)] px-3 font-mono text-[12.5px] font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">
+                          <button key={v} type="button" onClick={() => set(i, { cashGiven: String(v) })} className="h-11 rounded-control border border-[var(--border-strong)] px-3 font-mono text-[13px] font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">
                             {v === num(l.amount) ? 'Đủ tiền' : v.toLocaleString('vi-VN')}
                           </button>
                         ))}

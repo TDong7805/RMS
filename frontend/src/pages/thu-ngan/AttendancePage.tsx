@@ -64,7 +64,7 @@ export default function AttendancePage() {
 
   const d = list.data;
   return (
-    <StaffPortalShell wide>
+    <StaffPortalShell wide crumb="Chấm công nhân viên">
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Chấm công nhân viên"

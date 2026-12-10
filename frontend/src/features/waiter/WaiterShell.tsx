@@ -2,8 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BellRing, BookOpen, HandPlatter, LayoutGrid, ScanFace, UserRound, Wifi, WifiOff } from 'lucide-react';
-import { getConfirmations, getWaiterFloor, getWaiterRequests, WAITER_KEYS, WAITER_STREAM } from '@/api/waiter';
+import { BookOpen, ClipboardCheck, HandPlatter, LayoutGrid, ScanFace, UserRound, Wifi, WifiOff } from 'lucide-react';
+import { getConfirmations, getWaiterFloor, WAITER_KEYS, WAITER_STREAM } from '@/api/waiter';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { beep, unlockAudio, useLiveEvents } from '@/features/ordering/live';
@@ -13,14 +13,14 @@ import { cn } from '@/lib/cn';
  * Khu Nhân viên phục vụ — thiết kế cho điện thoại: thanh trên (ca theo lịch, trạng thái kết nối, chuông, tài khoản),
  * nội dung ở giữa, thanh tab dưới đáy (dễ bấm bằng ngón cái). Nền luôn sáng như khu Thu ngân.
  * Cập nhật trực tiếp qua SSE /api/phuc-vu/stream: "change" → tải lại; "layout" → quản lý vừa sửa sơ đồ bàn.
- * Có yêu cầu hỗ trợ / đơn chờ xác nhận / món bếp vừa xong mới trong khu của mình → âm báo + rung.
+ * Có đơn chờ xác nhận / món bếp vừa xong mới trong khu của mình → âm báo + rung (V37: không còn yêu cầu hỗ trợ — khách nhắn thu ngân).
  * 27/11/2026: phục vụ tự chấm công trên điện thoại của mình (/phuc-vu/toi). Chưa vào ca / đã tan ca → dải nhắc, chỉ xem
  * (máy chủ chặn thao tác — WaiterGuard), không âm báo / thông báo. Đăng nhập lúc đang có ca mà chưa chấm → tự mở trang chấm công một lần.
  */
 
 const TABS = [
   { to: '/phuc-vu', label: 'Sơ đồ', icon: LayoutGrid, end: true },
-  { to: '/phuc-vu/yeu-cau', label: 'Yêu cầu', icon: BellRing, end: false, badge: 'requests' as const },
+  { to: '/phuc-vu/yeu-cau', label: 'Xác nhận', icon: ClipboardCheck, end: false, badge: 'requests' as const },
   { to: '/phuc-vu/mon-xong', label: 'Món xong', icon: HandPlatter, end: false, badge: 'ready' as const },
   { to: '/phuc-vu/thuc-don', label: 'Thực đơn', icon: BookOpen, end: false },
   // Của tôi: chấm công / tan ca, lịch làm, lịch sử chấm công, phiếu lương, hồ sơ.
@@ -34,7 +34,6 @@ export function WaiterShell({ children, title, fill = false }: { children: React
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const floor = useQuery({ queryKey: WAITER_KEYS.floor, queryFn: getWaiterFloor, refetchInterval: 15_000 });
-  const waiting = useQuery({ queryKey: WAITER_KEYS.requests('waiting'), queryFn: () => getWaiterRequests('waiting'), refetchInterval: 15_000 });
   const confirms = useQuery({ queryKey: WAITER_KEYS.confirmations, queryFn: getConfirmations, refetchInterval: 15_000 });
   const { connected } = useLiveEvents(WAITER_STREAM, [WAITER_KEYS.all], undefined, {
     layout: (data) => {
@@ -63,12 +62,11 @@ export function WaiterShell({ children, title, fill = false }: { children: React
   const areaOf = new Map((floor.data?.floor.tables ?? []).map((t) => [t.id, t.areaId]));
   const readyMine = (floor.data?.floor.ready ?? []).filter((r) => mine.length === 0 || mine.includes(areaOf.get(r.tableId) ?? ''));
 
-  // Yêu cầu Mới / đơn chờ xác nhận mới (hoặc vừa quá giờ) / món vừa xong trong khu của mình → âm báo + rung.
+  // Đơn chờ xác nhận mới (hoặc vừa quá giờ) / món vừa xong trong khu của mình → âm báo + rung.
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (!waiting.data || !confirms.data || !floor.data) return;
+    if (!confirms.data || !floor.data) return;
     const ids = new Set([
-      ...waiting.data.items.filter((r) => r.status === 'new').map((r) => 'r' + r.id),
       ...confirms.data.items.map((c) => `c${c.orderId}:${c.items.length}:${c.overdue ? 1 : 0}`),
       ...readyMine.map((r) => 'd' + r.id),
     ]);
@@ -80,10 +78,10 @@ export function WaiterShell({ children, title, fill = false }: { children: React
     }
     seen.current = ids;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting.data, confirms.data, floor.data]);
+  }, [confirms.data, floor.data]);
 
   const counts = {
-    requests: (waiting.data?.items.filter((r) => r.status === 'new').length ?? 0) + (confirms.data?.count ?? 0),
+    requests: confirms.data?.count ?? 0,
     ready: readyMine.length,
     // Chấm đỏ ở "Của tôi" khi đang có ca mà chưa chấm công.
     clock: floor.data && floor.data.onShift && !floor.data.clockedIn ? 1 : 0,

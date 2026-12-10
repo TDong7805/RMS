@@ -7,9 +7,6 @@ import com.rms.ordering.CashierService.OrderDetail;
 import com.rms.ordering.LiveEvents;
 import com.rms.ordering.OrderCore.OrderView;
 import com.rms.ordering.QrOrderingService;
-import com.rms.ordering.ServiceRequestService;
-import com.rms.ordering.ServiceRequestService.Request;
-import com.rms.ordering.ServiceRequestService.RequestList;
 import com.rms.common.Ids;
 import com.rms.waiter.WaiterService.WaiterFloor;
 import java.util.List;
@@ -18,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -35,10 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * POST /api/phuc-vu/orders/{id}/merge           {tableId} ghép bàn
  * GET  /api/phuc-vu/menu                        thực đơn (tra cứu / gọi món hộ)
  * POST /api/phuc-vu/tables/{id}/items           {items: [...]} gọi món hộ khách (như giỏ món của trang QR)
- * GET  /api/phuc-vu/requests?status             yêu cầu hỗ trợ của khách trong khu vực của mình (waiting | done | cancelled)
- * POST /api/phuc-vu/requests/{id}/accept        "Tôi đến"
- * POST /api/phuc-vu/requests/{id}/done
- * POST /api/phuc-vu/requests/{id}/cancel
+ * (V37: bỏ /api/phuc-vu/requests — "Gọi nhân viên" thành "Nhắn nhà hàng" do thu ngân trả lời, điều phục vụ bằng bộ đàm.)
  * GET  /api/phuc-vu/confirmations               bàn có món khách gửi đang chờ xác nhận (khu của mình / quá giờ)
  * POST /api/phuc-vu/orders/{id}/confirm         {rejects: [{itemId, reason}]} xác nhận đơn → bếp; món trong rejects bị bỏ
  * Mọi POST đòi đã chấm công vào ca (WaiterGuard, 27/11/2026); chưa vào ca chỉ xem. Món xong do bếp bấm "Đã mang đi".
@@ -50,19 +43,17 @@ public class WaiterController {
     private final WaiterService service;
     private final CashierService cashier;
     private final QrOrderingService ordering;
-    private final ServiceRequestService requests;
     private final LiveEvents live;
     private final ConfirmService confirms;
     private final WaiterGuard guard;
 
     public WaiterController(WaiterService service, CashierService cashier, QrOrderingService ordering,
-                            ServiceRequestService requests, LiveEvents live, ConfirmService confirms, WaiterGuard guard) {
+                            LiveEvents live, ConfirmService confirms, WaiterGuard guard) {
         this.confirms = confirms;
         this.guard = guard;
         this.service = service;
         this.cashier = cashier;
         this.ordering = ordering;
-        this.requests = requests;
         this.live = live;
     }
 
@@ -127,29 +118,6 @@ public class WaiterController {
         return ordering.sendByStaff(Ids.parse(id, "Không tìm thấy bàn"), in);
     }
 
-
-    @GetMapping("/api/phuc-vu/requests")
-    public RequestList requests(@RequestParam(required = false) String status) {
-        return requests.listForWaiter(status);
-    }
-
-    @PostMapping("/api/phuc-vu/requests/{id}/accept")
-    public Request accept(@PathVariable String id) {
-        guard.requireOnDuty();
-        return requests.accept(id);
-    }
-
-    @PostMapping("/api/phuc-vu/requests/{id}/done")
-    public Request done(@PathVariable String id) {
-        guard.requireOnDuty();
-        return requests.doneByWaiter(id);
-    }
-
-    @PostMapping("/api/phuc-vu/requests/{id}/cancel")
-    public Request cancel(@PathVariable String id) {
-        guard.requireOnDuty();
-        return requests.cancelByWaiter(id);
-    }
 
     @GetMapping("/api/phuc-vu/confirmations")
     public ConfirmService.PendingList confirmations() {

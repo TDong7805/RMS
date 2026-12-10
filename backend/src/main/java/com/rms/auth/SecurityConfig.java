@@ -28,7 +28,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
  *  - /api/bep/**                 : Nhân viên bếp → ROLE_KITCHEN
  *  - /api/thu-ngan/**            : Thu ngân → ROLE_CASHIER
  *  - /api/phuc-vu/**             : Nhân viên phục vụ → ROLE_WAITER
- *  - /api/toi/**                 : thông tin, chấm công khuôn mặt của chính mình → phục vụ, thu ngân, bếp
+ *  - /api/toi/**                 : thông tin, chấm công khuôn mặt của chính mình → phục vụ, thu ngân, bếp, kho (10/12/2026)
  *  - /uploads/cham-cong, /uploads/khuon-mat : ảnh khuôn mặt KHÔNG phục vụ công khai (xem qua API có kiểm quyền)
  *  - /api/** còn lại             : chức năng của Quản lý nhà hàng → ROLE_MANAGER.
  *
@@ -85,7 +85,7 @@ public class SecurityConfig {
                 // #9: Quản lý xem và HỦY phiếu xuất kho (điều kiện hủy ở IssueService.cancelBlocker).
                 .requestMatchers(HttpMethod.GET, "/api/kho/issues", "/api/kho/issues/*").hasAnyRole("WAREHOUSE", "MANAGER")
                 .requestMatchers(HttpMethod.PATCH, "/api/kho/issues/*/cancel").hasAnyRole("WAREHOUSE", "MANAGER")
-                .requestMatchers("/api/toi/**").hasAnyAuthority("ROLE_WAITER", "CASHIER_SELF", "KITCHEN_SELF")
+                .requestMatchers("/api/toi/**").hasAnyAuthority("ROLE_WAITER", "CASHIER_SELF", "KITCHEN_SELF", "ROLE_WAREHOUSE")
                 .requestMatchers("/api/phuc-vu/**").hasRole("WAITER")
                 .requestMatchers("/api/kho/**").hasRole("WAREHOUSE")
                 .requestMatchers("/api/bep/**").hasAuthority("KITCHEN_SCREEN")

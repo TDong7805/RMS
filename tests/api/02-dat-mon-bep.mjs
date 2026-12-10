@@ -1,5 +1,6 @@
 // [02-dat-mon-bep.mjs] B, C: khách gọi món qua QR, bếp bắt đầu / xong / Đã lấy / hủy món / món tạm hết
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+openAllDay('02'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");

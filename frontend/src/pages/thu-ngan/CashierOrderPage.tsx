@@ -77,7 +77,7 @@ export default function CashierOrderPage() {
               description={`${o.areaName} · mở lúc ${formatDateTime(o.createdAt)}${d.closedAt ? ` · đóng lúc ${formatDateTime(d.closedAt)}` : ''} · nguồn: QR tại bàn`}
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate(-1)}>Quay lại</Button>
+                  <Button variant="outline" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate(-1)}>Quay lại</Button>
                   {o.status === 'open' ? (
                     <Button variant="outline" size="sm" leadingIcon={<Printer size={15} />} onClick={() => printProvisional(o)}>In tạm tính</Button>
                   ) : null}
@@ -104,7 +104,7 @@ export default function CashierOrderPage() {
               <Card className="overflow-hidden">
                 <div className="p-5 pb-3"><CardHeader title="Món trong đơn" description="Theo đợt gọi, mới nhất ở trên." /></div>
                 <DataTable minWidth={760}>
-                  <thead><tr><Th>Đợt</Th><Th>Món</Th><Th className="text-right">SL</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Thành tiền</Th><Th>Trạng thái</Th><Th>Thời điểm</Th><Th /></tr></thead>
+                  <thead><tr><Th>Đợt</Th><Th>Món</Th><Th className="text-right">Số lượng</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Thành tiền</Th><Th>Trạng thái</Th><Th>Thời điểm</Th><Th /></tr></thead>
                   <tbody>
                     {o.items.map((i) => (
                       <tr key={i.id} className={i.status === 'cancelled' ? 'text-[var(--text-muted)]' : undefined}>

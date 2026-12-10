@@ -521,3 +521,33 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
   - cối tiêu, thớt, chậu hương thảo trên quầy (nét vẽ cùng kiểu hoạ tiết nền).
 - Người dùng bật "giảm chuyển động" thì hơi nóng / Zzz đứng yên, dụng cụ không lắc.
 - **Bản mẫu:** `docs/ke-hoach/mau-noi-bo/qr-dau-trang/chu-nghe-thuat.html`.
+
+## Khu nhân viên lần 1: giao diện Thu ngân + Cổng nhân viên (10/12/2026, nhánh `ui/quan-ly-mau-cham`, chưa commit)
+- **Màu và kiểu chung:** Thu ngân và Cổng nhân viên dùng bộ màu chàm, bo góc nhỏ giống khu Quản lý / Kho.
+- **Màn quầy Thu ngân** (hướng "Dải việc trên, sơ đồ rộng"):
+  - Thanh trên có tab Sơ đồ bàn / Đơn hàng / Yêu cầu / Hóa đơn, ô tìm bàn, tiền đã thu hôm nay, giờ, chuông, nút tài khoản (Thông báo, Đổi mật khẩu, Đăng xuất).
+  - Dải "Cần làm ngay": 2 việc gấp nhất (khách gọi tính tiền / chờ thu tiền, rồi bàn chờ món lâu), còn lại gom "Xem thêm".
+  - Dải giờ lịch đặt hôm nay (6 tiếng quanh giờ hiện tại, vạch đỏ = bây giờ, luôn 2 hàng, hết chỗ gom "+N"). Bấm một lịch → thẻ nhỏ: khách đã đến (mở bàn), mở lịch, xem bàn. Có lịch trễ từ trước, lịch đã xử lý, nút Thêm lịch.
+  - Sơ đồ rộng hết màn, bàn tô nhạt + viền + chữ trạng thái. Đổi chữ "Quá giờ" thành "Chờ món lâu" (món chờ bếp quá số phút cấu hình). Bỏ cột trái "Bàn đang có khách".
+  - Đơn hàng, Hóa đơn: bấm cả dòng để mở chi tiết. "SL" → "Số lượng".
+  - Sửa lỗi: nút "Xác nhận thanh toán" khóa khi tiền mặt khách đưa chưa đủ.
+- **Cổng nhân viên:**
+  - Điện thoại: đầu trang có dải tuần + dải giờ ca, thẻ vào / tan ca, nhắc đăng ký khuôn mặt, ô chức năng, thanh dưới Hôm nay / Ca làm / Phiếu lương / Hồ sơ.
+  - Máy tính: hồ sơ, ca tiếp theo, lịch ca tháng (bấm ngày → bảng tuần), 4 thẻ số (ca tuần này, giờ công tháng, phiếu lương mới nhất, thông báo), chấm công gần đây. Trang Ca làm là bảng tuần ngày × ca, ghi đã chấm / chấm lệch ca / không chấm công.
+  - **Nhân viên kho** được dùng Cổng nhân viên (tự chấm công khuôn mặt, xem ca, phiếu lương); lối vào trong menu tài khoản khu Kho. Quản lý vẫn không có.
+- **Chủ dự án chốt (làm ở bước sau):**
+  - "Gọi nhân viên" đổi thành **"Nhắn nhà hàng"** (khung tin nhắn bàn ↔ thu ngân, thu ngân điều phục vụ bằng bộ đàm, app Phục vụ không nhận yêu cầu nữa).
+  - Lịch đặt website chưa xếp bàn tính vào sức chứa khu.
+  - Bỏ các chức năng chỉ có trên nhánh develop (kết ca kiểm két, duyệt giảm giá > 10%, chia hóa đơn, hủy món đã làm, mã PIN).
+- **Kiểm thử:** API trên rms_test sạch 960/961. Bước hỏng của bộ 05 cần lịch đặt trong 2 giờ tới, chạy sau 20:00 thì không còn; không do sửa đổi.
+
+### Lần 1 — phần làm tiếp 11/12/2026 (Phiên 15–16)
+- **Test chạy được cả khuya:** test tự mở giờ phục vụ cả ngày (trả lại khi xong), dùng ngày theo giờ máy, tự tạo / tự dọn lịch đặt và chấm công cần cho bước test. Bộ test dừng giữa chừng giờ tính là không đạt.
+- **Cổng nhân viên:** khung riêng có đường dẫn "Tổng quan › …" và nút quay lại; Ca làm ghi Đã chấm / Đang trong ca / Chấm lệch ca / Thiếu giờ ra; thẻ Vào / tan ca ghi "Mở chấm công lúc …" khi chưa tới giờ; Hồ sơ có khối khuôn mặt + nút Đăng ký; máy tính có bảng Lịch sử chấm công (tổng giờ) và Phiếu lương; thẻ số "Trễ / về sớm tháng N" thay thẻ thông báo. Kho: bỏ "Thông báo" trùng ở menu trái; Quản lý: bỏ "Cài đặt" trùng ở menu tài khoản. Cột nhỏ ở tổng quan có ô số liệu khi rê / chạm / dùng phím mũi tên.
+- **Thu ngân:** chú thích "Đang giữ bàn"; chân khung bàn báo "Còn N món bếp chưa làm xong"; tab "Tất cả tầng" chỉ hiện khi mọi tầng vừa khung; dải lịch báo lịch tiếp theo khi mấy giờ tới chưa có lịch; nút quay lại có viền.
+- **"Nhắn nhà hàng" thay "Gọi nhân viên" (V37):** khung tin nhắn bàn (QR) ↔ thu ngân, tự trả lời, "Đã xem", 200 ký tự / tin, 30 tin / lượt, cách nhau 3 giây; bàn chưa mở chỉ có "Nhờ mở bàn"; thanh toán / hủy đơn / đóng bàn thì đóng khung, chuyển bàn thì đi theo. Thu ngân: bàn "Khách nhắn" trên sơ đồ, đầu "Cần làm ngay", phần tin nhắn trong khung bàn và tab Yêu cầu. Phục vụ không nhận yêu cầu của khách nữa (tab đổi thành "Xác nhận" — chỉ còn xác nhận đơn QR). Nút trên trang QR vẫn là biểu tượng chuông.
+- **Lỗi #1:** lịch đặt chưa xếp bàn cùng khu, chồng giờ được tính giữ chỗ khi kiểm tra sức chứa khu.
+- **Đặc tả Word:** `DacTa_UC_DatMon_Bep_ThuNgan.docx` (UC-KH-05 Nhắn nhà hàng, UC-TN-01 giao diện mới, UC-TN-06, mục 6.4, tác nhân, mục mới 14 Cổng nhân viên UC-NV-01…04); `CodeUC_QLNH.docx` (quy tắc sức chứa khu).
+- **Kiểm thử:** `-ResetTest` rồi chạy toàn bộ: 979/979 (bộ mới `23-nhan-nha-hang`, thêm bước lỗi #1 ở bộ 17).
+- **Để sau:** dọn phần sót của "Gọi nhân viên" ở đợt rà cắt gọn code; X6 phân trang Chấm công nhân viên; X12 Kho tràn ngang ở 390px; X13 cột nhỏ nhạt; sơ đồ một tầng cuộn dọc nhẹ ở 1366×650; tự đăng xuất máy dùng chung.
+

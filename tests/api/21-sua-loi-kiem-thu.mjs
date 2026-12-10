@@ -3,7 +3,8 @@
 //  KT-02: nhân viên đã xóa tài khoản vẫn có dòng lương cho giờ đã làm trong kỳ; thu ngân sửa được giờ ra còn thiếu của họ.
 //  KT-03: Quản lý hủy hóa đơn ĐÃ THANH TOÁN (kèm lý do) → đơn mở lại, thu ngân lập hóa đơn đúng rồi thu lại.
 // (KT-04 — chặn gửi lại mã khuôn mặt đăng ký — nằm trong 13-phuc-vu-cham-cong.mjs.)
-import { BASE, sql, fakeClockIn } from '../lib/env.mjs';
+import { BASE, sql, fakeClockIn, openAllDay } from '../lib/env.mjs';
+openAllDay('21'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 400)}`); };

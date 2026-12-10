@@ -1,5 +1,6 @@
-// [03-thu-ngan.mjs] A, D1–D16: yêu cầu khách (từ V20 hỗ trợ do phục vụ nhận), hủy món / hủy đơn, chuyển bàn, hóa đơn, thanh toán
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+// [03-thu-ngan.mjs] A, D1–D16: Nhắn nhà hàng (V37, thay gọi nhân viên) + yêu cầu thanh toán, hủy món / hủy đơn, chuyển bàn, hóa đơn, thanh toán
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+openAllDay('03'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -10,6 +11,7 @@ const T05 = sql("SELECT qr_token FROM dining_tables WHERE code='T04'");
 const T06 = sql("SELECT qr_token FROM dining_tables WHERE code='T06'");
 const T03 = sql("SELECT qr_token FROM dining_tables WHERE code='T03'");
 let pass = 0, fail = 0;
+const wait = (ms) => new Promise((res) => setTimeout(res, ms)); // tin nhắn của khách cách nhau ≥ 3 giây
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 400)}`); };
 const j = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
 const pub = (p, body) => fetch(BASE + '/api/public/qr/' + p, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }).then(j);
@@ -34,16 +36,18 @@ const waiter = await login('nam.hoang');
 const bep = await login('khu.bep');
 const ql = await login('tuan.nguyen');
 
-/* ---------------- Khách: gọi nhân viên */
+/* ---------------- Khách: nhắn nhà hàng khi bàn chưa mở (V37) */
+sql("UPDATE table_messages SET closed=1 WHERE table_id IN (SELECT id FROM dining_tables WHERE code IN ('T03','T04','T06')); SELECT 1");
 let info = await pub(T05);
-ok('T05 chưa có yêu cầu / hóa đơn', info.body.support === null && info.body.payment === null && info.body.invoice === null, info.body);
-let r = await pub(T05 + '/requests', { type: 'other', content: '' });
-ok('Khác mà thiếu nội dung → 422', r.status === 422 && r.body.fields?.content, r);
-r = await pub(T05 + '/requests', { type: 'support', content: 'Thêm chén đũa' });
-ok('gọi nhân viên → Mới', r.status === 200 && r.body.support?.status === 'new' && r.body.support.content === 'Thêm chén đũa', r);
-const supportId = r.body.support?.id;
-r = await pub(T05 + '/requests', { type: 'consult', content: '' });
-ok('gọi lần 2 khi đang chờ → 409', r.status === 409 && /đã gửi yêu cầu/.test(r.body.message), r);
+ok('T05 chưa có tin nhắn / yêu cầu / hóa đơn, bàn chưa mở → chưa gõ được', info.body.chat?.messages.length === 0 && info.body.chat.canType === false
+  && info.body.payment === null && info.body.invoice === null, info.body);
+let r = await pub(T05 + '/messages', { text: 'Cho mình gọi món' });
+ok('bàn chưa mở: gõ tin tự do → 409', r.status === 409 && /Nhờ mở bàn/.test(r.body.message), r);
+r = await pub(T05 + '/messages', { openTable: true });
+ok('bàn chưa mở: "Nhờ mở bàn" → dòng của khách + nhà hàng tự trả lời', r.status === 200 && r.body.chat.messages.length === 2
+  && r.body.chat.messages[0].sender === 'customer' && r.body.chat.messages[0].body === 'Bàn nhờ mở bàn' && r.body.chat.messages[1].sender === 'auto', r.body?.chat);
+r = await pub(T05 + '/messages', { openTable: true });
+ok('nhờ mở bàn lần 2 khi chưa ai xem → 409', r.status === 409 && /Đã nhờ mở bàn/.test(r.body.message), r);
 r = await pub(T05 + '/payment-request', { method: 'cash' });
 ok('yêu cầu thanh toán khi chưa gọi món → 409', r.status === 409 && /chưa có món/.test(r.body.message), r);
 
@@ -54,37 +58,60 @@ await tn.post(`/api/thu-ngan/tables/${sql("SELECT id FROM dining_tables WHERE co
 const sent = await pub(T05 + '/orders', { items: [{ dishId: ds[0].id, qty: 2 }, { dishId: ds[1].id, qty: 1 }] });
 ok('gửi món tạo đơn', sent.status === 200, sent);
 const orderId = sent.body.id;
+
+/* ---------------- Khách nhắn khi bàn đang mở, thu ngân đọc + trả lời (V37) */
+r = await pub(T05 + '/messages', { text: '  ' });
+ok('tin rỗng → 422', r.status === 422 && r.body.fields?.text, r);
+r = await pub(T05 + '/messages', { text: 'x'.repeat(201) });
+ok('tin quá 200 ký tự → 422', r.status === 422 && /200/.test(r.body.fields?.text), r);
+await wait(3100);
+r = await pub(T05 + '/messages', { text: 'Thêm   chén đũa' });
+ok('bàn mở: gõ tự do được, không tự trả lời lần 2', r.status === 200 && r.body.chat.canType === true
+  && r.body.chat.messages.at(-1).body === 'Thêm chén đũa' && r.body.chat.messages.filter((m) => m.sender === 'auto').length === 1 && r.body.chat.left === 28, r.body?.chat);
+r = await pub(T05 + '/messages', { text: 'Thêm nước' });
+ok('nhắn dồn dưới 3 giây → 429', r.status === 429 && /đợi vài giây/.test(r.body.message), r);
+const T04_ID = sql("SELECT id FROM dining_tables WHERE code='T04'");
+let fl = await tn.get('/api/thu-ngan/floor');
+ok('sơ đồ thu ngân: T04 "Khách nhắn" 2 tin chưa đọc, đếm bàn có tin', fl.body.tables.find((t) => t.code === 'T04').unreadMessages === 2 && fl.body.messageCount >= 1, fl.body.tables.find((t) => t.code === 'T04'));
+let threads = await tn.get('/api/thu-ngan/messages');
+ok('danh sách tin nhắn: T04 đứng đầu (chưa đọc)', threads.status === 200 && threads.body[0]?.tableCode === 'T04' && threads.body[0].unread === 2 && threads.body[0].lastBody === 'Thêm chén đũa', threads.body);
+ok('phục vụ không vào được tin nhắn của thu ngân → 403', (await waiter.get('/api/thu-ngan/messages')).status === 403);
+r = await tn.post(`/api/thu-ngan/tables/${T04_ID}/messages/read`);
+ok('thu ngân xem → hết chưa đọc', r.status === 200 && r.body.unread === 0, r.body);
+info = await pub(T05);
+ok('khách thấy "Đã xem"', info.body.chat.messages.filter((m) => m.sender === 'customer').every((m) => m.read), info.body.chat);
+r = await tn.post(`/api/thu-ngan/tables/${T04_ID}/messages`, { text: 'Nhân viên đến ngay ạ' });
+ok('thu ngân trả lời → có tên người trả lời', r.status === 200 && r.body.messages.at(-1).sender === 'staff' && r.body.messages.at(-1).staffName, r.body);
+info = await pub(T05);
+ok('khách có 2 tin mới của nhà hàng (tự trả lời + thu ngân)', info.body.chat.unread === 2 && info.body.chat.messages.at(-1).sender === 'staff', info.body.chat);
+info = await pub(T05 + '/messages/read', {});
+ok('khách mở khung → đã xem, thu ngân thấy "Khách đã xem"', info.body.chat.unread === 0
+  && (await tn.get(`/api/thu-ngan/tables/${T04_ID}/messages`)).body.messages.at(-1).read === true, info.body.chat);
+ok('không còn đường gọi nhân viên cũ', (await pub(T05 + '/requests', { type: 'support', content: '' })).status >= 400
+  && (await waiter.get('/api/phuc-vu/requests')).status >= 400);
 r = await pub(T05 + '/payment-request', { method: 'bitcoin' });
 ok('hình thức sai → 422', r.status === 422 && r.body.fields?.method, r);
 r = await pub(T05 + '/payment-request', { method: 'transfer', vatCompany: 'Cty A', vatTaxCode: '123' });
 ok('mã số thuế sai → 422', r.status === 422 && r.body.fields?.vatTaxCode, r);
 r = await pub(T05 + '/payment-request', { method: 'transfer', vatCompany: 'Công ty TNHH Thử', vatTaxCode: '0312345678-001' });
 ok('yêu cầu thanh toán → Mới', r.status === 200 && r.body.payment?.status === 'new' && r.body.payment.paymentMethod === 'transfer', r);
+ok('khung tin nhắn có dòng hệ thống "yêu cầu thanh toán", không tính chưa đọc', r.body.chat.messages.at(-1).sender === 'system'
+  && /yêu cầu thanh toán \(Chuyển khoản\)/.test(r.body.chat.messages.at(-1).body) && (await tn.get(`/api/thu-ngan/tables/${T04_ID}/messages`)).body.unread === 0, r.body?.chat);
 r = await pub(T05 + '/payment-request', { method: 'cash' });
 ok('yêu cầu thanh toán lần 2 → 409', r.status === 409, r);
 
 /* ---------------- Thu ngân: yêu cầu */
 let reqs = await tn.get('/api/thu-ngan/requests');
 const t05reqs = reqs.body.items.filter((x) => x.tableCode === 'T04');
-ok('thu ngân chỉ thấy yêu cầu thanh toán của T05 (hỗ trợ do phục vụ nhận)', t05reqs.length === 1 && t05reqs[0].type === 'payment'
+ok('thu ngân thấy yêu cầu thanh toán của T05 (bảng chỉ còn yêu cầu thanh toán)', t05reqs.length === 1 && t05reqs[0].type === 'payment'
   && reqs.body.items.every((x) => x.type === 'payment'), reqs.body.items.map((x) => x.tableCode + x.type));
 ok('không còn API danh sách nhân viên (dùng bộ đàm)', (await tn.get('/api/thu-ngan/staff')).status >= 400);
-r = await tn.post(`/api/thu-ngan/requests/${supportId}/forward`, {});
-ok('thu ngân "Báo nhân viên" yêu cầu hỗ trợ → 409', r.status === 409 && /phục vụ/.test(r.body?.message), r);
-r = await waiter.post(`/api/phuc-vu/requests/${supportId}/accept`);
-ok('phục vụ nhận yêu cầu hỗ trợ → forwarded, có tên người nhận', r.body.status === 'forwarded' && r.body.assignedName === 'Hoàng Gia Nam', r);
-info = await pub(T05);
-ok('khách thấy "Nhân viên đang đến"', info.body.support?.status === 'forwarded', info.body.support);
-r = await pub(`${T05}/requests/${supportId}/cancel`, {});
-ok('khách hủy yêu cầu đã chuyển → 409', r.status === 409, r);
-r = await waiter.post(`/api/phuc-vu/requests/${supportId}/done`);
-ok('phục vụ hoàn thành yêu cầu hỗ trợ', r.body.status === 'done', r);
 const payReqId = t05reqs.find((x) => x.type === 'payment').id;
 r = await tn.post(`/api/thu-ngan/requests/${payReqId}/done`);
 ok('không bấm Hoàn thành yêu cầu thanh toán → 409', r.status === 409, r);
 const floor = await tn.get('/api/thu-ngan/floor');
 const ft = floor.body.tables.find((t) => t.code === 'T04');
-ok('sơ đồ bàn: T05 cờ thanh toán, đếm yêu cầu thanh toán', ft.paymentRequest === true && ft.supportRequest === false && floor.body.requestCount >= 1, ft);
+ok('sơ đồ bàn: T05 cờ thanh toán, đếm yêu cầu thanh toán, tin đã đọc hết', ft.paymentRequest === true && ft.unreadMessages === 0 && floor.body.requestCount >= 1, ft);
 // Hóa đơn mẫu "hôm nay" bắt đầu từ 11:00 nên chạy test buổi sáng doanh thu có thể = 0.
 ok('doanh thu hôm nay là số không âm', Number.isInteger(floor.body.revenueToday) && floor.body.revenueToday >= 0, floor.body.revenueToday);
 
@@ -153,6 +180,8 @@ detail = await tn.get('/api/thu-ngan/orders/' + orderId);
 ok('đơn Hoàn tất, món đã xong → đã mang ra', detail.body.order.status === 'completed' && detail.body.closedAt && detail.body.order.items.every((i) => ['served', 'cancelled'].includes(i.status)), detail.body.order);
 ok('bàn T04 về Trống', sql("SELECT status FROM dining_tables WHERE code='T04'") === 'available');
 ok('yêu cầu thanh toán tự Hoàn thành', sql(`SELECT status FROM service_requests WHERE id=${payReqId}`) === 'done');
+ok('thanh toán xong: đóng khung tin nhắn, lượt sau trống', sql(`SELECT COUNT(*) FROM table_messages WHERE table_id=${T04_ID} AND closed=0`) === '0'
+  && sql(`SELECT COUNT(*) FROM table_messages WHERE table_id=${T04_ID} AND closed=1`) !== '0');
 info = await pub(T05);
 ok('khách thấy "Cảm ơn quý khách"', info.body.order === null && info.body.paid?.code === inv2.code, info.body);
 r = await tn.post(`/api/thu-ngan/invoices/${inv2.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: expected }] });
@@ -177,6 +206,8 @@ ok('chi tiết hóa đơn có thông tin nhà hàng', r.body.restaurant.name && 
 
 /* ---------------- Chuyển bàn */
 const t03order = sql("SELECT o.id FROM orders o JOIN dining_tables t ON t.id=o.table_id WHERE t.code='T03' AND o.status='open'");
+r = await pub(T03 + '/messages', { text: 'Cho thêm đá' });
+ok('khách T03 nhắn trước khi chuyển bàn', r.status === 200, r);
 const targets = await tn.get('/api/thu-ngan/move-targets');
 const t05target = targets.body.find((t) => t.code === 'T04');
 ok('bàn đích có T04, không có T03/VIP01', t05target && !targets.body.some((t) => ['T03', 'VIP01', 'SV01'].includes(t.code)), targets.body.map((t) => t.code));
@@ -186,17 +217,18 @@ ok('chuyển sang bàn có khách → 409', r.status === 409 && /vừa có khác
 r = await tn.post(`/api/thu-ngan/orders/${t03order}/move`, { tableId: t05target.id });
 ok('chuyển T03 → T04', r.status === 200 && r.body.order.tableCode === 'T04', r);
 ok('T03 Trống, T04 Có khách', sql("SELECT status FROM dining_tables WHERE code='T03'") === 'available' && sql("SELECT status FROM dining_tables WHERE code='T04'") === 'occupied');
-ok('yêu cầu đang chờ của T03 đi theo', sql("SELECT t.code FROM service_requests s JOIN dining_tables t ON t.id=s.table_id WHERE s.status='new' AND s.request_type='support' ORDER BY s.id LIMIT 1") === 'T04');
+ok('khung tin nhắn của T03 đi theo sang T04', sql("SELECT COUNT(*) FROM table_messages m JOIN dining_tables t ON t.id=m.table_id WHERE t.code='T03' AND m.closed=0") === '0'
+  && sql(`SELECT body FROM table_messages WHERE table_id=${T04_ID} AND closed=0 AND sender='customer' ORDER BY id DESC LIMIT 1`) === 'Cho thêm đá');
 info = await pub(T03);
 ok('QR T03 không còn thấy đơn', info.body.order === null, info.body.order);
 
 /* ---------------- Hủy đơn */
 await tn.post(`/api/thu-ngan/tables/${sql("SELECT id FROM dining_tables WHERE code='T06'")}/open`, {});
 const s6 = await pub(T06 + '/orders', { items: [{ dishId: ds[3].id, qty: 1 }] });
-await pub(T06 + '/requests', { type: 'support', content: '' });
+await pub(T06 + '/messages', { text: 'Bàn mình đổi ý không ăn nữa' });
 r = await tn.post(`/api/thu-ngan/orders/${s6.body.id}/cancel`, { reason: 'left', note: '' });
-ok('hủy đơn → Đã hủy, bàn Trống, yêu cầu hủy theo', r.body.order.status === 'cancelled' && sql("SELECT status FROM dining_tables WHERE code='T06'") === 'available'
-  && sql(`SELECT COUNT(*) FROM service_requests WHERE table_id=(SELECT id FROM dining_tables WHERE code='T06') AND status='new'`) === '0', r.body.order?.status);
+ok('hủy đơn → Đã hủy, bàn Trống, khung tin nhắn đóng theo', r.body.order.status === 'cancelled' && sql("SELECT status FROM dining_tables WHERE code='T06'") === 'available'
+  && sql(`SELECT COUNT(*) FROM table_messages WHERE table_id=(SELECT id FROM dining_tables WHERE code='T06') AND closed=0`) === '0', r.body.order?.status);
 
 /* ---------------- Quản lý: tài khoản nhận tiền, dashboard */
 r = await tn.get('/api/settings/payment');

@@ -7,9 +7,7 @@ import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
-  acceptRequest,
   confirmOrder,
-  finishRequest,
   getWaiterFloor,
   getWaiterOrder,
   waiterCloseTable,
@@ -24,7 +22,6 @@ import {
 import { WaiterShell } from '@/features/waiter/WaiterShell';
 import { MoveTableDialog } from '@/features/ordering/CashierDialogs';
 import { areaWindow, CELL, elapsed, FloorCanvas, guestsOf, hhmm, LEGEND, soonReservation, STATE, stateLabel, stateOf, ITEM_LABEL, type TableState } from '@/features/ordering/floorParts';
-import { REQUEST_TYPE_LABEL } from '@/features/ordering/requestLabels';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { CashierFloor, CashierOrderDetail, FloorTable } from '@/types';
@@ -230,8 +227,6 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
     onSuccess: () => { toast.success(`Đã đóng bàn ${t.code}`); refresh(); onClose(); },
     onError: onErr,
   });
-  const accept = useMutation({ mutationFn: guard(acceptRequest), onSuccess: () => { toast.success('Đã nhận — khách thấy "Nhân viên đang đến"'); void detail.refetch(); refresh(); }, onError: onErr });
-  const finish = useMutation({ mutationFn: guard(finishRequest), onSuccess: () => { toast.success('Đã hoàn thành yêu cầu'); void detail.refetch(); refresh(); }, onError: onErr });
   const confirm = useMutation({
     mutationFn: guard(() => confirmOrder(orderId)),
     onSuccess: () => { toast.success(`Đã xác nhận đơn bàn ${t.code} — món chuyển xuống bếp`); void detail.refetch(); refresh(); },
@@ -244,7 +239,6 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
   const activeItems = (o?.items ?? []).filter((i) => i.status !== 'cancelled');
   const ready = activeItems.filter((i) => i.status === 'done');
   const unconfirmed = activeItems.filter((i) => i.status === 'unconfirmed');
-  const supportReqs = (d?.requests ?? []).filter((r) => r.type !== 'payment');
   const payment = (d?.requests ?? []).some((r) => r.type === 'payment') || t.paymentRequest;
   const soon = !t.order ? soonReservation(t) : null;
 
@@ -308,17 +302,6 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                 </div>
               </div>
             ) : null}
-            {supportReqs.map((r) => (
-              <div key={r.id} className="rounded-[12px] border border-[#fdba74] bg-[#fff7ed] p-3 text-[13.5px]">
-                <p className="font-semibold text-[#c2410c]">Khách gọi – {REQUEST_TYPE_LABEL[r.type]} · {hhmm(r.createdAt)}</p>
-                {r.content ? <p className="text-[var(--text-secondary)]">{r.content}</p> : null}
-                {r.status === 'forwarded' ? <p className="text-[12.5px] text-[var(--text-muted)]">{r.assignedName ?? 'Nhân viên'} đang đến</p> : null}
-                <div className="mt-2 flex gap-2">
-                  {r.status === 'new' ? <Button data-waiter-action size="sm" variant="outline" loading={accept.isPending && accept.variables === r.id} onClick={() => accept.mutate(r.id)}>Tôi đến</Button> : null}
-                  <Button data-waiter-action size="sm" leadingIcon={<Check size={14} />} loading={finish.isPending && finish.variables === r.id} onClick={() => finish.mutate(r.id)}>Hoàn thành</Button>
-                </div>
-              </div>
-            ))}
             {payment ? <p className="rounded-[12px] bg-[#fefce8] p-3 text-[13px] text-[#854d0e]">Khách đã yêu cầu thanh toán — thu ngân đang xử lý hóa đơn.</p> : null}
 
             <div className="grid grid-cols-2 gap-2">

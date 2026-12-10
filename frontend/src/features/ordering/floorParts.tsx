@@ -20,7 +20,7 @@ export const STATE: Record<TableState, { label: string; bg: string; fg: string }
   reserved: { label: 'Đặt trước', bg: '#7c3aed', fg: '#ffffff' },
   occupied: { label: 'Có khách', bg: '#2563eb', fg: '#ffffff' },
   ready: { label: 'Món chờ mang ra', bg: '#16a34a', fg: '#ffffff' },
-  calling: { label: 'Khách gọi', bg: '#f97316', fg: '#ffffff' },
+  calling: { label: 'Khách nhắn', bg: '#f97316', fg: '#ffffff' },
   confirm: { label: 'Chờ xác nhận', bg: '#db2777', fg: '#ffffff' },
   payment: { label: 'Chờ thanh toán', bg: '#eab308', fg: '#1f1600' },
   late: { label: 'Quá giờ', bg: '#dc2626', fg: '#ffffff' },
@@ -38,7 +38,7 @@ export const ITEM_LABEL: Record<OrderItemStatus, string> = {
 
 /**
  * #43: sơ đồ của Quản lý (xem tổng quát) gom 9 trạng thái vận hành còn 5 màu: mọi việc cần nhân viên làm ngay
- * (chờ xác nhận, gọi nhân viên, món chờ mang, chờ thanh toán, quá giờ) chung một màu "Cần xử lý".
+ * (chờ xác nhận, khách nhắn, món chờ mang, chờ thanh toán, quá giờ) chung một màu "Cần xử lý".
  * Màn thu ngân / phục vụ vẫn dùng đủ STATE để biết phải làm gì.
  */
 export type SimpleState = 'available' | 'reserved' | 'occupied' | 'attention' | 'inactive';
@@ -63,6 +63,71 @@ export const SIMPLE_STATE: Record<SimpleState, { label: string; bg: string; fg: 
   attention: { label: 'Cần xử lý', bg: '#f97316', fg: '#1c0a00' },
   inactive: STATE.inactive,
 };
+
+/**
+ * Kiểu "tô nhạt" của màn Thu ngân (10/12/2026, hướng "Dải việc trên, sơ đồ rộng"): bàn không tô đặc màu nữa mà là
+ * nền nhạt + viền 2px + một chữ trạng thái. Màu theo bộ chàm của Quản lý; nhóm cùng màu thì phân biệt bằng chữ.
+ * Quản lý (simple) và Phục vụ vẫn dùng STATE ở trên cho tới đợt của khu đó.
+ */
+export type TintGroup = 'free' | 'seated' | 'message' | 'ready' | 'calling' | 'late' | 'reserved' | 'inactive';
+export const TINT: Record<TintGroup, { label: string; border: string; bg: string; fg: string; dashed?: boolean }> = {
+  free: { label: 'Trống', border: 'var(--border-strong)', bg: 'var(--bg-surface)', fg: 'var(--text-muted)' },
+  seated: { label: 'Có khách', border: 'var(--accent)', bg: 'var(--accent-soft)', fg: 'var(--accent)' },
+  // Nhắn nhà hàng (V37): khách có tin chưa đọc — viền chàm đậm 3px + huy hiệu số tin ở góc dưới trái bàn.
+  message: { label: 'Khách nhắn', border: 'var(--accent)', bg: 'var(--accent-soft)', fg: 'var(--accent)' },
+  ready: { label: 'Món đã xong', border: 'var(--success)', bg: 'var(--success-soft)', fg: 'var(--success)' },
+  calling: { label: 'Gọi tính tiền', border: 'var(--marigold)', bg: 'var(--warning-soft)', fg: 'var(--marigold-text)' },
+  late: { label: 'Chờ món lâu', border: 'var(--danger)', bg: 'var(--danger-soft)', fg: 'var(--danger-text)' },
+  reserved: { label: 'Đặt trước', border: 'var(--plum)', bg: 'var(--bg-surface)', fg: 'var(--plum-text)', dashed: true },
+  inactive: { label: 'Ngưng sử dụng', border: 'var(--border-strong)', bg: 'var(--bg-subtle)', fg: 'var(--text-muted)' },
+};
+/** Trạng thái bàn theo cách nhìn của thu ngân (V37: "calling" = khách có tin nhắn chưa đọc). */
+export function tintState(t: FloorTable): TableState {
+  return stateOf(t);
+}
+export const TINT_OF: Record<TableState, TintGroup> = {
+  available: 'free',
+  reserved: 'reserved',
+  occupied: 'seated',
+  confirm: 'seated',
+  ready: 'ready',
+  calling: 'message',
+  payment: 'calling',
+  late: 'late',
+  inactive: 'inactive',
+};
+export const tintGroup = (t: FloorTable): TintGroup => TINT_OF[tintState(t)];
+export const TINT_LEGEND: TintGroup[] = ['free', 'seated', 'message', 'calling', 'late', 'ready', 'reserved'];
+/** Bàn đặt trước mà đã quá giờ hẹn, khách chưa tới: viền đỏ đứt. */
+const LATE_ARRIVAL = { border: 'var(--danger)', fg: 'var(--danger-text)' };
+export const reservationLate = (t: FloorTable) => Boolean(!t.order && t.reservation && new Date(t.reservation.time).getTime() < Date.now());
+/** Tên trạng thái ở khung chi tiết bàn (khớp chữ trên bàn kiểu tô nhạt). */
+export const tintLabel = (t: FloorTable) => {
+  const st = tintState(t);
+  return st === 'occupied' ? 'Có khách' : st === 'available' ? 'Trống' : tintText(t);
+};
+/** Chữ ngắn dưới mã bàn ở kiểu tô nhạt. */
+export function tintText(t: FloorTable): string {
+  const st = tintState(t);
+  if (st === 'available') return `${t.seats} ghế`;
+  if (st === 'inactive') return 'Ngưng';
+  if (st === 'reserved') {
+    if (!t.reservation) return 'Đặt trước';
+    // Quá giờ hẹn mà khách chưa tới: nói bằng chữ, không chỉ bằng màu đỏ (audit 11/12).
+    const late = Math.floor((Date.now() - new Date(t.reservation.time).getTime()) / 60_000);
+    return reservationLate(t) && late >= 1 ? `Trễ ${late} phút` : `đặt ${hhmm(t.reservation.time)}`;
+  }
+  if (st === 'confirm') return 'Chờ xác nhận';
+  if (st === 'calling') return 'Khách nhắn';
+  if (st === 'payment') return t.order?.locked ? 'Chờ thu tiền' : 'Gọi tính tiền';
+  if (st === 'late') return 'Chờ món lâu';
+  if (st === 'ready') return 'Món đã xong';
+  return 'Có khách';
+}
+export function tintOf(t: FloorTable) {
+  const g = TINT[tintGroup(t)];
+  return reservationLate(t) && tintState(t) === 'reserved' ? { ...g, ...LATE_ARRIVAL } : g;
+}
 
 export const LEGEND: TableState[] = ['available', 'reserved', 'occupied', 'confirm', 'ready', 'calling', 'payment', 'late', 'inactive'];
 export const SOON_MS = 2 * 60 * 60_000; // đặt bàn trong 2 giờ tới thì hiện trên bàn trống
@@ -111,9 +176,10 @@ export function stateLabel(t: FloorTable): string {
 export function stateOf(t: FloorTable): TableState {
   if (t.status === 'inactive') return 'inactive';
   const o = t.order;
+  // Nhắn nhà hàng (V37): có tin chưa đọc — kể cả bàn chưa mở ("Bàn nhờ mở bàn"). Sơ đồ phục vụ luôn 0.
+  if (t.unreadMessages > 0 && !(o && o.unconfirmedCount > 0)) return 'calling';
   if (o) {
     if (o.unconfirmedCount > 0) return 'confirm';
-    if (t.supportRequest) return 'calling';
     if (o.locked || t.paymentRequest) return 'payment';
     if (o.lateCount > 0) return 'late';
     if (o.readyCount > 0) return 'ready';
@@ -171,7 +237,7 @@ export function areaWindow(f: Floor | undefined, zone: Zone | null, tables: { x:
 }
 
 /** Nền sơ đồ: lưới nửa ô, vùng khu tô gạch chéo + tên, tường. Vẽ bằng SVG theo khung đang xem. */
-export function PlanBackdrop({ win, cell, walls, zones, children }: { win: PlanWindow; cell: number; walls: Wall[]; zones: PlanZone[]; children?: ReactNode }) {
+export function PlanBackdrop({ win, cell, walls, zones, children, htmlLabels = false }: { win: PlanWindow; cell: number; walls: Wall[]; zones: PlanZone[]; children?: ReactNode; /** Tên khu vẽ ở lớp trên bàn (ZoneLabels) thay vì trong SVG nền. */ htmlLabels?: boolean }) {
   const W = win.cols * cell, H = win.rows * cell;
   const X = (v: number) => (v - win.x) * cell, Y = (v: number) => (v - win.y) * cell;
   const k = cell / CELL;
@@ -192,7 +258,7 @@ export function PlanBackdrop({ win, cell, walls, zones, children }: { win: PlanW
             x={X(z.zone.x) + 3} y={Y(z.zone.y) + 3} width={z.zone.w * cell - 6} height={z.zone.h * cell - 6} rx={12 * k}
             fill="url(#plan-hatch)" stroke="var(--accent)" strokeOpacity={z.active ? 0.9 : 0.35} strokeWidth={z.active ? 2.5 : 1.5} strokeDasharray={z.active ? undefined : '6 5'}
           />
-          {z.name ? (() => {
+          {z.name && !htmlLabels ? (() => {
             // Nhãn tên khu nằm trên đường viền vùng (không bị bàn ở góc vùng che).
             const fs = Math.max(12, 13 * k);
             const h = fs + 8;
@@ -224,7 +290,7 @@ export function PlanBackdrop({ win, cell, walls, zones, children }: { win: PlanW
 export const zonesOf = (areas: { id: string; name: string; floorId: string; zone: Zone | null }[], floorId: string): PlanZone[] =>
   areas.filter((a) => a.floorId === floorId && a.zone).map((a) => ({ id: a.id, name: a.name, zone: a.zone! }));
 
-export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1, simple = false }: {
+export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1, simple = false, tint = false }: {
   floor: CashierFloor;
   floorId: string;
   win: PlanWindow;
@@ -237,6 +303,8 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
   simple?: boolean;
   /** Vẽ bàn to hơn so với ô lưới (màn POS thu ngân xem cả tầng); tối đa ~1,1 để bàn kề nhau không chạm. */
   tableScale?: number;
+  /** Kiểu tô nhạt của màn Thu ngân (TINT). */
+  tint?: boolean;
 }) {
   const cell = CELL * zoom;
   const fl = floor.floors.find((x) => x.id === floorId);
@@ -245,14 +313,36 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
   const zones = zonesOf(floor.areas, floorId).map((z) => (showZoneNames ? z : { ...z, name: '' }));
   return (
     <div className="relative mx-auto rounded-[var(--radius-menu,18px)] border border-[var(--border)] bg-[var(--bg-surface)]" style={style}>
-      <PlanBackdrop win={win} cell={cell} walls={fl?.walls ?? []} zones={zones} />
+      <PlanBackdrop win={win} cell={cell} walls={fl?.walls ?? []} zones={zones} htmlLabels={tint} />
       {tables.length === 0 ? <p className="absolute inset-0 grid place-items-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p> : null}
       {tables.map((t) => (
         <div key={t.id} className="absolute grid place-items-center" style={{ left: (t.x - win.x) * cell, top: (t.y - win.y) * cell, width: cell, height: cell }}>
-          <TableShape t={t} zoom={zoom * tableScale} simple={simple} selected={selected === t.id} onClick={() => onSelect(t.id)} />
+          {tint ? <TintTable t={t} zoom={zoom * tableScale} selected={selected === t.id} onClick={() => onSelect(t.id)} /> : <TableShape t={t} zoom={zoom * tableScale} simple={simple} selected={selected === t.id} onClick={() => onSelect(t.id)} />}
         </div>
       ))}
+      {tint ? <ZoneLabels zones={zones} win={win} cell={cell} badgeFs={Math.max(12, 10.5 * zoom * tableScale)} /> : null}
     </div>
+  );
+}
+
+/**
+ * Tên khu ở lớp TRÊN bàn (màn Thu ngân), nền trắng, không nhận bấm. 11/12: đặt hẳn PHÍA TRÊN đường viền đầu vùng khu,
+ * cao hơn hàng ô số phút của bàn sát mép (ô đó nhô lên 0,7 cỡ chữ) — trước đó ô số phút đè mất chữ ("Sảnh c… 10′").
+ */
+function ZoneLabels({ zones, win, cell, badgeFs }: { zones: PlanZone[]; win: PlanWindow; cell: number; /** Cỡ chữ ô số phút của bàn. */ badgeFs: number }) {
+  return (
+    <>
+      {zones.filter((z) => z.name).map((z) => (
+        <span
+          key={z.id}
+          aria-hidden
+          className="pointer-events-none absolute z-[5] -translate-y-full whitespace-nowrap rounded-full border border-[var(--accent-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[12px] font-bold leading-4 text-[var(--accent)]"
+          style={{ left: (z.zone.x - win.x) * cell + 14, top: (z.zone.y - win.y) * cell - badgeFs * 0.7 - 3 }}
+        >
+          {z.name}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -355,3 +445,72 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
   );
 }
 
+/**
+ * Bàn kiểu tô nhạt (màn Thu ngân 10/12/2026): nền nhạt + viền 2px theo nhóm màu, mã bàn + một chữ trạng thái ngay
+ * trong bàn (không chỉ dựa vào màu). Ghế nhạt cùng màu viền. Dưới bàn: tạm tính / tên khách đặt như kiểu cũ.
+ */
+export function TintTable({ t, zoom, selected, onClick }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void }) {
+  const c = tintOf(t);
+  const st = tintState(t);
+  const small = zoom < 0.6;
+  // Đủ chỗ cho chữ trạng thái 12px (vd. "Gọi tính tiền") trong bàn; thu nhỏ quá thì chỉ còn mã bàn.
+  const base = Math.max(78 * zoom, small ? 0 : 84);
+  const w = t.shape === 'rect' ? base * 1.45 : base;
+  const h = t.shape === 'rect' ? base * 0.85 : base;
+  const soon = !t.order ? soonReservation(t) : null;
+  const label = t.order ? formatCurrency(t.order.subtotal) : soon ? `${soon.customerName} · ${hhmm(soon.time)}` : null;
+  const text = tintText(t);
+  const badgeFs = Math.max(12, 10.5 * zoom);
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      aria-label={`Bàn ${t.code}: ${tintLabel(t)}${label ? `, ${label}` : ''}`}
+      title={label ? `Bàn ${t.code} · ${t.seats} ghế · ${label}` : `Bàn ${t.code} · ${t.seats} ghế`}
+      aria-pressed={selected}
+      data-table={t.code}
+      className="group relative flex flex-col items-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-4"
+    >
+      <span className="relative block transition-transform duration-150 group-hover:scale-[1.03]" style={{ width: w, height: h }}>
+        {chairs(t.shape, t.seats, w, h).map((p, i) => (
+          <span key={i} className="absolute block rounded-[3px]" style={{ width: 16 * zoom, height: 6 * zoom, left: p.x, top: p.y, transform: `translate(-50%, -50%) rotate(${p.r}deg)`, background: c.border, opacity: 0.45 }} />
+        ))}
+        <span
+          className={cn('absolute inset-0 grid place-items-center', selected && 'ring-[3px] ring-[var(--accent)] ring-offset-[3px] ring-offset-[var(--bg-surface)]')}
+          style={{
+            background: t.status === 'inactive' ? 'repeating-linear-gradient(135deg, var(--bg-subtle) 0 6px, var(--border) 6px 12px)' : c.bg,
+            color: c.fg,
+            border: `${st === 'calling' ? 3 : 2}px ${c.dashed ? 'dashed' : 'solid'} ${c.border}`,
+            borderRadius: t.shape === 'round' ? '50%' : 8 * zoom,
+          }}
+        >
+          <span className="px-1 text-center leading-tight">
+            <span className="block whitespace-nowrap font-bold text-[var(--text-primary)]" style={{ fontSize: Math.max(14, 18 * zoom) }}>{t.code}</span>
+            {small ? null : <span className="block whitespace-nowrap font-semibold" style={{ fontSize: Math.max(12, 11 * zoom) }}>{text}</span>}
+          </span>
+        </span>
+        {t.order ? (
+          // Thời gian ngồi ở góc trên phải (không trùng hàng tên khu ở góc trên trái vùng).
+          <span className="absolute z-[4] translate-x-1/3 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 font-mono font-semibold leading-[1.35] text-[var(--text-secondary)]" style={{ right: 0, top: -(badgeFs * 0.7), fontSize: badgeFs }}>
+            {elapsed(t.order.openedAt)}
+          </span>
+        ) : null}
+        {t.unreadMessages > 0 ? (
+          <span className="absolute grid place-items-center rounded-full bg-[var(--accent)] font-mono font-bold text-white ring-2 ring-white" style={{ left: -6 * zoom, bottom: -6 * zoom, width: Math.max(20, 18 * zoom), height: Math.max(20, 18 * zoom), fontSize: Math.max(12, 10 * zoom) }} title={`${t.unreadMessages} tin nhắn chưa đọc`}>
+            {t.unreadMessages}
+          </span>
+        ) : null}
+        {t.order?.readyCount && st !== 'ready' ? (
+          <span className="absolute grid place-items-center rounded-full bg-[var(--success)] font-mono font-bold text-white ring-2 ring-white" style={{ right: -6 * zoom, bottom: -6 * zoom, width: Math.max(20, 18 * zoom), height: Math.max(20, 18 * zoom), fontSize: Math.max(12, 10 * zoom) }} title={`${t.order.readyCount} món chờ mang ra`}>
+            {t.order.readyCount}
+          </span>
+        ) : null}
+      </span>
+      {small ? (
+        <span aria-hidden style={{ minHeight: 14 * zoom }} />
+      ) : (
+        <span className={cn('mt-3 max-w-[140px] truncate text-center font-medium', soon ? 'text-[var(--plum-text)]' : 'text-[var(--text-secondary)]')} style={{ fontSize: Math.max(12, 11.5 * zoom), minHeight: 14 * zoom }}>{label ?? ''}</span>
+      )}
+    </button>
+  );
+}

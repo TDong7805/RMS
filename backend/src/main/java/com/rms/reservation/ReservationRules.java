@@ -151,8 +151,15 @@ public class ReservationRules {
             } else {
                 Set<String> busy = new HashSet<>();
                 others.forEach(o -> { if (o.tableId() != null) busy.add(Long.toString(o.tableId())); });
-                boolean free = all.stream().anyMatch(t -> t.areaId().equals(Long.toString(areaId))
-                    && !"inactive".equals(t.status()) && !busy.contains(t.id()) && t.seats() >= guests);
+                // Bàn còn trống của khu, nhỏ trước.
+                List<DiningTable> freeTables = new java.util.ArrayList<>(all.stream()
+                    .filter(t -> t.areaId().equals(Long.toString(areaId)) && !"inactive".equals(t.status()) && !busy.contains(t.id()))
+                    .sorted(java.util.Comparator.comparingInt(DiningTable::seats)).toList());
+                // Lỗi #1: lịch chưa xếp bàn cùng khu, chồng giờ cũng giữ bàn tạm (đông người trước, bàn nhỏ nhất đủ chỗ).
+                others.stream().filter(o -> o.tableId() == null && o.areaId() == areaId)
+                    .sorted(java.util.Comparator.comparingInt(Overlap::guests).reversed())
+                    .forEach(o -> freeTables.stream().filter(t -> t.seats() >= o.guests()).findFirst().ifPresent(freeTables::remove));
+                boolean free = freeTables.stream().anyMatch(t -> t.seats() >= guests);
                 if (!free)
                     e.add("areaId", "Khu vực " + area.name() + " không còn bàn trống đủ " + guests + " chỗ trong khung giờ này");
             }
@@ -162,18 +169,18 @@ public class ReservationRules {
         return new Valid(name, phone, guests, start, areaId, tableId, note, duration);
     }
 
-    private record Overlap(String code, LocalDateTime start, Long tableId) {}
+    private record Overlap(String code, LocalDateTime start, Long tableId, long areaId, int guests) {}
 
     /** Lịch còn hiệu lực chồng khung giờ [start, start + duration) — mỗi lịch dùng thời lượng đã lưu của nó. */
     private List<Overlap> overlapping(LocalDateTime start, int duration, long excludeId) {
         return jdbc.sql("""
-                SELECT code, reserved_at, table_id FROM reservations
+                SELECT code, reserved_at, table_id, area_id, guests FROM reservations
                 WHERE id <> ? AND status IN ('pending','confirmed','seated')
                   AND reserved_at < ? AND DATE_ADD(reserved_at, INTERVAL duration_minutes MINUTE) > ?
                 """)
             .params(excludeId, start.plusMinutes(duration), start)
             .query((rs, n) -> new Overlap(rs.getString("code"), Db.dateTime(rs, "reserved_at"),
-                (Long) rs.getObject("table_id", Long.class)))
+                (Long) rs.getObject("table_id", Long.class), rs.getLong("area_id"), rs.getInt("guests")))
             .list();
     }
 

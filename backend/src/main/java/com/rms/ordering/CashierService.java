@@ -43,7 +43,7 @@ public class CashierService {
     public record OpenInput(Integer guests, String reservationId) {}
 
     public record FloorTable(String id, String code, String areaId, int seats, String shape, int x, int y, String status,
-                             OrderBrief order, ReservationBrief reservation, boolean supportRequest, boolean paymentRequest) {}
+                             OrderBrief order, ReservationBrief reservation, int unreadMessages, boolean paymentRequest) {}
 
     /** Khu vực trên sơ đồ: thuộc tầng nào, vùng khu (ô) để tô nền và cắt khung khi xem từng khu. */
     public record FloorArea(String id, String name, String floorId, TableService.Zone zone) {}
@@ -56,7 +56,7 @@ public class CashierService {
                                  String status) {}
 
     public record Floor(List<TableService.Floor> floors, List<FloorArea> areas, List<FloorTable> tables, List<ReadyItem> ready,
-                        int occupiedCount, int tableCount, long revenueToday, int requestCount, int unpaidCount,
+                        int occupiedCount, int tableCount, long revenueToday, int requestCount, int messageCount, int unpaidCount,
                         List<ReservationRow> reservations, int lateMinutes) {}
 
     public record IdsInput(List<String> ids) {}
@@ -97,10 +97,12 @@ public class CashierService {
 
     private final TableService tablesService;
     private final com.rms.warehouse.KitchenStock kitchenStock;
+    private final TableMessageService messages;
 
     public CashierService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
                           ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService,
-                          com.rms.warehouse.KitchenStock kitchenStock) {
+                          com.rms.warehouse.KitchenStock kitchenStock, TableMessageService messages) {
+        this.messages = messages;
         this.kitchenStock = kitchenStock;
         this.codes = codes;
         this.tablesService = tablesService;
@@ -151,11 +153,12 @@ public class CashierService {
     }
 
     /**
-     * @param forWaiter true = sơ đồ của Nhân viên phục vụ: hiện bàn có yêu cầu hỗ trợ, ẩn doanh thu / hóa đơn chưa thu.
-     *                  false = Thu ngân: yêu cầu hỗ trợ do phục vụ xử lý nên không hiện cờ hỗ trợ.
+     * @param forWaiter true = sơ đồ của Nhân viên phục vụ: ẩn doanh thu / hóa đơn chưa thu / tin nhắn của khách (V37).
+     *                  false = Thu ngân: bàn có tin chưa đọc → unreadMessages ("Khách nhắn").
      */
     public Floor floor(boolean forWaiter) {
-        Map<Long, Set<String>> waiting = requests.waitingByTable();
+        Set<Long> paying = requests.paymentTables();
+        Map<Long, Integer> unread = forWaiter ? Map.of() : messages.unreadByTable();
         List<FloorArea> areas = tablesService.areas().stream().filter(TableService.Area::active)
             .map(a -> new FloorArea(a.id(), a.name(), a.floorId(), a.zone())).toList();
 
@@ -188,10 +191,9 @@ public class CashierService {
                 """)
             .query((rs, n) -> {
                 long id = rs.getLong("id");
-                Set<String> w = waiting.getOrDefault(id, Set.of());
                 return new FloorTable(Ids.str(id), rs.getString("code"), Ids.str(rs.getLong("area_id")), rs.getInt("seats"),
                     rs.getString("shape"), rs.getInt("pos_x"), rs.getInt("pos_y"), rs.getString("status"), orders.get(id),
-                    reservations.get(id), forWaiter && w.contains("support"), w.contains("payment"));
+                    reservations.get(id), unread.getOrDefault(id, 0), paying.contains(id));
             })
             .list();
 
@@ -221,7 +223,7 @@ public class CashierService {
                 rs.getString("status")))
             .list();
         return new Floor(tablesService.floors(), areas, tables, ready, occupied, active, revenue,
-            forWaiter ? requests.listForWaiter("waiting").waitingCount() : requests.waitingCount(), unpaid, resToday, LATE_MINUTES);
+            forWaiter ? 0 : requests.waitingCount(), unread.size(), unpaid, resToday, LATE_MINUTES);
     }
 
     /* ------------------------------------------------------------------ UC-TN-03: chi tiết đơn */
@@ -238,7 +240,6 @@ public class CashierService {
         if ("open".equals(o.status())) {
             long tableId = Long.parseLong(o.tableId());
             requests.waitingPayment(tableId).ifPresent(reqs::add);
-            requests.waitingSupport(tableId).ifPresent(reqs::add);
         }
         InvoiceBrief inv = invoices.activeOf(orderId)
             .map(id -> jdbc.sql("SELECT code, status, total_amount FROM invoices WHERE id = ?").param(id)

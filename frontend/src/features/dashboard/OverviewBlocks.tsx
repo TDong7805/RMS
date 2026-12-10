@@ -7,6 +7,7 @@ import { Card } from '@/components/common/Card';
 import { CountUp } from '@/components/common/CountUp';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Segmented } from '@/components/common/Segmented';
+import { TrendBars } from '@/components/common/TrendBars';
 import { getCancelledItems } from '@/api/manager-reports';
 import { cn } from '@/lib/cn';
 import { formatCompactCurrency, formatCurrency, formatNumber, formatPercent, formatQuantity } from '@/lib/format';
@@ -77,40 +78,16 @@ function Change({ change, compare, title }: { change: number | null; compare: st
 
 type DayKey = 'revenue' | 'orders' | 'avgOrder' | 'guests' | 'cancelled';
 
-/** Cột nhỏ 7 ngày dưới con số (ngày cuối tô đậm), nhãn thứ bên dưới. Chỉ để nhìn xu hướng, số chính xác ở chú thích. */
+const DAY_FIELD_LABEL: Record<DayKey, string> = { revenue: 'Doanh thu', orders: 'Hóa đơn đã thu', avgOrder: 'Bình quân mỗi đơn', guests: 'Lượt khách', cancelled: 'Món hủy' };
+
+/** Cột nhỏ 7 ngày dưới con số (ngày cuối tô đậm, rê / chạm / phím mũi tên → ô số liệu của ngày đó). */
 function MiniBars({ days, field, format }: { days: DayStat[]; field: DayKey; format: (n: number) => string }) {
   if (!days?.length) return null;
-  const max = Math.max(0, ...days.map((d) => d[field]));
   return (
-    <div className="mt-2" aria-hidden>
-      <div className="flex h-[22px] items-end gap-[3px]">
-        {days.map((d, i) => {
-          const last = i === days.length - 1;
-          const h = max > 0 ? Math.max(d[field] > 0 ? 12 : 4, (d[field] * 100) / max) : 4;
-          return (
-            <span
-              key={d.date}
-              title={`${d.label} ${d.date.slice(8, 10)}/${d.date.slice(5, 7)}: ${format(d[field])}`}
-              className={cn('min-w-0 flex-1 rounded-[2px]', last ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-bar)]')}
-              style={{ height: `${h}%` }}
-            />
-          );
-        })}
-      </div>
-      <div className="mt-0.5 flex gap-[3px]">
-        {days.map((d, i) => (
-          <span
-            key={d.date}
-            className={cn(
-              'min-w-0 flex-1 text-center font-mono text-[12px] leading-4',
-              i === days.length - 1 ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-muted)]',
-            )}
-          >
-            {d.label}
-          </span>
-        ))}
-      </div>
-    </div>
+    <TrendBars
+      label={`${DAY_FIELD_LABEL[field]} ${days.length} ngày`}
+      points={days.map((d) => ({ key: d.date, tick: d.label, title: `${d.label} ${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`, value: d[field], valueText: format(d[field]) }))}
+    />
   );
 }
 

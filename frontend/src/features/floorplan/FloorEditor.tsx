@@ -272,7 +272,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
   const selWall = sel?.kind === 'wall' ? draft.walls[sel.index] : null;
   const selZoneArea = sel?.kind === 'zone' ? areas.find((a) => a.id === sel.areaId) : null;
   const areaName = (id: string) => areas.find((a) => a.id === id)?.name ?? '—';
-  const asFloorTable = (t: DiningTable): FloorTable => ({ ...t, order: null, reservation: null, supportRequest: false, paymentRequest: false, status: t.status });
+  const asFloorTable = (t: DiningTable): FloorTable => ({ ...t, order: null, reservation: null, unreadMessages: 0, paymentRequest: false, status: t.status });
 
   const TOOLS: { value: Tool; label: string; hint: string; icon: React.ReactNode }[] = [
     { value: 'select', label: 'Chọn & kéo', hint: 'Kéo bàn sang ô trống. Bấm tường / vùng để chọn, phím Delete để xóa.', icon: <MousePointer2 size={16} /> },

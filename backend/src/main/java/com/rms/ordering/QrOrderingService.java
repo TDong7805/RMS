@@ -30,7 +30,7 @@ public class QrOrderingService {
     static final int NOTE_MAX = 200;
 
     public record TableInfo(String tableId, String tableCode, String areaName, String restaurantName, String restaurantPhone,
-                            String coverImage, boolean openNow, String reopenAt, OrderView order, CustomerRequest support, CustomerRequest payment,
+                            String coverImage, boolean openNow, String reopenAt, OrderView order, TableMessageService.CustomerChat chat, CustomerRequest payment,
                             CustomerInvoice invoice, PaidInfo paid) {}
 
     /** Yêu cầu đang chờ của bàn (không lộ thông tin nội bộ ngoài tên nhân viên đang đến). */
@@ -94,6 +94,7 @@ public class QrOrderingService {
     private final com.rms.notification.NotificationService notifications;
     private final com.rms.common.CurrentUserService currentUser;
     private final com.rms.warehouse.KitchenStock kitchenStock;
+    private final TableMessageService messages;
 
     /** Cấu hình (V22): món khách gửi qua QR phải được phục vụ xác nhận rồi mới xuống bếp. */
     public static final String REQUIRE_CONFIRM_KEY = "order.require_confirm";
@@ -101,7 +102,9 @@ public class QrOrderingService {
     public QrOrderingService(JdbcClient jdbc, OrderCore core, LiveEvents live, WarehouseCodes codes, ImageStore images,
                              ServiceRequestService requests, InvoiceService invoices, com.rms.common.SystemSettings settings,
                              com.rms.shift.DutyService duty, com.rms.notification.NotificationService notifications,
-                             com.rms.common.CurrentUserService currentUser, com.rms.warehouse.KitchenStock kitchenStock) {
+                             com.rms.common.CurrentUserService currentUser, com.rms.warehouse.KitchenStock kitchenStock,
+                             TableMessageService messages) {
+        this.messages = messages;
         this.kitchenStock = kitchenStock;
         this.settings = settings;
         this.duty = duty;
@@ -132,7 +135,7 @@ public class QrOrderingService {
             .query((rs, n) -> new String[] {rs.getString("name"), rs.getString("phone"), images.url(rs.getString("cover_image_url"))}).optional()
             .orElse(new String[] {"Nhà hàng", "", null});
         OrderView order = core.openOrderId(t.id()).map(core::order).orElse(null);
-        CustomerRequest support = requests.waitingSupport(t.id()).map(QrOrderingService::slim).orElse(null);
+        TableMessageService.CustomerChat chat = messages.forCustomer(t.id());
         CustomerRequest payment = requests.waitingPayment(t.id()).map(QrOrderingService::slim).orElse(null);
         CustomerInvoice invoice = null;
         PaidInfo paid = null;
@@ -153,16 +156,22 @@ public class QrOrderingService {
         boolean open = core.isOpenNow();
         LocalDateTime reopen = open ? null : core.nextOpenAt();
         return new TableInfo(Ids.str(t.id()), t.code(), t.areaName(), r[0], r[1], r[2], open, reopen == null ? null : Times.iso(reopen),
-            order, support, payment, invoice, paid);
+            order, chat, payment, invoice, paid);
     }
 
     private static CustomerRequest slim(ServiceRequestService.Request r) {
         return new CustomerRequest(r.id(), r.type(), r.content(), r.status(), r.assignedName(), r.createdAt(), r.paymentMethod());
     }
 
-    /** UC-KH-05: gọi nhân viên. */
-    public TableInfo callStaff(String token, ServiceRequestService.SupportInput in) {
-        requests.createSupport(table(token), in);
+    /** Nhắn nhà hàng (V37, thay Gọi nhân viên). */
+    public TableInfo sendMessage(String token, TableMessageService.SendInput in) {
+        messages.sendByCustomer(table(token), in);
+        return info(token);
+    }
+
+    /** Khách mở khung tin nhắn: tin của nhà hàng → đã xem. */
+    public TableInfo readMessages(String token) {
+        messages.readByCustomer(table(token));
         return info(token);
     }
 

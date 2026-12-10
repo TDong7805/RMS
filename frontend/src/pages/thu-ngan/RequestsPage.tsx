@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Clock3, Receipt, X } from 'lucide-react';
+import { Clock3, MessageCircle, Receipt, X } from 'lucide-react';
 import { CashierShell } from '@/features/ordering/CashierShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { PageHeader, PageTabs, TableSkeleton } from '@/components/common/PageParts';
-import { cancelRequest, CASHIER_STREAM, getRequests } from '@/api/ordering';
+import { cancelRequest, CASHIER_STREAM, getChatThreads, getRequests } from '@/api/ordering';
+import { TableChat } from '@/features/ordering/TableChat';
 import { beep, useLiveEvents } from '@/features/ordering/live';
 import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
 import { REQUEST_TYPE_LABEL } from '@/features/ordering/requestLabels';
@@ -21,15 +22,16 @@ type Tab = 'waiting' | 'done' | 'cancelled';
 const KEY = (tab: Tab) => ['thu-ngan', 'requests', tab] as const;
 
 /**
- * UC-TN-06: yêu cầu THANH TOÁN của khách → lập hóa đơn / thu tiền. Từ V20 yêu cầu Gọi nhân viên do Nhân viên phục vụ
- * nhận theo khu vực (khu Phục vụ), thu ngân không còn xử lý.
+ * Yêu cầu của khách:
+ *  - Tin nhắn (V37 "Nhắn nhà hàng", thay Gọi nhân viên): bàn có tin chưa đọc trước; bấm một bàn để đọc + trả lời.
+ *  - UC-TN-06: yêu cầu THANH TOÁN → lập hóa đơn / thu tiền.
  */
 export default function RequestsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('waiting');
   const list = useQuery({ queryKey: KEY(tab), queryFn: () => getRequests(tab), refetchInterval: 10_000 });
-  useLiveEvents(CASHIER_STREAM, [['thu-ngan', 'requests'], ['thu-ngan', 'floor']]);
+  useLiveEvents(CASHIER_STREAM, [['thu-ngan', 'requests'], ['thu-ngan', 'floor'], ['thu-ngan', 'messages'], ['thu-ngan', 'chat']]);
   const [params, setParams] = useSearchParams();
   const focusId = params.get('id') ?? '';
   const [flashId, setFlashId] = useState('');
@@ -76,7 +78,10 @@ export default function RequestsPage() {
   return (
     <CashierShell>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Yêu cầu thanh toán" description="Khách bấm Yêu cầu thanh toán trên trang đặt món. Yêu cầu chờ quá 5 phút được tô đỏ. Khách gọi nhân viên do Nhân viên phục vụ trong khu xử lý." />
+        <PageHeader title="Yêu cầu của khách" description="Tin nhắn khách gửi từ trang đặt món và yêu cầu thanh toán. Cần người tới bàn thì báo phục vụ qua bộ đàm." />
+        <MessagesSection initialTable={params.get('ban') ?? ''} />
+        <h2 className="pt-2 text-[15px] font-bold">Yêu cầu thanh toán</h2>
+        <p className="-mt-3 text-[13px] text-[var(--text-muted)]">Khách bấm Yêu cầu thanh toán trên trang đặt món. Yêu cầu chờ quá 5 phút được tô đỏ.</p>
         <PageTabs<Tab>
           ariaLabel="Trạng thái yêu cầu"
           value={tab}
@@ -143,5 +148,61 @@ export default function RequestsPage() {
         </Card>
       </div>
     </CashierShell>
+  );
+}
+
+/** Tin nhắn của khách: danh sách bàn (chưa đọc trước) + khung trả lời của bàn đang chọn. */
+function MessagesSection({ initialTable }: { initialTable: string }) {
+  const threads = useQuery({ queryKey: ['thu-ngan', 'messages'], queryFn: getChatThreads, refetchInterval: 10_000 });
+  const [picked, setPicked] = useState(initialTable);
+  const items = threads.data ?? [];
+  const current = items.find((x) => x.tableId === picked) ?? items[0];
+  const unreadTables = items.filter((x) => x.unread > 0).length;
+
+  // Âm báo khi có bàn mới nhắn.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!threads.data) return;
+    const ids = new Set(threads.data.filter((x) => x.unread > 0).map((x) => `${x.tableId}:${x.lastAt}`));
+    if (seen.current && [...ids].some((id) => !seen.current!.has(id))) beep();
+    seen.current = ids;
+  }, [threads.data]);
+
+  return (
+    <section aria-labelledby="tin-nhan" className="space-y-2">
+      <h2 id="tin-nhan" className="text-[15px] font-bold">Tin nhắn {unreadTables ? <span className="text-[var(--accent)]">· {unreadTables} bàn chưa đọc</span> : null}</h2>
+      <Card className="overflow-hidden">
+        {threads.isError ? (
+          <div className="p-5"><BlockError onRetry={() => void threads.refetch()} retrying={threads.isFetching} /></div>
+        ) : !threads.data ? (
+          <TableSkeleton cols={3} />
+        ) : items.length === 0 ? (
+          <div className="p-5"><EmptyState icon={MessageCircle} title="Chưa có bàn nào nhắn" description="Khách bấm nút tin nhắn trên trang đặt món, tin sẽ hiện ở đây và bàn sáng chữ “Khách nhắn” trên sơ đồ." /></div>
+        ) : (
+          <div className="grid lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+            <ul className="divide-y divide-[var(--border)] border-b border-[var(--border)] lg:border-b-0 lg:border-r">
+              {items.map((x) => {
+                const on = current?.tableId === x.tableId;
+                return (
+                  <li key={x.tableId}>
+                    <button type="button" aria-pressed={on} onClick={() => setPicked(x.tableId)} className={cn('flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors', on ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-subtle)]')}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-bold">Bàn {x.tableCode} <span className="text-[12.5px] font-medium text-[var(--text-muted)]">· {x.areaName}</span></span>
+                        <span className={cn('block truncate text-[13px]', x.unread ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-muted)]')}>{x.lastSender === 'staff' ? 'Bạn: ' : ''}{x.lastBody ?? ''}</span>
+                      </span>
+                      <span className="shrink-0 text-right text-[12px] text-[var(--text-muted)]">
+                        {new Date(x.lastAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        {x.unread ? <span className="mt-0.5 block"><span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--accent)] px-1 font-mono text-[12px] font-bold text-white">{x.unread}</span></span> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="p-4">{current ? <TableChat key={current.tableId} tableId={current.tableId} /> : null}</div>
+          </div>
+        )}
+      </Card>
+    </section>
   );
 }

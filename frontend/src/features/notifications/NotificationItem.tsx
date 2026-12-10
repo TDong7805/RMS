@@ -111,7 +111,6 @@ export function NotificationItem({
           </span>
           <span className="mt-0.5 block font-mono text-[12px] text-[var(--text-muted)]">
             {meta.label} · {formatRelativeTime(item.createdAt)}
-            {item.href ? null : ' · Chỉ để xem'}
           </span>
         </span>
       </button>
@@ -167,7 +166,6 @@ export function NotificationItem({
               Chưa đọc
             </span>
           ) : null}
-          {item.href ? null : <span className="text-[12px] text-[var(--text-muted)]">Chỉ để xem</span>}
           <span className="ml-auto shrink-0 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
             {timeText(item.createdAt)}
           </span>

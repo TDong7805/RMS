@@ -161,10 +161,13 @@
 }
 /* =====================================================================
    Khu Quản lý + Kho (AppShell gắn html[data-shell='noi-bo']), chốt 08/12/2026:
-   bộ màu xanh chàm "Tờ lịch" + bo góc nhỏ. Thu ngân, Bếp, Phục vụ, trang khách giữ bộ xanh lá ở trên.
+   bộ màu xanh chàm "Tờ lịch" + bo góc nhỏ. Bếp, Phục vụ, trang khách giữ bộ xanh lá ở trên.
+   10/12/2026: Thu ngân + Cổng nhân viên cũng dùng bộ này (khung của hai khu luôn sáng: data-theme="light"
+   trên khung, nên thêm bộ chọn con để khung sáng vẫn nhận màu chàm).
    Kế hoạch: docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md
    ===================================================================== */
-html[data-shell='noi-bo'] {
+html[data-shell='noi-bo'],
+html[data-shell='noi-bo'] [data-theme='light'] {
   --bg-page: #eef1f6;
   --bg-surface: #ffffff;
   --bg-subtle: #f3f5f9;
@@ -193,6 +196,22 @@ html[data-shell='noi-bo'] {
   --info-soft: #e4e7f4;
   --success: #1f6b4c;
   --success-soft: #dff0e7;
+
+  /* Khu nhân viên (Thu ngân, Cổng): cam nghệ = khách gọi tính tiền; tím mận = bàn đặt trước; đỏ nhạt = viền việc gấp. */
+  --marigold: #d9821f;
+  --marigold-text: #8a4a0c;
+  --marigold-tint: #fffaf2;
+  --plum: #a98bb8;
+  --plum-border: #cdb6d9;
+  --plum-soft: #f0e8f4;
+  --plum-text: #6e4581;
+  --danger-text: #a12f22;
+  --danger-border: #e3b3ab;
+  /* Chữ nhạt trên thanh chàm. */
+  --on-accent-muted: #d5daf3;
+  --on-accent-now: #f08070; /* vạch "bây giờ" trên thanh chàm */
+  --accent-tint: #f6f7fc;   /* nền cột hôm nay (bảng tuần) */
+  --accent-border: #b8c0e4; /* viền ô ca trên nền accent-soft */
 
   --chart-line: #24347a;
   --chart-line-previous: #b4bbcd;

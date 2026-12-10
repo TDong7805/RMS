@@ -135,8 +135,8 @@ export function AppRoutes() {
         <Route path="/nhan-vien/van-phong/bang-luong" element={<PayrollPage />} />
         <Route path="/nhan-vien/van-phong/bang-luong/:id" element={<PayrollDetailPage />} />
       </Route>
-      {/* Cổng nhân viên — tài khoản RIÊNG của thu ngân / bếp: chấm công, ca, lịch sử, phiếu lương, hồ sơ */}
-      <Route element={<RequireAuth roles={['cashier', 'kitchen']} kind="self" />}>
+      {/* Cổng nhân viên — tài khoản RIÊNG của thu ngân / bếp, và kho (10/12/2026): chấm công, ca, lịch sử, phiếu lương, hồ sơ */}
+      <Route element={<RequireAuth roles={['cashier', 'kitchen', 'warehouse']} kind="self" />}>
         <Route path="/nhan-vien" element={<PortalHomePage />} />
         <Route path="/nhan-vien/thong-bao" element={<PortalNotificationsPage />} />
         <Route path="/nhan-vien/*" element={<Navigate to="/nhan-vien" replace />} />

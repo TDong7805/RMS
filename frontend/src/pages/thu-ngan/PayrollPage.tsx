@@ -35,7 +35,7 @@ export default function PayrollPage() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <StaffPortalShell wide>
+    <StaffPortalShell wide crumb="Bảng lương">
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Bảng lương"

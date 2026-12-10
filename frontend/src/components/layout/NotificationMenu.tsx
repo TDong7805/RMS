@@ -19,7 +19,7 @@ const TAB_CLASS =
   'relative min-h-[34px] rounded-t-[8px] px-2.5 pb-2 pt-1 text-[13px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] data-[state=active]:text-[var(--accent)] data-[state=active]:after:absolute data-[state=active]:after:inset-x-2 data-[state=active]:after:bottom-0 data-[state=active]:after:h-[2px] data-[state=active]:after:rounded-full data-[state=active]:after:bg-[var(--accent)]';
 
 /** allHref: trang "Xem tất cả" (mặc định theo khu của đường dẫn; khu Phục vụ truyền /phuc-vu/thong-bao). */
-export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
+export function NotificationMenu({ allHref, onDark = false }: { allHref?: string; /** Nút nằm trên thanh màu chàm (Thu ngân). */ onDark?: boolean } = {}) {
   const navigate = useNavigate();
   const area = useCurrentArea();
   const { data, isLoading, isError, refetch, isFetching } = useNotificationsQuery();
@@ -42,12 +42,16 @@ export function NotificationMenu({ allHref }: { allHref?: string } = {}) {
         <button
           type="button"
           aria-label={`Thông báo${unreadCount > 0 ? `, ${unreadCount} chưa đọc` : ''}`}
-          className="relative grid h-10 w-10 shrink-0 place-items-center rounded-control border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] data-[state=open]:border-[var(--accent)] data-[state=open]:bg-[var(--accent-soft)] data-[state=open]:text-[var(--accent)]"
+          className={onDark
+            ? 'relative grid h-11 w-11 shrink-0 place-items-center rounded-control bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white data-[state=open]:bg-white/20'
+            : 'relative grid h-10 w-10 shrink-0 place-items-center rounded-control border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] data-[state=open]:border-[var(--accent)] data-[state=open]:bg-[var(--accent-soft)] data-[state=open]:text-[var(--accent)]'}
         >
           <Bell size={18} strokeWidth={1.75} aria-hidden />
           {unreadCount > 0 ? (
             <span
-              className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--accent)] px-1 font-mono text-[12px] font-semibold leading-none text-[var(--accent-contrast)]"
+              className={onDark
+                ? 'absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--accent)] bg-white px-1 font-mono text-[12px] font-semibold leading-none text-[var(--accent)]'
+                : 'absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-[var(--bg-page)] bg-[var(--accent)] px-1 font-mono text-[12px] font-semibold leading-none text-[var(--accent-contrast)]'}
               aria-hidden
             >
               {formatBadgeCount(unreadCount)}

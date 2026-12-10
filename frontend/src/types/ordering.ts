@@ -70,8 +70,8 @@ export interface QrTableInfo {
   /** Ngoài giờ: lần mở cửa kế tiếp (ISO), không có thì null. */
   reopenAt: string | null;
   order: OrderView | null;
-  /** Yêu cầu hỗ trợ đang chờ (Mới / Đã chuyển). */
-  support: CustomerRequest | null;
+  /** Nhắn nhà hàng (V37): khung tin nhắn đang mở của bàn. */
+  chat: CustomerChat;
   /** Yêu cầu thanh toán đang chờ. */
   payment: CustomerRequest | null;
   /** Hóa đơn chưa thanh toán (đơn đã khóa). */
@@ -235,7 +235,8 @@ export interface FloorTable {
   status: 'available' | 'reserved' | 'occupied' | 'inactive';
   order: { id: string; code: string; openedAt: string; subtotal: number; pendingCount: number; readyCount: number; locked: boolean; guests: number | null; lateCount: number; unconfirmedCount: number } | null;
   reservation: { id: string; time: string; customerName: string; guests: number } | null;
-  supportRequest: boolean;
+  /** Số tin của khách thu ngân chưa đọc ("Khách nhắn"); sơ đồ phục vụ luôn 0. */
+  unreadMessages: number;
   paymentRequest: boolean;
 }
 
@@ -269,10 +270,50 @@ export interface CashierFloor {
   tableCount: number;
   revenueToday: number;
   requestCount: number;
+  /** Số bàn có tin nhắn chưa đọc. */
+  messageCount: number;
   unpaidCount: number;
   reservations: FloorReservation[];
   /** Món chờ quá số phút này → bàn "Quá giờ". */
   lateMinutes: number;
+}
+
+/* ---------------------------------------------------------------- Nhắn nhà hàng (V37) */
+
+/** customer = khách · staff = thu ngân · auto = nhà hàng tự trả lời · system = dòng hệ thống. read = bên kia đã xem. */
+export interface TableChatMessage {
+  id: string;
+  sender: 'customer' | 'staff' | 'auto' | 'system';
+  body: string;
+  staffName: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+/** canType = bàn đang mở (gõ tự do); chưa mở chỉ có nút "Nhờ mở bàn". left = số tin còn gửi được. */
+export interface CustomerChat {
+  messages: TableChatMessage[];
+  unread: number;
+  canType: boolean;
+  left: number;
+}
+
+export interface StaffChat {
+  tableId: string;
+  tableCode: string;
+  areaName: string;
+  messages: TableChatMessage[];
+  unread: number;
+}
+
+export interface ChatThread {
+  tableId: string;
+  tableCode: string;
+  areaName: string;
+  lastBody: string | null;
+  lastSender: TableChatMessage['sender'] | null;
+  lastAt: string;
+  unread: number;
 }
 
 /* ---------------------------------------------------------------- Đợt 2: yêu cầu, hóa đơn, thanh toán */

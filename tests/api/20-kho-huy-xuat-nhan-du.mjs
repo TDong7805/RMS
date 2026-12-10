@@ -4,7 +4,7 @@
 //  #9:  hủy phiếu xuất (không xóa): trả tồn, tính lại giá vốn, ghi ai / lúc nào / vì sao; thủ kho chỉ hủy phiếu mình lập trong
 //       hạn giờ, Quản lý hủy được sau đó; chặn khi đang kiểm kê hoặc đã kiểm kê sau phiếu (chốt kỳ).
 // Tự tạo nguyên liệu + nhà cung cấp riêng (hậu tố thời gian) — chạy lại được.
-import { BASE, sql } from '../lib/env.mjs';
+import { BASE, sql, localDate } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 400)}`); };
@@ -21,7 +21,7 @@ const tn = await login('linh.tran');
 const SUF = Date.now().toString().slice(-6);
 const ing = async (id) => (await kho.get('/api/kho/ingredients/' + id)).body;
 const near = (a, b, eps = 0.011) => Math.abs(a - b) < eps;
-const today = new Date().toISOString().slice(0, 10);
+const today = localDate();
 
 /* ---------------- Chuẩn bị: nguyên liệu 20 kg giá vốn 100.000, nhà cung cấp, phiếu mua 10 kg × 100.000 */
 let r = await kho.post('/api/kho/ingredients', { name: 'Thăn ngoại test #9-10 ' + SUF, group: 'meat', unit: 'kg', minLevel: 1, note: '', openingQty: 20, openingCost: 100000 });

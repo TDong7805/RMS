@@ -534,10 +534,11 @@ function StageTracker({ stage, first }: { stage: Stage; first: string }) {
   );
 }
 
-export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBack, onCancel, onStaff, onPayment, unsentCount = 0, onOpenCart }: {
+export function MyOrderScreen({ table, order, unreadChat = 0, payment, hasInvoice, onBack, onCancel, onStaff, onPayment, unsentCount = 0, onOpenCart }: {
   table: string;
   order: OrderView | null;
-  support: CustomerRequest | null;
+  /** Nhắn nhà hàng: số tin mới của nhà hàng khách chưa xem. */
+  unreadChat?: number;
   payment: CustomerRequest | null;
   hasInvoice: boolean;
   onBack: () => void;
@@ -583,12 +584,6 @@ export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBa
           ) : null}
           {order && order.unconfirmedCount > 0 ? (
             <p className={note}><b className="font-semibold">{order.unconfirmedCount} món đang chờ nhân viên xác nhận.</b> Nhân viên sẽ kiểm tra với bạn rồi chuyển món xuống bếp.</p>
-          ) : null}
-          {support ? (
-            <p className={cn(note, 'flex items-center gap-2.5')}>
-              <span className="qr-wiggle inline-flex text-[var(--qr-fire)]"><BellRinging size={20} /></span>
-              {support.status === 'forwarded' ? `Nhân viên${support.assignedName ? ' ' + support.assignedName : ''} đang đến bàn bạn` : 'Đã gọi nhân viên, vui lòng chờ chút'}
-            </p>
           ) : null}
           {order?.locked ? <p className={note}>Bàn đang chờ thanh toán, không gọi thêm hay hủy món được.</p> : null}
 
@@ -652,8 +647,8 @@ export function MyOrderScreen({ table, order, support, payment, hasInvoice, onBa
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 flex gap-2.5 border-t border-[var(--qr-line)] bg-[var(--qr-ground)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
-        <button type="button" onClick={onStaff} aria-label={support ? 'Đang chờ nhân viên' : 'Gọi nhân viên'} className={cn(Q.iconBtn, 'h-14 w-14 shrink-0', support && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
-          <span className={cn('inline-flex', support && 'qr-wiggle')}><BellRinging size={22} /></span>
+        <button type="button" onClick={onStaff} aria-label={unreadChat ? `Nhắn nhà hàng, ${unreadChat} tin mới` : 'Nhắn nhà hàng'} className={cn(Q.iconBtn, 'h-14 w-14 shrink-0', unreadChat > 0 && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
+          <span className={cn('inline-flex', unreadChat > 0 && 'qr-wiggle')}><BellRinging size={22} /></span>
         </button>
         <button type="button" onClick={onBack} className={cn(Q.btnGhost, 'min-h-14 flex-[0.8] whitespace-nowrap px-3 text-[14px]')}>Gọi thêm món</button>
         <button type="button" onClick={onPayment} className={cn(Q.btn, 'min-h-14 flex-[1.2] whitespace-nowrap px-3 text-[14px]')}>{hasInvoice ? 'Xem hóa đơn' : payment ? 'Đã yêu cầu thanh toán' : 'Yêu cầu thanh toán'}</button>

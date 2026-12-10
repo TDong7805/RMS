@@ -1,5 +1,5 @@
 // [06-kho.mjs] F1–F12, E3, E11, E12: nguyên liệu, nhà cung cấp, phiếu mua, nhập / xuất, kiểm kê, công nợ
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, localDate } from '../lib/env.mjs';
 // Kiểm thử API khu Kho theo kịch bản F1–F12 (+ E11, E12 phía Quản lý) — dữ liệu mẫu Royal Beef, backend 8081.
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 400)}`); };
@@ -60,7 +60,7 @@ r = await kho.get(`/api/kho/supplier-links/${link.id}/prices`);
 ok('F4 lịch sử giá: đổi trong cùng ngày ghi đè giá ngày đó (320.000)', r.status === 200 && r.body.length === 1 && r.body[0].price === 320000, r.body);
 
 /* F5 Phiếu mua: nháp → sửa → đặt hàng */
-const po0 = { supplierId: sup.id, name: 'Nhập bắp hoa test', orderDate: new Date().toISOString().slice(0, 10), expectedDate: new Date(Date.now() + 864e5).toISOString().slice(0, 10), note: '', discountPercent: null, discount: 0, taxPercent: 0, otherCost: 0, lines: [{ ingredientId: newIng.id, qty: 5, unitPrice: 320000 }] };
+const po0 = { supplierId: sup.id, name: 'Nhập bắp hoa test', orderDate: localDate(), expectedDate: localDate(1), note: '', discountPercent: null, discount: 0, taxPercent: 0, otherCost: 0, lines: [{ ingredientId: newIng.id, qty: 5, unitPrice: 320000 }] };
 r = await kho.post('/api/kho/purchase-orders?action=draft', po0);
 const po = r.body;
 ok('F5 lưu nháp phiếu mua', r.status === 200 && po.status === 'draft', r);
@@ -142,11 +142,11 @@ ok('F11 Kho thấy lý do từ chối', r.status === 200 && /Đếm lại/.test(
 /* F12 / E12 Công nợ NCC: ghi nhận thanh toán */
 r = await kho.get('/api/kho/debts/' + sup.id);
 ok('F12 công nợ NCC test = 1.920.000', r.status === 200 && Math.round(r.body.debt) === 1920000, r.body && { payable: r.body.payable, paid: r.body.paid, debt: r.body.debt });
-r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 3000000, method: 'cash', paidDate: new Date().toISOString().slice(0, 10), reference: '', note: '' });
+r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 3000000, method: 'cash', paidDate: localDate(), reference: '', note: '' });
 ok('F12 trả vượt nợ → bị chặn', r.status >= 400, r);
-r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: new Date().toISOString().slice(0, 10), reference: '  ', note: '' });
+r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: localDate(), reference: '  ', note: '' });
 ok('#21 chuyển khoản thiếu mã giao dịch → bị chặn ở ô Mã giao dịch', r.status === 422 && Boolean(r.body?.fields?.reference), r);
-r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: new Date().toISOString().slice(0, 10), reference: 'UNC001', note: '' });
+r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: localDate(), reference: 'UNC001', note: '' });
 ok('F12 trả 1.000.000', r.status === 200, r);
 pod = (await kho.get('/api/kho/purchase-orders/' + po.id)).body;
 ok('F12 phiếu mua → Thanh toán một phần, còn nợ 920.000', pod.paymentStatus === 'partial' && Math.round(pod.debt) === 920000, { ps: pod.paymentStatus, debt: pod.debt });

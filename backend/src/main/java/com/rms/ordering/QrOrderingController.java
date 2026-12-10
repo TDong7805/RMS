@@ -21,9 +21,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * GET  /api/public/qr/{token}/order               {order: đơn đang mở | null}
  * POST /api/public/qr/{token}/orders              gửi giỏ món {items: [{dishId, qty, note}]}
  * POST /api/public/qr/{token}/items/{id}/cancel   hủy món còn Chờ chế biến
- * POST /api/public/qr/{token}/requests          gọi nhân viên {type: support|consult|other, content}
+ * POST /api/public/qr/{token}/messages          nhắn nhà hàng {text} | bàn chưa mở: {openTable: true} (V37)
+ * POST /api/public/qr/{token}/messages/read     khách đã xem tin của nhà hàng
  * POST /api/public/qr/{token}/payment-request   yêu cầu thanh toán {method: cash|card|transfer, vatCompany, vatTaxCode}
- * POST /api/public/qr/{token}/requests/{id}/cancel  khách hủy yêu cầu còn Mới
+ * POST /api/public/qr/{token}/requests/{id}/cancel  khách hủy yêu cầu thanh toán còn Mới
  * GET  /api/public/qr/{token}/stream             SSE: báo khi đơn của bàn thay đổi
  * GET  /api/public/qr/{token}/assistant          trợ lý gọi món: tên, ảnh, lời chào, câu gợi ý, đang bật (Quản lý Chatbot)
  * POST /api/public/qr/{token}/assistant          hỏi trợ lý (dựa trên luật) {message, history, shown, cart}
@@ -75,9 +76,14 @@ public class QrOrderingController {
         return service.cancelItem(token, id);
     }
 
-    @PostMapping("/api/public/qr/{token}/requests")
-    public TableInfo callStaff(@PathVariable String token, @RequestBody ServiceRequestService.SupportInput in) {
-        return service.callStaff(token, in);
+    @PostMapping("/api/public/qr/{token}/messages")
+    public TableInfo sendMessage(@PathVariable String token, @RequestBody TableMessageService.SendInput in) {
+        return service.sendMessage(token, in);
+    }
+
+    @PostMapping("/api/public/qr/{token}/messages/read")
+    public TableInfo readMessages(@PathVariable String token) {
+        return service.readMessages(token);
     }
 
     @PostMapping("/api/public/qr/{token}/payment-request")

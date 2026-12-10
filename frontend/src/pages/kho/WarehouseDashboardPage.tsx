@@ -12,6 +12,7 @@ import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Too
 import { BlockHead, HeadLink, KpiCell } from '@/features/dashboard/OverviewBlocks';
 import { Segmented } from '@/components/common/Segmented';
 import { Skeleton } from '@/components/common/Skeleton';
+import { TrendBars } from '@/components/common/TrendBars';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { useStockSummary, useWarehouseDashboard } from '@/features/warehouse/queries';
 import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, RECEIVE_STATUS } from '@/features/warehouse/labels';
@@ -268,32 +269,12 @@ function OverviewBody({ d, fetching, periodLabel }: { d: WarehouseDashboard; fet
 /** Cột nhỏ theo ngày dưới con số (ngày cuối tô đậm), giống dải số liệu Quản lý. Lấy tối đa 7 ngày cuối của biểu đồ. */
 function SeriesBars({ series, field, tone }: { series: WarehouseDashboard['series']; field: 'inValue' | 'outValue'; tone: 'in' | 'out' }) {
   const days = series.slice(-7);
-  if (days.length < 2) return null;
-  const max = Math.max(0, ...days.map((p) => p[field]));
   return (
-    <div className="mt-2" aria-hidden>
-      <div className="flex h-[22px] items-end gap-[3px]">
-        {days.map((p, i) => {
-          const last = i === days.length - 1;
-          const h = max > 0 ? Math.max(p[field] > 0 ? 12 : 4, (p[field] * 100) / max) : 4;
-          return (
-            <span
-              key={p.label}
-              title={`${p.label}: ${formatCurrency(p[field])}`}
-              className={cn('min-w-0 flex-1 rounded-[2px]', last ? (tone === 'in' ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-4)]') : 'bg-[var(--chart-bar)]')}
-              style={{ height: `${h}%` }}
-            />
-          );
-        })}
-      </div>
-      <div className="mt-0.5 flex gap-[3px]">
-        {days.map((p, i) => (
-          <span key={p.label} className={cn('min-w-0 flex-1 truncate text-center font-mono text-[12px] leading-4', i === days.length - 1 ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-muted)]')}>
-            {p.label.slice(0, 2)}
-          </span>
-        ))}
-      </div>
-    </div>
+    <TrendBars
+      label={`${field === 'inValue' ? 'Tiền nhập' : 'Giá trị xuất'} ${days.length} ngày`}
+      lastClass={tone === 'in' ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-4)]'}
+      points={days.map((p) => ({ key: p.label, tick: p.label.slice(0, 2), title: p.label, value: p[field], valueText: formatCurrency(p[field]) }))}
+    />
   );
 }
 

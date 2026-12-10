@@ -1,7 +1,7 @@
 // [18-quan-ly-xem-so-lieu.mjs] #13 (Đợt 3, 04/12/2026): Quản lý CHỈ XEM hóa đơn, đơn / món hủy, chấm công, bảng lương,
 // tồn kho, phiếu mua — GET được, thêm / sửa / xóa thì 403. Món hủy: GET /api/quan-ly/mon-huy (chỉ Quản lý).
 // #38: danh sách nguyên liệu sắp xếp theo cột (?sort=name / -onHand …). Chỉ đọc dữ liệu — chạy lại được.
-import { BASE } from '../lib/env.mjs';
+import { BASE, localDate } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 300)}`); };
@@ -16,8 +16,8 @@ const ql = await login('tuan.nguyen');
 const tn = await login('khu.thu.ngan');
 const kho = await login('thao.bui');
 
-const today = new Date().toISOString().slice(0, 10);
-const weekAgo = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+const today = localDate();
+const weekAgo = localDate(-6);
 
 /* ---------------- Quản lý xem được */
 let r = await ql.get(`/api/thu-ngan/invoices?from=${weekAgo}&to=${today}`);

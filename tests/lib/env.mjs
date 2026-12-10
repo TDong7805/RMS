@@ -64,3 +64,30 @@ export function fakeClockIn(roles = ['cashier', 'kitchen']) {
 export function fakeClockOut() {
   sql("DELETE FROM attendances WHERE note = 'Vào ca (kiểm thử)'; SELECT 1");
 }
+
+/** Ngày "yyyy-mm-dd" theo giờ máy (= giờ nhà hàng), lệch n ngày. Không dùng toISOString(): 0–7 giờ sáng nó còn là hôm qua. */
+export function localDate(n = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Bộ có gửi món qua QR: khách chỉ gửi được trong giờ mở cửa, nên chạy khuya sẽ hỏng. Gọi openAllDay('tên') ở đầu bộ:
+ * lưu giờ mở cửa sang bảng tạm _oh_<tên>, mở cả 7 ngày 00:00–23:59:59. Giờ cũ tự trả lại khi bộ kết thúc (kể cả bị
+ * ngắt giữa chừng); lần chạy trước bị ngắt còn sót bảng tạm thì trả lại trước rồi mới lưu.
+ */
+export function openAllDay(tag) {
+  const t = `_oh_${tag}`;
+  restoreHours(tag);
+  sql(`CREATE TABLE ${t} AS SELECT * FROM opening_hours;
+       UPDATE opening_hours SET is_open = 1, open_time = '00:00:00', close_time = '23:59:59'; SELECT 1`);
+  process.on('exit', () => restoreHours(tag));
+}
+
+export function restoreHours(tag) {
+  const t = `_oh_${tag}`;
+  const has = sql(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '${t}'`);
+  if (has !== '1') return;
+  sql(`DELETE FROM opening_hours; INSERT INTO opening_hours SELECT * FROM ${t}; DROP TABLE ${t}; SELECT 1`);
+}

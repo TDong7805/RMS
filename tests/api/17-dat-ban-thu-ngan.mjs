@@ -99,6 +99,18 @@ r = await fetch(BASE + '/api/public/reservations', { method: 'POST', headers: { 
 const n1 = Number(sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id = nr.notification_id WHERE n.type_code = 'reservation' AND nr.user_id = (SELECT id FROM users WHERE username = 'khu.thu.ngan')`));
 ok('khách đặt qua website → thu ngân nhận thông báo', r.status === 201 && n1 === n0 + 1, [r.status, r.body?.message, n1 - n0]);
 
+/* ------------------------------------------------------------------ Lỗi #1: lịch chưa xếp bàn tính vào sức chứa khu */
+{
+  const slot = { ...base, customerName: 'KT Đặt bàn Sức chứa', phone: '0909111222', guests: 2, time: '17:00', tableId: '' };
+  r = await tn.post('/api/thu-ngan/reservations', slot);
+  ok('lỗi #1: khu còn chỗ → nhận lịch không chọn bàn', r.status === 200 || r.status === 201, r);
+  const n = Number(sql(`SELECT COUNT(*) FROM dining_tables WHERE area_id = ${area} AND status <> 'inactive'`));
+  const rows = Array.from({ length: n }, (_, i) => `('KT1-${i}', 'KT Đặt bàn Giữ ${i}', '0909000${String(i).padStart(3, '0')}', 2, TIMESTAMP('${tomorrow}', '17:00'), ${area}, 'confirmed', 'website')`);
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, area_id, status, source) VALUES ${rows.join(',')}; SELECT 1`);
+  r = await tn.post('/api/thu-ngan/reservations', { ...slot, customerName: 'KT Đặt bàn Sức chứa 2', phone: '0909111333' });
+  ok(`lỗi #1: ${n} lịch chưa xếp bàn cùng giờ đã giữ hết bàn → báo khu hết chỗ`, r.status === 422 && /không còn bàn trống/.test(r.body?.fields?.areaId ?? ''), r);
+}
+
 clean();
 sql(`UPDATE opening_hours SET is_open = ${hoursBefore.split(',')[0]}, open_time = '${hoursBefore.split(',')[1]}', close_time = '${hoursBefore.split(',')[2]}' WHERE day_of_week = ${dow}; SELECT 1`);
 console.log(`\n${pass} đạt, ${fail} không đạt`);

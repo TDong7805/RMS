@@ -24,7 +24,7 @@ public final class StaffAreas {
     );
 
     /** Vai trò tự chấm công bằng khuôn mặt và có trang "Thông tin của tôi" (/api/toi/**). */
-    public static final java.util.Set<String> SELF_SERVICE = java.util.Set.of("waiter", "cashier", "kitchen");
+    public static final java.util.Set<String> SELF_SERVICE = java.util.Set.of("waiter", "cashier", "kitchen", "warehouse");
 
     public static boolean canLogin(String role) {
         return HOME.containsKey(role);
