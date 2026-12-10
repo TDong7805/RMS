@@ -298,7 +298,7 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
           const diff = new Date(r.dateTime).getTime() - Date.now();
           const t = byCode(r.tableCode);
           return (
-            <Row key={r.id} onClick={() => onReservation(r)} accent={diff <= SOON_MS && -diff <= HOLD_MS ? '#8b5cf6' : undefined} soft={diff <= SOON_MS && -diff <= HOLD_MS}>
+            <Row key={r.id} onClick={() => onReservation(r)} accent={diff <= SOON_MS && -diff <= HOLD_MS ? '#7c3aed' : undefined} soft={diff <= SOON_MS && -diff <= HOLD_MS}>
               <span className="font-mono text-[15px] font-bold">{hhmm(r.dateTime)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] font-semibold">{r.customerName} · {r.guests} khách</span>
@@ -308,7 +308,7 @@ function LeftColumn({ floor, reservations, onPick, onReservation, onAddReservati
                 </span>
               </span>
               {r.tableCode ? (
-                <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); if (t) onPick(t); }} onKeyDown={(e) => { if (e.key === 'Enter' && t) { e.stopPropagation(); onPick(t); } }} className="rounded-[8px] bg-[#8b5cf6] px-2 py-0.5 text-[12px] font-bold text-white">{r.tableCode}</span>
+                <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); if (t) onPick(t); }} onKeyDown={(e) => { if (e.key === 'Enter' && t) { e.stopPropagation(); onPick(t); } }} className="rounded-[8px] bg-[#7c3aed] px-2 py-0.5 text-[12px] font-bold text-white">{r.tableCode}</span>
               ) : <span className="rounded-[8px] border border-dashed border-[var(--border-strong)] px-1.5 py-0.5 text-[12px] text-[var(--text-muted)]">Chưa xếp</span>}
             </Row>
           );

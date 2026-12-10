@@ -274,7 +274,7 @@ export function ReservationsPage() {
             </div>
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={760}>
+              <DataTable minWidth={680}>
                 <thead>
                   <tr>
                     {['Giờ', 'Khách hàng', 'Số khách', 'Khu vực / bàn', 'Trạng thái'].map((h) => (

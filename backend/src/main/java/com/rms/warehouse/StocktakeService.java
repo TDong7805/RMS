@@ -40,7 +40,7 @@ public class StocktakeService {
     static final Set<String> REASONS = Set.of("natural", "damaged", "wrong_entry", "lost", "other");
     private static final String NOT_FOUND = "Không tìm thấy phiếu kiểm kê";
 
-    public record StocktakeRow(String id, String code, String createdAt, String scope, int itemCount, int countedCount,
+    public record StocktakeRow(String id, String code, String location, String createdAt, String scope, int itemCount, int countedCount,
                                int diffCount, double increaseValue, double decreaseValue, boolean provisional, String status,
                                String rejectReason, String createdBy, String approvedBy, String submittedAt) {}
 
@@ -50,13 +50,14 @@ public class StocktakeService {
 
     public record EventDto(String id, String event, String note, String by, String at) {}
 
-    public record StocktakeDetail(String id, String code, String scope, List<String> groups, String note, String status,
+    public record StocktakeDetail(String id, String code, String location, String scope, List<String> groups, String note, String status,
                                   String rejectReason, String cancelReason, String createdBy, String createdAt,
                                   String submittedAt, String approvedBy, String approvedAt, int itemCount, int countedCount,
                                   int diffCount, double increaseValue, double decreaseValue, boolean provisional,
                                   List<Line> lines, List<EventDto> events, String message) {}
 
-    public record CreateInput(String scope, List<String> groups, List<String> ingredientIds, String note) {}
+    /** location: main (Kho chính, mặc định) | kitchen (Bếp & quầy) — V35, kiểm kê theo từng nơi. */
+    public record CreateInput(String location, String scope, List<String> groups, List<String> ingredientIds, String note) {}
 
     public record LineInput(BigDecimal actualQty, String reason, String note, BigDecimal estUnitCost) {}
 
@@ -87,7 +88,7 @@ public class StocktakeService {
 
     /* ------------------------------------------------------------------ Đọc */
 
-    private record Head(long id, String code, String scope, String groups, String note, String status, String rejectReason,
+    private record Head(long id, String code, String location, String scope, String groups, String note, String status, String rejectReason,
                         String cancelReason, long createdById, String createdBy, LocalDateTime createdAt,
                         LocalDateTime submittedAt, String approvedBy, LocalDateTime approvedAt) {}
 
@@ -98,7 +99,7 @@ public class StocktakeService {
                 %s ORDER BY s.created_at DESC, s.id DESC
                 """.formatted(where))
             .params(params)
-            .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("code"), rs.getString("scope"), rs.getString("scope_groups"),
+            .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("code"), rs.getString("location"), rs.getString("scope"), rs.getString("scope_groups"),
                 Vi.trim(rs.getString("note")), rs.getString("status"), rs.getString("reject_reason"), rs.getString("cancel_reason"),
                 rs.getLong("created_by"), Vi.trim(rs.getString("created_name")), Db.dateTime(rs, "created_at"),
                 Db.dateTime(rs, "submitted_at"), Vi.trim(rs.getString("approved_name")), Db.dateTime(rs, "approved_at")))
@@ -129,15 +130,16 @@ public class StocktakeService {
 
     private List<Item> items(String where, Object... params) {
         return jdbc.sql("""
-                SELECT si.*, g.code, g.name, g.group_key, g.unit, g.is_active, g.stock_qty, g.avg_cost,
+                SELECT si.*, g.code, g.name, g.group_key, g.unit, g.is_active, g.avg_cost,
+                       IF(s.location = 'kitchen', g.kitchen_qty, g.stock_qty - g.kitchen_qty) AS place_qty,
                        (SELECT MIN(l.price / l.factor) FROM supplier_ingredients l WHERE l.ingredient_id = g.id AND l.is_active = 1) AS suggested
-                FROM stocktake_items si JOIN ingredients g ON g.id = si.ingredient_id
+                FROM stocktake_items si JOIN ingredients g ON g.id = si.ingredient_id JOIN stocktakes s ON s.id = si.stocktake_id
                 %s ORDER BY g.group_key, g.name
                 """.formatted(where))
             .params(params)
             .query((rs, n) -> new Item(rs.getLong("id"), rs.getLong("stocktake_id"), rs.getLong("ingredient_id"), rs.getString("code"),
                 rs.getString("name"), rs.getString("group_key"), rs.getString("unit"), rs.getBoolean("is_active"),
-                rs.getBigDecimal("stock_qty"), rs.getBigDecimal("avg_cost"), rs.getBigDecimal("book_qty"),
+                rs.getBigDecimal("place_qty"), rs.getBigDecimal("avg_cost"), rs.getBigDecimal("book_qty"),
                 rs.getBigDecimal("actual_qty"), Db.dateTime(rs, "counted_at"), rs.getString("reason"), Vi.trim(rs.getString("note")),
                 rs.getBigDecimal("est_unit_cost"), rs.getBigDecimal("adjust_value"),
                 rs.getBigDecimal("suggested") == null ? null : rs.getBigDecimal("suggested").setScale(0, RoundingMode.HALF_UP)))
@@ -168,7 +170,7 @@ public class StocktakeService {
 
     private StocktakeRow row(Head h, List<Item> its) {
         Sums s = sums(its);
-        return new StocktakeRow(Ids.str(h.id()), h.code(), Times.iso(h.createdAt()), h.scope(), s.count(), s.counted(), s.diffs(),
+        return new StocktakeRow(Ids.str(h.id()), h.code(), h.location(), Times.iso(h.createdAt()), h.scope(), s.count(), s.counted(), s.diffs(),
             s.inc().doubleValue(), s.dec().doubleValue(), !"approved".equals(h.status()), h.status(), h.rejectReason(),
             h.createdBy(), h.approvedBy().isEmpty() ? null : h.approvedBy(), h.submittedAt() == null ? null : Times.iso(h.submittedAt()));
     }
@@ -211,7 +213,7 @@ public class StocktakeService {
                 Vi.trim(rs.getString("full_name")), Times.iso(Db.dateTime(rs, "created_at"))))
             .list();
         List<String> groups = Vi.blank(h.groups()) ? List.of() : List.of(h.groups().split(","));
-        return new StocktakeDetail(Ids.str(h.id()), h.code(), h.scope(), groups, h.note(), h.status(), h.rejectReason(),
+        return new StocktakeDetail(Ids.str(h.id()), h.code(), h.location(), h.scope(), groups, h.note(), h.status(), h.rejectReason(),
             h.cancelReason(), h.createdBy(), Times.iso(h.createdAt()), h.submittedAt() == null ? null : Times.iso(h.submittedAt()),
             h.approvedBy().isEmpty() ? null : h.approvedBy(), h.approvedAt() == null ? null : Times.iso(h.approvedAt()), s.count(),
             s.counted(), s.diffs(), s.inc().doubleValue(), s.dec().doubleValue(), !"approved".equals(h.status()), lines, events, message);
@@ -224,13 +226,23 @@ public class StocktakeService {
             .params(id, event, note == null || note.isEmpty() ? null : note, userId()).update();
     }
 
-    /** Nguyên liệu đang nằm trong phiếu mở khác: id nguyên liệu → mã phiếu. */
-    private Map<Long, String> lockedIngredients(Long exceptStocktakeId) {
+    /** Tồn sổ sách của nguyên liệu tại một nơi (khóa dòng): Bếp & quầy = kitchen_qty, Kho chính = tổng − bếp. */
+    private BigDecimal placeQty(long ingredientId, String location) {
+        return jdbc.sql("SELECT IF(? = 'kitchen', kitchen_qty, stock_qty - kitchen_qty) FROM ingredients WHERE id = ? FOR UPDATE")
+            .params(location, ingredientId).query(BigDecimal.class).single();
+    }
+
+    private String locationOf(long stocktakeId) {
+        return jdbc.sql("SELECT location FROM stocktakes WHERE id = ?").param(stocktakeId).query(String.class).single();
+    }
+
+    /** Nguyên liệu đang nằm trong phiếu mở khác CÙNG NƠI: id nguyên liệu → mã phiếu. */
+    private Map<Long, String> lockedIngredients(Long exceptStocktakeId, String location) {
         Map<Long, String> out = new LinkedHashMap<>();
         jdbc.sql("""
                 SELECT si.ingredient_id, s.code FROM stocktake_items si JOIN stocktakes s ON s.id = si.stocktake_id
-                WHERE s.status IN ('draft','pending','rejected') AND s.id <> ?
-                """).param(exceptStocktakeId == null ? 0L : exceptStocktakeId)
+                WHERE s.status IN ('draft','pending','rejected') AND s.id <> ? AND s.location = ?
+                """).params(exceptStocktakeId == null ? 0L : exceptStocktakeId, location)
             .query((rs, n) -> Map.entry(rs.getLong("ingredient_id"), rs.getString("code")))
             .list().forEach(e -> out.put(e.getKey(), e.getValue()));
         return out;
@@ -240,7 +252,9 @@ public class StocktakeService {
     public StocktakeDetail create(CreateInput in) {
         String scope = Vi.trim(in.scope());
         String note = Vi.trim(in.note());
+        String location = Vi.blank(in.location()) ? "main" : in.location().trim();
         var v = new ValidationException.Collector();
+        if (!IssueService.LOCATIONS.contains(location)) v.add("location", "Vui lòng chọn nơi kiểm kê");
         if (!Set.of("all", "group", "pick").contains(scope)) v.add("scope", "Vui lòng chọn phạm vi kiểm kê");
         List<String> groups = in.groups() == null ? List.of() : in.groups().stream().filter(IngredientService.GROUPS::contains).distinct().toList();
         if ("group".equals(scope) && groups.isEmpty()) v.add("groups", "Vui lòng chọn ít nhất một nhóm nguyên liệu");
@@ -252,7 +266,10 @@ public class StocktakeService {
 
         // Nguyên liệu đang sử dụng + nguyên liệu ngừng sử dụng còn tồn.
         List<long[]> candidates = new ArrayList<>();
-        jdbc.sql("SELECT id, group_key FROM ingredients WHERE is_active = 1 OR stock_qty > 0 ORDER BY group_key, name")
+        jdbc.sql("""
+                SELECT id, group_key FROM ingredients
+                WHERE is_active = 1 OR IF(? = 'kitchen', kitchen_qty, stock_qty - kitchen_qty) > 0 ORDER BY group_key, name
+                """).param(location)
             .query((rs, n) -> new Object[] {rs.getLong("id"), rs.getString("group_key")})
             .list().forEach(r -> {
                 long id = (Long) r[0];
@@ -264,7 +281,7 @@ public class StocktakeService {
                 if (in1) candidates.add(new long[] {id});
             });
         if (candidates.isEmpty()) throw new ValidationException("scope", "Phạm vi kiểm kê không có nguyên liệu nào");
-        Map<Long, String> locked = lockedIngredients(null);
+        Map<Long, String> locked = lockedIngredients(null, location);
         List<Long> ids = candidates.stream().map(c -> c[0]).filter(id -> !locked.containsKey(id)).toList();
         long skipped = candidates.size() - ids.size();
         String lockedCode = candidates.stream().map(c -> locked.get(c[0])).filter(java.util.Objects::nonNull).findFirst().orElse(null);
@@ -272,8 +289,8 @@ public class StocktakeService {
             throw new BusinessException(skipped + " nguyên liệu đang nằm trong phiếu " + lockedCode + " nên không được đưa vào phiếu này");
         }
         String code = codes.document("KK", Times.today());
-        jdbc.sql("INSERT INTO stocktakes (code, scope, scope_groups, note, created_by) VALUES (?, ?, ?, ?, ?)")
-            .params(code, scope, "group".equals(scope) ? String.join(",", groups) : null, note.isEmpty() ? null : note, userId()).update();
+        jdbc.sql("INSERT INTO stocktakes (code, location, scope, scope_groups, note, created_by) VALUES (?, ?, ?, ?, ?, ?)")
+            .params(code, location, scope, "group".equals(scope) ? String.join(",", groups) : null, note.isEmpty() ? null : note, userId()).update();
         long id = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         for (Long ing : ids) {
             jdbc.sql("INSERT INTO stocktake_items (stocktake_id, ingredient_id) VALUES (?, ?)").params(id, ing).update();
@@ -314,7 +331,7 @@ public class StocktakeService {
         boolean qtyChanged = actual == null ? cur.actualQty() != null
             : cur.actualQty() == null || actual.compareTo(cur.actualQty()) != 0;
         if (qtyChanged) {
-            BigDecimal book = actual == null ? null : ledger.qtyAndCost(cur.ingredientId())[0];
+            BigDecimal book = actual == null ? null : placeQty(cur.ingredientId(), locationOf(id));
             jdbc.sql("UPDATE stocktake_items SET actual_qty = ?, book_qty = ?, counted_at = ? WHERE id = ?")
                 .params(actual, book, actual == null ? null : Times.now(), lineId).update();
         }
@@ -333,7 +350,7 @@ public class StocktakeService {
         long id = Ids.parse(idText, NOT_FOUND);
         editable(id);
         for (Item i : items("WHERE si.stocktake_id = ? AND si.actual_qty IS NULL", id)) {
-            BigDecimal book = ledger.qtyAndCost(i.ingredientId())[0];
+            BigDecimal book = placeQty(i.ingredientId(), locationOf(id));
             jdbc.sql("UPDATE stocktake_items SET actual_qty = ?, book_qty = ?, counted_at = ? WHERE id = ?")
                 .params(book, book, Times.now(), i.id()).update();
         }
@@ -348,7 +365,7 @@ public class StocktakeService {
         if (!"pick".equals(h.scope())) throw new BusinessException("Chỉ thêm / bỏ dòng với phạm vi Chọn từng nguyên liệu");
         Long ing = Ids.parseOrNull(in.ingredientId());
         if (ing == null) throw new ValidationException("ingredientId", "Vui lòng chọn nguyên liệu");
-        String lockedIn = lockedIngredients(id).get(ing);
+        String lockedIn = lockedIngredients(id, h.location()).get(ing);
         if (lockedIn != null) throw new ValidationException("ingredientId", "Nguyên liệu đang nằm trong phiếu " + lockedIn);
         boolean exists = jdbc.sql("SELECT COUNT(*) FROM stocktake_items WHERE stocktake_id = ? AND ingredient_id = ?")
             .params(id, ing).query(Integer.class).single() > 0;
@@ -447,7 +464,7 @@ public class StocktakeService {
         List<Item> its = items("WHERE si.stocktake_id = ?", id).stream().filter(i -> i.diff() != null && i.diff().signum() != 0).toList();
         // Kiểm tra trước toàn bộ: điều chỉnh không được làm tồn âm (tất cả hoặc không gì).
         for (Item i : its) {
-            BigDecimal now = ledger.qtyAndCost(i.ingredientId())[0];
+            BigDecimal now = placeQty(i.ingredientId(), h.location());
             if (now.add(i.diff()).signum() < 0) {
                 throw new BusinessException("Không thể duyệt: tồn hiện tại của " + i.name() + " là " + WarehouseFormat.qty(now) + " "
                     + i.unit() + ", điều chỉnh " + WarehouseFormat.qty(i.diff()) + " sẽ làm tồn âm. Hãy từ chối để kho kiểm kê lại.");
@@ -460,7 +477,10 @@ public class StocktakeService {
                 ledger.restoreAvgCost(i.ingredientId(), cost);
             }
             BigDecimal value = cost == null ? BigDecimal.ZERO : PurchaseMath.money(i.diff().multiply(cost));
-            ledger.record(i.ingredientId(), "stocktake", i.diff(), null, h.code(), "Điều chỉnh kiểm kê " + h.code(), null, null, null, id);
+            BigDecimal kitchen = "kitchen".equals(h.location()) ? i.diff() : BigDecimal.ZERO;
+            ledger.record(i.ingredientId(), "stocktake", i.diff(), kitchen, null, h.code(),
+                "Điều chỉnh kiểm kê " + h.code() + ("kitchen".equals(h.location()) ? " (Bếp & quầy)" : ""), null, null, null, id, null,
+                userId());
             jdbc.sql("UPDATE stocktake_items SET adjust_unit_cost = ?, adjust_value = ? WHERE id = ?").params(cost, value, i.id()).update();
         }
         jdbc.sql("UPDATE stocktakes SET status = 'approved', approved_by = ?, approved_at = ? WHERE id = ?")

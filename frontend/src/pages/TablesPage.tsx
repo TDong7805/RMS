@@ -396,13 +396,13 @@ function ListView({ areas, tables, onEditArea, onDeleteArea, onEditTable, onDele
             <thead><tr><Th>Khu vực</Th><Th className="text-right">Số bàn</Th><Th>Vùng trên sơ đồ</Th><Th>Trạng thái</Th><Th className="text-right"><span className="sr-only">Thao tác</span></Th></tr></thead>
             <tbody>
               {areas.map((a) => (
-                <tr key={a.id} className="hover:bg-[var(--bg-subtle)]">
+                <tr key={a.id} className="group hover:bg-[var(--bg-subtle)]">
                   <Td><p className="font-semibold">{a.name}</p><p className="text-[12px] text-[var(--text-muted)]">{a.description || 'Không có mô tả'}</p></Td>
                   <Td className="text-right font-mono">{tables.filter((t) => t.areaId === a.id).length}</Td>
                   <Td className="text-[13px]">{a.zone ? `${a.zone.w} × ${a.zone.h} ô` : <span className="text-[var(--warning)]">Chưa vẽ</span>}</Td>
                   <Td>{a.active ? <Badge variant="accent">Đang nhận khách</Badge> : <Badge variant="neutral">Tạm đóng</Badge>}</Td>
                   <Td className="text-right">
-                    <RowActions name={a.name} onPrimary={() => onEditArea(a)} items={[{ label: 'Xóa khu vực', icon: <Trash2 size={15} />, danger: true, onSelect: () => onDeleteArea(a) }]} />
+                    <RowActions quiet name={a.name} onPrimary={() => onEditArea(a)} items={[{ label: 'Xóa khu vực', icon: <Trash2 size={15} />, danger: true, onSelect: () => onDeleteArea(a) }]} />
                   </Td>
                 </tr>
               ))}
@@ -419,14 +419,14 @@ function ListView({ areas, tables, onEditArea, onDeleteArea, onEditTable, onDele
             <thead><tr><Th>Mã bàn</Th><Th>Khu vực</Th><Th className="text-right">Số ghế</Th><Th>Hình dạng</Th><Th>Trạng thái</Th><Th className="text-right"><span className="sr-only">Thao tác</span></Th></tr></thead>
             <tbody>
               {[...tables].sort((a, b) => a.code.localeCompare(b.code, 'vi', { numeric: true })).map((t) => (
-                <tr key={t.id} className="hover:bg-[var(--bg-subtle)]">
+                <tr key={t.id} className="group hover:bg-[var(--bg-subtle)]">
                   <Td className="font-mono font-semibold">{t.code}</Td>
                   <Td>{areaName(t.areaId)}</Td>
                   <Td className="text-right font-mono">{t.seats}</Td>
                   <Td>{TABLE_SHAPE[t.shape]}</Td>
                   <Td><TableStatusTag status={t.status} /></Td>
                   <Td className="text-right">
-                    <RowActions
+                    <RowActions quiet
                       name={t.code}
                       onPrimary={() => onEditTable(t)}
                       items={[

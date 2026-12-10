@@ -24,6 +24,9 @@ export function useNotificationsQuery() {
     queryKey: notificationKeys.list,
     queryFn: getNotifications,
     staleTime: 30_000,
+    // Chuông tự làm mới: mỗi phút (khi tab đang mở) và khi quay lại cửa sổ app.
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 }
 

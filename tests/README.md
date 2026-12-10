@@ -1,7 +1,7 @@
 # Kiểm thử API tự động
 
 Bộ kiểm thử gọi thẳng API của backend đang chạy (giống frontend gọi) và đối chiếu kết quả, kể cả dữ liệu trong MySQL.
-Mỗi bước in `PASS` / `FAIL`. Hiện có **17 bộ, khoảng 755 bước** — chạy hết khoảng 1 phút (bộ 05 chờ ~15 giây để thử tự đóng bàn).
+Mỗi bước in `PASS` / `FAIL`. Hiện có **21 bộ, 982 bước** (10/12/2026) — chạy hết khoảng 1 phút (bộ 05 chờ ~15 giây để thử tự đóng bàn).
 
 Đây là kiểm thử **mức API** (gọi qua HTTP). Kiểm thử đơn vị JUnit cho các công thức tính toán chưa làm — xem mục "Việc để sau" trong [docs/tien-do/TIEN_DO_THU_NGAN_BEP.md](../docs/tien-do/TIEN_DO_THU_NGAN_BEP.md).
 
@@ -74,6 +74,7 @@ Cột "Kịch bản" là số trang trong [docs/kiem-thu/KICH_BAN_TEST.md](../do
 | `17-dat-ban-thu-ngan.mjs` | Trang 36 | Đặt bàn ở màn POS thu ngân: lịch trong ngày (khu, mã bàn), thêm lịch điện thoại / tại quầy (lỗi tại ô, giờ mở cửa, bàn ít ghế, trùng bàn), sửa, hủy, không đến, "Đã đến" chỉ qua Mở bàn, khách đã đến → mở bàn, lịch website báo thu ngân; thu ngân không bị khóa vì chưa chấm công |
 | `15-website-khach.mjs` | Trang 7, 18, 46–52 | Website khách hàng (không đăng nhập): thông tin nhà hàng không lộ dữ liệu nội bộ, thực đơn (tìm không dấu, lọc danh mục, ẩn món / danh mục khỏi website), nội dung + ảnh banner, album (thêm / ẩn / đổi thứ tự / xóa file); trang chủ E1: lời bếp trưởng (lỗi tại ô, trống thì ẩn), món đặc trưng / trải nghiệm (thêm / ẩn / đổi thứ tự / xóa file, tối đa 8), số liệu Không gian từ sơ đồ bàn; đặt bàn: lỗi theo trường, ngày nghỉ, quá 30 ngày, SĐT quá 3 lịch, trùng lịch, chọn khu / tự xếp khu, tự xác nhận, bản ghi `reservations` + thông báo Quản lý, giới hạn 5 lượt / IP / 10 phút (chạy lại phải khởi động lại backend) |
 | `12-nhom-mon-set.mjs` | Trang 9, 11, 44C, 44D, 37 | Nhóm món (thẻ gộp nhiều loại), Set menu: thực đơn QR, gửi set, chia giá, hủy set, bếp, hóa đơn 1 dòng set, ẩn set khi món con hết / ngoài giờ, quản lý nhóm và set |
+| `22-ban-mon-tru-kho.mjs` | Trang 19–27, 28, 44 | Bán món tự trừ kho (2 nơi giữ hàng Kho chính / Bếp & quầy): phiếu chuyển vào bếp / bếp trả về kho, phiếu hủy theo nơi, hủy phiếu chuyển; thực đơn QR tự Hết, "Chỉ còn n phần", giữ chỗ món chờ xác nhận; trừ kho khi phục vụ xác nhận / khi món xuống bếp ngay; hủy món (thu ngân, bếp, khách) cộng lại; báo "sắp hết tại bếp"; kiểm kê theo từng nơi. Tạm mở cửa cả ngày trong lúc chạy rồi trả lại giờ cũ |
 
 ## Cấu trúc
 

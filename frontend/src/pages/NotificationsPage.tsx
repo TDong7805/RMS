@@ -7,6 +7,8 @@ import { Button } from '@/components/common/Button';
 import { Segmented } from '@/components/common/Segmented';
 import { Skeleton } from '@/components/common/Skeleton';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
+import { SelectInput } from '@/components/common/Form';
+import { notificationMeta } from '@/features/notifications/NotificationItem';
 import { NotificationList } from '@/features/notifications/NotificationList';
 import {
   useMarkAllAsRead,
@@ -17,17 +19,48 @@ import type { AppNotification } from '@/types';
 
 type Filter = 'all' | 'unread';
 
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const WEEKDAY = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+
+/** Gom thông báo (đã xếp mới nhất trước) theo ngày: Hôm nay / Hôm qua / "Thứ ba, 08/12". */
+function groupByDay(items: AppNotification[]): { key: string; label: string; items: AppNotification[] }[] {
+  const now = new Date();
+  const today = dayKey(now);
+  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const groups: { key: string; label: string; items: AppNotification[] }[] = [];
+  for (const item of items) {
+    const d = new Date(item.createdAt);
+    const key = dayKey(d);
+    let group = groups[groups.length - 1];
+    if (!group || group.key !== key) {
+      const label = key === today ? 'Hôm nay' : key === yesterday ? 'Hôm qua'
+        : `${WEEKDAY[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+      group = { key, label, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
+
 export function NotificationsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('all');
+  const [type, setType] = useState('');
   const { data, isLoading, isError, refetch, isFetching } = useNotificationsQuery();
   const markAsRead = useMarkAsRead();
   const markAll = useMarkAllAsRead();
 
+  // Lọc theo loại: chỉ liệt kê các loại đang có trong 30 ngày gần nhất của người xem.
+  const typeOptions = useMemo(() => {
+    const seen = [...new Set((data?.items ?? []).map((n) => n.type))];
+    return [{ value: '', label: 'Mọi loại' }, ...seen.map((t) => ({ value: t, label: notificationMeta(t).label }))];
+  }, [data]);
   const items = useMemo(() => {
     const all = data?.items ?? [];
-    return filter === 'unread' ? all.filter((n) => !n.read) : all;
-  }, [data, filter]);
+    return all.filter((n) => (filter === 'all' || !n.read) && (!type || n.type === type));
+  }, [data, filter, type]);
+  const groups = useMemo(() => groupByDay(items), [items]);
 
   const unreadCount = data?.unreadCount ?? 0;
 
@@ -45,10 +78,16 @@ export function NotificationsPage() {
               Thông báo
             </h1>
             <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
-              <span className="font-mono font-semibold tabular-nums text-[var(--accent)]">
-                {unreadCount}
-              </span>{' '}
-              thông báo chưa đọc từ Đặt bàn và Kho.
+              {unreadCount > 0 ? (
+                <>
+                  <span className="font-mono font-semibold tabular-nums text-[var(--accent)]">
+                    {unreadCount}
+                  </span>{' '}
+                  thông báo chưa đọc.
+                </>
+              ) : (
+                'Bạn đã đọc hết thông báo.'
+              )}
             </p>
           </div>
           <Button
@@ -74,9 +113,14 @@ export function NotificationsPage() {
                 { value: 'unread', label: 'Chưa đọc', count: unreadCount },
               ]}
             />
-            <span className="font-mono text-[12px] text-[var(--text-muted)]">
-              Giữ 30 ngày gần nhất
-            </span>
+            <div className="flex items-center gap-3">
+              {typeOptions.length > 2 ? (
+                <div className="w-[180px]">
+                  <SelectInput aria-label="Lọc theo loại thông báo" value={type} onChange={(e) => setType(e.target.value)} options={typeOptions} />
+                </div>
+              ) : null}
+              <span className="text-[12.5px] text-[var(--text-muted)]">Giữ 30 ngày gần nhất</span>
+            </div>
           </div>
 
           {isError ? (
@@ -100,21 +144,30 @@ export function NotificationsPage() {
             <div className="p-5">
               <EmptyState
                 icon={Bell}
-                title={filter === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo'}
+                title={type ? `Không có thông báo loại ${notificationMeta(type).label.toLowerCase()}${filter === 'unread' ? ' chưa đọc' : ''}` : filter === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo'}
                 description={
-                  filter === 'unread'
-                    ? 'Bạn đã đọc hết thông báo hiện có.'
-                    : 'Thông báo từ Đặt bàn và Kho sẽ xuất hiện tại đây.'
+                  type
+                    ? 'Chọn "Mọi loại" để xem tất cả.'
+                    : filter === 'unread'
+                      ? 'Bạn đã đọc hết thông báo hiện có.'
+                      : 'Thông báo mới sẽ hiện ở đây.'
                 }
               />
             </div>
           ) : (
-            <NotificationList
-              items={items}
-              onOpen={handleOpen}
-              onMarkRead={(id) => markAsRead.mutate(id)}
-              pendingId={markAsRead.isPending ? markAsRead.variables ?? null : null}
-            />
+            groups.map((g) => (
+              <section key={g.key} aria-label={g.label}>
+                <h2 className="border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-1.5 text-[12.5px] font-semibold text-[var(--text-secondary)] sm:px-5">
+                  {g.label}
+                </h2>
+                <NotificationList
+                  items={g.items}
+                  onOpen={handleOpen}
+                  onMarkRead={(id) => markAsRead.mutate(id)}
+                  pendingId={markAsRead.isPending ? markAsRead.variables ?? null : null}
+                />
+              </section>
+            ))
           )}
         </Card>
       </div>

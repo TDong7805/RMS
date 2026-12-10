@@ -476,7 +476,7 @@ function ScheduleBoard() {
                     const past = key < todayKey;
                     const items = assignments.filter((a) => a.employeeId === emp.id && a.date === key);
                     return (
-                      <td key={key} className={cn('group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top', past && 'bg-[var(--bg-subtle)]/50', key === todayKey && 'bg-[var(--accent-soft)]/40')}>
+                      <td key={key} className={cn('group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top', past && 'bg-[color-mix(in_srgb,var(--bg-subtle)_50%,transparent)]', key === todayKey && 'bg-[color-mix(in_srgb,var(--accent-soft)_40%,transparent)]')}>
                         <div className="flex min-h-[44px] flex-col gap-1">
                           {items.map((a) => {
                             const s = shifts.find((x) => x.id === a.shiftId);
@@ -948,8 +948,8 @@ function ShiftGrid({
                     key={key}
                     className={cn(
                       'group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top',
-                      past && 'bg-[var(--bg-subtle)]/50',
-                      key === todayKey && 'bg-[var(--accent-soft)]/40',
+                      past && 'bg-[color-mix(in_srgb,var(--bg-subtle)_50%,transparent)]',
+                      key === todayKey && 'bg-[color-mix(in_srgb,var(--accent-soft)_40%,transparent)]',
                     )}
                   >
                     <div className="min-h-[64px] space-y-1.5">

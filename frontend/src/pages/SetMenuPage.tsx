@@ -6,7 +6,7 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { Segmented } from '@/components/common/Segmented';
 import { RowActions } from '@/components/common/RowActions';
 import { DishThumb, SaleSwitch } from '@/features/dishes/DishParts';
@@ -101,12 +101,12 @@ export function SetMenuPage() {
             />
           </div>
         ) : (
-          <DataTable minWidth={900}>
+          <DataTable minWidth={640 /* 1024: giờ bán nằm cạnh "n món" dưới tên set; từ 1280 tách cột riêng. */}>
             <thead>
               <tr>
                 <Th>Set</Th>
                 <Th className="text-right">Giá</Th>
-                <Th>Giờ bán</Th>
+                <Th className="hidden xl:table-cell">Giờ bán</Th>
                 <Th>Trạng thái</Th>
                 <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
               </tr>
@@ -118,7 +118,7 @@ export function SetMenuPage() {
                 const off = c.price != null && c.originalPrice > c.price ? Math.round(((c.originalPrice - c.price) * 100) / c.originalPrice) : 0;
                 return (
                   <Fragment key={c.id}>
-                    <tr className="hover:bg-[var(--bg-subtle)]">
+                    <tr {...rowLink(() => navigate(`/quan-ly/mon-an/set-menu/${c.id}/sua`))}>
                       <Td>
                         <div className="flex min-w-0 items-center gap-3">
                           <DishThumb dish={{ image: c.image ?? '', name: c.name }} />
@@ -133,6 +133,9 @@ export function SetMenuPage() {
                               {count} món
                               <ChevronDown size={13} className={cn('transition-transform', open && 'rotate-180')} />
                             </button>
+                            <span className="ml-1.5 text-[12px] text-[var(--text-muted)] xl:hidden">
+                              · {c.sellFrom ? `${c.sellFrom.slice(0, 5)}–${c.sellTo?.slice(0, 5)}` : 'cả ngày'}
+                            </span>
                           </span>
                         </div>
                       </Td>
@@ -151,7 +154,7 @@ export function SetMenuPage() {
                           <span className="text-[13px] text-[var(--text-muted)]">Không bán riêng</span>
                         )}
                       </Td>
-                      <Td className="text-[13px]">{c.sellFrom ? `${c.sellFrom.slice(0, 5)}–${c.sellTo?.slice(0, 5)}` : <span className="text-[var(--text-muted)]">Cả ngày</span>}</Td>
+                      <Td className="hidden text-[13px] xl:table-cell">{c.sellFrom ? `${c.sellFrom.slice(0, 5)}–${c.sellTo?.slice(0, 5)}` : <span className="text-[var(--text-muted)]">Cả ngày</span>}</Td>
                       <Td>
                         <SaleSwitch
                           checked={c.active}
@@ -163,7 +166,7 @@ export function SetMenuPage() {
                         />
                       </Td>
                       <Td className="text-right">
-                        <RowActions
+                        <RowActions quiet
                           name={c.name}
                           onPrimary={() => navigate(`/quan-ly/mon-an/set-menu/${c.id}/sua`)}
                           items={[
@@ -176,7 +179,7 @@ export function SetMenuPage() {
                       </Td>
                     </tr>
                     {open ? (
-                      <tr className="bg-[var(--bg-subtle)]/60">
+                      <tr className="bg-[color-mix(in_srgb,var(--bg-subtle)_60%,transparent)]">
                         <td colSpan={5} className="px-4 pb-3 pt-1 sm:pl-[76px]">
                           <ul className="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
                             {c.items.map((it) => {

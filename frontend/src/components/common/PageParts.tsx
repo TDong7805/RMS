@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Skeleton } from './Skeleton';
@@ -20,7 +20,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{description}</p>
+          <p className="mt-1 text-[14px] text-[var(--text-secondary)] [text-wrap:pretty]">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
@@ -46,8 +46,25 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
 /* ---------------------------------------------------------------- Table */
 
 export function DataTable({ children, minWidth = 720 }: { children: ReactNode; minWidth?: number }) {
+  // Bảng rộng hơn khung thì khung cuộn nhận phím (Tab tới rồi dùng mũi tên trái/phải); vừa khung thì không thêm điểm dừng Tab.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const check = () => setScrolls(box.scrollWidth > box.clientWidth + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="relative overflow-x-auto">
+    <div
+      ref={boxRef}
+      className="relative overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color-mix(in_srgb,var(--accent)_45%,transparent)]"
+      {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': 'Bảng, cuộn ngang để xem thêm cột' } : {})}
+    >
       <table className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth }}>
         {children}
       </table>
@@ -65,7 +82,7 @@ export function rowLink(go: () => void) {
       if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label, [role="menuitem"], [role="menu"]')) return;
       go();
     },
-    className: 'cursor-pointer hover:bg-[var(--bg-subtle)]',
+    className: 'group cursor-pointer hover:bg-[var(--bg-subtle)]',
   };
 }
 
@@ -142,9 +159,11 @@ export interface PaginationProps {
   pageSize: number;
   onChange: (page: number) => void;
   unit?: string;
+  /** Dòng tổng của bảng (vd. "Tổng giá trị …"), ghép chung một hàng với phân trang thay vì một thanh riêng. */
+  summary?: ReactNode;
 }
 
-export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 'bản ghi' }: PaginationProps) {
+export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 'bản ghi', summary }: PaginationProps) {
   if (total === 0) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -160,6 +179,7 @@ export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 
       <p className="text-[12.5px] text-[var(--text-muted)]">
         Hiển thị <span className="font-mono font-semibold text-[var(--text-primary)]">{from}–{to}</span> trên{' '}
         <span className="font-mono font-semibold text-[var(--text-primary)]">{total}</span> {unit}
+        {summary ? <span className="text-[var(--text-secondary)]"><span aria-hidden className="mx-2 text-[var(--text-muted)]">·</span>{summary}</span> : null}
       </p>
       {pageCount > 1 ? (
         <nav aria-label="Phân trang" className="flex items-center gap-1">
@@ -258,7 +278,8 @@ export function PageTabs<T extends string>({
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]',
             )}
           >
-            {item.icon}
+            {/* Dưới 1280 ẩn biểu tượng để đủ chỗ cho chữ (thanh tab không phải cuộn ngang ở 1024). */}
+            {item.icon ? <span aria-hidden className="hidden xl:inline-flex">{item.icon}</span> : null}
             {item.label}
           </button>
           </Fragment>

@@ -197,9 +197,8 @@ public class SeedImageLoader implements ApplicationRunner {
     }
 
     /**
-     * Ảnh trang chủ website: {@code website/danh-sach.csv} gồm "tên file ảnh,mục,chú thích". Mục:
-     * hero | about | reserve | chef (cột ảnh của website_content), signature:N / experience:N (mục thứ N của
-     * website_features theo thứ tự), gallery (thêm vào album, chú thích = cột 3). Ảnh toàn khổ giữ tới 2400px.
+     * Ảnh website: {@code website/danh-sach.csv} gồm "tên file ảnh,mục,chú thích". Mục: hero (ảnh bìa sách thực đơn)
+     * | about (ảnh phần Giới thiệu quán) — cột ảnh của website_content. Ảnh toàn khổ giữ tới 2400px.
      */
     private int applyWebsite(Path dir, Set<String> applied) throws IOException {
         Path folder = dir.resolve("website");
@@ -212,12 +211,9 @@ public class SeedImageLoader implements ApplicationRunner {
             Optional<Path> file = imageFile(folder, cols[0].trim());
             if (file.isEmpty()) continue;
             String slot = cols[1].trim();
-            String caption = cols.length > 2 ? cols[2].trim() : "";
             String column = switch (slot) {
                 case "hero" -> "hero_image_url";
                 case "about" -> "about_image_url";
-                case "reserve" -> "reserve_image_url";
-                case "chef" -> "chef_image_url";
                 default -> null;
             };
             if (column != null) {
@@ -226,32 +222,6 @@ public class SeedImageLoader implements ApplicationRunner {
                 if (!needs(key, "web-" + slot, applied)) continue;
                 jdbc.sql("UPDATE website_content SET " + column + " = ? WHERE id = 1").param(saveWide("website", file.get())).update();
                 applied.add("web-" + slot);
-                count++;
-            } else if (slot.matches("(signature|experience):\\d+")) {
-                String[] p = slot.split(":");
-                var rows = jdbc.sql("SELECT id, image_url FROM website_features WHERE kind = ? ORDER BY sort_order, id LIMIT 1 OFFSET ?")
-                    .params(p[0], Integer.parseInt(p[1]) - 1)
-                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
-                if (rows.isEmpty()) continue;
-                String mark = "wf" + rows.get(0)[0];
-                if (!needs(rows.get(0)[1], mark, applied)) continue;
-                jdbc.sql("UPDATE website_features SET image_url = ? WHERE id = ?").params(saveWide("website", file.get()), rows.get(0)[0]).update();
-                applied.add(mark);
-                count++;
-            } else if ("gallery".equals(slot)) {
-                String mark = "wg-" + cols[0].trim();
-                var rows = jdbc.sql("SELECT id, image_url FROM gallery_photos WHERE caption = ?").param(caption)
-                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
-                if (rows.isEmpty()) {
-                    if (applied.contains(mark)) continue; // Quản lý đã xóa ảnh này khỏi album: không thêm lại
-                    int next = jdbc.sql("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM gallery_photos").query(Integer.class).single();
-                    jdbc.sql("INSERT INTO gallery_photos (image_url, caption, sort_order, is_visible) VALUES (?, ?, ?, 1)")
-                        .params(saveWide("gallery", file.get()), caption.isEmpty() ? null : caption, next).update();
-                } else {
-                    if (storage.read(rows.get(0)[1]) != null) continue;
-                    jdbc.sql("UPDATE gallery_photos SET image_url = ? WHERE id = ?").params(saveWide("gallery", file.get()), rows.get(0)[0]).update();
-                }
-                applied.add(mark);
                 count++;
             }
         }

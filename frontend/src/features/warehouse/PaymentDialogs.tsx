@@ -4,10 +4,10 @@ import { Field, SelectInput, TextArea, TextInput } from '@/components/common/For
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
 import { cancelPayment, createPayment } from '@/api/warehouse-debts';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
 import { PAYMENT_METHOD } from './labels';
-import { dateKeyOffset, InfoItem, parseMoney } from './parts';
+import { dateKeyOffset, focusFirstError, formatMoneyInput, InfoItem, parseMoney } from './parts';
 import { wk } from './queries';
 import type { PaymentMethod, PurchaseOrderRow, SupplierPayment } from '@/types';
 
@@ -46,7 +46,7 @@ export function PaymentDialog({ open, onClose, orders, defaultMethod }: Props) {
     if (!open) return;
     const first = orders[0];
     setOrderId(first?.id ?? '');
-    setAmount(first ? String(first.debt) : '');
+    setAmount(first ? formatMoneyInput(String(first.debt)) : '');
     setMethod(defaultMethod ?? 'transfer');
     setPaidDate(dateKeyOffset(0));
     setReference('');
@@ -57,7 +57,10 @@ export function PaymentDialog({ open, onClose, orders, defaultMethod }: Props) {
   const mutation = useApiMutation(createPayment, {
     invalidate: [wk.all],
     success: (p: SupplierPayment) => `Đã ghi nhận thanh toán ${formatCurrency(p.amount)} cho phiếu ${p.purchaseOrderCode ?? ''}`,
-    onFieldErrors: setErrors,
+    onFieldErrors: (f) => {
+      setErrors(f);
+      focusFirstError('[data-modal-body]');
+    },
     onSuccess: onClose,
   });
 
@@ -68,9 +71,11 @@ export function PaymentDialog({ open, onClose, orders, defaultMethod }: Props) {
     if (!(value > 0)) local.amount = 'Số tiền phải lớn hơn 0';
     else if (order && value > order.debt) local.amount = `Số tiền không được vượt quá số còn nợ (${formatCurrency(order.debt)})`;
     if (!method) local.method = 'Vui lòng chọn phương thức';
+    if (method === 'transfer' && !reference.trim()) local.reference = 'Nhập mã giao dịch để đối soát (chuyển khoản)';
     if (paidDate > dateKeyOffset(0) || paidDate < dateKeyOffset(-7)) local.paidDate = `Ngày thanh toán phải từ ${formatDateOnly(dateKeyOffset(-7))} đến hôm nay`;
     if (Object.keys(local).length) {
       setErrors(local);
+      focusFirstError('[data-modal-body]');
       return;
     }
     mutation.mutate({ purchaseOrderId: orderId, amount: value, method, paidDate, reference, note });
@@ -89,16 +94,26 @@ export function PaymentDialog({ open, onClose, orders, defaultMethod }: Props) {
         </>
       }
     >
-      <div className="space-y-4">
+      {/* Enter trong ô nhập (không phải ô Ghi chú nhiều dòng) = bấm Ghi nhận. */}
+      <div
+        className="space-y-4"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          if (!mutation.isPending) submit();
+        }}
+      >
         {orders.length > 1 ? (
           <Field label="Phiếu mua" htmlFor="pay-po" required error={errors.purchaseOrderId}>
             <SelectInput
               id="pay-po"
               value={orderId}
+              invalid={Boolean(errors.purchaseOrderId)}
               onChange={(e) => {
                 setOrderId(e.target.value);
+                setErrors((p) => ({ ...p, purchaseOrderId: '', amount: '' }));
                 const o = orders.find((x) => x.id === e.target.value);
-                setAmount(o ? String(o.debt) : '');
+                setAmount(o ? formatMoneyInput(String(o.debt)) : '');
               }}
               options={orders.map((o) => ({ value: o.id, label: `${o.code} — còn nợ ${formatCurrency(o.debt)}` }))}
             />
@@ -112,21 +127,23 @@ export function PaymentDialog({ open, onClose, orders, defaultMethod }: Props) {
           </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Số tiền (đ)" htmlFor="pay-amount" required error={errors.amount} hint={parseMoney(amount) > 0 ? formatCurrency(parseMoney(amount)) : undefined}>
-            <TextInput id="pay-amount" inputMode="numeric" value={amount} invalid={Boolean(errors.amount)} onChange={(e) => { setAmount(e.target.value); setErrors((p) => ({ ...p, amount: '' })); }} />
+          <Field label="Số tiền (đ)" htmlFor="pay-amount" required error={errors.amount}>
+            <TextInput id="pay-amount" inputMode="numeric" value={amount} invalid={Boolean(errors.amount)} onChange={(e) => { setAmount(formatMoneyInput(e.target.value)); setErrors((p) => ({ ...p, amount: '' })); }} />
+            {/* Luôn hiện số đã có dấu chấm để soát lại, kể cả khi đang báo lỗi. */}
+            {parseMoney(amount) > 0 ? <p className="mt-1 font-mono text-[12.5px] font-semibold text-[var(--text-secondary)]">= {formatCurrency(parseMoney(amount))}</p> : null}
           </Field>
           <Field label="Phương thức" htmlFor="pay-method" required error={errors.method}>
-            <SelectInput id="pay-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} options={METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD[m] }))} />
+            <SelectInput id="pay-method" value={method} invalid={Boolean(errors.method)} onChange={(e) => { setMethod(e.target.value as PaymentMethod); setErrors((p) => ({ ...p, method: '' })); }} options={METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD[m] }))} />
           </Field>
           <Field label="Ngày thanh toán" htmlFor="pay-date" required error={errors.paidDate}>
-            <TextInput id="pay-date" type="date" min={dateKeyOffset(-7)} max={dateKeyOffset(0)} value={paidDate} invalid={Boolean(errors.paidDate)} onChange={(e) => setPaidDate(e.target.value)} />
+            <TextInput id="pay-date" type="date" min={dateKeyOffset(-7)} max={dateKeyOffset(0)} value={paidDate} invalid={Boolean(errors.paidDate)} onChange={(e) => { setPaidDate(e.target.value); setErrors((p) => ({ ...p, paidDate: '' })); }} />
           </Field>
-          <Field label="Mã tham chiếu" htmlFor="pay-ref" error={errors.reference} hint="Mã giao dịch ngân hàng, số phiếu chi…">
-            <TextInput id="pay-ref" maxLength={50} value={reference} onChange={(e) => setReference(e.target.value)} />
+          <Field label="Mã giao dịch / số phiếu chi" htmlFor="pay-ref" required={method === 'transfer'} error={errors.reference} hint={method === 'transfer' ? undefined : 'Bắt buộc khi chuyển khoản'}>
+            <TextInput id="pay-ref" maxLength={50} value={reference} invalid={Boolean(errors.reference)} onChange={(e) => { setReference(e.target.value); setErrors((p) => ({ ...p, reference: '' })); }} />
           </Field>
         </div>
-        <Field label="Ghi chú" htmlFor="pay-note" error={errors.note} hint={`${note.length}/300 ký tự`}>
-          <TextArea id="pay-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label="Ghi chú" htmlFor="pay-note" error={errors.note} hint={charHint(note.length, 300)}>
+          <TextArea id="pay-note" rows={2} maxLength={300} value={note} invalid={Boolean(errors.note)} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
     </Modal>
@@ -144,7 +161,10 @@ export function CancelPaymentDialog({ payment, onClose }: { payment: SupplierPay
   const mutation = useApiMutation((p: SupplierPayment) => cancelPayment(p.id, reason), {
     invalidate: [wk.all],
     success: (p) => `Đã hủy thanh toán ${p.code}`,
-    onFieldErrors: (f) => setError(f.reason ?? ''),
+    onFieldErrors: (f) => {
+      setError(f.reason ?? '');
+      focusFirstError('[data-modal-body]');
+    },
     onSuccess: onClose,
   });
   return (
@@ -152,7 +172,7 @@ export function CancelPaymentDialog({ payment, onClose }: { payment: SupplierPay
       open={Boolean(payment)}
       onOpenChange={(o) => !o && onClose()}
       title="Hủy thanh toán?"
-      description={payment ? `Khoản ${formatCurrency(payment.amount)} ngày ${formatDateOnly(payment.paidAt)} cho phiếu ${payment.purchaseOrderCode ?? ''} sẽ không còn được tính. Bản ghi vẫn được giữ lại.` : null}
+      description={payment ? `Khoản ${formatCurrency(payment.amount)} ngày ${formatDateOnly(payment.paidAt)} cho phiếu ${payment.purchaseOrderCode ?? ''} sẽ không còn được tính. Lần trả này vẫn hiện trong lịch sử, ghi là đã hủy.` : null}
       cancelLabel="Đóng"
       confirmLabel="Hủy thanh toán"
       loading={mutation.isPending}
@@ -160,12 +180,13 @@ export function CancelPaymentDialog({ payment, onClose }: { payment: SupplierPay
         if (!payment) return;
         if (reason.trim().length < 5) {
           setError('Vui lòng nhập lý do hủy (ít nhất 5 ký tự)');
+          focusFirstError('[data-modal-body]');
           return;
         }
         mutation.mutate(payment);
       }}
     >
-      <Field label="Lý do hủy" htmlFor="pay-cancel" required error={error} hint={`${reason.length}/300 ký tự`}>
+      <Field label="Lý do hủy" htmlFor="pay-cancel" required error={error} hint={`Ít nhất 5 ký tự · ${reason.length}/300`}>
         <TextArea id="pay-cancel" rows={2} maxLength={300} value={reason} invalid={Boolean(error)} onChange={(e) => { setReason(e.target.value); setError(''); }} />
       </Field>
     </ConfirmDialog>

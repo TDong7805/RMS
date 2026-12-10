@@ -57,9 +57,12 @@ public class KitchenService {
     private final CurrentUserService currentUser;
     private final NotificationService notifications;
     private final com.rms.shift.DutyService duty;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
 
     public KitchenService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          NotificationService notifications, com.rms.shift.DutyService duty) {
+                          NotificationService notifications, com.rms.shift.DutyService duty,
+                          com.rms.warehouse.KitchenStock kitchenStock) {
+        this.kitchenStock = kitchenStock;
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -251,6 +254,7 @@ public class KitchenService {
         String reason = "other".equals(reasonKey) ? note : CANCEL_REASONS.get(reasonKey) + (note.isEmpty() ? "" : ": " + note);
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'kitchen', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
             .params(reason, userId(), Times.now(), r.id()).update();
+        kitchenStock.restoreCancelled(r.orderId(), userId());
         if (Boolean.TRUE.equals(in.markSoldOut())) {
             jdbc.sql("UPDATE dishes d JOIN order_items oi ON oi.dish_id = d.id SET d.sold_out_date = ?, d.sold_out_by = ? WHERE oi.id = ?")
                 .params(Times.today(), userId(), r.id()).update();

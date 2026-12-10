@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Ban, ClipboardList, CreditCard, Eye, Plus, StopCircle, Tag, Trash2, Truck, Wallet } from 'lucide-react';
+import { Ban, ClipboardList, CreditCard, Plus, StopCircle, Tag, Trash2, Truck, Wallet } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -48,8 +48,14 @@ export function PurchaseOrdersPage() {
   const [payOrders, setPayOrders] = useState<PayableOrder[] | null>(null);
 
   const { data: suppliers = [] } = useSupplierOptions();
-  const list = usePurchaseOrders({ keyword: debounced, supplierId, status, payment, from: rangeError ? '' : from, to: rangeError ? '' : to, page });
-  useEffect(() => setPage(1), [debounced, supplierId, status, payment, from, to]);
+  // Đổi bộ lọc thì về trang 1 ngay trong lần vẽ này (không gọi máy chủ hai lần như khi dùng useEffect).
+  const filterKey = `${debounced}|${supplierId}|${status}|${payment}|${from}|${to}`;
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (filterKey !== prevKey) {
+    setPrevKey(filterKey);
+    setPage(1);
+  }
+  const list = usePurchaseOrders({ keyword: debounced, supplierId, status, payment, from: rangeError ? '' : from, to: rangeError ? '' : to, page: filterKey !== prevKey ? 1 : page });
   const hasFilter = Boolean(keyword || supplierId || status !== 'all' || payment !== 'all' || from || to);
   const clearFilters = () => {
     setKeyword('');
@@ -63,9 +69,8 @@ export function PurchaseOrdersPage() {
     </Button>
   );
 
-  const rowItems = (r: PurchaseOrderRow, waiting: boolean): RowAction[] => {
+  const rowItems = (r: PurchaseOrderRow): RowAction[] => {
     const items: RowAction[] = [];
-    if (r.status === 'draft' || waiting) items.push({ label: 'Xem chi tiết', icon: <Eye size={15} />, onSelect: () => navigate(`/kho/phieu-mua/${r.id}`) });
     if (r.status === 'ordered' && r.debt > 0) items.push({ label: 'Thanh toán', icon: <Wallet size={15} />, onSelect: () => setPayOrders([toPayable(r)]) });
     if (r.status === 'ordered' && r.receiveStatus === 'partial') items.push({ label: 'Kết thúc nhận hàng', icon: <StopCircle size={15} />, onSelect: () => setCloseTarget(toTarget(r)) });
     if (r.status === 'ordered' && r.receiveStatus === 'not_received') items.push({ label: 'Hủy phiếu', icon: <Ban size={15} />, danger: true, onSelect: () => setCancelTarget(toTarget(r)) });
@@ -105,7 +110,7 @@ export function PurchaseOrdersPage() {
           {list.isError ? (
             <div className="p-5"><BlockError onRetry={() => void list.refetch()} retrying={list.isFetching} /></div>
           ) : list.isLoading || !list.data ? (
-            <TableSkeleton cols={9} />
+            <TableSkeleton cols={6} />
           ) : list.data.items.length === 0 ? (
             hasFilter ? (
               <FilteredEmpty title="Không có phiếu mua phù hợp" unit="phiếu mua" onClear={clearFilters} />
@@ -116,16 +121,16 @@ export function PurchaseOrdersPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={1000}>
+              {/* 1024: 4 cột (NCC gộp dưới mã, ngày dự kiến dưới trạng thái); từ 1280 tách NCC và Dự kiến nhận; từ 1400 thêm Ngày đặt. */}
+              <DataTable minWidth={640}>
                 <thead>
                   <tr>
                     <Th>Phiếu mua</Th>
-                    <Th>Nhà cung cấp</Th>
-                    <Th>Ngày đặt</Th>
-                    <Th>Dự kiến nhận</Th>
+                    <Th className="hidden xl:table-cell">Nhà cung cấp</Th>
+                    <Th className="hidden min-[1400px]:table-cell">Ngày đặt</Th>
+                    <Th className="hidden xl:table-cell">Dự kiến nhận</Th>
                     <Th className="text-right">Tổng cộng</Th>
                     <Th>Trạng thái</Th>
-                    <Th>Thanh toán</Th>
                     <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
                   </tr>
                 </thead>
@@ -133,27 +138,32 @@ export function PurchaseOrdersPage() {
                   {list.data.items.map((r) => {
                     const st = purchaseStatusLabel(r.status, r.receiveStatus);
                     const waiting = r.status === 'ordered' && (r.receiveStatus === 'not_received' || r.receiveStatus === 'partial');
+                    const pay = r.paymentStatus ? PAYMENT_STATUS[r.paymentStatus] : null;
                     return (
                       <tr key={r.id} {...rowLink(() => navigate(`/kho/phieu-mua/${r.id}`))}>
-                        <Td className="max-w-[150px]">
+                        <Td className="max-w-[200px]">
                           <Link to={`/kho/phieu-mua/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
-                          <p className="truncate text-[12.5px] text-[var(--text-muted)]" title={r.name}>{r.name}</p>
+                          <p className="truncate text-[12.5px] text-[var(--text-muted)] xl:hidden" title={r.supplierName}>{r.supplierName}</p>
+                          <p className="hidden truncate text-[12.5px] text-[var(--text-muted)] xl:block" title={r.name}>{r.name}</p>
                         </Td>
-                        <Td className="min-w-[140px]">{r.supplierName}</Td>
-                        <Td className="whitespace-nowrap text-[13px]">{r.orderDate ? formatDateOnly(r.orderDate) : '—'}</Td>
-                        <Td className="whitespace-nowrap text-[13px]">
-                          {r.expectedDate ? formatDateOnly(r.expectedDate) : '—'}
-                          {r.late ? <div className="mt-1"><Badge variant="danger">Trễ hạn</Badge></div> : null}
+                        <Td className="hidden min-w-[140px] xl:table-cell">{r.supplierName}</Td>
+                        <Td className="hidden whitespace-nowrap text-[13px] min-[1400px]:table-cell">{r.orderDate ? formatDateOnly(r.orderDate) : '—'}</Td>
+                        <Td className="hidden whitespace-nowrap text-[13px] xl:table-cell">{r.expectedDate ? formatDateOnly(r.expectedDate) : '—'}</Td>
+                        <Td className="whitespace-nowrap text-right">
+                          <span className="font-mono font-semibold">{formatCurrency(r.total)}</span>
+                          {pay ? <div className="mt-1"><Badge variant={pay.variant}>{pay.label}</Badge></div> : null}
                         </Td>
-                        <Td className="text-right font-mono font-semibold">{formatCurrency(r.total)}</Td>
-                        <Td><Badge variant={st.variant}>{st.label}</Badge></Td>
-                        <Td>{r.paymentStatus ? <Badge variant={PAYMENT_STATUS[r.paymentStatus].variant}>{PAYMENT_STATUS[r.paymentStatus].label}</Badge> : <span className="text-[var(--text-muted)]">—</span>}</Td>
+                        <Td className="whitespace-nowrap">
+                          <span className="inline-flex flex-wrap gap-1"><Badge variant={st.variant}>{st.label}</Badge>{r.late ? <Badge variant="danger">Trễ hạn</Badge> : null}</span>
+                          {r.expectedDate && waiting ? <p className="mt-1 text-[12.5px] text-[var(--text-muted)] xl:hidden">Dự kiến {formatDateOnly(r.expectedDate)}</p> : null}
+                        </Td>
                         <Td className="text-right">
                           <RowActions
+                            quiet
                             name={r.code}
-                            primaryLabel={r.status === 'draft' ? 'Sửa' : waiting ? 'Nhận hàng' : 'Xem'}
-                            onPrimary={() => navigate(r.status === 'draft' ? `/kho/phieu-mua/${r.id}/sua` : waiting ? `/kho/phieu-mua/${r.id}/nhan-hang` : `/kho/phieu-mua/${r.id}`)}
-                            items={rowItems(r, waiting)}
+                            primaryLabel={r.status === 'draft' ? 'Sửa' : 'Nhận hàng'}
+                            onPrimary={r.status === 'draft' ? () => navigate(`/kho/phieu-mua/${r.id}/sua`) : waiting ? () => navigate(`/kho/phieu-mua/${r.id}/nhan-hang`) : undefined}
+                            items={rowItems(r)}
                           />
                         </Td>
                       </tr>

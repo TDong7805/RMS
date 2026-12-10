@@ -75,7 +75,7 @@ export default function LoginPage() {
         </p>
 
         {sessionExpired ? (
-          <div className="mt-6 flex gap-2.5 rounded-item border border-[var(--info)]/25 bg-[var(--info-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
+          <div className="mt-6 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--info)_25%,transparent)] bg-[var(--info-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
             <Info size={17} className="mt-0.5 shrink-0 text-[var(--info)]" aria-hidden />
             <span>Vui lòng đăng nhập để tiếp tục. Sau khi đăng nhập bạn sẽ quay lại trang đang mở.</span>
           </div>
@@ -84,7 +84,7 @@ export default function LoginPage() {
         {formError ? (
           <div
             role="alert"
-            className="mt-6 flex gap-2.5 rounded-item border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
+            className="mt-6 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--danger)_25%,transparent)] bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
           >
             <CircleAlert size={17} className="mt-0.5 shrink-0" aria-hidden />
             <span>{formError}</span>

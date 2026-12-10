@@ -102,7 +102,7 @@ export function PaymentSettingsCard() {
       {saved ? (
         <SettingsSection title="Ngừng nhận chuyển khoản">
           <SettingRow label="Bỏ tài khoản nhận tiền" description="Hóa đơn sẽ không còn mã QR chuyển khoản; khách trả tiền mặt hoặc thẻ.">
-            <Button variant="outline" size="sm" className="border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger-soft)]" onClick={() => setAskClear(true)}>Bỏ tài khoản</Button>
+            <Button variant="outline" size="sm" className="border-[color-mix(in_srgb,var(--danger)_40%,transparent)] text-[var(--danger)] hover:bg-[var(--danger-soft)]" onClick={() => setAskClear(true)}>Bỏ tài khoản</Button>
           </SettingRow>
         </SettingsSection>
       ) : null}

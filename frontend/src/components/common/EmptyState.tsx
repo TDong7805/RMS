@@ -80,7 +80,7 @@ export function FilteredEmpty({ title, hiddenCount, unit = 'mục', onClear, cla
             <span className="font-semibold text-[var(--text-primary)]">{hiddenCount} {unit}</span> đang bị ẩn bởi bộ lọc
           </span>
         ) : null}
-        <button type="button" onClick={onClear} className="font-semibold text-[var(--accent)] hover:underline">
+        <button type="button" onClick={onClear} className="-my-1 inline-flex min-h-7 items-center rounded-[4px] px-1.5 font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_45%,transparent)]">
           Xóa lọc
         </button>
       </div>

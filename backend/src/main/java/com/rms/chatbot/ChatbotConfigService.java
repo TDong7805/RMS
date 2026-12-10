@@ -152,12 +152,12 @@ public class ChatbotConfigService {
 
     private Faq faq(long id) {
         return faqs().faqs().stream().filter(f -> f.id().equals(Ids.str(id))).findFirst()
-            .orElseThrow(() -> BusinessException.notFound("FAQ không tồn tại"));
+            .orElseThrow(() -> BusinessException.notFound("Không tìm thấy câu hỏi này"));
     }
 
     @Transactional
     public Faq saveFaq(String idText, FaqInput in) {
-        Long id = idText == null ? null : Ids.parse(idText, "FAQ không tồn tại");
+        Long id = idText == null ? null : Ids.parse(idText, "Không tìm thấy câu hỏi này");
         if (id != null) faq(id);
 
         var v = new ValidationException.Collector();
@@ -165,7 +165,7 @@ public class ChatbotConfigService {
         if (question.isEmpty()) v.add("question", "Vui lòng nhập câu hỏi");
         else if (question.length() > 200) v.add("question", "Câu hỏi tối đa 200 ký tự");
         else if (jdbc.sql("SELECT COUNT(*) FROM faqs WHERE question = ? AND id <> ?").params(question, id == null ? 0 : id)
-            .query(Long.class).single() > 0) v.add("question", "Câu hỏi đã có trong FAQ");
+            .query(Long.class).single() > 0) v.add("question", "Câu hỏi đã có trong danh sách câu hỏi thường gặp");
         String answer = Vi.trim(in.answer());
         if (answer.isEmpty()) v.add("answer", "Vui lòng nhập câu trả lời");
         else if (answer.length() > 1000) v.add("answer", "Câu trả lời tối đa 1000 ký tự");
@@ -194,18 +194,18 @@ public class ChatbotConfigService {
         boolean resolved = fromId != null && jdbc.sql(
                 "UPDATE unanswered_questions SET status = 'resolved', resolved_faq_id = ? WHERE id = ? AND status = 'open'")
             .params(id, fromId).update() > 0;
-        audit.log("chatbot", idText == null ? "Thêm FAQ" : "Sửa FAQ",
+        audit.log("chatbot", idText == null ? "Thêm câu hỏi thường gặp" : "Sửa câu hỏi thường gặp",
             question + (resolved ? " (giải đáp câu hỏi khách hay hỏi)" : ""), "faqs", id);
         return faq(id);
     }
 
     @Transactional
     public void deleteFaq(String idText) {
-        long id = Ids.parse(idText, "FAQ không tồn tại");
+        long id = Ids.parse(idText, "Không tìm thấy câu hỏi này");
         Faq current = faq(id);
         // unanswered_questions.resolved_faq_id → ON DELETE SET NULL; câu hỏi vẫn giữ trạng thái đã giải đáp.
         jdbc.sql("DELETE FROM faqs WHERE id = ?").param(id).update();
-        audit.log("chatbot", "Xóa FAQ", current.question(), "faqs", id);
+        audit.log("chatbot", "Xóa câu hỏi thường gặp", current.question(), "faqs", id);
     }
 
     /* ------------------------------------------------------------------ Câu hỏi chưa giải đáp */

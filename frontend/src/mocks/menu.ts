@@ -56,7 +56,7 @@ export const menuGroups: MenuGroup[] = [
         children: [
           { id: 'site-content', label: 'Nội dung trang', path: '/quan-ly/website' },
           { id: 'post-list', label: 'Bài viết', path: '/quan-ly/bai-viet' },
-          { id: 'reservation-update', label: 'Form đặt bàn', path: '/quan-ly/dat-ban/cap-nhat' },
+          { id: 'reservation-update', label: 'Mẫu đặt bàn', path: '/quan-ly/dat-ban/cap-nhat' },
         ],
       },
     ],

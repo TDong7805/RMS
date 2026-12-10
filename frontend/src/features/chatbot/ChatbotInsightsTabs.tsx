@@ -133,7 +133,7 @@ export function ChatbotStatsTab() {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="Tỷ lệ trả lời được" value={pct(s.answerRate)} tone="accent" hint={`${s.totalConversations} hội thoại gần đây`} />
-        <StatTile label="Tỷ lệ ngoài phạm vi (fallback)" value={pct(s.fallbackRate)} tone={s.fallbackRate > 20 ? 'warning' : 'default'} hint="Bổ sung FAQ để giảm tỷ lệ này" />
+        <StatTile label="Tỷ lệ không trả lời được" value={pct(s.fallbackRate)} tone={s.fallbackRate > 20 ? 'warning' : 'default'} hint="Thêm câu hỏi thường gặp để giảm tỷ lệ này" />
         <StatTile label="Chuyển nhân viên" value={pct(s.handoffRate)} hint="Khách được gợi ý bấm Gọi nhân viên" />
         <StatTile label="Khách thêm món sau tư vấn" value={pct(s.cartConversion)} hint={`TB ${s.avgMessages.toFixed(1).replace('.', ',')} tin nhắn / hội thoại`} />
       </div>

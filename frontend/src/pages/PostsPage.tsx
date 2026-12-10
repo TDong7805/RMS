@@ -112,7 +112,7 @@ export function PostsPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 justify-end">
-                      <RowActions
+                      <RowActions quiet
                         name={p.title}
                         onPrimary={() => navigate(`/quan-ly/bai-viet/${p.id}/sua`)}
                         items={[

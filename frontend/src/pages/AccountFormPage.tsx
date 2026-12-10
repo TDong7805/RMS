@@ -166,7 +166,7 @@ export function AccountFormPage() {
                       onClick={() => set('role', r)}
                       className={cn(
                         'flex items-start gap-3 rounded-item border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45',
-                        selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--accent)]/60',
+                        selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)]',
                       )}
                     >
                       <span className={cn('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border-2', selected ? 'border-[var(--accent)]' : 'border-[var(--border-strong)]')}>
@@ -197,7 +197,7 @@ export function AccountFormPage() {
                           role="radio"
                           aria-checked={selected}
                           onClick={() => set('sharedScreen', value)}
-                          className={cn('rounded-item border px-3 py-2.5 text-left', selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--accent)]/60')}
+                          className={cn('rounded-item border px-3 py-2.5 text-left', selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)]')}
                         >
                           <span className="block text-[13.5px] font-semibold">{label}</span>
                           <span className="block text-[12px] text-[var(--text-muted)]">{desc}</span>

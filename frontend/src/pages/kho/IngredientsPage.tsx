@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Activity, ClipboardList, Eye, Layers, Package, Plus, Power, PowerOff, Tag, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Activity, ClipboardList, Layers, Package, Plus, Power, PowerOff, Tag, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -13,7 +13,8 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { IngredientDeleteDialog, IngredientStatusDialog } from '@/features/warehouse/IngredientDialogs';
 import { useIngredients } from '@/features/warehouse/queries';
 import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCK_LEVEL } from '@/features/warehouse/labels';
-import { ActiveBadge, StockLevelBadge } from '@/features/warehouse/parts';
+import { StockLevelBadge } from '@/features/warehouse/parts';
+import { Badge } from '@/components/common/Badge';
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency } from '@/lib/format';
 import type { Ingredient, IngredientGroup, IngredientStatus, StockLevel } from '@/types';
@@ -38,8 +39,14 @@ export function IngredientsPage() {
   const [statusTarget, setStatusTarget] = useState<Ingredient | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Ingredient | null>(null);
 
-  const list = useIngredients({ keyword: debounced, group, status, stock, sort, page });
-  useEffect(() => setPage(1), [debounced, group, status, stock, sort]);
+  // Đổi bộ lọc / cách sắp xếp thì về trang 1 ngay trong lần vẽ này (không tải thêm 1 lần với số trang cũ).
+  const filterKey = `${debounced}|${group}|${status}|${stock}|${sort}`;
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (filterKey !== prevKey) {
+    setPrevKey(filterKey);
+    setPage(1);
+  }
+  const list = useIngredients({ keyword: debounced, group, status, stock, sort, page: filterKey !== prevKey ? 1 : page });
 
   const hasFilter = Boolean(keyword || group || status !== 'all' || stock !== 'all');
   const clearFilters = () => {
@@ -52,7 +59,7 @@ export function IngredientsPage() {
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Nguyên liệu"
-          description="Tồn kho, giá vốn và tình trạng của từng nguyên liệu. Tồn chỉ thay đổi qua nhập kho, xuất kho và kiểm kê."
+          description="Tồn kho và giá vốn của từng nguyên liệu. Tồn chỉ thay đổi qua nhập kho, xuất kho và kiểm kê."
           actions={
             <Button leadingIcon={<Plus size={15} />} onClick={() => navigate('/kho/nguyen-lieu/them')}>
               Thêm nguyên liệu
@@ -85,7 +92,7 @@ export function IngredientsPage() {
           {list.isError ? (
             <div className="p-5"><BlockError onRetry={() => void list.refetch()} retrying={list.isFetching} /></div>
           ) : list.isLoading || !list.data ? (
-            <TableSkeleton cols={8} />
+            <TableSkeleton cols={7} />
           ) : list.data.items.length === 0 ? (
             hasFilter ? (
               <FilteredEmpty title="Không có nguyên liệu phù hợp" unit="nguyên liệu" onClear={clearFilters} />
@@ -96,17 +103,17 @@ export function IngredientsPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={1080}>
+              {/* Bảng gọn cho vừa khung 1024px (~700px): tồn tối thiểu thành dòng phụ dưới tồn hiện tại,
+                  bỏ cột Trạng thái (gần như mọi dòng "Đang sử dụng") — chỉ gắn nhãn cho món ngừng sử dụng; cột Nhóm chỉ hiện từ 1280px. */}
+              <DataTable minWidth={680}>
                 <thead>
                   <tr>
                     <SortTh field="code" sort={sort} onSort={setSort}>Mã</SortTh>
                     <SortTh field="name" sort={sort} onSort={setSort}>Nguyên liệu</SortTh>
-                    <Th>Nhóm</Th>
+                    <Th className="hidden xl:table-cell">Nhóm</Th>
                     <SortTh field="onHand" sort={sort} onSort={setSort} className="text-right">Tồn hiện tại</SortTh>
-                    <Th className="text-right">Tồn tối thiểu</Th>
                     <Th>Tình trạng tồn</Th>
                     <Th className="text-right">Giá vốn</Th>
-                    <Th>Trạng thái</Th>
                     <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
                   </tr>
                 </thead>
@@ -114,24 +121,31 @@ export function IngredientsPage() {
                   {list.data.items.map((it) => (
                     <tr key={it.id} {...rowLink(() => navigate(`/kho/nguyen-lieu/${it.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{it.code}</Td>
+                      {/* Tên là link: bàn phím Tab tới rồi Enter để mở chi tiết; chuột bấm chỗ nào trên dòng cũng mở. */}
                       <Td>
-                        <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nguyen-lieu/${it.id}`)}>
-                          {it.name}
-                        </button>
-                        <p className="text-[12px] text-[var(--text-muted)]">Đơn vị kho: {it.unit}</p>
+                        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Link to={`/kho/nguyen-lieu/${it.id}`} className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]">{it.name}</Link>
+                          {it.status === 'active' ? null : <Badge variant="neutral">Ngừng sử dụng</Badge>}
+                        </span>
                       </Td>
-                      <Td>{INGREDIENT_GROUPS[it.group]}</Td>
-                      <Td className="text-right font-mono font-semibold">{formatQty(it.onHand, it.unit)}</Td>
-                      <Td className="text-right font-mono text-[var(--text-secondary)]">{formatQty(it.minLevel, it.unit)}</Td>
+                      <Td className="hidden whitespace-nowrap xl:table-cell">{INGREDIENT_GROUPS[it.group]}</Td>
+                      <Td className="whitespace-nowrap text-right">
+                        <span className="block font-mono font-semibold">{formatQty(it.onHand, it.unit)}</span>
+                        {/* 1024: "bếp" và "tối thiểu" xuống hai dòng để bảng không phải cuộn ngang. */}
+                        <span className="block text-[12px] text-[var(--text-muted)]">
+                          bếp {formatQty(it.kitchenQty, it.unit)}
+                          <span className="hidden xl:inline"> · </span>
+                          <span className="block xl:inline">tối thiểu {formatQty(it.minLevel, it.unit)}</span>
+                        </span>
+                      </Td>
                       <Td><StockLevelBadge level={it.stockLevel} /></Td>
-                      <Td className="text-right font-mono">{it.avgCost === null ? '—' : formatCurrency(it.avgCost)}</Td>
-                      <Td><ActiveBadge active={it.status === 'active'} activeLabel="Đang sử dụng" inactiveLabel="Ngừng sử dụng" /></Td>
+                      <Td className="whitespace-nowrap text-right font-mono">{it.avgCost === null ? '—' : formatCurrency(it.avgCost)}</Td>
                       <Td className="text-right">
                         <RowActions
+                          quiet
                           name={it.name}
                           onPrimary={() => navigate(`/kho/nguyen-lieu/${it.id}/sua`)}
                           items={[
-                            { label: 'Xem chi tiết', icon: <Eye size={15} />, onSelect: () => navigate(`/kho/nguyen-lieu/${it.id}`) },
                             ...(it.status === 'active' ? [{ label: 'Tạo phiếu mua', icon: <ClipboardList size={15} />, onSelect: () => navigate(`/kho/phieu-mua/them?nl=${it.id}`) }] : []),
                             it.status === 'active'
                               ? { label: 'Ngừng sử dụng', icon: <PowerOff size={15} />, onSelect: () => setStatusTarget(it) }

@@ -7,7 +7,7 @@ import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/Empty
 import { FilterChips } from '@/components/common/FilterChips';
 import { SearchInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { RowActions } from '@/components/common/RowActions';
 import { DishDetailModal, DishThumb, SaleSwitch, SoldOutTag } from '@/features/dishes/DishParts';
 import { MenuLayout } from '@/features/dishes/MenuLayout';
@@ -106,12 +106,13 @@ export function DishesPage() {
           )
         ) : (
           <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-            <DataTable minWidth={880}>
+            {/* 1024: mã món + danh mục nằm dưới tên món; từ 1280 tách cột riêng và hiện mô tả. */}
+            <DataTable minWidth={640}>
               <thead>
                 <tr>
-                  <Th>Mã món</Th>
+                  <Th className="hidden xl:table-cell">Mã món</Th>
                   <Th>Món ăn</Th>
-                  <Th>Danh mục</Th>
+                  <Th className="hidden xl:table-cell">Danh mục</Th>
                   <Th className="text-right">Giá bán</Th>
                   <Th>Trạng thái</Th>
                   <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
@@ -119,18 +120,21 @@ export function DishesPage() {
               </thead>
               <tbody>
                 {list.data.items.map((d) => (
-                  <tr key={d.id} className="hover:bg-[var(--bg-subtle)]">
-                    <Td className="font-mono text-[12.5px] font-semibold">{d.code}</Td>
+                  <tr key={d.id} {...rowLink(() => setDetail(d))}>
+                    <Td className="hidden font-mono text-[12.5px] font-semibold xl:table-cell">{d.code}</Td>
                     <Td>
                       <button type="button" onClick={() => setDetail(d)} className="group flex min-w-0 items-center gap-3 text-left">
                         <DishThumb dish={d} />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold group-hover:text-[var(--accent)]">{d.name}</span>
-                          <span className="block max-w-[320px] truncate text-[12px] text-[var(--text-muted)]">{d.description || d.ingredients || '—'}</span>
+                          <span className="hidden max-w-[320px] truncate text-[12px] text-[var(--text-muted)] xl:block">{d.description || d.ingredients || '—'}</span>
+                          <span className="block truncate text-[12px] text-[var(--text-muted)] xl:hidden">
+                            <span className="font-mono">{d.code}</span> · {categoryName.get(d.categoryId) ?? '—'}
+                          </span>
                         </span>
                       </button>
                     </Td>
-                    <Td>{categoryName.get(d.categoryId) ?? '—'}</Td>
+                    <Td className="hidden xl:table-cell">{categoryName.get(d.categoryId) ?? '—'}</Td>
                     <Td className="text-right font-mono font-semibold">{formatCurrency(d.price)}</Td>
                     <Td>
                       <SaleSwitch
@@ -145,7 +149,7 @@ export function DishesPage() {
                       </SaleSwitch>
                     </Td>
                     <Td className="text-right">
-                      <RowActions
+                      <RowActions quiet
                         name={d.name}
                         onPrimary={() => navigate(`/quan-ly/mon-an/${d.id}/sua`)}
                         items={[

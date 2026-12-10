@@ -17,7 +17,7 @@ export type TableState = 'available' | 'reserved' | 'occupied' | 'ready' | 'call
 
 export const STATE: Record<TableState, { label: string; bg: string; fg: string }> = {
   available: { label: 'Trống', bg: '#e9edf1', fg: '#5b6673' },
-  reserved: { label: 'Đặt trước', bg: '#8b5cf6', fg: '#ffffff' },
+  reserved: { label: 'Đặt trước', bg: '#7c3aed', fg: '#ffffff' },
   occupied: { label: 'Có khách', bg: '#2563eb', fg: '#ffffff' },
   ready: { label: 'Món chờ mang ra', bg: '#16a34a', fg: '#ffffff' },
   calling: { label: 'Khách gọi', bg: '#f97316', fg: '#ffffff' },

@@ -60,9 +60,12 @@ public class ConfirmService {
     private final AuditService audit;
     private final NotificationService notifications;
     private final SystemSettings settings;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
 
     public ConfirmService(JdbcClient jdbc, DutyService duty, CurrentUserService currentUser, OrderCore core, LiveEvents live,
-                          AuditService audit, NotificationService notifications, SystemSettings settings) {
+                          AuditService audit, NotificationService notifications, SystemSettings settings,
+                          com.rms.warehouse.KitchenStock kitchenStock) {
+        this.kitchenStock = kitchenStock;
         this.jdbc = jdbc;
         this.duty = duty;
         this.currentUser = currentUser;
@@ -158,6 +161,7 @@ public class ConfirmService {
         }
 
         int confirmed = 0;
+        List<Long> confirmedIds = new java.util.ArrayList<>();
         for (Row r : items) {
             String reason = rejects.get(r.itemId());
             if (reason != null) {
@@ -166,10 +170,14 @@ public class ConfirmService {
                         WHERE id = ? AND status = 'unconfirmed'
                         """).params(reason, me.id(), now, r.itemId()).update();
             } else {
-                confirmed += jdbc.sql("UPDATE order_items SET status = 'pending', confirmed_by = ?, confirmed_at = ? WHERE id = ? AND status = 'unconfirmed'")
+                int n = jdbc.sql("UPDATE order_items SET status = 'pending', confirmed_by = ?, confirmed_at = ? WHERE id = ? AND status = 'unconfirmed'")
                     .params(me.id(), now, r.itemId()).update();
+                confirmed += n;
+                if (n > 0) confirmedIds.add(r.itemId());
             }
         }
+        // V35: món xuống bếp → trừ nguyên liệu ở Bếp & quầy (thiếu thì báo lỗi, phục vụ bỏ món đó rồi xác nhận lại).
+        kitchenStock.deduct(confirmedIds, me.id());
         audit.log("waiter", "Xác nhận đơn", "Bàn " + f.tableCode() + " (đơn " + f.orderCode() + "): xác nhận " + confirmed + " món"
             + (rejects.isEmpty() ? "" : ", bỏ " + rejects.size() + " món"), "orders", orderId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.WAITER, LiveEvents.table(tableId));

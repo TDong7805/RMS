@@ -45,7 +45,7 @@ export function AiModelCard() {
       <CardHeader
         title="Trí tuệ nhân tạo (Google Gemini)"
         icon={<Sparkles size={17} />}
-        description="Trợ lý gọi món trên trang QR trả lời bằng Gemini, dựa trên thực đơn hôm nay, FAQ và cấu hình ở trên. Gemini lỗi, hết lượt hoặc chưa có key thì trợ lý tự trả lời theo luật."
+        description="Trợ lý gọi món trên trang QR trả lời bằng Gemini, dựa trên thực đơn hôm nay, câu hỏi thường gặp và cấu hình ở trên. Gemini lỗi, hết lượt hoặc chưa có khóa thì trợ lý tự trả lời theo luật."
       />
       {!f || !d ? <Skeleton className="mt-4 h-48" /> : (
         <div className="mt-4 space-y-4">

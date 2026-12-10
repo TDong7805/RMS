@@ -67,6 +67,12 @@ ok('F5 lưu nháp phiếu mua', r.status === 200 && po.status === 'draft', r);
 r = await kho.put(`/api/kho/purchase-orders/${po.id}?action=order`, { ...po0, lines: [{ ingredientId: newIng.id, qty: 6, unitPrice: 320000 }] });
 ok('F5 sửa + đặt hàng → Đang chờ nhận', r.status === 200 && r.body.status === 'ordered' && r.body.receiveStatus === 'not_received' && r.body.total === 1920000, r.body);
 let pod = (await kho.get('/api/kho/purchase-orders/' + po.id)).body;
+// Lọc lối tắt từ Tổng quan kho: "Dự kiến về hôm nay" và "Trễ hạn" (chỉ trong nhóm đang chờ nhận).
+const waitingRow = (x) => x.status === 'ordered' && ['not_received', 'partial'].includes(x.receiveStatus);
+r = await kho.get('/api/kho/purchase-orders?status=due_today');
+ok('F5 lọc "Dự kiến về hôm nay": chỉ phiếu đang chờ, chưa trễ, không có phiếu hẹn ngày mai', r.status === 200 && r.body.items.every((x) => waitingRow(x) && !x.late) && !r.body.items.some((x) => x.id === po.id), r.body?.items?.map((x) => [x.code, x.expectedDate]));
+r = await kho.get('/api/kho/purchase-orders?status=late');
+ok('F5 lọc "Trễ hạn": chỉ phiếu đang chờ đã quá ngày dự kiến', r.status === 200 && r.body.items.every((x) => waitingRow(x) && x.late) && !r.body.items.some((x) => x.id === po.id), r.body?.items?.map((x) => [x.code, x.late]));
 
 /* F6 Nhận hàng một phần rồi nhận nốt; tồn + giá vốn */
 const before = await ing(newIng.id);
@@ -92,13 +98,13 @@ ok('F7 tồn tăng 1,5', Math.abs((await ing(newIng.id)).onHand - afterRec.onHan
 const emp = (await kho.get('/api/kho/employees')).body;
 const hung = emp.find((e) => /Hùng/.test(e.fullName));
 const onHand1 = (await ing(newIng.id)).onHand;
-r = await kho.post('/api/kho/issues', { reason: 'kitchen', receiverId: hung?.id, note: '', lines: [{ ingredientId: newIng.id, qty: onHand1 + 5 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: hung?.id, note: 'thử', lines: [{ ingredientId: newIng.id, qty: onHand1 + 5 }] });
 ok('F8 xuất quá tồn → bị chặn', r.status >= 400, r);
-r = await kho.post('/api/kho/issues', { reason: 'kitchen', receiverId: hung?.id, note: 'ca tối', lines: [{ ingredientId: newIng.id, qty: onHand1 - 3 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: hung?.id, note: 'ca tối', lines: [{ ingredientId: newIng.id, qty: onHand1 - 3 }] });
 ok('F8 xuất cho bếp', r.status === 200, r);
 const lowNow = await ing(newIng.id);
 ok('F8 tồn còn 3 < định mức 12 → Sắp hết', Math.abs(lowNow.onHand - 3) < 1e-6 && lowNow.stockLevel === 'low', { onHand: lowNow.onHand, lv: lowNow.stockLevel });
-r = await kho.post('/api/kho/issues', { reason: 'damaged', receiverId: null, note: 'hỏng', lines: [{ ingredientId: newIng.id, qty: 0.5 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: null, note: 'hỏng', lines: [{ ingredientId: newIng.id, qty: 0.5 }] });
 ok('F8 xuất hủy (hư hỏng)', r.status === 200, r);
 const nk = (await kho.get('/api/notifications')).body;
 const nq = (await ql.get('/api/notifications')).body;
@@ -138,6 +144,8 @@ r = await kho.get('/api/kho/debts/' + sup.id);
 ok('F12 công nợ NCC test = 1.920.000', r.status === 200 && Math.round(r.body.debt) === 1920000, r.body && { payable: r.body.payable, paid: r.body.paid, debt: r.body.debt });
 r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 3000000, method: 'cash', paidDate: new Date().toISOString().slice(0, 10), reference: '', note: '' });
 ok('F12 trả vượt nợ → bị chặn', r.status >= 400, r);
+r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: new Date().toISOString().slice(0, 10), reference: '  ', note: '' });
+ok('#21 chuyển khoản thiếu mã giao dịch → bị chặn ở ô Mã giao dịch', r.status === 422 && Boolean(r.body?.fields?.reference), r);
 r = await kho.post('/api/kho/payments', { purchaseOrderId: po.id, amount: 1000000, method: 'transfer', paidDate: new Date().toISOString().slice(0, 10), reference: 'UNC001', note: '' });
 ok('F12 trả 1.000.000', r.status === 200, r);
 pod = (await kho.get('/api/kho/purchase-orders/' + po.id)).body;

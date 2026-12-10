@@ -261,7 +261,7 @@ html[data-shell='noi-bo'][data-theme='dark'] {
   --chart-line: #9aa7f2;
   --chart-line-previous: #4b5470;
   --chart-grid: #242b40;
-  --chart-bar: #2a3358;
+  --chart-bar: #56639a; /* 3:1 so với nền thẻ tối #151a2a (cột nhỏ không còn chìm) */
   --chart-1: #9aa7f2;
   --chart-2: #f0a54a;
   --chart-3: #6fcf9f;

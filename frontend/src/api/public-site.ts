@@ -1,6 +1,6 @@
 import { api } from '@/lib/http';
 import type {
-  GalleryPhoto, PublicMenu, PublicMenuFilter, PublicReservationInput, PublicReservationResult, PublicSite,
+  PublicMenu, PublicMenuFilter, PublicReservationInput, PublicReservationResult, PublicSite,
   SiteAssistantIntro, SiteAssistantQuestion, SiteAssistantReply,
 } from '@/types';
 
@@ -15,7 +15,6 @@ export const getPublicSite = () => api.get<PublicSite>('/api/public/site');
 /** Thực đơn hiện trên website; tìm không dấu theo tên / mô tả / loại / danh mục. */
 export const getPublicMenu = (f: PublicMenuFilter) => api.get<PublicMenu>('/api/public/site/menu', { ...f });
 
-export const getPublicGallery = () => api.get<GalleryPhoto[]>('/api/public/site/gallery');
 
 /** Lỗi 422 theo trường (customerName, phone, email, guests, date, time, areaId, note); 409 trùng lịch; 429 gửi quá nhiều. */
 export const createPublicReservation = (input: PublicReservationInput) =>

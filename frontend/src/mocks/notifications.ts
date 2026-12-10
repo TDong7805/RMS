@@ -18,7 +18,7 @@ export const pageSuggestions: PageSuggestion[] = [
   { id: 'site-content', label: 'Nội dung trang', context: 'Website', path: '/quan-ly/website' },
   { id: 'post-list', label: 'Bài viết', context: 'Website', path: '/quan-ly/bai-viet' },
   { id: 'post-create', label: 'Thêm bài viết', context: 'Website', path: '/quan-ly/bai-viet/them' },
-  { id: 'reservation-update', label: 'Form đặt bàn', context: 'Website', path: '/quan-ly/dat-ban/cap-nhat' },
+  { id: 'reservation-update', label: 'Mẫu đặt bàn', context: 'Website', path: '/quan-ly/dat-ban/cap-nhat' },
   { id: 'account-list', label: 'Tài khoản', context: 'Hệ thống', path: '/quan-ly/tai-khoan' },
   { id: 'account-create', label: 'Thêm tài khoản', context: 'Hệ thống', path: '/quan-ly/tai-khoan/them' },
   { id: 'chatbot', label: 'Chatbot AI', context: 'Hệ thống', path: '/quan-ly/chatbot' },

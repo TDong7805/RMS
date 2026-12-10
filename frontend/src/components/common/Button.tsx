@@ -17,7 +17,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     'bg-[var(--accent)] text-[var(--accent-contrast)] border border-transparent hover:bg-[var(--accent-hover)] active:bg-[var(--accent-hover)]',
   secondary:
-    'bg-[var(--accent-soft)] text-[var(--accent)] border border-transparent hover:bg-[var(--accent-soft)]/70 active:bg-[var(--accent-soft)]',
+    'bg-[var(--accent-soft)] text-[var(--accent)] border border-transparent hover:bg-[color-mix(in_srgb,var(--accent-soft)_70%,transparent)] active:bg-[var(--accent-soft)]',
   outline:
     '!bg-transparent text-[var(--text-primary)] border border-[var(--border-strong)] hover:!bg-[var(--bg-subtle)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
   ghost:
@@ -33,7 +33,7 @@ const SIZES: Record<ButtonSize, string> = {
 };
 
 const BASE =
-  'inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/45 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-surface)]';
+  'inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_45%,transparent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-surface)]';
 
 /*
  * Cấp nút (docs/thiet-ke/QUY_TAC_GIAO_DIEN.md, quy tắc 3 — theo Atlassian Button):

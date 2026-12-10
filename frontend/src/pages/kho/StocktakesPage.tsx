@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardCheck, Plus, Tag } from 'lucide-react';
+import { ClipboardCheck, Plus, Tag, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -10,32 +10,46 @@ import { FilterChips } from '@/components/common/FilterChips';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { Modal } from '@/components/common/Modal';
-import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { Segmented } from '@/components/common/Segmented';
 import { Skeleton } from '@/components/common/Skeleton';
 import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { createStocktake } from '@/api/warehouse-stocktakes';
 import { StocktakeView } from '@/features/warehouse/StocktakeView';
 import { useIngredientOptions, useStocktake, useStocktakeApprovals, useStocktakeForApproval, useStocktakes, wk } from '@/features/warehouse/queries';
-import { INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCKTAKE_SCOPE, STOCKTAKE_STATUS } from '@/features/warehouse/labels';
+import { INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCK_LOCATION, STOCKTAKE_SCOPE, STOCKTAKE_STATUS } from '@/features/warehouse/labels';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { toast } from 'sonner';
-import type { IngredientGroup, StocktakeRow, StocktakeScope, StocktakeStatus } from '@/types';
+import type { IngredientGroup, IngredientOption, StockLocation, StocktakeRow, StocktakeScope, StocktakeStatus } from '@/types';
 
 const STATUSES = Object.keys(STOCKTAKE_STATUS) as StocktakeStatus[];
 
 function StatusBadge({ status }: { status: StocktakeStatus }) {
-  return <Badge variant={STOCKTAKE_STATUS[status].variant}>{STOCKTAKE_STATUS[status].label}</Badge>;
+  const { label, variant } = STOCKTAKE_STATUS[status];
+  // Nhãn có phần trong ngoặc (vd. "Hoàn tất (khớp sổ sách)"): dưới 1280 phần ngoặc xuống dòng phụ để bảng vừa khung 1024.
+  const m = /^(.*?) \((.*)\)$/.exec(label);
+  if (!m) return <Badge variant={variant}>{label}</Badge>;
+  return (
+    <>
+      <span className="hidden xl:inline"><Badge variant={variant}>{label}</Badge></span>
+      <span className="xl:hidden">
+        <Badge variant={variant}>{m[1]}</Badge>
+        <span className="mt-0.5 block text-[12px] text-[var(--text-muted)]">{m[2]}</span>
+      </span>
+    </>
+  );
 }
 
 function Value({ row }: { row: StocktakeRow }) {
   if (!row.diffCount) return <span className="text-[var(--text-muted)]">—</span>;
   return (
-    <span className="font-mono text-[13px]">
-      <span className="text-[var(--accent)]">+{formatCurrency(row.increaseValue)}</span> / <span className="text-[var(--danger)]">−{formatCurrency(row.decreaseValue)}</span>
+    <span className="whitespace-nowrap font-mono text-[13px]">
+      {/* Tăng và giảm mỗi bên một dòng để cột hẹp vừa màn 1024. */}
+      {row.increaseValue > 0 ? <span className="block text-[var(--accent)]">+{formatCurrency(row.increaseValue)}</span> : null}
+      {row.decreaseValue > 0 ? <span className="block text-[var(--danger)]">−{formatCurrency(row.decreaseValue)}</span> : null}
       {row.provisional ? <span className="block text-[12px] text-[var(--text-muted)]">tạm tính</span> : null}
     </span>
   );
@@ -86,7 +100,7 @@ export function StocktakesPage() {
           {list.isError ? (
             <div className="p-5"><BlockError onRetry={() => void list.refetch()} /></div>
           ) : list.isLoading || !list.data ? (
-            <TableSkeleton cols={8} />
+            <TableSkeleton cols={7} />
           ) : list.data.items.length === 0 ? (
             hasFilter ? (
               <FilteredEmpty title="Không có phiếu kiểm kê phù hợp" unit="phiếu kiểm kê" onClear={clearFilters} />
@@ -95,24 +109,39 @@ export function StocktakesPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={1060}>
-                <thead><tr><Th>Mã kiểm kê</Th><Th>Ngày lập</Th><Th>Phạm vi</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Chênh lệch</Th><Th>Giá trị tăng / giảm</Th><Th>Trạng thái</Th><Th>Người lập</Th><Th>Người duyệt</Th></tr></thead>
+              {/* 1024: người lập nằm dưới nơi kiểm, số nguyên liệu dưới số chênh lệch (như danh sách duyệt của Quản lý); từ 1280 tách cột riêng. */}
+<div className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
+              <DataTable minWidth={640}>
+                <thead><tr><Th>Mã phiếu · ngày lập</Th><Th>Nơi kiểm</Th><Th className="hidden text-right xl:table-cell">Số nguyên liệu</Th><Th className="text-right">Chênh lệch</Th><Th>Giá trị tăng / giảm</Th><Th>Trạng thái</Th><Th className="hidden xl:table-cell">Người lập / duyệt</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
-                      <Td><Link to={`/kho/kiem-ke/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
-                      <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.createdAt)}</Td>
-                      <Td className="text-[13px]">{STOCKTAKE_SCOPE[r.scope]}</Td>
-                      <Td className="text-right font-mono">{r.status === 'draft' ? `${r.countedCount}/${r.itemCount}` : r.itemCount}</Td>
-                      <Td className="text-right font-mono">{r.diffCount}</Td>
+                    <tr key={r.id} {...rowLink(() => navigate(`/kho/kiem-ke/${r.id}`))}>
+                      <Td className="whitespace-nowrap">
+                        <Link to={`/kho/kiem-ke/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
+                        <span className="block text-[12px] text-[var(--text-muted)]">{formatDateTime(r.createdAt)}</span>
+                      </Td>
+                      <Td className="whitespace-nowrap text-[13px]">
+                        {STOCK_LOCATION[r.location]}
+                        <span className="block text-[12px] text-[var(--text-muted)]">{STOCKTAKE_SCOPE[r.scope]}</span>
+                        <span className="block text-[12px] text-[var(--text-muted)] xl:hidden">{r.createdBy}</span>
+                        {r.approvedBy ? <span className="block text-[12px] text-[var(--text-muted)] xl:hidden">Duyệt: {r.approvedBy}</span> : null}
+                      </Td>
+                      <Td className="hidden text-right font-mono xl:table-cell">{r.status === 'draft' ? `${r.countedCount}/${r.itemCount}` : r.itemCount}</Td>
+                      <Td className="whitespace-nowrap text-right font-mono">
+                        {r.diffCount}
+                        <span className="block font-sans text-[12px] text-[var(--text-muted)] xl:hidden">{r.status === 'draft' ? `đã đếm ${r.countedCount}/${r.itemCount}` : `/ ${r.itemCount} nguyên liệu`}</span>
+                      </Td>
                       <Td><Value row={r} /></Td>
-                      <Td><StatusBadge status={r.status} />{r.status === 'rejected' && r.rejectReason ? <p className="mt-0.5 max-w-[220px] text-[12px] text-[var(--danger)]">{r.rejectReason}</p> : null}</Td>
-                      <Td className="whitespace-nowrap text-[13px]">{r.createdBy}</Td>
-                      <Td className="whitespace-nowrap text-[13px]">{r.approvedBy ?? '—'}</Td>
+                      <Td><StatusBadge status={r.status} />{r.status === 'rejected' && r.rejectReason ? <p className="mt-0.5 max-w-[110px] truncate text-[12px] text-[var(--danger)] xl:max-w-[160px]" title={r.rejectReason}>{r.rejectReason}</p> : null}</Td>
+                      <Td className="hidden whitespace-nowrap text-[13px] xl:table-cell">
+                        {r.createdBy}
+                        {r.approvedBy ? <span className="block text-[12px] text-[var(--text-muted)]">Duyệt: {r.approvedBy}</span> : null}
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
+              </div>
               <Pagination page={list.data.page} pageCount={list.data.pageCount} total={list.data.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu kiểm kê" />
             </div>
           )}
@@ -125,6 +154,7 @@ export function StocktakesPage() {
 
 function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const { data: options = [] } = useIngredientOptions();
+  const [location, setLocation] = useState<StockLocation>('main');
   const [scope, setScope] = useState<StocktakeScope>('all');
   const [groups, setGroups] = useState<IngredientGroup[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -133,6 +163,7 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
   const [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => {
     if (open) {
+      setLocation('main');
       setScope('all');
       setGroups([]);
       setPicked([]);
@@ -140,7 +171,7 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
       setErrors({});
     }
   }, [open]);
-  const mutation = useApiMutation(() => createStocktake({ scope, groups, ingredientIds: picked, note }), {
+  const mutation = useApiMutation(() => createStocktake({ location, scope, groups, ingredientIds: picked, note }), {
     invalidate: [wk.all],
     success: (d) => `Đã lập phiếu kiểm kê ${d.code}`,
     onFieldErrors: setErrors,
@@ -150,13 +181,14 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
       onCreated(d.id);
     },
   });
-  const countable = options.filter((o) => o.active || o.onHand > 0);
+  const placeQty = (o: IngredientOption) => (location === 'kitchen' ? o.kitchenQty : o.onHand - o.kitchenQty);
+  const countable = options.filter((o) => o.active || placeQty(o) > 0);
   return (
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Lập phiếu kiểm kê"
-      description="Gồm nguyên liệu đang sử dụng và nguyên liệu ngừng sử dụng còn tồn. Mỗi nguyên liệu chỉ nằm trong một phiếu đang mở."
+      description="Gồm nguyên liệu đang sử dụng và nguyên liệu ngừng sử dụng còn tồn ở nơi kiểm. Ở mỗi nơi, một nguyên liệu chỉ nằm trong một phiếu đang mở."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Hủy</Button>
@@ -165,6 +197,9 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
       }
     >
       <div className="space-y-4">
+        <Field label="Nơi kiểm kê" htmlFor="stk-location" required error={errors.location}>
+          <Segmented<StockLocation> ariaLabel="Nơi kiểm kê" value={location} onChange={(v) => { setLocation(v); setErrors({}); }} options={(['main', 'kitchen'] as StockLocation[]).map((x) => ({ value: x, label: STOCK_LOCATION[x] }))} />
+        </Field>
         <Field label="Phạm vi" htmlFor="stk-scope" required error={errors.scope}>
           <Segmented<StocktakeScope> ariaLabel="Phạm vi kiểm kê" value={scope} onChange={(v) => { setScope(v); setErrors({}); }} options={(Object.keys(STOCKTAKE_SCOPE) as StocktakeScope[]).map((s) => ({ value: s, label: STOCKTAKE_SCOPE[s] }))} />
         </Field>
@@ -197,8 +232,9 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
                 {picked.map((id) => {
                   const o = options.find((x) => x.id === id);
                   return (
-                    <button key={id} type="button" className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12.5px] hover:bg-[var(--bg-hover)]" onClick={() => setPicked((p) => p.filter((x) => x !== id))}>
-                      {o?.name ?? id} ✕
+                    <button key={id} type="button" aria-label={`Bỏ ${o?.name ?? id}`} className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] py-1 pl-3 pr-2 text-[12.5px] hover:bg-[var(--bg-hover)]" onClick={() => setPicked((p) => p.filter((x) => x !== id))}>
+                      {o?.name ?? id}
+                      <X size={14} aria-hidden className="text-[var(--text-muted)]" />
                     </button>
                   );
                 })}
@@ -206,7 +242,7 @@ function CreateStocktakeDialog({ open, onClose, onCreated }: { open: boolean; on
             </div>
           </Field>
         ) : null}
-        <Field label="Ghi chú phiếu" htmlFor="stk-note" error={errors.note} hint={`${note.length}/500 ký tự`}>
+        <Field label="Ghi chú phiếu" htmlFor="stk-note" error={errors.note} hint={charHint(note.length, 500)}>
           <TextArea id="stk-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
@@ -271,16 +307,27 @@ export function StocktakeApprovalsPage() {
             <div className="p-5"><EmptyState icon={ClipboardCheck} title={status === 'pending' ? 'Không có phiếu kiểm kê nào chờ duyệt.' : 'Không có phiếu kiểm kê nào.'} /></div>
           ) : (
             <>
-              <DataTable minWidth={960}>
-                <thead><tr><Th>Mã</Th><Th>Ngày gửi</Th><Th>Người lập</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Dòng chênh lệch</Th><Th>Giá trị (tăng / giảm)</Th><Th>Trạng thái</Th></tr></thead>
+              {/* 1024: người lập nằm dưới nơi kiểm, số nguyên liệu nằm dưới số chênh lệch; từ 1280 tách cột riêng. */}
+              <DataTable minWidth={640}>
+                <thead><tr><Th>Mã kiểm kê · ngày gửi</Th><Th>Nơi kiểm</Th><Th className="hidden xl:table-cell">Người lập</Th><Th className="hidden text-right xl:table-cell">Số nguyên liệu</Th><Th className="text-right">Chênh lệch</Th><Th>Giá trị tăng / giảm</Th><Th>Trạng thái</Th></tr></thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} className="cursor-pointer hover:bg-[var(--bg-subtle)]" onClick={() => navigate(`/quan-ly/kiem-ke/${r.id}`)}>
-                      <Td><Link to={`/quan-ly/kiem-ke/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
-                      <Td className="whitespace-nowrap text-[13px]">{r.submittedAt ? formatDateTime(r.submittedAt) : '—'}</Td>
-                      <Td className="text-[13px]">{r.createdBy}</Td>
-                      <Td className="text-right font-mono">{r.itemCount}</Td>
-                      <Td className="text-right font-mono">{r.diffCount}</Td>
+                    <tr key={r.id} {...rowLink(() => navigate(`/quan-ly/kiem-ke/${r.id}`))}>
+                      <Td className="whitespace-nowrap">
+                        <Link to={`/quan-ly/kiem-ke/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
+                        <span className="block text-[12px] text-[var(--text-muted)]">{r.submittedAt ? formatDateTime(r.submittedAt) : '—'}</span>
+                      </Td>
+                      <Td className="whitespace-nowrap text-[13px]">
+                        {STOCK_LOCATION[r.location]}
+                        <span className="block text-[12px] text-[var(--text-muted)]">{STOCKTAKE_SCOPE[r.scope]}</span>
+                        <span className="block text-[12px] text-[var(--text-muted)] xl:hidden">{r.createdBy}</span>
+                      </Td>
+                      <Td className="hidden whitespace-nowrap text-[13px] xl:table-cell">{r.createdBy}</Td>
+                      <Td className="hidden text-right font-mono xl:table-cell">{r.itemCount}</Td>
+                      <Td className="whitespace-nowrap text-right font-mono">
+                        {r.diffCount}
+                        <span className="block font-sans text-[12px] text-[var(--text-muted)] xl:hidden">/ {r.itemCount} nguyên liệu</span>
+                      </Td>
                       <Td><Value row={r} /></Td>
                       <Td><StatusBadge status={r.status} /></Td>
                     </tr>

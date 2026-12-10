@@ -72,7 +72,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
   {
     group: 'Khách hàng',
-    items: [{ tab: 'website', label: 'Website', icon: <Globe size={15} />, keywords: 'banner giới thiệu bếp trưởng món đặc trưng trải nghiệm không gian mạng xã hội bản đồ album ảnh thực đơn' }],
+    items: [{ tab: 'website', label: 'Website', icon: <Globe size={15} />, keywords: 'khẩu hiệu danh hiệu bìa sách thực đơn ảnh bìa giới thiệu quán điểm nhấn thực đơn trên website' }],
   },
   {
     group: 'Hệ thống',
@@ -123,7 +123,7 @@ export function SettingsPage() {
                 }}
                 placeholder="Tìm cài đặt…"
                 aria-label="Tìm cài đặt"
-                className="h-9 w-full rounded-[var(--radius-control,10px)] border border-[var(--border)] bg-[var(--bg-surface)] pl-8 pr-8 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25"
+                className="h-9 w-full rounded-[var(--radius-control,10px)] border border-[var(--border)] bg-[var(--bg-surface)] pl-8 pr-8 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_25%,transparent)]"
               />
               {query ? (
                 <button
@@ -422,7 +422,7 @@ function BackupSection() {
               </thead>
               <tbody>
                 {query.data.files.map((f) => (
-                  <tr key={f.id} className="hover:bg-[var(--bg-subtle)]">
+                  <tr key={f.id} className="group hover:bg-[var(--bg-subtle)]">
                     <Td>
                       <span className="block whitespace-nowrap font-mono text-[12.5px] font-semibold">{formatDateTime(f.createdAt)}</span>
                       <span className="block truncate font-mono text-[12px] text-[var(--text-muted)]">{f.name}</span>
@@ -436,7 +436,7 @@ function BackupSection() {
                     </Td>
                     <Td className="whitespace-nowrap text-right font-mono">{formatNumber(f.sizeKb)} KB</Td>
                     <Td className="text-right">
-                      <RowActions
+                      <RowActions quiet
                         name={f.name}
                         primaryLabel={downloading === f.id ? 'Đang tải…' : 'Tải xuống'}
                         onPrimary={() => void download(f)}

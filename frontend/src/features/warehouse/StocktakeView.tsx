@@ -21,12 +21,12 @@ import {
   submitStocktake,
 } from '@/api/warehouse-stocktakes';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { matchesKeyword } from '@/lib/normalize';
 import { BusinessError, ValidationError } from '@/lib/mock';
-import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCKTAKE_EVENT, STOCKTAKE_REASON, STOCKTAKE_SCOPE } from './labels';
-import { InfoItem, parseMoney, parseQty } from './parts';
+import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCKTAKE_EVENT, STOCK_LOCATION, STOCKTAKE_REASON, STOCKTAKE_SCOPE } from './labels';
+import { formatMoneyInput, InfoItem, parseMoney, parseQty, RowError } from './parts';
 import { useIngredientOptions, wk } from './queries';
 import type { StocktakeDetail, StocktakeLine, StocktakeReason } from '@/types';
 
@@ -50,13 +50,14 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
   const editable = mode === 'warehouse' && (st.status === 'draft' || st.status === 'rejected');
   const [keyword, setKeyword] = useState('');
   const [group, setGroup] = useState('');
-  const [filter, setFilter] = useState<LineFilter>(mode === 'manager' ? 'diff' : 'all');
+  const [filter, setFilter] = useState<LineFilter>(mode === 'manager' || st.status === 'rejected' ? 'diff' : 'all'); // bị từ chối: mở sẵn dòng có chênh lệch để đếm lại
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, { qty?: string; note?: string; est?: string }>>({});
   const [submitOpen, setSubmitOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [approveOpen, setApproveOpen] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
@@ -101,6 +102,12 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
     }
   };
 
+  /** Enter: lưu dòng này rồi chuyển sang ô số của dòng kế tiếp. */
+  const focusNextQty = (from: HTMLInputElement) => {
+    const all = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-count-qty]'));
+    all[all.indexOf(from) + 1]?.focus();
+  };
+
   const commitQty = (line: StocktakeLine) => {
     const text = drafts[line.id]?.qty;
     if (text === undefined) return;
@@ -127,7 +134,14 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
   );
 
   /* ---------------- Thao tác phiếu */
-  const matchAll = useApiMutation(() => matchAllStocktake(st.id), { invalidate: [wk.all], success: () => 'Đã điền Số lượng thực tế bằng tồn sổ sách cho các dòng chưa đếm', onSuccess: putDetail });
+  const matchAll = useApiMutation(() => matchAllStocktake(st.id), {
+    invalidate: [wk.all],
+    success: () => 'Đã điền Số lượng thực tế bằng tồn sổ sách cho các dòng chưa đếm',
+    onSuccess: (d) => {
+      putDetail(d);
+      setMatchOpen(false);
+    },
+  });
   const submit = useApiMutation(() => submitStocktake(st.id), {
     invalidate: [wk.all],
     success: (d) => d.message ?? `Đã gửi duyệt phiếu kiểm kê ${d.code}`,
@@ -203,26 +217,14 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
     setSubmitOpen(true);
   };
 
-  const pickable = options.filter((o) => (o.active || o.onHand > 0) && !st.lines.some((l) => l.ingredientId === o.id));
+  const placeQty = (o: { onHand: number; kitchenQty: number }) => (st.location === 'kitchen' ? o.kitchenQty : o.onHand - o.kitchenQty);
+  const pickable = options.filter((o) => (o.active || placeQty(o) > 0) && !st.lines.some((l) => l.ingredientId === o.id));
   const valueLabel = st.provisional ? ' (tạm tính)' : '';
+  const uncounted = st.itemCount - st.countedCount;
+  const qtyText = (n: number) => String(n).replace('.', ',');
   const hasActions = (mode === 'warehouse' && (st.status === 'draft' || st.status === 'rejected')) || editable || (mode === 'manager' && st.status === 'pending');
 
-  return (
-    <div className="space-y-4">
-      {st.status === 'rejected' && st.rejectReason ? (
-        <div className="rounded-item border border-[var(--danger)] bg-[var(--danger-soft,transparent)] px-4 py-3 text-[13.5px]">
-          <b>Bị từ chối:</b> {st.rejectReason}
-        </div>
-      ) : null}
-      {st.status === 'cancelled' && st.cancelReason ? <div className="rounded-item bg-[var(--bg-subtle)] px-4 py-3 text-[13.5px]"><b>Đã hủy:</b> {st.cancelReason}</div> : null}
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Phạm vi" value={<span className="font-sans text-[18px]">{STOCKTAKE_SCOPE[st.scope]}</span>} hint={st.groups.length ? st.groups.map((g) => INGREDIENT_GROUPS[g]).join(', ') : undefined} />
-        <StatTile label="Đã đếm" value={`${st.countedCount}/${st.itemCount}`} hint={`${st.diffCount} dòng chênh lệch`} />
-        <StatTile label={`Giá trị tăng${valueLabel}`} value={formatCurrency(st.increaseValue)} tone="accent" />
-        <StatTile label={`Giá trị giảm${valueLabel}`} value={formatCurrency(st.decreaseValue)} tone={st.decreaseValue > 0 ? 'danger' : 'default'} />
-      </div>
-
+  const infoCards = (
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card padded>
           <CardHeader title="Thông tin phiếu" />
@@ -230,7 +232,6 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
             <InfoItem label="Người lập">{st.createdBy} · {formatDateTime(st.createdAt)}</InfoItem>
             <InfoItem label="Gửi duyệt">{st.submittedAt ? formatDateTime(st.submittedAt) : '—'}</InfoItem>
             <InfoItem label="Người duyệt">{st.approvedBy ? `${st.approvedBy} · ${st.approvedAt ? formatDateTime(st.approvedAt) : ''}` : '—'}</InfoItem>
-            {st.groups.length ? <InfoItem label="Nhóm">{st.groups.map((g) => INGREDIENT_GROUPS[g]).join(', ')}</InfoItem> : null}
             <div className="@[560px]/card:col-span-3"><InfoItem label="Ghi chú">{st.note || '—'}</InfoItem></div>
           </div>
         </Card>
@@ -246,6 +247,25 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
           </ol>
         </Card>
       </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {st.status === 'rejected' && st.rejectReason ? (
+        <div className="rounded-item border border-[var(--danger)] bg-[var(--danger-soft,transparent)] px-4 py-3 text-[13.5px]">
+          <b>Bị từ chối:</b> {st.rejectReason}
+        </div>
+      ) : null}
+      {st.status === 'cancelled' && st.cancelReason ? <div className="rounded-item bg-[var(--bg-subtle)] px-4 py-3 text-[13.5px]"><b>Đã hủy:</b> {st.cancelReason}</div> : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Nơi kiểm" value={<span className="font-sans text-[18px]">{STOCK_LOCATION[st.location]}</span>} hint={STOCKTAKE_SCOPE[st.scope] + (st.groups.length ? ': ' + st.groups.map((g) => INGREDIENT_GROUPS[g]).join(', ') : '')} />
+        <StatTile label="Đã đếm" value={`${st.countedCount}/${st.itemCount}`} hint={`${st.diffCount} dòng chênh lệch`} />
+        <StatTile label={`Giá trị tăng${valueLabel}`} value={formatCurrency(st.increaseValue)} tone={st.increaseValue > 0 ? 'accent' : 'default'} />
+        <StatTile label={`Giá trị giảm${valueLabel}`} value={formatCurrency(st.decreaseValue)} tone={st.decreaseValue > 0 ? 'danger' : 'default'} />
+      </div>
+
+      {editable ? null : infoCards}
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
@@ -253,8 +273,8 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
             title={editable ? 'Đếm hàng' : 'Các dòng kiểm kê'}
             description={editable ? 'Nhập Số lượng thực tế ngay khi đếm — mỗi dòng tự lưu và chốt tồn sổ sách tại lúc nhập.' : 'Chênh lệch = Thực tế − Sổ sách lúc đếm.'}
           />
-          {editable ? (
-            <Button size="sm" variant="outline" leadingIcon={<CheckCheck size={15} />} loading={matchAll.isPending} onClick={() => matchAll.mutate(undefined)}>
+          {editable && uncounted > 0 ? (
+            <Button size="sm" variant="outline" leadingIcon={<CheckCheck size={15} />} onClick={() => setMatchOpen(true)}>
               Khớp sổ sách các dòng chưa đếm
             </Button>
           ) : null}
@@ -273,23 +293,25 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
             ]}
           />
         </Toolbar>
-        <DataTable minWidth={editable ? 1260 : 1120}>
+        {/* 1024: cột Sổ sách (và Tồn hiện tại của Quản lý) nằm dưới số thực tế; từ 1280 tách cột riêng.
+            Phiếu xem / duyệt vừa khung 1024; phiếu đang đếm (có ô nhập) cuộn ngang để ô nhập không bị ép hẹp. */}
+        <div className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
+        <DataTable minWidth={editable ? 880 : 640 /* phiếu đang đếm có ô nhập: giữ ô đủ rộng, khung cuộn ngang ở 1024 */}>
           <thead>
             <tr>
               <Th>Nguyên liệu</Th>
-              <Th className="text-right">Sổ sách</Th>
+              <Th className="hidden text-right xl:table-cell">Sổ sách</Th>
               <Th>Số lượng thực tế</Th>
               <Th className="text-right">Chênh lệch</Th>
               <Th className="text-right">Giá trị{valueLabel}</Th>
-              <Th>Lý do</Th>
-              <Th>Ghi chú</Th>
-              {mode === 'manager' ? <Th className="text-right">Tồn hiện tại</Th> : null}
+              <Th>Lý do · ghi chú</Th>
+              {mode === 'manager' ? <Th className="hidden text-right xl:table-cell" title="Có thể khác Sổ sách nếu hàng đã chuyển sau lúc đếm; duyệt chỉ cộng / trừ phần chênh lệch">Tồn hiện tại (nơi kiểm)</Th> : null}
               {editable ? <Th className="text-right"><span className="sr-only">Thao tác</span></Th> : null}
             </tr>
           </thead>
           <tbody>
             {lines.length === 0 ? (
-              <tr><Td colSpan={9} className="py-6 text-center text-[13px] text-[var(--text-muted)]">Không có dòng nào khớp bộ lọc.</Td></tr>
+              <tr><Td colSpan={8} className="py-6 text-center text-[13px] text-[var(--text-muted)]">Không có dòng nào khớp bộ lọc.</Td></tr>
             ) : (
               lines.map((l) => {
                 const draft = drafts[l.id] ?? {};
@@ -297,46 +319,57 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                 const err = (k: string) => errors[`lines.${l.id}.${k}`];
                 return (
                   <tr key={l.id} className="align-top">
-                    <Td className="min-w-[200px]">
+                    <Td className="min-w-[160px] xl:min-w-[200px]">
                       <p className="font-semibold">{l.name}</p>
                       <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.code}</span> · {INGREDIENT_GROUPS[l.group]}{!l.active ? ' · ngừng sử dụng' : ''}</p>
                       {l.countedAt ? <p className="text-[12px] text-[var(--text-muted)]">Đếm lúc {formatDateTime(l.countedAt)}</p> : null}
                     </Td>
-                    <Td className="text-right font-mono">{formatQty(l.bookQty ?? l.onHand, l.unit)}</Td>
-                    <Td className="w-[150px]">
+                    <Td className="hidden text-right font-mono xl:table-cell">{formatQty(l.bookQty ?? l.onHand, l.unit)}</Td>
+                    <Td className={editable ? 'w-[190px]' : undefined}>
                       {editable ? (
                         <>
-                          <div className="flex gap-1">
+                          <div className="flex items-center gap-1">
                             <TextInput
                               aria-label={`Số lượng thực tế ${l.name}`}
+                              data-count-qty=""
                               inputMode="decimal"
-                              value={draft.qty ?? (l.actualQty === null ? '' : String(l.actualQty))}
+                              value={draft.qty ?? (l.actualQty === null ? '' : qtyText(l.actualQty))}
                               invalid={Boolean(err('actualQty'))}
                               onChange={(e) => setDrafts((p) => ({ ...p, [l.id]: { ...p[l.id], qty: e.target.value } }))}
                               onBlur={() => commitQty(l)}
-                              onKeyDown={(e) => e.key === 'Enter' && commitQty(l)}
+                              onKeyDown={(e) => {
+                                if (e.key !== 'Enter') return;
+                                commitQty(l);
+                                focusNextQty(e.currentTarget);
+                              }}
                             />
-                            <Button size="sm" variant="ghost" aria-label={`Khớp sổ sách ${l.name}`} title="Khớp sổ sách" onClick={() => void saveLine(l, { actualQty: l.onHand })}><Check size={14} /></Button>
+                            <Button size="sm" variant="ghost" tabIndex={-1} className="shrink-0 whitespace-nowrap" aria-label={`Điền bằng số sổ sách cho ${l.name}`} title="Điền bằng số sổ sách" onClick={() => void saveLine(l, { actualQty: l.onHand })}>= sổ sách</Button>
                           </div>
                           <RowError text={err('actualQty')} />
                         </>
                       ) : (
                         <span className="font-mono">{l.actualQty === null ? '—' : formatQty(l.actualQty, l.unit)}</span>
                       )}
+                      <p className="whitespace-nowrap text-[12px] text-[var(--text-muted)] xl:hidden">Sổ sách: {formatQty(l.bookQty ?? l.onHand, l.unit)}</p>
+                      {mode === 'manager' ? (
+                        <p className="whitespace-nowrap text-[12px] text-[var(--text-muted)] xl:hidden" title="Có thể khác Sổ sách nếu hàng đã chuyển sau lúc đếm; duyệt chỉ cộng / trừ phần chênh lệch">
+                          Tồn hiện tại: {formatQty(l.onHand, l.unit)}
+                        </p>
+                      ) : null}
                     </Td>
-                    <Td className={`text-right font-mono font-semibold ${diffClass(l.diff)}`}>{l.diff === null ? '—' : signed(l.diff, (n) => formatQty(n))}</Td>
+                    <Td className={`text-right font-mono font-semibold ${diffClass(l.diff)}`}>{l.diff === null ? '—' : l.diff === 0 ? <span className="font-normal text-[var(--text-muted)]" aria-label="Không chênh lệch">—</span> : signed(l.diff, (n) => formatQty(n))}</Td>
                     <Td className={`text-right font-mono ${diffClass(l.value)}`}>
-                      {l.value === null ? '—' : signed(l.value, formatCurrency)}
+                      {l.value === null ? '—' : l.value === 0 ? <span className="text-[var(--text-muted)]" aria-label="Không chênh lệch">—</span> : signed(l.value, formatCurrency)}
                       {needEst || l.estUnitCost ? (
                         editable ? (
                           <div className="mt-1">
                             <TextInput
                               aria-label={`Đơn giá ước tính ${l.name}`}
                               inputMode="numeric"
-                              placeholder={l.suggestedCost ? String(l.suggestedCost) : 'Đơn giá / ' + l.unit}
-                              value={draft.est ?? (l.estUnitCost === null ? '' : String(l.estUnitCost))}
+                              placeholder={l.suggestedCost ? formatMoneyInput(String(Math.round(l.suggestedCost))) : 'Đơn giá / ' + l.unit}
+                              value={draft.est ?? (l.estUnitCost === null ? '' : formatMoneyInput(String(l.estUnitCost)))}
                               invalid={Boolean(err('estUnitCost'))}
-                              onChange={(e) => setDrafts((p) => ({ ...p, [l.id]: { ...p[l.id], est: e.target.value } }))}
+                              onChange={(e) => setDrafts((p) => ({ ...p, [l.id]: { ...p[l.id], est: formatMoneyInput(e.target.value) } }))}
                               onBlur={() => {
                                 const t = drafts[l.id]?.est;
                                 if (t !== undefined) void saveLine(l, { estUnitCost: t.trim() ? parseMoney(t) : null });
@@ -350,9 +383,9 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                         ) : null
                       ) : null}
                     </Td>
-                    <Td className="w-[200px]">
+                    <Td className="w-[180px] xl:w-[220px]">
                       {editable && l.diff ? (
-                        <>
+                        <div className="space-y-1.5">
                           <SelectInput
                             aria-label={`Lý do ${l.name}`}
                             value={l.reason ?? ''}
@@ -362,16 +395,9 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                             options={REASONS.map((r) => ({ value: r, label: STOCKTAKE_REASON[r] }))}
                           />
                           <RowError text={err('reason')} />
-                        </>
-                      ) : (
-                        <span className="text-[13px]">{l.reason ? STOCKTAKE_REASON[l.reason] : '—'}</span>
-                      )}
-                    </Td>
-                    <Td className="w-[200px]">
-                      {editable && l.diff ? (
-                        <>
                           <TextInput
                             aria-label={`Ghi chú ${l.name}`}
+                            placeholder={l.reason === 'other' ? 'Ghi chú (bắt buộc)' : 'Ghi chú'}
                             maxLength={200}
                             value={draft.note ?? l.note}
                             invalid={Boolean(err('note'))}
@@ -382,12 +408,15 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                             }}
                           />
                           <RowError text={err('note')} />
-                        </>
+                        </div>
                       ) : (
-                        <span className="text-[13px]">{l.note || '—'}</span>
+                        <>
+                          <span className="text-[13px]">{l.reason ? STOCKTAKE_REASON[l.reason] : '—'}</span>
+                          {l.note ? <p className="text-[12px] text-[var(--text-muted)]">{l.note}</p> : null}
+                        </>
                       )}
                     </Td>
-                    {mode === 'manager' ? <Td className="text-right font-mono">{formatQty(l.onHand, l.unit)}</Td> : null}
+                    {mode === 'manager' ? <Td className="hidden text-right font-mono xl:table-cell">{formatQty(l.onHand, l.unit)}</Td> : null}
                     {editable ? (
                       <Td className="text-right">
                         {st.scope === 'pick' ? <Button size="sm" variant="ghost" aria-label={`Bỏ dòng ${l.name}`} onClick={() => void tryRemoveLine(l)}><X size={14} /></Button> : null}
@@ -399,6 +428,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
             )}
           </tbody>
         </DataTable>
+        </div>
         {editable && st.scope === 'pick' ? (
           <div className="flex flex-wrap items-end gap-2 border-t border-[var(--border)] p-4">
             <div className="w-full sm:w-[320px]">
@@ -408,6 +438,8 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
           </div>
         ) : null}
       </Card>
+
+      {editable ? infoCards : null}
 
       {/* Thao tác theo trạng thái */}
       {hasActions ? (
@@ -437,6 +469,16 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
         confirmLabel="Gửi duyệt"
         loading={submit.isPending}
         onConfirm={() => submit.mutate(undefined)}
+      />
+      <ConfirmDialog
+        open={matchOpen}
+        onOpenChange={setMatchOpen}
+        tone="primary"
+        title="Điền số sổ sách cho các dòng chưa đếm?"
+        description={`${uncounted} nguyên liệu chưa đếm sẽ được điền Số lượng thực tế bằng số sổ sách. Chỉ dùng khi đã đếm và thấy khớp. Các dòng đã nhập giữ nguyên.`}
+        confirmLabel="Điền số sổ sách"
+        loading={matchAll.isPending}
+        onConfirm={() => matchAll.mutate(undefined)}
       />
       <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen} title="Xóa phiếu kiểm kê nháp?" description={`Phiếu ${st.code} và các số đã đếm sẽ bị xóa. Thao tác này không thể hoàn tác.`} confirmLabel="Xóa phiếu" loading={remove.isPending} onConfirm={() => remove.mutate(undefined)} />
       <ConfirmDialog
@@ -520,13 +562,10 @@ function ReasonConfirm(props: {
       loading={props.loading}
       onConfirm={props.onConfirm}
     >
-      <Field label={props.label} htmlFor="stk-reason" required error={props.error} hint={`${props.reason.length}/300 ký tự`}>
+      <Field label={props.label} htmlFor="stk-reason" required error={props.error} hint={charHint(props.reason.length, 300)}>
         <TextArea id="stk-reason" rows={2} maxLength={300} value={props.reason} invalid={Boolean(props.error)} onChange={(e) => props.setReason(e.target.value)} />
       </Field>
     </ConfirmDialog>
   );
 }
 
-function RowError({ text }: { text?: string }) {
-  return text ? <p className="mt-1 text-[12px] text-[var(--danger)]">{text}</p> : null;
-}

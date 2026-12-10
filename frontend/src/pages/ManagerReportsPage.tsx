@@ -26,7 +26,7 @@ import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
 import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
 import { formatQty, INGREDIENT_GROUPS, ISSUE_REASON, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
 import { useDebounced } from '@/hooks/use-debounced';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { charHint, formatCurrency, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
 import { toDateKey, ValidationError } from '@/lib/mock';
@@ -215,7 +215,7 @@ function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
       summary={d ? <>{formatNumber(d.count)} hóa đơn · đã thu <Big>{formatCurrency(d.paidTotal)}</Big></> : null}
     >
       {/* Màn hẹp: bớt khoảng đệm giữa các ô để đủ chỗ cho cột Tổng và nút. */}
-      <div className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3 max-xl:[&_td:first-child]:pl-4 max-xl:[&_th:first-child]:pl-4 max-xl:[&_td:last-child]:pr-3 max-xl:[&_th:last-child]:pr-3">
+      <div className="max-xl:[&_td]:px-2.5 max-xl:[&_th]:px-2.5 max-xl:[&_td:first-child]:pl-4 max-xl:[&_th:first-child]:pl-4 max-xl:[&_td:last-child]:pr-3 max-xl:[&_th:last-child]:pr-3">
       <DataTable minWidth={600}>
         <thead><tr><Th>Mã</Th><Th className={WIDE}>Bàn · đơn</Th><Th className={WIDEST}>Lập lúc</Th><Th>Thu lúc</Th><Th>Hình thức</Th><Th className={WIDE}>Thu ngân</Th><Th className="text-right">Tổng</Th><Th>Trạng thái</Th><Th><span className="sr-only">Thao tác</span></Th></tr></thead>
         <tbody>
@@ -349,7 +349,7 @@ function VoidInvoiceDialog({ invoice, onClose }: { invoice: InvoiceRow; onClose:
         mutation.mutate(undefined);
       }}
     >
-      <Field label="Lý do hủy" htmlFor="inv-void" required error={error} hint={`${reason.length}/300 ký tự`}>
+      <Field label="Lý do hủy" htmlFor="inv-void" required error={error} hint={charHint(reason.length, 300)}>
         <TextArea
           id="inv-void"
           rows={2}
@@ -382,18 +382,24 @@ function CancelledTab({ range: { from, to }, bar }: RangeProps) {
       toolbar={bar}
       summary={d ? <>{formatNumber(d.count)} món hủy · trị giá <Big>{formatCurrency(d.totalAmount)}</Big></> : null}
     >
-      <DataTable minWidth={900}>
-        <thead><tr><Th>Hủy lúc</Th><Th>Bàn · đơn</Th><Th>Món</Th><Th className="text-right">SL</Th><Th className="text-right">Tiền</Th><Th>Ai hủy</Th><Th>Lý do</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th>Hủy lúc</Th><Th className={WIDE}>Bàn · đơn</Th><Th>Món</Th><Th className="text-right">SL</Th><Th className="text-right">Tiền</Th><Th className={WIDE}>Ai hủy</Th><Th>Lý do</Th></tr></thead>
         <tbody>
           {d?.items.map((r) => (
             <tr key={r.id}>
-              <Td className="whitespace-nowrap">{formatDateTime(r.cancelledAt)}</Td>
-              <Td className="whitespace-nowrap">{r.tableCode} · <span className="font-mono text-[var(--text-secondary)]">{r.orderCode}</span></Td>
+              <Td className="whitespace-nowrap">
+                {formatDateTime(r.cancelledAt)}
+                <span className={NARROW_SUB}>{r.tableCode} · <span className="font-mono">{r.orderCode}</span></span>
+              </Td>
+              <Td className={cn(WIDE, 'whitespace-nowrap')}>{r.tableCode} · <span className="font-mono text-[var(--text-secondary)]">{r.orderCode}</span></Td>
               <Td className="font-medium">{r.dishName}</Td>
               <Td className="text-right font-mono">{r.quantity}</Td>
               <Td className="text-right">{money(r.amount)}</Td>
-              <Td>{CANCEL_SOURCE[r.source ?? ''] ?? '—'}{r.cancelledBy ? <span className="text-[var(--text-secondary)]"> · {r.cancelledBy}</span> : null}</Td>
-              <Td className="max-w-[280px] truncate" title={r.reason}>{r.reason || '—'}</Td>
+              <Td className={WIDE}>{CANCEL_SOURCE[r.source ?? ''] ?? '—'}{r.cancelledBy ? <span className="text-[var(--text-secondary)]"> · {r.cancelledBy}</span> : null}</Td>
+              <Td className="max-w-[220px] xl:max-w-[280px]">
+                <span className="block truncate" title={r.reason}>{r.reason || '—'}</span>
+                <span className={cn(NARROW_SUB, 'truncate')}>{CANCEL_SOURCE[r.source ?? ''] ?? '—'}{r.cancelledBy ? ` · ${r.cancelledBy}` : ''}</span>
+              </Td>
             </tr>
           ))}
         </tbody>
@@ -416,18 +422,24 @@ function AttendanceTab({ range: { from, to }, bar }: RangeProps) {
       toolbar={bar}
       summary={d ? <>Tổng <Big>{formatNumber(d.totalHours)}</Big> giờ công{d.missingOutCount ? <span className="text-[var(--warning)]"> · {d.missingOutCount} lượt thiếu giờ ra</span> : null}</> : null}
     >
-      <DataTable minWidth={820}>
-        <thead><tr><Th>Ngày</Th><Th>Nhân viên</Th><Th>Vào</Th><Th>Ra</Th><Th className="text-right">Giờ</Th><Th>Nguồn</Th><Th>Ghi chú</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th>Ngày</Th><Th>Nhân viên</Th><Th>Vào</Th><Th>Ra</Th><Th className="text-right">Giờ</Th><Th className={WIDE}>Nguồn</Th><Th>Ghi chú</Th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <Td className="whitespace-nowrap">{formatDateOnly(r.date)}</Td>
-              <Td>{r.userName} <span className="text-[var(--text-secondary)]">· {r.roleName}</span></Td>
+              <Td className="whitespace-nowrap">
+                {formatDateOnly(r.date)}
+                <span className={NARROW_SUB}>{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'File Excel' : 'Nhập tay'}</span>
+              </Td>
+              <Td>
+                <span className="whitespace-nowrap">{r.userName}</span>
+                <span className="block text-[12.5px] text-[var(--text-secondary)] xl:inline xl:text-[length:inherit]"><span className="hidden xl:inline"> · </span>{r.roleName}</span>
+              </Td>
               <Td className="font-mono">{r.checkIn}</Td>
               <Td className="font-mono">{r.checkOut ?? <span className="text-[var(--warning)]">Thiếu</span>}</Td>
               <Td className="text-right font-mono">{formatNumber(r.hours)}</Td>
-              <Td>{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'File Excel' : 'Nhập tay'}</Td>
-              <Td className="max-w-[240px] truncate" title={r.note}>{r.note || '—'}</Td>
+              <Td className={WIDE}>{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'File Excel' : 'Nhập tay'}</Td>
+              <Td className="max-w-[160px] truncate xl:max-w-[240px]" title={r.note}>{r.note || '—'}</Td>
             </tr>
           ))}
         </tbody>
@@ -486,19 +498,26 @@ function PayrollTab() {
       }
       summary={d ? <>{d.lines.length} nhân viên · {formatNumber(d.totalHours)} giờ · thực lĩnh <Big>{formatCurrency(d.total)}</Big>{d.period.status === 'draft' ? <span className="text-[var(--warning)]"> · kỳ chưa chốt, số liệu có thể đổi</span> : null}</> : null}
     >
-      <DataTable minWidth={860}>
-        <thead><tr><Th>Nhân viên</Th><Th className="text-right">Giờ</Th><Th className="text-right">Lương giờ</Th><Th className="text-right">Lương cơ bản</Th><Th className="text-right">Phụ cấp</Th><Th className="text-right">Khấu trừ</Th><Th className="text-right">Thực lĩnh</Th><Th>Ghi chú</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th>Nhân viên</Th><Th className="text-right">Giờ</Th><Th className={cn(WIDE, 'text-right')}>Lương giờ</Th><Th className="text-right">Lương cơ bản</Th><Th className="text-right">Phụ cấp</Th><Th className="text-right">Khấu trừ</Th><Th className="text-right">Thực lĩnh</Th><Th className={WIDE}>Ghi chú</Th></tr></thead>
         <tbody>
           {d?.lines.map((l) => (
             <tr key={l.userId}>
-              <Td>{l.userName} <span className="text-[var(--text-secondary)]">· {l.roleName ?? '—'}</span></Td>
-              <Td className="text-right font-mono">{formatNumber(l.hours)}</Td>
-              <Td className="text-right">{money(l.hourlyRate)}</Td>
+              <Td>
+                <span>{l.userName}</span>
+                <span className="block text-[12.5px] text-[var(--text-secondary)] xl:inline xl:text-[length:inherit]"><span className="hidden xl:inline"> · </span>{l.roleName ?? '—'}</span>
+                {l.note ? <span className={cn(NARROW_SUB, 'max-w-[140px] truncate')} title={l.note}>{l.note}</span> : null}
+              </Td>
+              <Td className="whitespace-nowrap text-right font-mono">
+                {formatNumber(l.hours)}
+                <span className={cn(NARROW_SUB, 'font-sans')}>× {money(l.hourlyRate)}</span>
+              </Td>
+              <Td className={cn(WIDE, 'text-right')}>{money(l.hourlyRate)}</Td>
               <Td className="text-right">{money(l.baseSalary)}</Td>
               <Td className="text-right">{money(l.allowance)}</Td>
               <Td className="text-right">{money(l.deduction)}</Td>
               <Td className="text-right font-semibold">{money(l.total)}</Td>
-              <Td className="max-w-[220px] truncate" title={l.note}>{l.note || '—'}</Td>
+              <Td className={cn(WIDE, 'max-w-[220px] truncate')} title={l.note}>{l.note || '—'}</Td>
             </tr>
           ))}
         </tbody>
@@ -531,14 +550,17 @@ function StockTab() {
         </>
       }
     >
-      <DataTable minWidth={760}>
-        <thead><tr><Th>Mã</Th><Th>Nguyên liệu</Th><Th>Nhóm</Th><Th className="text-right">Tồn</Th><Th className="text-right">Mức tối thiểu</Th><Th className="text-right">Giá vốn / đơn vị</Th><Th>Tình trạng</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th className={WIDE}>Mã</Th><Th>Nguyên liệu</Th><Th className={WIDE}>Nhóm</Th><Th className="text-right">Tồn</Th><Th className="text-right">Mức tối thiểu</Th><Th className="text-right">Giá vốn / đơn vị</Th><Th>Tình trạng</Th></tr></thead>
         <tbody>
           {d?.items.map((i) => (
             <tr key={i.id}>
-              <Td className="font-mono">{i.code}</Td>
-              <Td className="font-medium">{i.name}</Td>
-              <Td>{INGREDIENT_GROUPS[i.group]}</Td>
+              <Td className={cn(WIDE, 'font-mono')}>{i.code}</Td>
+              <Td className="font-medium">
+                {i.name}
+                <span className={cn(NARROW_SUB, 'font-normal')}><span className="font-mono">{i.code}</span> · {INGREDIENT_GROUPS[i.group]}</span>
+              </Td>
+              <Td className={WIDE}>{INGREDIENT_GROUPS[i.group]}</Td>
               <Td className="text-right font-mono">{formatNumber(i.onHand)} {i.unit}</Td>
               <Td className="text-right font-mono">{formatNumber(i.minLevel)} {i.unit}</Td>
               <Td className="text-right">{i.avgCost == null ? '—' : money(i.avgCost)}</Td>
@@ -569,21 +591,30 @@ function PurchasesTab({ range: { from, to }, bar }: RangeProps) {
       toolbar={bar}
       summary={d ? <>{formatNumber(d.total)} phiếu mua · tổng <Big>{formatCurrency(d.totalValue)}</Big> · còn nợ nhà cung cấp <Big>{formatCurrency(d.totalDebt)}</Big> <span className="text-[12.5px] text-[var(--text-muted)]">(không tính phiếu nháp và đã hủy)</span></> : null}
     >
-      <DataTable minWidth={900}>
-        <thead><tr><Th>Mã</Th><Th>Nhà cung cấp</Th><Th>Ngày đặt</Th><Th>Dự kiến nhận</Th><Th className="text-right">Tổng</Th><Th className="text-right">Còn nợ</Th><Th>Trạng thái</Th><Th>Thanh toán</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th>Mã</Th><Th>Nhà cung cấp</Th><Th className={WIDE}>Ngày đặt</Th><Th>Dự kiến nhận</Th><Th className="text-right">Tổng</Th><Th className={cn(WIDE, 'text-right')}>Còn nợ</Th><Th>Trạng thái</Th><Th className={WIDE}>Thanh toán</Th></tr></thead>
         <tbody>
           {d?.items.map((p) => {
             const st = purchaseStatusLabel(p.status, p.receiveStatus);
             return (
               <tr key={p.id}>
-                <Td className="font-mono">{p.code}</Td>
+                <Td className="whitespace-nowrap font-mono">
+                  {p.code}
+                  <span className={cn(NARROW_SUB, 'font-sans')}>Đặt {p.orderDate ? formatDateOnly(p.orderDate) : '—'}</span>
+                </Td>
                 <Td>{p.supplierName}</Td>
-                <Td className="whitespace-nowrap">{p.orderDate ? formatDateOnly(p.orderDate) : '—'}</Td>
+                <Td className={cn(WIDE, 'whitespace-nowrap')}>{p.orderDate ? formatDateOnly(p.orderDate) : '—'}</Td>
                 <Td className={cn('whitespace-nowrap', p.late && 'font-semibold text-[var(--danger)]')}>{p.expectedDate ? formatDateOnly(p.expectedDate) : '—'}{p.late ? ' · trễ' : ''}</Td>
-                <Td className="text-right">{money(p.total)}</Td>
-                <Td className="text-right">{money(p.debt)}</Td>
-                <Td><Badge variant={st.variant}>{st.label}</Badge></Td>
-                <Td>{p.paymentStatus ? <Badge variant={PAYMENT_STATUS[p.paymentStatus].variant}>{PAYMENT_STATUS[p.paymentStatus].label}</Badge> : '—'}</Td>
+                <Td className="text-right">
+                  {money(p.total)}
+                  {p.debt > 0 ? <span className={NARROW_SUB}>nợ {money(p.debt)}</span> : null}
+                </Td>
+                <Td className={cn(WIDE, 'text-right')}>{money(p.debt)}</Td>
+                <Td>
+                  <Badge variant={st.variant}>{st.label}</Badge>
+                  {p.paymentStatus ? <span className="mt-1 block xl:hidden"><Badge variant={PAYMENT_STATUS[p.paymentStatus].variant}>{PAYMENT_STATUS[p.paymentStatus].label}</Badge></span> : null}
+                </Td>
+                <Td className={WIDE}>{p.paymentStatus ? <Badge variant={PAYMENT_STATUS[p.paymentStatus].variant}>{PAYMENT_STATUS[p.paymentStatus].label}</Badge> : '—'}</Td>
               </tr>
             );
           })}
@@ -612,8 +643,8 @@ function IssuesTab({ range: { from, to }, bar }: RangeProps) {
       toolbar={bar}
       summary={d ? <>{formatNumber(d.total)} phiếu xuất · giá trị <Big>{formatCurrency(d.totalValue)}</Big> <span className="text-[12.5px] text-[var(--text-muted)]">(không tính phiếu đã hủy)</span></> : null}
     >
-      <DataTable minWidth={900}>
-        <thead><tr><Th>Mã</Th><Th>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th className="text-right">Giá trị</Th><Th>Người xuất</Th></tr></thead>
+      <DataTable minWidth={600}>
+        <thead><tr><Th>Mã<span className="xl:hidden"> · thời điểm</span></Th><Th className={WIDE}>Thời điểm</Th><Th>Lý do</Th><Th>Nguyên liệu</Th><Th className="text-right">Giá trị</Th><Th className={WIDE}>Người xuất</Th></tr></thead>
         <tbody>
           {d?.items.map((r) => (
             <tr key={r.id} {...rowLink(() => setOpenId(r.id))} className={cn('cursor-pointer transition-colors hover:bg-[var(--bg-hover)]', r.status === 'cancelled' && 'opacity-60')}>
@@ -627,15 +658,19 @@ function IssuesTab({ range: { from, to }, bar }: RangeProps) {
                 >
                   {r.code}
                 </button>
+                <span className={NARROW_SUB}>{formatDateTime(r.at)}</span>
               </Td>
-              <Td className="whitespace-nowrap">{formatDateTime(r.at)}</Td>
+              <Td className={cn(WIDE, 'whitespace-nowrap')}>{formatDateTime(r.at)}</Td>
               <Td>
                 <Badge variant={ISSUE_REASON[r.reason].variant}>{ISSUE_REASON[r.reason].label}</Badge>
                 {r.status === 'cancelled' ? <> <Badge variant="neutral">Đã hủy</Badge></> : null}
               </Td>
-              <Td className="max-w-[260px] truncate" title={r.itemNames}>{r.itemNames}</Td>
+              <Td className="max-w-[200px] xl:max-w-[260px]">
+                <span className="block truncate" title={r.itemNames}>{r.itemNames}</span>
+                <span className={NARROW_SUB}>{r.by}</span>
+              </Td>
               <Td className={`text-right${r.status === 'cancelled' ? ' line-through' : ''}`}>{money(r.value)}</Td>
-              <Td className="whitespace-nowrap">{r.by}</Td>
+              <Td className={cn(WIDE, 'whitespace-nowrap')}>{r.by}</Td>
             </tr>
           ))}
         </tbody>

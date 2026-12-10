@@ -4,8 +4,8 @@ import { Plus, Save, Send, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
-import { BlockError } from '@/components/common/EmptyState';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { BlockError, EmptyState } from '@/components/common/EmptyState';
+import { Field, RowError, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, Td, Th } from '@/components/common/PageParts';
 import { StickySaveBar } from '@/components/common/StickySaveBar';
@@ -16,13 +16,15 @@ import { createPurchaseOrder, updatePurchaseOrder, type PurchaseAction } from '@
 import { PurchaseDeleteDialog, type PurchaseTarget } from '@/features/warehouse/PurchaseDialogs';
 import { useIngredientOptions, useIngredientsByIds, usePurchaseOrder, useSupplier, useSupplierOptions, wk } from '@/features/warehouse/queries';
 import { formatQty, formatSpec, PAYMENT_METHOD } from '@/features/warehouse/labels';
-import { dateKeyOffset, InfoItem, parseMoney, parseQty } from '@/features/warehouse/parts';
+import { dateKeyOffset, formatMoneyInput, InfoItem, parseMoney, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
 import { enterNext } from '@/lib/enterNext';
+import { BusinessError } from '@/lib/mock';
 import type { PurchaseOrderInput, PurchaseOrderRow, SupplierLink } from '@/types';
+import { focusFirstError } from '@/lib/focusFirstError';
 
 interface LineRow {
   key: number;
@@ -95,7 +97,8 @@ export function PurchaseOrderFormPage() {
   const [loaded, setLoaded] = useState(!isEdit);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pendingSupplier, setPendingSupplier] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[] | null>(null);
+  // Hộp xác nhận đặt hàng (luôn hiện; kèm cảnh báo số lượng / đơn giá nếu có).
+  const [orderCheck, setOrderCheck] = useState<string[] | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PurchaseTarget | null>(null);
   const suggestedName = useRef('');
 
@@ -114,9 +117,9 @@ export function PurchaseOrderFormPage() {
       expectedDate: d.expectedDate ?? '',
       note: d.note,
       discountMode: d.discountPercent !== null ? 'percent' : 'amount',
-      discount: d.discountPercent !== null ? String(d.discountPercent) : d.discount ? String(d.discount) : '',
+      discount: d.discountPercent !== null ? String(d.discountPercent) : d.discount ? formatMoneyInput(String(d.discount)) : '',
       taxPercent: d.taxPercent ? String(d.taxPercent) : '',
-      otherCost: d.otherCost ? String(d.otherCost) : '',
+      otherCost: d.otherCost ? formatMoneyInput(String(d.otherCost)) : '',
     };
     const rows = d.lines.map((l) => ({
       key: nextKey(),
@@ -124,7 +127,7 @@ export function PurchaseOrderFormPage() {
       savedUnit: l.purchaseUnit,
       savedFactor: l.factor,
       qty: l.qtyOrdered === null ? '' : String(l.qtyOrdered),
-      price: l.unitPrice === null ? '' : String(l.unitPrice),
+      price: l.unitPrice === null ? '' : formatMoneyInput(String(l.unitPrice)),
     }));
     setForm(state);
     setLines(rows);
@@ -158,7 +161,7 @@ export function PurchaseOrderFormPage() {
     const rows = presetIds
       .map((pid) => linkOf(pid))
       .filter((link): link is SupplierLink => Boolean(link && link.status === 'active'))
-      .map((link) => ({ key: nextKey(), ingredientId: link.ingredientId, savedUnit: null, savedFactor: null, qty: '', price: String(link.price) }));
+      .map((link) => ({ key: nextKey(), ingredientId: link.ingredientId, savedUnit: null, savedFactor: null, qty: '', price: formatMoneyInput(String(link.price)) }));
     if (rows.length) setLines(rows);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nlParam, form.supplierId, links]);
@@ -215,7 +218,7 @@ export function PurchaseOrderFormPage() {
   };
   const chooseIngredient = (index: number, ingredientId: string) => {
     const link = linkOf(ingredientId);
-    setLine(index, { ingredientId, savedUnit: null, savedFactor: null, price: link ? String(link.price) : '' });
+    setLine(index, { ingredientId, savedUnit: null, savedFactor: null, price: link ? formatMoneyInput(String(link.price)) : '' });
   };
   const removeLine = (index: number) => {
     setLines((prev) => prev.filter((_, i) => i !== index));
@@ -242,7 +245,10 @@ export function PurchaseOrderFormPage() {
     {
       invalidate: [wk.all],
       success: (r: PurchaseOrderRow) => (r.status === 'ordered' ? `Đã đặt hàng phiếu ${r.code}` : `Đã lưu nháp phiếu ${r.code}`),
-      onFieldErrors: setErrors,
+      onFieldErrors: (e) => {
+        setErrors(e);
+        focusFirstError();
+      },
       onSuccess: () => {
         leave.allowLeave();
         backToList();
@@ -273,6 +279,7 @@ export function PurchaseOrderFormPage() {
     if (form.otherCost.trim() && !(parseMoney(form.otherCost) >= 0)) local.otherCost = 'Chi phí khác phải là số tiền không âm';
     if (Object.keys(local).length) {
       setErrors(local);
+      focusFirstError();
       return null;
     }
     return {
@@ -293,7 +300,7 @@ export function PurchaseOrderFormPage() {
     const input = buildInput(action);
     if (!input) return;
     if (action === 'order') {
-      // 9h: cảnh báo không chặn — Số lượng dưới mức tối thiểu, đơn giá khác giá hiện hành.
+      // Phiếu đã đặt thì không sửa được: luôn hỏi lại. 9h: kèm cảnh báo không chặn — số lượng dưới mức tối thiểu, đơn giá khác giá hiện hành.
       const list: string[] = [];
       lines.forEach((l, i) => {
         const link = linkOf(l.ingredientId);
@@ -304,10 +311,8 @@ export function PurchaseOrderFormPage() {
         if (link.minOrder !== null && qty < link.minOrder) list.push(`${link.ingredientName}: Số lượng đặt ${formatQty(qty, unit)} nhỏ hơn mức tối thiểu ${formatQty(link.minOrder, link.purchaseUnit)} của nhà cung cấp`);
         if (price !== link.price && unit === link.purchaseUnit) list.push(`${link.ingredientName}: đơn giá ${formatCurrency(price)} khác giá nhập hiện hành ${formatCurrency(link.price)}`);
       });
-      if (list.length) {
-        setWarnings(list);
-        return;
-      }
+      setOrderCheck(list);
+      return;
     }
     mutation.mutate({ input, action });
   };
@@ -315,6 +320,8 @@ export function PurchaseOrderFormPage() {
   const title = isEdit ? 'Sửa phiếu mua nháp' : 'Tạo phiếu mua';
   const d = detail.data;
   const notDraft = isEdit && d && d.status !== 'draft';
+  const notFound = isEdit && detail.error instanceof BusinessError && detail.error.status === 404;
+  const blocked = isEdit && (detail.isError || notDraft);
   const activeSuppliers = supplierOptions.filter(
     (s) => (s.active && (!presetIngredient || presetSuppliers.length === 0 || presetSuppliers.includes(s.id))) || s.id === form.supplierId,
   );
@@ -326,7 +333,13 @@ export function PurchaseOrderFormPage() {
       <div className="min-w-0 space-y-4">
         <SubPageHeader
           title={title}
-          description={isEdit && d ? `Phiếu ${d.code} · mã phiếu giữ nguyên khi lưu nháp hoặc đặt hàng.` : 'Mã phiếu do hệ thống tạo khi lưu (PM…). Phiếu đã đặt hàng không sửa được.'}
+          description={
+            isEdit
+              ? d && !notDraft
+                ? `Phiếu ${d.code} · mã phiếu giữ nguyên khi lưu nháp hoặc đặt hàng.`
+                : undefined
+              : 'Mã phiếu tự có khi lưu. Phiếu đã đặt hàng thì không sửa được nữa.'
+          }
           backTo="/kho/phieu-mua"
           actions={
             isEdit && d && d.status === 'draft' ? (
@@ -337,13 +350,31 @@ export function PurchaseOrderFormPage() {
           }
         />
 
-        {isEdit && (detail.isError || notDraft) ? (
-          <BlockError message="Phiếu đã được đặt hàng hoặc đã bị xóa" onRetry={() => navigate('/kho/phieu-mua')} />
+        {blocked ? (
+          notFound || notDraft ? (
+            <EmptyState
+              title={notDraft ? 'Phiếu này đã đặt hàng' : 'Không tìm thấy phiếu mua'}
+              description={notDraft ? 'Chỉ sửa được phiếu nháp. Phiếu đã đặt hàng chỉ xem được.' : 'Phiếu này không còn trong danh sách (có thể phiếu nháp đã bị xóa).'}
+              action={
+                notDraft && d ? (
+                  <Button variant="outline" onClick={() => navigate(`/kho/phieu-mua/${d.id}`)}>Xem phiếu {d.code}</Button>
+                ) : (
+                  <Button variant="outline" onClick={() => navigate('/kho/phieu-mua')}>Về danh sách phiếu mua</Button>
+                )
+              }
+            />
+          ) : (
+            <BlockError onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+          )
         ) : !loaded ? (
           <Card padded><div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div></Card>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); save('order'); }} noValidate className="min-w-0 space-y-4">
-            <Card padded>
+          // Từ 1280px chia 2 cột như form Nhà cung cấp: thông tin phiếu | khung phụ 300px (giảm giá, thuế, tổng tiền).
+          // Bảng nguyên liệu trải hết bề ngang bên dưới. Dưới 1280px xếp dọc: thông tin → nguyên liệu → tổng tiền.
+          <form onSubmit={(e) => { e.preventDefault(); save('draft'); }} noValidate className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+            {/* Nút gửi ẩn: nhấn Enter trong ô nhập thì LƯU NHÁP (đặt hàng phải bấm nút ở thanh dưới). */}
+            <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Lưu nháp</button>
+            <Card padded className="min-w-0 xl:col-start-1 xl:row-start-1">
               <CardHeader title="Thông tin phiếu" />
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field
@@ -389,13 +420,13 @@ export function PurchaseOrderFormPage() {
                 <Field label="Ngày dự kiến nhận" htmlFor="po-expected" error={errors.expectedDate}>
                   <TextInput id="po-expected" type="date" min={form.orderDate} value={form.expectedDate} invalid={Boolean(errors.expectedDate)} onChange={(e) => set('expectedDate', e.target.value)} />
                 </Field>
-                <Field label="Ghi chú" htmlFor="po-note" error={errors.note} hint={`${form.note.length}/500 ký tự`} className="sm:col-span-2">
-                  <TextArea id="po-note" rows={2} maxLength={500} value={form.note} invalid={Boolean(errors.note)} onChange={(e) => set('note', e.target.value)} />
+                <Field label="Ghi chú" htmlFor="po-note" error={errors.note} hint={charHint(form.note.length, 500)} className="sm:col-span-2">
+                  <TextArea id="po-note" rows={4} maxLength={500} value={form.note} invalid={Boolean(errors.note)} onChange={(e) => set('note', e.target.value)} />
                 </Field>
               </div>
             </Card>
 
-            <Card className="overflow-hidden">
+            <Card className="min-w-0 overflow-hidden xl:col-span-2 xl:row-start-2">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
                 <CardHeader title="Danh sách nguyên liệu" description="Số lượng đặt và đơn giá theo đơn vị mua của nhà cung cấp; đơn giá tự điền giá nhập hiện hành." />
                 <Button
@@ -409,21 +440,20 @@ export function PurchaseOrderFormPage() {
                   Thêm nguyên liệu
                 </Button>
               </div>
-              {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
+              {errors.lines ? <p role="alert" className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
               {!form.supplierId ? (
                 <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chọn nhà cung cấp trước khi thêm nguyên liệu.</p>
               ) : lines.length === 0 ? (
                 <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có dòng nào.</p>
               ) : (
-                <DataTable minWidth={1020}>
+                // 1024: 4 cột (quy cách, tồn hiện tại, thành tiền thành dòng phụ); từ 1280 thêm cột Thành tiền.
+                <DataTable minWidth={600}>
                   <thead>
                     <tr>
                       <Th>Nguyên liệu</Th>
-                      <Th>Quy cách</Th>
-                      <Th className="text-right">Tồn hiện tại</Th>
                       <Th>Số lượng đặt</Th>
                       <Th>Đơn giá (đ)</Th>
-                      <Th className="text-right">Thành tiền</Th>
+                      <Th className="hidden text-right xl:table-cell">Thành tiền</Th>
                       <Th className="text-right"><span className="sr-only">Xóa dòng</span></Th>
                     </tr>
                   </thead>
@@ -434,13 +464,16 @@ export function PurchaseOrderFormPage() {
                       const stockUnit = stockUnitOf(l.ingredientId);
                       const qty = parseQty(l.qty);
                       const price = parseMoney(l.price);
+                      const amount = qty > 0 && price > 0 ? formatCurrency(round(qty * price)) : '—';
                       const changed = link && l.savedUnit !== null && (link.price !== price || link.purchaseUnit !== l.savedUnit || link.factor !== l.savedFactor);
                       const saved = l.savedUnit !== null && !selectable(l.ingredientId).some((x) => x.ingredientId === l.ingredientId);
+                      const errId = (key: string) => (errors[`lines.${i}.${key}`] ? `po-line-${i}-${key}-err` : undefined);
                       return (
-                        <tr key={l.key} className="align-top">
-                          <Td className="min-w-[230px]">
+                        <tr key={l.key}>
+                          <Td className="min-w-[200px] align-top">
                             <SelectInput
                               aria-label={`Nguyên liệu dòng ${i + 1}`}
+                              aria-describedby={errId('ingredientId')}
                               value={l.ingredientId}
                               invalid={Boolean(errors[`lines.${i}.ingredientId`])}
                               onChange={(e) => chooseIngredient(i, e.target.value)}
@@ -450,30 +483,27 @@ export function PurchaseOrderFormPage() {
                                 ...(saved && link ? [{ value: l.ingredientId, label: `${link.ingredientName} (không còn cung cấp)` }] : []),
                               ]}
                             />
-                            <RowError text={errors[`lines.${i}.ingredientId`]} />
-                            {i === lines.length - 1 && supplierInfo ? (
+                            <RowError id={errId('ingredientId')} text={errors[`lines.${i}.ingredientId`]} />
+                            {l.ingredientId ? (
                               <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                                Không thấy nguyên liệu? <Link to={`/kho/nha-cung-cap/${supplierInfo.id}`} target="_blank" className="text-[var(--accent)] hover:underline">Thêm liên kết</Link> trong trang nhà cung cấp.
+                                {formatSpec(unit, factor, stockUnit)} · Tồn hiện tại {formatQty(onHandOf(l.ingredientId), stockUnit)}
                               </p>
                             ) : null}
+                            {changed ? <p className="mt-1 text-[12px] text-[var(--warning)]">Giá hiện hành: {formatCurrency(link.price)} / {formatSpec(link.purchaseUnit, link.factor, link.stockUnit)}</p> : null}
                           </Td>
-                          <Td className="whitespace-nowrap text-[13px]">
-                            {l.ingredientId ? formatSpec(unit, factor, stockUnit) : '—'}
-                            {changed ? <p className="mt-1 text-[12px] text-[var(--warning)]">Hiện hành: {formatCurrency(link.price)} / {formatSpec(link.purchaseUnit, link.factor, link.stockUnit)}</p> : null}
+                          <Td className="w-[120px] align-top">
+                            <TextInput aria-label={`Số lượng đặt dòng ${i + 1}`} aria-describedby={errId('qty')} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                            {qty > 0 && factor !== 1 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(qty * factor * 1000) / 1000, stockUnit)}</p> : null}
+                            <RowError id={errId('qty')} text={errors[`lines.${i}.qty`]} />
                           </Td>
-                          <Td className="text-right font-mono text-[13px]">{l.ingredientId ? formatQty(onHandOf(l.ingredientId), stockUnit) : '—'}</Td>
-                          <Td className="w-[130px]">
-                            <TextInput aria-label={`Số lượng đặt dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={l.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setLine(i, { qty: e.target.value })} />
-                            {qty > 0 && factor !== 1 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">{formatQty(qty, unit)} = {formatQty(Math.round(qty * factor * 1000) / 1000, stockUnit)}</p> : null}
-                            <RowError text={errors[`lines.${i}.qty`]} />
-                          </Td>
-                          <Td className="w-[150px]">
-                            <TextInput aria-label={`Đơn giá dòng ${i + 1}`} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={l.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setLine(i, { price: e.target.value })} />
+                          <Td className="w-[140px] align-top">
+                            <TextInput aria-label={`Đơn giá dòng ${i + 1}`} aria-describedby={errId('unitPrice')} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={l.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setLine(i, { price: formatMoneyInput(e.target.value) })} />
                             {unit ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">/ {unit}</p> : null}
-                            <RowError text={errors[`lines.${i}.unitPrice`]} />
+                            <p className="mt-0.5 whitespace-nowrap text-[12px] text-[var(--text-muted)] xl:hidden">Thành tiền <b className="font-mono text-[var(--text-primary)]">{amount}</b></p>
+                            <RowError id={errId('unitPrice')} text={errors[`lines.${i}.unitPrice`]} />
                           </Td>
-                          <Td className="text-right font-mono font-semibold">{qty > 0 && price > 0 ? formatCurrency(round(qty * price)) : '—'}</Td>
-                          <Td className="text-right">
+                          <Td className="hidden whitespace-nowrap pt-5 text-right align-top font-mono font-semibold xl:table-cell">{amount}</Td>
+                          <Td className="text-right align-top">
                             <Button type="button" size="sm" variant="ghost" aria-label={`Xóa dòng ${i + 1}`} onClick={() => removeLine(i)}><Trash2 size={14} /></Button>
                           </Td>
                         </tr>
@@ -482,49 +512,52 @@ export function PurchaseOrderFormPage() {
                   </tbody>
                 </DataTable>
               )}
+              {supplierInfo ? (
+                <p className="border-t border-[var(--border)] px-5 py-3 text-[12.5px] text-[var(--text-muted)]">
+                  Không thấy nguyên liệu cần mua? <Link to={`/kho/nha-cung-cap/${supplierInfo.id}`} target="_blank" className="font-medium text-[var(--accent)] hover:underline">Thêm nguyên liệu cho nhà cung cấp này</Link> (mở tab mới).
+                </p>
+              ) : null}
             </Card>
 
-            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-              <Card padded>
-                <CardHeader title="Giảm giá, thuế, chi phí" />
-                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <Card padded className="min-w-0 xl:col-start-2 xl:row-start-1">
+              <CardHeader title="Tổng tiền" />
+              <div className="mt-4 grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
                   <Field label={form.discountMode === 'percent' ? 'Giảm giá (%)' : 'Giảm giá (đ)'} htmlFor="po-discount" error={errors.discount}>
                     <div className="space-y-2">
                       <Segmented<'amount' | 'percent'>
                         ariaLabel="Cách nhập giảm giá"
                         value={form.discountMode}
-                        onChange={(v) => set('discountMode', v)}
+                        onChange={(v) => {
+                          set('discountMode', v);
+                          // Đổi cách nhập: sang % thì bỏ dấu chấm nghìn (số lớn sẽ báo lỗi > 100), sang số tiền thì thêm dấu chấm.
+                          set('discount', v === 'percent' ? form.discount.replace(/\./g, '') : formatMoneyInput(form.discount));
+                        }}
                         options={[{ value: 'amount', label: 'Số tiền' }, { value: 'percent', label: '%' }]}
                       />
-                      <TextInput id="po-discount" inputMode="decimal" value={form.discount} invalid={Boolean(errors.discount)} onChange={(e) => set('discount', e.target.value)} placeholder="0" />
+                      <TextInput id="po-discount" inputMode="decimal" value={form.discount} invalid={Boolean(errors.discount)} onChange={(e) => set('discount', form.discountMode === 'amount' ? formatMoneyInput(e.target.value) : e.target.value)} placeholder="0" />
                     </div>
                   </Field>
                   <Field label="Thuế (%)" htmlFor="po-tax" error={errors.taxPercent}>
                     <TextInput id="po-tax" inputMode="decimal" value={form.taxPercent} invalid={Boolean(errors.taxPercent)} onChange={(e) => set('taxPercent', e.target.value)} placeholder="0" />
                   </Field>
                   <Field label="Chi phí khác (đ)" htmlFor="po-other" error={errors.otherCost} hint="Vận chuyển, bốc xếp…">
-                    <TextInput id="po-other" inputMode="numeric" value={form.otherCost} invalid={Boolean(errors.otherCost)} onChange={(e) => set('otherCost', e.target.value)} placeholder="0" />
+                    <TextInput id="po-other" inputMode="numeric" value={form.otherCost} invalid={Boolean(errors.otherCost)} onChange={(e) => set('otherCost', formatMoneyInput(e.target.value))} placeholder="0" />
                   </Field>
+              </div>
+              <dl className="mt-4 space-y-2 border-t border-[var(--border)] pt-3 text-[14px]">
+                <TotalRow label="Tạm tính" value={subtotal} />
+                <TotalRow label="Giảm giá" value={discount ? -discount : 0} />
+                <TotalRow label={`Thuế${taxPercent ? ` (${taxPercent}%)` : ''}`} value={tax} />
+                <TotalRow label="Chi phí khác" value={otherCost} />
+                <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
+                  <dt className="font-semibold">Tổng cộng</dt>
+                  <dd className="font-mono text-[18px] font-bold text-[var(--accent)]">{formatCurrency(total)}</dd>
                 </div>
-              </Card>
-              <Card padded>
-                <CardHeader title="Tổng tiền" />
-                <dl className="mt-3 space-y-2 text-[14px]">
-                  <TotalRow label="Tạm tính" value={subtotal} />
-                  <TotalRow label="Giảm giá" value={-discount} />
-                  <TotalRow label={`Thuế${taxPercent ? ` (${taxPercent}%)` : ''}`} value={tax} />
-                  <TotalRow label="Chi phí khác" value={otherCost} />
-                  <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
-                    <dt className="font-semibold">Tổng cộng</dt>
-                    <dd className="font-mono text-[18px] font-bold text-[var(--accent)]">{formatCurrency(total)}</dd>
-                  </div>
-                </dl>
-              </Card>
-            </div>
-
+              </dl>
+            </Card>
           </form>
         )}
-        {loaded && !(isEdit && (detail.isError || notDraft)) ? (
+        {loaded && !blocked ? (
           <StickySaveBar
             dirty={dirty}
             saving={mutation.isPending}
@@ -550,9 +583,8 @@ export function PurchaseOrderFormPage() {
       <ConfirmDialog
         open={Boolean(pendingSupplier)}
         onOpenChange={(o) => !o && setPendingSupplier(null)}
-        tone="primary"
         title="Đổi nhà cung cấp?"
-        description="Các dòng nguyên liệu đã chọn sẽ bị xóa."
+        description={`${lines.length} dòng nguyên liệu đã chọn sẽ bị xóa khỏi phiếu.`}
         confirmLabel="Đổi nhà cung cấp"
         onConfirm={() => {
           if (pendingSupplier !== null) applySupplier(pendingSupplier);
@@ -560,16 +592,31 @@ export function PurchaseOrderFormPage() {
         }}
       />
       <ConfirmDialog
-        open={Boolean(warnings)}
-        onOpenChange={(o) => !o && setWarnings(null)}
+        open={Boolean(orderCheck)}
+        onOpenChange={(o) => !o && setOrderCheck(null)}
         tone="primary"
-        title="Kiểm tra lại phiếu mua?"
-        description={<ul className="list-disc space-y-1 pl-5">{(warnings ?? []).map((w) => <li key={w}>{w}</li>)}</ul>}
-        confirmLabel="Vẫn đặt hàng"
+        title="Đặt hàng phiếu này?"
+        description={
+          <div className="space-y-3">
+            <dl className="space-y-1.5 rounded-item bg-[var(--bg-subtle)] px-3 py-2.5 text-[13.5px]">
+              <div className="flex justify-between gap-3"><dt className="text-[var(--text-secondary)]">Nhà cung cấp</dt><dd className="text-right font-medium">{supplierInfo?.name ?? '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[var(--text-secondary)]">Số nguyên liệu</dt><dd className="font-medium">{lines.length}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-[var(--text-secondary)]">Tổng cộng</dt><dd className="font-mono font-semibold">{formatCurrency(total)}</dd></div>
+            </dl>
+            {orderCheck?.length ? (
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Kiểm tra lại trước khi đặt:</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">{orderCheck.map((w) => <li key={w}>{w}</li>)}</ul>
+              </div>
+            ) : null}
+            <p>Sau khi đặt hàng, phiếu không sửa được nữa.</p>
+          </div>
+        }
+        confirmLabel={orderCheck?.length ? 'Vẫn đặt hàng' : 'Đặt hàng'}
         loading={mutation.isPending}
         onConfirm={() => {
           const input = buildInput('order');
-          setWarnings(null);
+          setOrderCheck(null);
           if (input) mutation.mutate({ input, action: 'order' });
         }}
       />
@@ -587,8 +634,5 @@ function TotalRow({ label, value }: { label: string; value: number }) {
   );
 }
 
-function RowError({ text }: { text?: string }) {
-  return text ? <p className="mt-1 text-[12px] text-[var(--danger)]">{text}</p> : null;
-}
 
 export default PurchaseOrderFormPage;

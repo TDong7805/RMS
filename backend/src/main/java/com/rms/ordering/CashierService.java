@@ -96,9 +96,12 @@ public class CashierService {
     private final WarehouseCodes codes;
 
     private final TableService tablesService;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
 
     public CashierService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService) {
+                          ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService,
+                          com.rms.warehouse.KitchenStock kitchenStock) {
+        this.kitchenStock = kitchenStock;
         this.codes = codes;
         this.tablesService = tablesService;
         this.jdbc = jdbc;
@@ -306,6 +309,7 @@ public class CashierService {
         if (!"pending".equals(row[0]) && !"unconfirmed".equals(row[0])) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
             .params(reason, currentUser.get().id(), Times.now(), itemId).update();
+        kitchenStock.restoreCancelled(orderId, currentUser.get().id());
         audit.log(module(), "Hủy món", "Hủy " + row[1] + " – đơn " + h.code() + ": " + reason, "order_items", itemId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
         return detail(orderId);
@@ -323,6 +327,7 @@ public class CashierService {
         long user = currentUser.get().id();
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE order_id = ? AND status IN ('unconfirmed','pending')")
             .params(reason, user, now, orderId).update();
+        kitchenStock.restoreCancelled(orderId, user);
         String note = "Hủy: " + reason;
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?")
             .params(now, note.length() > 300 ? note.substring(0, 300) : note, orderId).update();

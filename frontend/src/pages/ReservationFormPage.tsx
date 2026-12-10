@@ -12,6 +12,7 @@ import { qk, useAreas, useReservationForm } from '@/features/management/queries'
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatDateTime } from '@/lib/labels';
 import type { ReservationFormConfig } from '@/types';
+import { charHint } from '@/lib/format';
 
 type FormState = Omit<ReservationFormConfig, 'updatedAt'>;
 const NUMBER_FIELDS = ['durationMinutes', 'minGuests', 'maxGuests', 'leadTimeMinutes', 'maxDaysAhead'] as const;
@@ -88,10 +89,10 @@ export function ReservationFormPage() {
   );
 
   return (
-    <AppShell meta={{ label: 'Form đặt bàn', parent: 'Website' }}>
+    <AppShell meta={{ label: 'Mẫu đặt bàn', parent: 'Website' }}>
       <div className="min-w-0 space-y-4">
         <PageHeader
-          title="Form đặt bàn"
+          title="Mẫu đặt bàn"
           description={
             query.data
               ? `Thiết lập quy định cho form đặt bàn khách hàng sử dụng. Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}.`
@@ -133,7 +134,7 @@ export function ReservationFormPage() {
                 <CardHeader title="Số khách" icon={<Users size={17} />} />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   {numberInput('minGuests', 'Số khách tối thiểu', 'Mỗi lịch đặt', 'khách')}
-                  {numberInput('maxGuests', 'Số khách tối đa', 'Nhóm lớn hơn cần gọi hotline', 'khách')}
+                  {numberInput('maxGuests', 'Số khách tối đa khi đặt online', 'Nhóm đông hơn gọi hotline; nhân viên vẫn tạo lịch được tới 50 khách', 'khách')}
                 </div>
               </Card>
 
@@ -145,7 +146,7 @@ export function ReservationFormPage() {
                   <ToggleRow title="Cho phép ghi chú" description="Khách nhập yêu cầu đặc biệt (sinh nhật, ghế em bé, dị ứng…)" checked={form.allowNote} onChange={(v) => set('allowNote', v)} />
                   <ToggleRow title="Tự động xác nhận" description="Tắt: lịch mới ở trạng thái Chờ xác nhận, thu ngân gọi xác nhận với khách" checked={form.autoConfirm} onChange={(v) => set('autoConfirm', v)} />
                 </div>
-                <Field label="Lưu ý hiển thị cho khách" htmlFor="f-notice" error={errors.notice} hint={`${form.notice.length}/500 ký tự`} className="mt-4">
+                <Field label="Lưu ý hiển thị cho khách" htmlFor="f-notice" error={errors.notice} hint={charHint(form.notice.length, 500)} className="mt-4">
                   <TextArea id="f-notice" rows={3} value={form.notice} maxLength={500} invalid={Boolean(errors.notice)} onChange={(e) => set('notice', e.target.value)} />
                 </Field>
               </Card>

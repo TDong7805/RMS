@@ -5,7 +5,6 @@ import com.rms.website.SiteAssistantService.Answer;
 import com.rms.website.SiteAssistantService.Question;
 import com.rms.website.PublicReservationService.ReservationInput;
 import com.rms.website.PublicReservationService.ReservationResult;
-import com.rms.website.PublicSiteService.GalleryPhoto;
 import com.rms.website.PublicSiteService.PublicMenu;
 import com.rms.website.PublicSiteService.Site;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
  * Website khách hàng — công khai, không đăng nhập (/api/public/** được permitAll trong SecurityConfig):
  * GET  /api/public/site                               thương hiệu, giới thiệu, liên hệ, giờ mở cửa, cấu hình form đặt bàn, khu vực
  * GET  /api/public/site/menu?keyword=&categoryId=      thực đơn hiện trên website (categoryId = "set": chỉ set menu)
- * GET  /api/public/site/gallery                        album ảnh đang hiện
  * GET  /api/public/site/assistant                      chatbot tư vấn: bật/tắt, tên, ảnh, lời chào, câu gợi ý
  * POST /api/public/site/assistant                      {message, history, shown, sessionId} → {text, cards, chips, actions, source}
  *      409 khi chatbot đang tắt trên website
@@ -49,11 +47,6 @@ public class PublicSiteController {
     @GetMapping("/api/public/site/menu")
     public PublicMenu menu(@RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "") String categoryId) {
         return site.menu(keyword, categoryId);
-    }
-
-    @GetMapping("/api/public/site/gallery")
-    public List<GalleryPhoto> gallery() {
-        return site.gallery();
     }
 
     @GetMapping("/api/public/site/assistant")

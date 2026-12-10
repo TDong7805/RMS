@@ -28,26 +28,34 @@ import org.springframework.transaction.annotation.Transactional;
  * Phiếu xuất không sửa, không xóa; giá trị xuất = SL × giá vốn lúc xuất; xuất không đổi giá vốn.
  * #9: phiếu xuất HỦY được (không xóa) — xem cancel(): trả tồn, tính lại giá vốn, ghi ai / lúc nào / vì sao.
  * Xuất được nguyên liệu đã ngừng sử dụng (còn tồn). Xuất hủy bắt buộc ghi chú, tính vào "Hao hụt" của Dashboard.
+ * V35 (bán món trừ kho, 2 nơi giữ hàng): lý do "transfer" = chuyển Kho chính → Bếp & quầy, "return" = Bếp trả về kho
+ * (tổng tồn không đổi); phiếu hủy (hư hỏng / hết hạn / khác) chọn nơi trừ hàng (location main / kitchen).
+ * Lý do "kitchen" (xuất cho bếp, trừ hẳn tồn) chỉ còn ở phiếu cũ, không lập mới.
  */
 @Service
 public class IssueService {
     static final int PAGE_SIZE = IngredientService.PAGE_SIZE;
-    static final Set<String> REASONS = Set.of("kitchen", "damaged", "expired", "other");
+    /** Lý do được lập mới; "kitchen" chỉ còn ở phiếu cũ (lọc danh sách vẫn nhận). */
+    static final Set<String> REASONS = Set.of("transfer", "return", "damaged", "expired", "other");
+    static final Set<String> WASTE = Set.of("damaged", "expired", "other");
+    static final Set<String> LOCATIONS = Set.of("main", "kitchen");
     private static final Map<String, String> MOVE = Map.of("kitchen", "issue_kitchen", "damaged", "issue_waste",
-        "expired", "issue_waste", "other", "issue_other");
+        "expired", "issue_waste", "other", "issue_other", "transfer", "transfer_in", "return", "transfer_out");
     private static final Map<String, String> LABEL = Map.of("kitchen", "Xuất cho bếp", "damaged", "Hủy – hư hỏng",
-        "expired", "Hủy – hết hạn", "other", "Khác");
+        "expired", "Hủy – hết hạn", "other", "Khác", "transfer", "Chuyển vào bếp", "return", "Bếp trả về kho");
+    private static final Map<String, String> PLACE = Map.of("main", "Kho chính", "kitchen", "Bếp & quầy");
     private static final String NOT_FOUND = "Không tìm thấy phiếu xuất";
 
-    public record IssueRow(String id, String code, String at, String reason, String receiver, int itemCount, double value,
-                           String by, String itemNames, String status) {}
+    public record IssueRow(String id, String code, String at, String reason, String location, String receiver, int itemCount,
+                           double value, String by, String itemNames, String status) {}
 
     public record IssuePage(List<IssueRow> items, int total, int page, int pageCount, double totalValue) {}
 
     public record IssueLine(String id, String ingredientId, String ingredientCode, String ingredientName, String unit,
                             double qty, Double unitCost, double value) {}
 
-    public record IssueDetail(String id, String code, String at, String reason, String receiver, String note, double value,
+    public record IssueDetail(String id, String code, String at, String reason, String location, String receiver, String note,
+                              double value,
                               String by, String status, String cancelReason, String cancelledBy, String cancelledAt,
                               boolean canCancel, String cannotCancelReason, List<IssueLine> lines) {}
 
@@ -59,7 +67,25 @@ public class IssueService {
 
     public record LineInput(String ingredientId, BigDecimal qty) {}
 
-    public record IssueInput(String reason, String receiverId, String note, List<LineInput> lines) {}
+    public record IssueInput(String reason, String location, String receiverId, String note, List<LineInput> lines) {}
+
+    /** Phần thay đổi [tổng, tại bếp] khi XUẤT một lượng qty theo lý do / nơi của phiếu (hủy phiếu thì đảo dấu). */
+    static BigDecimal[] change(String reason, String location, BigDecimal qty) {
+        return switch (reason) {
+            case "transfer" -> new BigDecimal[] {BigDecimal.ZERO, qty};
+            case "return" -> new BigDecimal[] {BigDecimal.ZERO, qty.negate()};
+            default -> new BigDecimal[] {qty.negate(), "kitchen".equals(location) ? qty.negate() : BigDecimal.ZERO};
+        };
+    }
+
+    /** Nơi bị lấy hàng ra khi xuất: chuyển vào bếp lấy ở Kho chính, trả về kho lấy ở bếp, phiếu hủy theo ô chọn nơi. */
+    static String source(String reason, String location) {
+        return switch (reason) {
+            case "transfer" -> "main";
+            case "return" -> "kitchen";
+            default -> "kitchen".equals(location) ? "kitchen" : "main";
+        };
+    }
 
     private final JdbcClient jdbc;
     private final AuditService audit;
@@ -94,11 +120,14 @@ public class IssueService {
         String reason = Vi.trim(in.reason());
         String note = Vi.trim(in.note());
         if (!REASONS.contains(reason)) v.add("reason", "Vui lòng chọn lý do xuất");
-        else if (note.isEmpty() && !"kitchen".equals(reason)) {
+        else if (note.isEmpty() && WASTE.contains(reason)) {
             v.add("note", "other".equals(reason) ? "Vui lòng nhập ghi chú" : "Vui lòng nhập ghi chú cho phiếu xuất hủy");
         }
+        String location = WASTE.contains(reason) ? Vi.trim(in.location()) : null;
+        if (location != null && !LOCATIONS.contains(location)) v.add("location", "Vui lòng chọn nơi hủy hàng");
+        String from = source(reason, location);
         if (note.length() > 500) v.add("note", "Ghi chú tối đa 500 ký tự");
-        Long receiverId = "kitchen".equals(reason) ? Ids.parseOrNull(in.receiverId()) : null;
+        Long receiverId = "transfer".equals(reason) ? Ids.parseOrNull(in.receiverId()) : null;
         if (receiverId != null) {
             boolean ok = jdbc.sql("SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NULL AND status = 'active'")
                 .param(receiverId).query(Integer.class).single() > 0;
@@ -113,8 +142,10 @@ public class IssueService {
             LineInput l = inputs.get(i);
             String key = "lines." + i + ".";
             Long ingId = Ids.parseOrNull(l.ingredientId());
-            var ing = ingId == null ? null : jdbc.sql("SELECT name, unit, stock_qty FROM ingredients WHERE id = ? FOR UPDATE").param(ingId)
-                .query((rs, n) -> new Object[] {rs.getString("name"), rs.getString("unit"), rs.getBigDecimal("stock_qty")})
+            var ing = ingId == null ? null : jdbc.sql("SELECT name, unit, stock_qty, kitchen_qty FROM ingredients WHERE id = ? FOR UPDATE")
+                .param(ingId)
+                .query((rs, n) -> new Object[] {rs.getString("name"), rs.getString("unit"),
+                    "kitchen".equals(from) ? rs.getBigDecimal("kitchen_qty") : rs.getBigDecimal("stock_qty").subtract(rs.getBigDecimal("kitchen_qty"))})
                 .optional().orElse(null);
             if (ing == null) {
                 v.add(key + "ingredientId", "Vui lòng chọn nguyên liệu");
@@ -128,7 +159,7 @@ public class IssueService {
             }
             BigDecimal onHand = (BigDecimal) ing[2];
             if (qty.compareTo(onHand) > 0) {
-                v.add(key + "qty", "Tồn hiện tại chỉ còn " + WarehouseFormat.qty(onHand) + " " + ing[1]);
+                v.add(key + "qty", PLACE.get(from) + " chỉ còn " + WarehouseFormat.qty(onHand) + " " + ing[1]);
                 continue;
             }
             lines.add(new Line(ingId, (String) ing[0], qty));
@@ -136,8 +167,8 @@ public class IssueService {
         v.throwIfAny();
 
         String code = codes.document("PX", Times.today());
-        jdbc.sql("INSERT INTO stock_issues (code, reason, receiver_id, note, created_by) VALUES (?, ?, ?, ?, ?)")
-            .params(code, reason, receiverId, note.isEmpty() ? null : note, currentUser.get().id()).update();
+        jdbc.sql("INSERT INTO stock_issues (code, reason, location, receiver_id, note, created_by) VALUES (?, ?, ?, ?, ?, ?)")
+            .params(code, reason, location, receiverId, note.isEmpty() ? null : note, currentUser.get().id()).update();
         long issueId = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         BigDecimal total = BigDecimal.ZERO;
         for (Line l : lines) {
@@ -146,16 +177,22 @@ public class IssueService {
             total = total.add(value);
             jdbc.sql("INSERT INTO stock_issue_items (issue_id, ingredient_id, qty, unit_cost, value) VALUES (?, ?, ?, ?, ?)")
                 .params(issueId, l.ingredientId(), l.qty(), cost, value).update();
-            ledger.record(l.ingredientId(), MOVE.get(reason), l.qty().negate(), null, code,
-                LABEL.get(reason) + (note.isEmpty() ? "" : ": " + note), null, null, issueId, null);
+            BigDecimal[] ch = change(reason, location, l.qty());
+            ledger.record(l.ingredientId(), MOVE.get(reason), ch[0], ch[1], null, code,
+                label(reason, location) + (note.isEmpty() ? "" : ": " + note), null, null, issueId, null, null, currentUser.get().id());
         }
         jdbc.sql("UPDATE stock_issues SET total_value = ? WHERE id = ?").params(total, issueId).update();
-        audit.log("warehouse", "Xuất kho", "Xuất kho " + code + " (" + LABEL.get(reason) + "), " + lines.size()
+        audit.log("warehouse", "Xuất kho", "Xuất kho " + code + " (" + label(reason, location) + "), " + lines.size()
             + " nguyên liệu, " + WarehouseFormat.money(total), "stock_issues", issueId);
         return detail(Ids.str(issueId));
     }
 
-    private record Head(long id, String code, LocalDateTime at, String reason, String receiver, String note, BigDecimal value,
+    /** Nhãn lý do kèm nơi với phiếu hủy ("Hủy – hư hỏng (Bếp & quầy)"). */
+    static String label(String reason, String location) {
+        return LABEL.get(reason) + (location == null ? "" : " (" + PLACE.get(location) + ")");
+    }
+
+    private record Head(long id, String code, LocalDateTime at, String reason, String location, String receiver, String note, BigDecimal value,
                         String by, int itemCount, String itemNames, Long createdById, String status, String cancelReason,
                         String cancelledBy, LocalDateTime cancelledAt) {}
 
@@ -171,7 +208,7 @@ public class IssueService {
                 """.formatted(where))
             .params(params)
             .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("code"), Db.dateTime(rs, "created_at"), rs.getString("reason"),
-                Vi.trim(rs.getString("receiver_name")), Vi.trim(rs.getString("note")), rs.getBigDecimal("total_value"),
+                rs.getString("location"), Vi.trim(rs.getString("receiver_name")), Vi.trim(rs.getString("note")), rs.getBigDecimal("total_value"),
                 Vi.trim(rs.getString("by_name")), rs.getInt("item_count"), Vi.trim(rs.getString("item_names")),
                 rs.getObject("created_by") == null ? null : rs.getLong("created_by"), rs.getString("status"),
                 Vi.trim(rs.getString("cancel_reason")), Vi.trim(rs.getString("cancelled_name")), Db.dateTime(rs, "cancelled_at")))
@@ -191,7 +228,7 @@ public class IssueService {
             .stream()
             .filter(h -> Vi.blank(reason) || "all".equals(reason) || h.reason().equals(reason))
             .filter(h -> k.isEmpty() || Vi.matches(h.code(), k) || Vi.matches(h.itemNames(), k))
-            .map(h -> new IssueRow(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.receiver(), h.itemCount(),
+            .map(h -> new IssueRow(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.location(), h.receiver(), h.itemCount(),
                 h.value().doubleValue(), h.by(), h.itemNames().replace("|", ", "), h.status()))
             .toList();
         double total = rows.stream().filter(r -> "posted".equals(r.status())).mapToDouble(IssueRow::value).sum();
@@ -212,7 +249,7 @@ public class IssueService {
                 rs.getBigDecimal("value").doubleValue()))
             .list();
         String blocker = "posted".equals(h.status()) ? cancelBlocker(h) : "Phiếu xuất đã được hủy";
-        return new IssueDetail(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.receiver(), h.note(),
+        return new IssueDetail(Ids.str(h.id()), h.code(), Times.iso(h.at()), h.reason(), h.location(), h.receiver(), h.note(),
             h.value().doubleValue(), h.by(), h.status(), h.cancelReason().isEmpty() ? null : h.cancelReason(),
             h.cancelledBy().isEmpty() ? null : h.cancelledBy(), h.cancelledAt() == null ? null : Times.iso(h.cancelledAt()),
             blocker == null, blocker, lines);
@@ -271,6 +308,18 @@ public class IssueService {
         if (counting != null) {
             return "Không thể hủy: " + counting + " đang trong phiếu kiểm kê chưa duyệt. Duyệt hoặc hủy phiếu kiểm kê trước.";
         }
+        // Hủy phiếu chuyển lấy hàng lại từ nơi đã nhận (chuyển vào bếp → lấy ở bếp; bếp trả về → lấy ở Kho chính).
+        if ("transfer".equals(h.reason()) || "return".equals(h.reason())) {
+            String back = "transfer".equals(h.reason()) ? "kitchen" : "main";
+            for (CancelLine l : cancelLines(h.id())) {
+                BigDecimal have = jdbc.sql("SELECT IF(? = 'kitchen', kitchen_qty, stock_qty - kitchen_qty) FROM ingredients WHERE id = ?")
+                    .params(back, l.ingredientId()).query(BigDecimal.class).single();
+                if (have.compareTo(l.qty()) < 0) {
+                    return "Không thể hủy: " + PLACE.get(back) + " chỉ còn " + WarehouseFormat.qty(have) + " " + l.unit() + " "
+                        + l.name() + " (phiếu chuyển " + WarehouseFormat.qty(l.qty()) + " " + l.unit() + ").";
+                }
+            }
+        }
         return null;
     }
 
@@ -290,12 +339,13 @@ public class IssueService {
         List<CancelLine> lines = cancelLines(id);
         for (CancelLine l : lines) {
             // Trả tồn theo giá vốn lúc xuất; sổ kho tính lại giá vốn bình quân.
-            ledger.record(l.ingredientId(), "issue_cancel", l.qty(), l.unitCost(), h.code(), "Hủy phiếu xuất " + h.code() + ": " + reason,
-                null, null, id, null);
+            BigDecimal[] ch = change(h.reason(), h.location(), l.qty());
+            ledger.record(l.ingredientId(), "issue_cancel", ch[0].negate(), ch[1].negate(), l.unitCost(), h.code(),
+                "Hủy phiếu xuất " + h.code() + ": " + reason, null, null, id, null, null, currentUser.get().id());
         }
         jdbc.sql("UPDATE stock_issues SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
             .params(reason, currentUser.get().id(), Times.now(), id).update();
-        audit.log("warehouse", "Hủy phiếu xuất", "Hủy " + h.code() + " (" + LABEL.get(h.reason()) + ", " + lines.size()
+        audit.log("warehouse", "Hủy phiếu xuất", "Hủy " + h.code() + " (" + label(h.reason(), h.location()) + ", " + lines.size()
             + " nguyên liệu, " + WarehouseFormat.money(h.value()) + "): " + reason, "stock_issues", id);
         return detail(Ids.str(id));
     }

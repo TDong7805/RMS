@@ -42,6 +42,11 @@ r = await tn.post('/api/thu-ngan/reservations', { ...base, customerName: ' ', ph
 ok('thêm lịch thiếu tên, SĐT sai, số khách 0 → lỗi tại ô', r.status === 422 && r.body.fields?.customerName && r.body.fields?.phone && r.body.fields?.guests, r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, time: '23:30' });
 ok('giờ ngoài giờ mở cửa → lỗi tại ô giờ', r.status === 422 && r.body.fields?.time, r.body);
+// V36: website tối đa 12 khách, nhân viên nhập đoàn gọi hotline tối đa 50 (giờ sai để không tạo lịch thật).
+r = await tn.post('/api/thu-ngan/reservations', { ...base, guests: 15, time: '23:30' });
+ok('nhân viên nhập đoàn 15 khách → không báo lỗi số khách', r.status === 422 && !r.body.fields?.guests && r.body.fields?.time, r.body);
+r = await tn.post('/api/thu-ngan/reservations', { ...base, guests: 51, time: '23:30' });
+ok('nhân viên nhập 51 khách → lỗi tại ô số khách (tối đa 50)', r.status === 422 && /tối đa 50/.test(r.body.fields?.guests ?? ''), r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, tableId: small });
 ok('bàn ít ghế hơn số khách → lỗi tại ô bàn', r.status === 422 && /ghế/.test(r.body.fields?.tableId ?? ''), r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, tableId: big });

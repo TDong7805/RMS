@@ -70,12 +70,12 @@ export function ChatbotConfigTab() {
       <div className="min-w-0 space-y-4">
         <AiModelCard />
         <Card padded>
-          <CardHeader title="Tên & avatar" description={query.data ? `Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined} />
+          <CardHeader title="Tên & hình đại diện" description={query.data ? `Cập nhật lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined} />
           <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
             <Field label="Tên trợ lý" htmlFor="bot-name" required error={errors.botName}>
               <TextInput id="bot-name" value={form.botName} maxLength={30} invalid={Boolean(errors.botName)} onChange={(e) => set('botName', e.target.value)} />
             </Field>
-            <Field label="Avatar">
+            <Field label="Hình đại diện">
               <div className="flex gap-1.5">
                 {AVATARS.map((a) => (
                   <button key={a} type="button" aria-pressed={form.avatar === a} onClick={() => set('avatar', a)} className={cn('grid h-10 w-10 place-items-center rounded-control border text-[20px]', form.avatar === a ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border-strong)]')}>
@@ -106,9 +106,9 @@ export function ChatbotConfigTab() {
             <Field label="Gợi ý nhanh" error={errors.quickReplies} hint="Nút bấm gợi ý câu hỏi hiển thị dưới câu chào (tối đa 6)">
               <div className="flex flex-wrap gap-1.5">
                 {form.quickReplies.map((r, i) => (
-                  <span key={`${r}-${i}`} className="inline-flex items-center gap-1 rounded-pill border border-[var(--accent)] bg-[var(--accent-soft)] py-1 pl-3 pr-1.5 text-[12.5px] font-medium text-[var(--accent)]">
+                  <span key={`${r}-${i}`} className="inline-flex items-center gap-1 rounded-pill border border-[var(--accent)] bg-[var(--accent-soft)] py-0.5 pl-3 pr-0.5 text-[12.5px] font-medium text-[var(--accent)]">
                     {r}
-                    <button type="button" aria-label={`Xóa gợi ý ${r}`} onClick={() => set('quickReplies', form.quickReplies.filter((_, j) => j !== i))} className="grid h-5 w-5 place-items-center rounded-full hover:bg-[var(--accent)]/15">
+                    <button type="button" aria-label={`Xóa gợi ý ${r}`} onClick={() => set('quickReplies', form.quickReplies.filter((_, j) => j !== i))} className="grid h-6 w-6 place-items-center rounded-full hover:bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
                       <X size={12} />
                     </button>
                   </span>

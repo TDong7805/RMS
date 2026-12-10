@@ -123,15 +123,16 @@ export function AccountsPage() {
             </div>
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={900}>
+              {/* 1024: email nằm dưới tên đăng nhập, lần đăng nhập nằm dưới vai trò; từ 1280 tách cột Liên hệ / Đăng nhập / Ngày tạo. */}
+              <DataTable minWidth={660}>
                 <thead>
                   <tr>
                     <Th>Tài khoản</Th>
-                    <Th>Liên hệ</Th>
+                    <Th className="hidden xl:table-cell">Liên hệ</Th>
                     <Th>Vai trò</Th>
                     <Th>Trạng thái</Th>
-                    <Th>Đăng nhập gần nhất</Th>
-                    <Th>Ngày tạo</Th>
+                    <Th className="hidden xl:table-cell">Đăng nhập gần nhất</Th>
+                    <Th className="hidden xl:table-cell">Ngày tạo</Th>
                     <Th className="text-right">Thao tác</Th>
                   </tr>
                 </thead>
@@ -152,14 +153,20 @@ export function AccountsPage() {
                                 {self ? <span className="ml-1.5 text-[12px] font-medium text-[var(--accent)]">(bạn)</span> : null}
                               </p>
                               <p className="font-mono text-[12px] text-[var(--text-muted)]">@{a.username}</p>
+                              <p className="text-[12px] text-[var(--text-muted)] xl:hidden">{a.email}</p>
                             </div>
                           </div>
                         </Td>
-                        <Td>
+                        <Td className="hidden xl:table-cell">
                           <p className="text-[13px]">{a.email}</p>
                           <p className="font-mono text-[12px] text-[var(--text-muted)]">{a.phone || '—'}</p>
                         </Td>
-                        <Td className="whitespace-nowrap">{ROLES[a.role].label}</Td>
+                        <Td className="whitespace-nowrap">
+                          {ROLES[a.role].label}
+                          <span className="block text-[12px] text-[var(--text-muted)] xl:hidden">
+                            {!loginRole ? 'Không đăng nhập' : a.lastLoginAt ? `Đăng nhập ${formatRelativeTime(a.lastLoginAt)}` : 'Chưa đăng nhập'}
+                          </span>
+                        </Td>
                         <Td>
                           <Badge variant={ACCOUNT_STATUS[a.status].variant}>{ACCOUNT_STATUS[a.status].label}</Badge>
                           {a.mustChangePassword && loginRole && a.status === 'active' ? (
@@ -168,10 +175,10 @@ export function AccountsPage() {
                             </p>
                           ) : null}
                         </Td>
-                        <Td className="font-mono text-[12.5px] text-[var(--text-secondary)]">
+                        <Td className="hidden font-mono text-[12.5px] text-[var(--text-secondary)] xl:table-cell">
                           {!loginRole ? 'Không đăng nhập' : a.lastLoginAt ? formatRelativeTime(a.lastLoginAt) : 'Chưa đăng nhập'}
                         </Td>
-                        <Td className="font-mono text-[12.5px] text-[var(--text-secondary)]">{formatDateOnly(a.createdAt)}</Td>
+                        <Td className="hidden font-mono text-[12.5px] text-[var(--text-secondary)] xl:table-cell">{formatDateOnly(a.createdAt)}</Td>
                         <Td className="text-right">
                           <Dropdown.Root>
                             <Dropdown.Trigger asChild>

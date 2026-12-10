@@ -18,7 +18,7 @@ export function BrandMark() {
       <span className="min-w-0">
         <span className="block text-[15px] font-bold leading-5 text-[var(--text-primary)]">Royal Beef</span>
         <span className="block text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Restaurant Manager
+          Hệ thống quản lý nhà hàng
         </span>
       </span>
     </div>
@@ -121,7 +121,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <div
               role="tablist"
               aria-label="Giới thiệu từng vị trí"
-              className="flex gap-1 rounded-pill border border-[var(--border)] bg-[var(--bg-surface)]/70 p-1 shadow-soft backdrop-blur"
+              className="flex gap-1 rounded-pill border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-surface)_70%,transparent)] p-1 shadow-soft backdrop-blur"
             >
               {TABS.map(({ id, label }, index) => {
                 const active = tab === id;

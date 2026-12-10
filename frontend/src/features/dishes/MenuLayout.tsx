@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FolderTree, Layers, Soup, UtensilsCrossed } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
+import { PageHeader } from '@/components/common/PageParts';
 import { cn } from '@/lib/cn';
 
 /**
@@ -34,12 +35,12 @@ export function MenuLayout({ tab, action, children }: { tab: MenuTab; action?: R
   return (
     <AppShell meta={{ label: current.label, parent: 'Thực đơn', parentTo: MENU_HOME }}>
       <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="truncate text-[22px] font-bold leading-tight tracking-[-0.01em] text-[var(--text-primary)]">
-            Thực đơn
-          </h1>
-          {action ? <div className="flex items-center gap-2">{action}</div> : null}
-        </div>
+        {/* Cùng cỡ tiêu đề + dòng mô tả như các trang khác (PageHeader). */}
+        <PageHeader
+          title="Thực đơn"
+          description="Món ăn, set menu, danh mục và nhóm món — dùng chung cho thu ngân, trang gọi món QR và website."
+          actions={action}
+        />
         <nav aria-label="Phần của thực đơn" className="flex gap-1 overflow-x-auto border-b border-[var(--border)]">
           {MENU_TABS.map((t) => {
             const active = t.value === tab;

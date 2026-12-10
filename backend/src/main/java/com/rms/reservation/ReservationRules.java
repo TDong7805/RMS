@@ -58,8 +58,18 @@ public class ReservationRules {
         this.formConfig = formConfig;
     }
 
+    /** Số khách tối đa khi nhân viên tạo / sửa lịch (đoàn lớn gọi hotline); form website dùng max_guests của cấu hình. */
+    static final int STAFF_MAX_GUESTS = 50;
+
+    /** Lịch do nhân viên tạo / sửa: giới hạn số khách là STAFF_MAX_GUESTS, không theo form website. */
     public Valid validate(Candidate in, Original original) {
+        return validate(in, original, false);
+    }
+
+    /** online = khách tự đặt trên website: số khách tối đa theo cấu hình form đặt bàn. */
+    public Valid validate(Candidate in, Original original, boolean online) {
         FormConfig cfg = formConfig.get();
+        int maxGuests = online ? cfg.maxGuests() : STAFF_MAX_GUESTS;
         var e = new ValidationException.Collector();
 
         String name = Vi.collapse(in.customerName());
@@ -72,8 +82,9 @@ public class ReservationRules {
 
         Integer guests = in.guests();
         if (guests == null || guests <= 0) e.add("guests", "Số khách phải là số nguyên dương");
-        else if (guests > cfg.maxGuests())
-            e.add("guests", "Mỗi lịch đặt tối đa " + cfg.maxGuests() + " khách theo cấu hình form đặt bàn");
+        else if (guests > maxGuests)
+            e.add("guests", online ? "Đặt trên website tối đa " + maxGuests + " khách. Nhóm đông hơn vui lòng gọi hotline."
+                : "Mỗi lịch đặt tối đa " + maxGuests + " khách");
         else if (guests < cfg.minGuests())
             e.add("guests", "Mỗi lịch đặt tối thiểu " + cfg.minGuests() + " khách theo cấu hình form đặt bàn");
 

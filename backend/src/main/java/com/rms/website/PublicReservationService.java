@@ -169,7 +169,7 @@ public class PublicReservationService {
             Valid v;
             try {
                 v = rules.validate(new Candidate(in.customerName(), in.phone(), in.guests(), in.date(), in.time(), areaId,
-                    null, note), null);
+                    null, note), null, true);
             } catch (ValidationException ex) {
                 boolean onlyAreaFull = ex.fields().keySet().equals(Set.of("areaId"));
                 if (chosen == null && onlyAreaFull) continue;

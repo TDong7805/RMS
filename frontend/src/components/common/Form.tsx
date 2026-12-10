@@ -1,5 +1,7 @@
 import {
+  cloneElement,
   forwardRef,
+  isValidElement,
   useEffect,
   useRef,
   useState,
@@ -22,8 +24,9 @@ export function controlClass(invalid?: boolean): string {
   return cn(
     CONTROL,
     invalid
-      ? 'border-[var(--danger)] focus:border-[var(--danger)]'
-      : 'border-[var(--border-strong)] hover:border-[var(--accent)]/60 focus:border-[var(--accent)]',
+      ? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[3px] focus:ring-[color-mix(in_srgb,var(--danger)_18%,transparent)]'
+      : // Viền ~3:1 so với nền ô (chuẩn tương phản cho viền ô nhập); đang gõ thì viền chàm + quầng nhạt.
+        'border-[color-mix(in_srgb,var(--text-muted)_70%,var(--bg-surface))] hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)] focus:border-[var(--accent)] focus:ring-[3px] focus:ring-[color-mix(in_srgb,var(--accent)_18%,transparent)]',
   );
 }
 
@@ -37,7 +40,18 @@ export interface FieldProps {
   children: ReactNode;
 }
 
+/** Dòng báo lỗi dưới ô trong bảng / hộp thoại; id để ô nhập trỏ tới bằng aria-describedby. */
+export function RowError({ id, text, className }: { id?: string; text?: string; className?: string }) {
+  return text ? <p id={id} role="alert" className={cn('mt-1 text-[12px] text-[var(--danger)]', className)}>{text}</p> : null;
+}
+
 export function Field({ label, htmlFor, required, error, hint, className, children }: FieldProps) {
+  // Gắn dòng lỗi / gợi ý vào ô nhập (aria-describedby) để trình đọc màn hình đọc kèm khi vào ô (WCAG 1.3.1, 3.3.2).
+  const descId = htmlFor && (error || hint) ? `${htmlFor}-desc` : undefined;
+  const control =
+    descId && isValidElement<{ 'aria-describedby'?: string }>(children) && !children.props['aria-describedby']
+      ? cloneElement(children, { 'aria-describedby': descId })
+      : children;
   return (
     <div className={cn('min-w-0', className)}>
       <label
@@ -47,13 +61,13 @@ export function Field({ label, htmlFor, required, error, hint, className, childr
         {label}
         {required ? <span className="ml-0.5 text-[var(--danger)]">*</span> : null}
       </label>
-      {children}
+      {control}
       {error ? (
-        <p role="alert" className="mt-1 text-[12px] font-medium text-[var(--danger)]">
+        <p id={descId} role="alert" className="mt-1 text-[12px] font-medium text-[var(--danger)]">
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-1 text-[12px] text-[var(--text-muted)]">{hint}</p>
+        <p id={descId} className="mt-1 text-[12px] text-[var(--text-muted)]">{hint}</p>
       ) : null}
     </div>
   );

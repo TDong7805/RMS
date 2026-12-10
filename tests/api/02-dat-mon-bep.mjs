@@ -21,7 +21,8 @@ ok('mở trang bằng QR (T05, chưa có đơn)', info.status === 200 && info.bo
 ok('QR sai → 404', (await pub('khongtontai')).status === 404);
 const menu = await pub(token + '/menu');
 ok('thực đơn có món và danh mục', menu.body.dishes.length > 10 && menu.body.categories.length > 3, menu.status);
-const soldOut = menu.body.dishes.find((d) => d.soldOut);
+// V35: món có công thức mà bếp không đủ nguyên liệu cũng tự hiện Hết (vd. Bò cuốn lá lốt khi Lá lốt = 0) → tìm T-bone theo tên.
+const soldOut = menu.body.dishes.find((d) => d.soldOut && d.name.includes('T-bone'));
 ok('có món tạm hết (T-bone)', soldOut && soldOut.name.includes('T-bone'), soldOut);
 const d1 = menu.body.dishes.find((d) => !d.soldOut);
 const d2 = menu.body.dishes.filter((d) => !d.soldOut)[1];

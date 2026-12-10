@@ -31,7 +31,7 @@ const COMPARE_LABEL: Record<PeriodKey, string> = {
 };
 
 /** Tiêu đề khung gọn kiểu v3: chữ đậm, chữ phụ xám, liên kết bên phải. */
-function BlockHead({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
+export function BlockHead({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <div className="flex min-w-0 items-baseline gap-2">
@@ -43,7 +43,7 @@ function BlockHead({ title, sub, action }: { title: string; sub?: string; action
   );
 }
 
-function HeadLink({ to, children }: { to: string; children: React.ReactNode }) {
+export function HeadLink({ to, children }: { to: string; children: React.ReactNode }) {
   return (
     <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:underline">
       {children} <ArrowRight size={13} aria-hidden />
@@ -102,7 +102,7 @@ function MiniBars({ days, field, format }: { days: DayStat[]; field: DayKey; for
           <span
             key={d.date}
             className={cn(
-              'min-w-0 flex-1 text-center font-mono text-[10px] leading-3',
+              'min-w-0 flex-1 text-center font-mono text-[12px] leading-4',
               i === days.length - 1 ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-muted)]',
             )}
           >
@@ -114,7 +114,7 @@ function MiniBars({ days, field, format }: { days: DayStat[]; field: DayKey; for
   );
 }
 
-function KpiCell({ label, children, foot, note, bars }: {
+export function KpiCell({ label, children, foot, note, bars }: {
   label: string; children: React.ReactNode; foot: React.ReactNode; note?: string; bars?: React.ReactNode;
 }) {
   return (
@@ -530,8 +530,10 @@ export function CategoryBlock({ data }: { data: OverviewResponse }) {
             {pays.map((p, i) => (
               <div key={p.key} className={cn('min-w-0 rounded-item px-3 py-2.5', PAY_TONE[i % PAY_TONE.length])}>
                 <p className="truncate font-mono text-[16px] font-semibold tabular-nums">{formatNumber(p.value)}</p>
-                <p className="text-[12px] leading-4 opacity-90">
-                  {p.label} · {Math.round((p.value * 100) / payTotal)}%
+                {/* Dòng nhãn dùng chữ phụ (đủ tương phản trên nền nhạt); chữ cuối dính với % nên % không rớt xuống dòng một mình. */}
+                <p className="text-[12px] leading-4 text-[var(--text-secondary)]">
+                  {p.label.split(' ').slice(0, -1).join(' ')}{p.label.includes(' ') ? ' ' : ''}
+                  <span className="whitespace-nowrap">{p.label.split(' ').slice(-1)[0]} · {Math.round((p.value * 100) / payTotal)}%</span>
                 </p>
               </div>
             ))}

@@ -13,7 +13,7 @@ import { DESCRIPTION_MAX, createDish, updateDish } from '@/api/dishes';
 import { qk, useAllergens, useCategories, useDish, useDishGroups } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatMoneyInput } from '@/lib/format';
 import { SPICY_LEVELS, formatDateTime } from '@/lib/labels';
 import type { DishInput } from '@/types';
 
@@ -76,8 +76,8 @@ export function DishFormPage() {
         variantLabel: d.variantLabel ?? '',
       };
       setForm(next);
-      setPriceText(String(d.price));
-      setInitial(JSON.stringify({ form: next, priceText: String(d.price) }));
+      setPriceText(formatMoneyInput(String(d.price)));
+      setInitial(JSON.stringify({ form: next, priceText: formatMoneyInput(String(d.price)) }));
       setLoaded(true);
     }
   }, [dishQuery.data, isEdit, loaded, id]);
@@ -161,14 +161,14 @@ export function DishFormPage() {
                       options={categories.map((c) => ({ value: c.id, label: c.active ? c.name : `${c.name} (ngừng hoạt động)`, disabled: !c.active }))}
                     />
                   </Field>
-                  <Field label="Đơn giá (VND)" htmlFor="d-price" required error={errors.price} hint={Number.isFinite(priceNumber) && priceText ? formatCurrency(priceNumber) : 'Nhập số, không cần dấu chấm'}>
+                  <Field label="Đơn giá (VND)" htmlFor="d-price" required error={errors.price} hint={Number.isFinite(priceNumber) && priceText ? formatCurrency(priceNumber) : 'Nhập số, dấu chấm tự thêm'}>
                     <TextInput
                       id="d-price"
                       inputMode="numeric"
                       value={priceText}
                       invalid={Boolean(errors.price)}
-                      onChange={(e) => { setPriceText(e.target.value); setErrors((p) => ({ ...p, price: '' })); }}
-                      placeholder="VD: 395000"
+                      onChange={(e) => { setPriceText(formatMoneyInput(e.target.value)); setErrors((p) => ({ ...p, price: '' })); }}
+                      placeholder="VD: 395.000"
                     />
                   </Field>
                   <Field label="Nhóm hiển thị" htmlFor="d-group" error={errors.groupId} hint="Gộp nhiều món cùng loại thành một thẻ trên trang gọi món (vd. Nước ngọt có ga)">

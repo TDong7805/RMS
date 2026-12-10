@@ -208,6 +208,180 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - một bước đếm chấm công phụ thuộc ngày.
   - Nên chạy lại bằng `dev.ps1 -ResetTest` trong giờ mở cửa trước khi commit.
 
+#### Đợt Kho — Tổng quan kho (09/12/2026, rms_test)
+- `WarehouseDashboardPage.tsx`: khung "Phiếu mua chờ nhận" không còn bị cắt dòng cuối ở 1440 (cao theo nội dung, khung kiểm kê giãn lấp chỗ); 4 ô số 2 ô/hàng dưới 1280px; 2 bảng dưới xếp dọc dưới 1280px (đủ cột ở 1024). Kiểm 1440 / 1024 / tối, `tsc` + `eslint` sạch.
+- Thêm (chủ dự án duyệt): bảng Nhập – xuất – tồn gọn 7 cột (mã dưới tên, đủ cột ở 1024), cột Xuất chữ cam, dấu trừ "−" thống nhất, phiếu nhận hôm nay ghi "Hôm nay", hao hụt gộp 1 dòng/nguyên liệu.
+- Bố cục mới theo Tổng quan Quản lý (chủ dự án duyệt): dải số liệu liền + cột nhỏ 7 ngày, biểu đồ + "Cần xem", bảng cần nhập | phiếu mua chờ nhận (danh sách gọn) + hao hụt (thanh ngang). Dùng chung `BlockHead` / `HeadLink` / `KpiCell` của `features/dashboard/OverviewBlocks.tsx`.
+- Tồn âm NL004: do dữ liệu mẫu lệch ngày, không phải lỗi app (trigger chặn tồn âm); sửa bằng migration `db/dev` mới khi bổ sung dữ liệu Kho.
+- Đề xuất chưa sửa + câu hỏi tồn âm: `docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md` mục "Đợt Kho — Phiên 1".
+
+#### Đợt Kho — Impeccable chấm + dò lỗi Tổng quan kho và Nguyên liệu (09/12/2026, rms_test)
+- Chấm trước khi sửa: Tổng quan kho 26/40, Nguyên liệu 27/40, dò lỗi kỹ thuật 14/20 (`.impeccable/critique/`, `.impeccable/audit/`). Chủ dự án duyệt sửa hết P1–P3.
+- Tổng quan kho: bớt màu cam / đỏ (công nợ, hao hụt về màu chữ; cột Xuất sang chàm nhạt; chú giải đủ tương phản); nút trong khối "Đặt mua các món đã chọn (n)"; dải số có nhãn 2 hàng "Hiện tại" / "Trong kỳ · <kỳ>"; bộ chọn kỳ cùng hàng với tab; dưới 1280px xếp Cần xem → bảng cần nhập → phiếu mua + hao hụt → biểu đồ; ô tick dễ bấm, chữ ≥12px.
+- Nguyên liệu: danh sách gọn (bỏ cột Trạng thái, tồn tối thiểu dòng phụ, Nhóm từ 1280px) đủ cột ở 1024; bỏ "Xem chi tiết" con mắt, nút Sửa mờ tới khi rê chuột; chi tiết bỏ thông tin lặp, đổi chữ khó hiểu ("Chứng từ", "Quy ra kg", "Liên kết"), thẻ kho có báo lỗi + tồn âm tô đỏ, lỗi mạng không còn báo "Không tìm thấy"; form thêm / sửa chung khung, Enter để lưu.
+- Dùng chung: `Field` gắn gợi ý / lỗi vào ô nhập (`aria-describedby`), `RowActions` thêm `quiet`, `rowLink` thêm class `group`.
+- Kiểm 1440 / 1024 / tối 5 màn: 0 tràn, 0 lỗi tương phản, bộ dò 0, không lỗi chạy trang; `tsc` sạch.
+- Còn treo (chưa sửa, có hẹn chỗ làm): nhãn "Nhận một phần" (trang Phiếu mua); `Segmented` đọc nhầm là tab + bo 9px, chữ 10px dải số Quản lý, cột nhỏ mờ ở giao diện tối (vòng dò lỗi tổng); form Món ăn chia cột từ 1024 + nút Sửa mờ cho Món ăn (đợt sửa lại Quản lý). Chi tiết: `docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md` mục "Đợt Kho — Phiên 2".
+- Trang tiếp theo: Nhà cung cấp (xong, xem mục dưới).
+
+#### Đợt Kho — Nhà cung cấp: Impeccable chấm + dò lỗi rồi sửa (09/12/2026, rms_test)
+- Chấm trước khi sửa: 25/40, dò lỗi kỹ thuật 13/20 (`.impeccable/critique/`, `.impeccable/audit/`). Chủ dự án duyệt sửa hết P1–P3, để lại 2 lỗi dùng chung toàn app.
+- Danh sách theo mẫu Nguyên liệu: tên là link, bỏ "Xem chi tiết" con mắt, nút Sửa mờ; bỏ cột Trạng thái (nhãn xám "Ngừng hoạt động" cạnh tên), Người liên hệ từ 1280px, "NL đang cung cấp" → "Số nguyên liệu"; đổi lọc không tải 2 lần.
+- Chi tiết: bảng nguyên liệu gọn đủ cột ở 1024 (bỏ cột Quy cách / Trạng thái, quy cách thành dòng phụ khi khác đơn vị kho, "như giá nhập" khi giá trùng, Áp dụng từ từ 1280px, "Sửa giá" mờ); 2 ô số chuyển lên cột phải trên Lịch sử trạng thái (hết thừa trắng), ghi chú ô số đúng nội dung; "Xóa nhà cung cấp (đã có phiếu mua)" hiện mờ trong menu; không tìm thấy (404) tách khỏi lỗi mạng; bỏ chữ "NL", "liên kết".
+- Form thêm / sửa: 2 cột như form Nguyên liệu (Thông tin liên hệ | Thanh toán và ghi chú 300px), bảng nguyên liệu trải ngang đủ cột ở 1024; Enter để lưu; báo lỗi thì con trỏ nhảy tới ô lỗi đầu, lỗi từng dòng gắn vào ô và được đọc; các ô trong dòng thẳng hàng khi có lỗi; trang sửa id sai báo "Không tìm thấy".
+- Dùng chung: `Modal` trả con trỏ về chỗ đã mở hộp, hộp có ô nhập thì con trỏ vào ô đầu; `RowActions` chạy việc trong menu "…" sau khi menu trả con trỏ về nút "…" (đóng hộp Lịch sử giá → con trỏ về đúng nút).
+- Kiểm 1440 / 1024 / tối 4 màn: 0 tràn, mọi bảng vừa khung ở 1024 và 1280, 0 lỗi tương phản, bộ dò 0, không lỗi chạy trang; `tsc` + eslint sạch.
+- Nút Sửa / Sửa giá trên dòng: có khung viền như các trang khác, nhạt tới khi rê chuột vào dòng (áp cho Nguyên liệu + Nhà cung cấp).
+- Còn treo: viền ô nhập 1.56:1 và vòng sáng Tab của nút màu xanh mặc định (`Button.tsx` L36) — vòng sửa lỗi toàn app, làm ngay sau khi Kho xong trang Thông báo.
+- Trang tiếp theo: Phiếu mua.
+
+#### Dò lại toàn bộ Quản lý + Kho (10/12/2026, rms_test)
+- **Chữ dưới logo:** khu Quản lý ghi "Quản lý nhà hàng" (trước là "Restaurant Manager"); trang đăng nhập ghi "Hệ thống quản lý nhà hàng".
+- **Trang "không tìm thấy"** (gõ sai đường dẫn ở Quản lý / Kho / Thu ngân): báo "Đường dẫn có thể đã đổi hoặc bị gõ sai", nút "Về Tổng quan" (Thu ngân: "Về sơ đồ bàn"). Trước đây ghi nhầm "Chức năng đang được xây dựng… breadcrumb… Về Dashboard".
+- **Vùng thông báo nổi:** nhãn cho máy đọc màn hình là "Thông báo" (trước là "Notifications").
+- **Tương phản:** dòng nhãn ô Thanh toán ở Tổng quan dùng chữ phụ (trước 4,1:1), chữ cuối dính với % nên không rớt xuống dòng một mình; màu "Đặt trước" trên sơ đồ bàn đậm hơn (#7c3aed, chữ trắng 5,7:1) — dùng chung với Thu ngân.
+- **Chatbot:** nút × xóa gợi ý 24×24; bỏ chữ "FAQ / avatar / key / fallback" (thành "câu hỏi thường gặp", "hình đại diện", "khóa"), kể cả câu báo lỗi và tên việc trong Nhật ký; tab "Cấu hình", "Thống kê". Menu Website: "Form đặt bàn" → "Mẫu đặt bàn".
+- **Thực đơn:** tiêu đề cùng cỡ các trang khác + dòng mô tả; dòng Món ăn bấm mở xem món, dòng Set menu bấm mở trang sửa; nút "Sửa" ở Món ăn, Set menu, Danh mục, Nhóm món, Sơ đồ bàn (danh sách), Bài viết, Cấu hình mờ tới khi rê chuột vào dòng (như Kho).
+- **Bảng ở màn 1024 không còn cuộn ngang:** cột phụ thành dòng phụ dưới cột chính, từ 1280 tách cột riêng — Kiểm kê (danh sách Kho, chi tiết xem / duyệt), Tài khoản, Thực đơn, Set menu, Nhật ký, Lịch đặt bàn, Nguyên liệu, Thẻ kho, cả 7 tab Xem số liệu; thanh tab dùng chung ẩn biểu tượng dưới 1280. Riêng phiếu kiểm kê **đang đếm** vẫn cuộn ngang để ô nhập đủ rộng.
+- **Để đợt sau (chưa làm):**
+  - Đợt khu nhân viên: màu trạng thái sơ đồ bàn còn dưới 4,5:1 với chữ trắng — Khách gọi #f97316, Món chờ mang ra #16a34a, Ngưng sử dụng #9ca3af (`features/ordering/floorParts.tsx`, dùng chung Thu ngân / Phục vụ / Quản lý); trang QR tô đỏ dòng "Chỉ còn n phần"; thu ngân đăng nhập vào thẳng Cổng nhân viên (xem lại khi làm cổng).
+  - Phiếu kiểm kê đang đếm: ở 1024 vẫn cuộn ngang (ô nhập số lượng + lý do cần đủ rộng); nếu cần vừa khung thì làm lại bố cục dòng (lý do xuống hàng dưới).
+  - Đặc tả `CodeUC_QLNH.docx` § Chatbot vẫn gọi luồng là "Quản lý FAQ" — đổi nếu chủ dự án muốn cho khớp chữ trên màn hình.
+  - Đợt dọn code thừa: `useUnreadCountQuery` (#23), menu trái còn đọc từ `src/mocks/menu.ts` (chưa có API menu).
+  - Còn chờ chủ dự án: #3, #4, #8.
+- Kiểm: `tsc` + eslint sạch; đo lại từng bảng ở 1024 (vừa khung); test API **962/962** trên `rms_test` sạch (`tests/api/11-chatbot.mjs` đổi theo câu chữ mới). Kịch bản dò: `docs/ke-hoach/cong-cu-kho/toan-bo-audit.cjs`.
+
+#### Vòng sửa lỗi toàn app (10/12/2026, rms_test)
+- **Phần dùng chung:**
+  - Tailwind 3 không áp độ mờ cho màu `var(...)` (`ring-[var(--accent)]/45` không sinh CSS → vòng Tab của nút ra màu xanh mặc định). 22 lớp ở 15 file đổi sang `color-mix(...)`.
+  - Viền ô nhập đậm lên khoảng 3:1, đang gõ thì viền chàm + quầng nhạt.
+  - `Segmented` thành nhóm nút bấm (`aria-pressed`), bo 4px.
+  - Khung cuộn bảng nhận phím khi bảng tràn ngang.
+  - Câu "Còn n chỗ chưa đúng" được đọc to.
+  - `Pagination` nhận `summary`: tổng giá trị nằm chung hàng với phân trang (Nhập kho, Xuất kho, Tổng quan kho).
+  - Số trên nút menu ở màn hẹp đổi chàm. Nút "Xóa lọc" cao 28px.
+  - Ô trống dùng chung cho "Chưa có phiếu / thanh toán".
+- **Kho:**
+  - Ô tiền tự thêm dấu chấm ở mọi form (`formatMoneyInput` dời sang `lib/format.ts`; thêm Phiếu mua, Nguyên liệu, Nhà cung cấp, giá nhập, Thanh toán, Kiểm kê, giá món, giá set).
+  - `focusFirstError` → `lib/focusFirstError.ts`; `RowError` → `components/common/Form.tsx`, bỏ 5 bản viết riêng.
+  - Khung "Đã hủy" dùng chung `CancelledNote` (phiếu nhập + phiếu xuất; giá trị phiếu nhập đã hủy bị gạch).
+  - Lịch sử thanh toán ở chi tiết Phiếu mua giống Công nợ.
+  - Menu trái sáng đúng "Nhập kho" ở trang Nhận hàng (`PageMeta.navPath`).
+  - Khung chờ tải chi tiết Nhập kho / Xuất kho.
+- **Quản lý:**
+  - Nhãn thứ dưới cột nhỏ 12px; cột nhỏ nền tối `--chart-bar` #56639a (3:1).
+- **Website (V36):**
+  - Bỏ bảng `gallery_photos`, `website_features` và 11 cột của `website_content` (mạng xã hội, bản đồ, bếp trưởng, ảnh đặt bàn).
+  - Bỏ API `/api/website/gallery`, `/api/website/features`, `/api/public/site/gallery`.
+  - Trang Cấu hình → Website còn: Tiêu đề & bìa sách thực đơn · Giới thiệu quán · Thực đơn trên website.
+  - Sửa điểm nhấn VIP "8–20 khách". `danh-sach.csv` ảnh website chỉ còn hero + about.
+- **Đặt bàn:**
+  - Website tối đa 12 khách (báo "gọi hotline").
+  - Nhân viên tạo lịch tối đa 50 khách (`ReservationRules.STAFF_MAX_GUESTS`).
+- **#21:** Kho trả nhà cung cấp bằng chuyển khoản phải có mã giao dịch (`DebtService` + hộp thanh toán).
+- **Nhóm E:**
+  - Enter trong hộp thanh toán = Ghi nhận (danh sách công nợ vốn đã xếp theo Còn nợ).
+  - Ô Ghi chú chỉ đếm ký tự từ 80% (`charHint`).
+  - Kiểm kê:
+    - Phiếu bị từ chối mở sẵn lọc "Có chênh lệch".
+    - Dòng không chênh lệch ghi "—".
+    - Cột Quản lý "Tồn hiện tại (nơi kiểm)".
+    - Danh sách Duyệt kiểm kê vừa 1024.
+  - Thông báo:
+    - Gom theo ngày, lọc theo loại, bấm cả dòng.
+    - Nút "Tạo phiếu mua" / "Chuyển vào bếp" (form phiếu xuất nhận `?nl=`).
+  - Xuất kho 1024: tên nơi hủy xuống dòng.
+- **Đặc tả Word:**
+  - `CodeUC_QLNH.docx`: luồng Website, Thông báo (#24, không phân trang), quy tắc số khách.
+  - `DacTa_UC_QuanLyKho.docx`: UC thanh toán (mã giao dịch bắt buộc khi chuyển khoản, ngoại lệ 5d).
+- **Test API:**
+  - 15 (bỏ bước album/món đặc trưng, thêm kiểm V36, số khách 12), 17 (+2 bước nhân viên 15 / 51 khách), 06 (+1 bước #21).
+  - **Toàn bộ 962/962 đạt** trên rms_test vừa reset. Số bước giảm vì bỏ các bước album / món đặc trưng.
+- **Kiểm tra khác:**
+  - `tsc` + eslint sạch (chỉ cảnh báo cũ).
+  - Chụp 1440 / 1024 / tối: 14 trang, không còn bảng cuộn ngang. Kịch bản `docs/ke-hoach/cong-cu-kho/toan-app-shot.cjs`.
+- **Để đợt khu nhân viên:** tô đỏ đúng dòng "Chỉ còn n phần" trong giỏ QR.
+
+#### Đợt Kho — Kiểm kê: Impeccable chấm + dò lỗi rồi sửa (10/12/2026, rms_test)
+- Chấm trước khi sửa: 26/40 (`.impeccable/critique/2026-12-10T08-58-06Z__frontend-src-pages-kho-stocktakespage-tsx.md`); bộ dò tự động 0 lỗi (2 file + 14 lượt quét trang), không lỗi tương phản. Chủ dự án chọn sửa cả 6 mục.
+- **Bảng đếm:** vừa màn 1440 (trước rộng 1260px, cắt cột Ghi chú) — gộp "Lý do · ghi chú" một cột (ô ghi chú nằm dưới ô lý do; bản xem thì ghi chú là dòng phụ); phiếu nháp / bị từ chối đưa bảng đếm lên ngay dưới 4 ô số, "Thông tin phiếu" + "Lịch sử" xuống dưới; bỏ dòng "Nhóm" lặp.
+- **Nút trên từng dòng** ghi rõ "= sổ sách" (trước là dấu ✓ dễ hiểu nhầm "đã lưu"), phím Tab bỏ qua nút để nhập số liền tay; **Enter** lưu rồi nhảy xuống ô số dòng sau; ô nhập hiện số bằng dấu phẩy (6,4) như cột Sổ sách.
+- **Khớp sổ sách các dòng chưa đếm:** hỏi lại trước khi điền ("N nguyên liệu chưa đếm… chỉ dùng khi đã đếm và thấy khớp"), ẩn khi không còn dòng chưa đếm.
+- **Danh sách Kho + Quản lý:** bấm cả dòng mở phiếu (`rowLink`, như Xuất/Nhập kho); ngày lập / ngày gửi thành dòng phụ dưới mã; Kho gộp "Người lập / duyệt"; Quản lý thêm cột **Nơi kiểm**; tên cột thống nhất; 1440 thấy đủ cột (Quản lý ở 1024 vẫn cuộn ngang 2 cột cuối).
+- **Chi tiết nhỏ:** giá trị chỉ ghi phần khác 0 (bỏ "+0 ₫"); ô "Giá trị tăng" 0 ₫ không tô màu; lý do từ chối trong danh sách cắt 1 dòng (rê chuột xem đủ); chip nguyên liệu trong hộp Lập phiếu có nút ✕ to hơn, có tên đọc được; mô tả đầu trang không để một chữ rớt dòng (`PageHeader`, áp chung).
+- Dữ liệu test: thêm phiếu nháp KK2612-003 (Bếp & quầy, nhóm Thịt) trên rms_test để chụp màn đếm. Script chụp: `docs/ke-hoach/cong-cu-kho/kk-audit.cjs`.
+- `tsc` + `eslint` sạch (chỉ cảnh báo cũ). Trang tiếp theo: vòng sửa lỗi toàn app.
+
+#### Đợt Kho — Bán món tự trừ kho, cách B (10/12/2026, rms_test)
+- **Nghiệp vụ:** hàng nằm ở 2 nơi, **Kho chính** và **Bếp & quầy**. Món có công thức trừ nguyên liệu ở Bếp & quầy khi món xuống bếp (phục vụ xác nhận; món nhân viên gọi hộ / tắt bước xác nhận thì trừ lúc gửi). Món chờ xác nhận được giữ chỗ. Gọi quá → "Chỉ còn n phần …". Bếp không đủ 1 phần → món tự hiện Hết. Hủy món chưa làm → cộng lại. Món chưa có công thức không giới hạn. Thiết kế: `docs/ke-hoach/2026-12-10-ban-mon-tru-kho.md`.
+- **Kho:**
+  - Phiếu xuất có lý do mới **Chuyển vào bếp** (mặc định) và **Bếp trả về kho** (tổng tồn không đổi); phiếu hủy chọn **Hủy hàng ở** Kho chính / Bếp & quầy; "Xuất cho bếp" cũ chỉ còn để xem.
+  - Nguyên liệu có thêm ô **Tối thiểu tại bếp** (trống = không báo); xuống mức này → thông báo "sắp hết / đã hết tại bếp" cho Kho và Bếp.
+  - Danh sách, chi tiết nguyên liệu ghi tồn theo 2 nơi; thẻ kho có dòng phụ "bếp ±", loại Bán món / Hủy món đã bán / Chuyển, lọc "Chuyển".
+  - Kiểm kê chọn **nơi kiểm**; duyệt chỉ điều chỉnh nơi đó; mỗi nơi khóa nguyên liệu riêng.
+- **Bếp:** trang Kiểm tra nguyên liệu tính số phần theo tồn tại bếp.
+- **CSDL:** `V35__ban_mon_tru_kho.sql` (+ dữ liệu mẫu `db/dev/V35_1` — 1 phiếu chuyển đầu ca).
+- **Kiểm thử:** bộ mới `22-ban-mon-tru-kho.mjs`; toàn bộ `run-all.mjs` **982/982** trên rms_test sạch.
+- **Đặc tả Word:** `DacTa_UC_QuanLyKho.docx`, `CodeUC_QLNH.docx`.
+
+#### Đợt Kho — Thông báo + chuông thanh trên: Impeccable chấm + dò lỗi rồi sửa (10/12/2026, rms_test)
+- Chấm trước khi sửa: 24/40, dò lỗi kỹ thuật 15/20 (`.impeccable/critique/2026-12-10T04-35-21Z…notificationspage-tsx.md`, `.impeccable/audit/2026-12-10T04-35-21Z…notificationspage-tsx.md`). Chủ dự án chọn theo đề xuất hết: chuông tự làm mới, thông báo không có trang ghi "Chỉ để xem", bỏ vạch trái + nhấn nhẹ dòng chưa đọc; làm thêm câu mô tả đúng khu, tab "Mới" → "Gần đây", nút ở chuông ghi giống trang, số trên chuông màu chàm.
+- Chuông (dùng ở mọi trang Quản lý / Kho và khung Thu ngân, Phục vụ, Cổng nhân viên): tự làm mới mỗi 60 giây khi tab đang mở và khi quay lại cửa sổ app (trước đây chỉ khi chuyển trang); số đỏ → chàm (khớp số ở menu trái); hai tab "Chưa đọc" (kèm số) / "Gần đây" (bỏ số 4 vô nghĩa); quá 4 dòng chưa đọc thì ghi "Còn N thông báo chưa đọc khác"; nút "Đánh dấu tất cả đã đọc"; mở bằng phím thì con trỏ vào tab đang chọn (trước rơi vào nút đánh dấu tất cả), bỏ lần dừng Tab thừa ở khung nội dung; mô tả dài cắt 1 dòng bằng "…" (trước tràn 3 dòng vì `line-clamp` bị `block` đè).
+- Dòng thông báo (trang + chuông): bỏ vạch màu bên trái (trên trang lại chỉ hiện ở dòng đầu); chưa đọc = nền nhạt + chữ đậm + chấm / chữ "Chưa đọc"; ô biểu tượng một kiểu, chữ thời gian xám; cột giờ thẳng hàng giữa dòng chưa đọc và đã đọc (ô nút "Đã đọc" cố định rộng); mô tả trên trang tối đa 2 dòng; thông báo không có trang để mở (Quản lý: Tồn kho) ghi "Chỉ để xem", tiêu đề không còn đổi màu như liên kết.
+- Trang: "5 thông báo chưa đọc." (bỏ "từ Đặt bàn và Kho" sai cả hai khu), hết thì "Bạn đã đọc hết thông báo."; ô trống "Thông báo mới sẽ hiện ở đây.".
+- File: `features/notifications/NotificationItem.tsx`, `hooks.ts`, `components/layout/NotificationMenu.tsx`, `pages/NotificationsPage.tsx`. Không đổi API. Kịch bản: `docs/ke-hoach/cong-cu-kho/tb-audit.cjs` (chỉ xem).
+- Đặc tả Word: `CodeUC_QLNH.docx` (§ Thông báo của Quản lý: chuông hai thẻ, "Chỉ để xem", con trỏ khi mở bằng phím, làm mới khi quay lại cửa sổ) và `DacTa_UC_QuanLyKho.docx` (UC Thông báo kho: chuông hai thẻ, cột trang, làm mới mỗi phút).
+- Kiểm: thao.bui + tuan.nguyen ở 1440 sáng / tối; cột giờ một mép phải; dòng chuông cao đều 77px; không có vạch trái; bộ dò 0; `tsc -b` sạch, eslint 0 lỗi. Không ghi gì vào rms_test.
+- Trang tiếp theo: đợt riêng bán món trừ kho (cách B) → Kiểm kê.
+
+#### Đợt Kho — Công nợ nhà cung cấp: Impeccable chấm + dò lỗi rồi sửa (10/12/2026, rms_test)
+- Chấm trước khi sửa: 25/40, dò lỗi kỹ thuật 14/20 (`.impeccable/critique/2026-12-10T04-11-22Z…debtspage-tsx.md`, `.impeccable/audit/2026-12-10T04-11-22Z…debtspage-tsx.md`). Chủ dự án chọn theo đề xuất: gộp cột như Xuất kho, đổi tên nút cho rõ, giữ điền sẵn số tiền nhưng luôn hiện số có dấu chấm; làm thêm rút gọn chữ, "Đã hủy" màu đỏ, hộp hủy ghi trước "ít nhất 5 ký tự", bỏ "Công nợ ·" ở tiêu đề.
+- Danh sách: bảng 920 → vừa khung ở 1024 (mã dưới tên, "n phiếu còn nợ" dưới Còn nợ; từ 1280 đủ 7 cột); bấm dòng theo `rowLink` (hết mở trang 2 lần khi bấm tên); đổi lọc về trang 1 ngay khi vẽ; danh sách mờ khi đang tải lại; mô tả đầu trang viết lại dễ hiểu.
+- Chi tiết: hai bảng (960 / 1040, tràn cả 1280) → vừa khung ở 1024 / 1280 / 1440 (ngày đặt dưới mã phiếu, tình trạng trả dưới trạng thái nhận, đã trả dưới phải trả; phiếu mua dưới mã lần trả, người ghi dưới ngày, mã giao dịch luôn dưới phương thức); tiêu đề chỉ còn tên nhà cung cấp; nút đầu trang "Ghi nhận thanh toán", nút trong dòng "Ghi trả"; "Phiếu mua cần trả tiền", "Mã lần trả", "Ngày trả"; nhãn "Đã ghi" / "Đã hủy" (đỏ); không tìm thấy (404) hiện "Không tìm thấy nhà cung cấp" + "Về danh sách công nợ", lỗi mạng mới có Tải lại; khung chờ tải đúng dáng trang.
+- Hộp ghi nhận: dưới ô số tiền luôn hiện "= 2.880.000 đ" kể cả khi đang báo lỗi; ô chọn phiếu / phương thức có viền đỏ khi lỗi; sửa ô thì lỗi ô đó tắt; lỗi → con trỏ tới ô lỗi đầu; "Mã tham chiếu" → "Mã giao dịch / số phiếu chi". Hộp hủy: gợi ý "Ít nhất 5 ký tự · x/300", câu "Lần trả này vẫn hiện trong lịch sử, ghi là đã hủy", lỗi → con trỏ về ô lý do.
+- Dùng chung: `focusFirstError(scope)` nhận thêm vùng tìm (mặc định `main`, hộp thoại dùng `[data-modal-body]`). Khu Quản lý (`/quan-ly/cong-no`) dùng cùng trang nên đổi theo (chưa chụp riêng).
+- Sửa kèm: 2 lỗi `tsc -b` còn sót từ phiên Phiếu mua ở `PurchaseOrdersPage.tsx` (tham số không dùng, `className` trùng với `rowLink`).
+- Đặc tả Word UC-KHO-25 / 26 cập nhật theo (tên nút, cột, nhãn, 4c không tìm thấy, A3a lý do ngắn, con trỏ tới ô lỗi).
+- Kiểm: mọi bảng vừa khung ở 1024 / 1280 / 1440; bộ dò 0; `tsc -b` sạch, eslint 0 lỗi; bấm tên NCC rồi Quay lại 1 lần về đúng danh sách. **Có ghi vào rms_test:** ghi rồi hủy lần trả TT2612-001 (1.000 đ, phiếu PM2612-001) để xem nhãn "Đã hủy".
+- Trang tiếp theo: Thông báo → đợt riêng bán món trừ kho (cách B) → Kiểm kê.
+
+#### Đợt Kho — Xuất kho: Impeccable chấm + dò lỗi rồi sửa (10/12/2026, rms_test)
+- Chấm trước khi sửa: 26/40, dò lỗi kỹ thuật 15/20 (`.impeccable/critique/2026-12-10T03-48-33Z…issuespage-tsx.md`, `.impeccable/audit/2026-12-10T03-48-45Z…issuespage-tsx.md`). Chủ dự án chọn theo đề xuất: lưu xong mở phiếu vừa lập, cột Trạng thái như Nhập kho, hộp xác nhận tóm tắt + danh sách; làm thêm khung "Đã hủy" rõ hơn, tổng không cộng dòng sai, rút gọn chữ, hộp hủy ghi trước "ít nhất 5 ký tự".
+- Danh sách: bảng 7 cột rộng 980 → vừa khung ở 1024 và 1280 (lý do thành nhãn dưới mã, người xuất dưới thời điểm, người nhận dưới tên nguyên liệu khi < 1280); thêm cột Trạng thái (Đã xuất kho / Đã hủy), phiếu đã hủy chỉ gạch số tiền, không làm mờ cả dòng; "Mã PX" → "Phiếu xuất"; mô tả đầu trang ngắn lại; đổi lọc về trang 1 ngay khi vẽ; trang trống khi đổi khoảng ngày có nút xóa lọc.
+- Chi tiết: bảng nguyên liệu vừa khung ở 1024 (giá vốn dưới số lượng); không tìm thấy (404) hiện "Không tìm thấy phiếu xuất" + nút về danh sách, lỗi mạng mới có Tải lại; phiếu đã hủy có khung đỏ nhạt + biểu tượng "Phiếu xuất đã hủy · tồn đã được cộng trả lại kho" (lý do, người hủy, giờ), giá trị gạch ngang; hết lặp "Không thể hủy:". Khung "Đã hủy" dùng chung với Xem số liệu của Quản lý nên bên đó đổi theo.
+- Tạo phiếu: bảng vừa khung ở 1024 (giá vốn dưới tồn, giá trị dưới ô số lượng; các ô chữ thẳng hàng với ô nhập); lỗi → con trỏ tới ô lỗi đầu, lỗi được đọc; xóa dòng không làm lỗi nhảy dòng; tổng không cộng dòng sai / vượt tồn; hộp "Xác nhận xuất kho?" ghi lý do + người nhận + tối đa 6 dòng + tổng; lưu xong mở phiếu vừa lập.
+- Hộp hủy phiếu: gợi ý "Ít nhất 5 ký tự · x/300".
+- Dùng chung: `focusFirstError`, `RowError` đặt trong `features/warehouse/parts.tsx` (Xuất kho dùng bản này; các trang khác gom ở vòng toàn app #16/#17); `ReceiptSummary` nhận thêm câu cuối `footer`.
+- Đặc tả Word UC-KHO-20 / 21 cập nhật theo, thêm luồng hủy phiếu xuất (4a) và mở phiếu không tồn tại (4b) — trước đó đặc tả còn ghi "không hủy".
+- Kiểm: mọi bảng vừa khung ở 1024 / 1280 / 1440; bộ dò 0; `tsc` sạch, eslint 0 lỗi. **Có ghi vào rms_test** để xem trang phiếu đã hủy: tạo rồi hủy phiếu PX2612-014 (0,1 cái bánh burger) — reset rms_test khi cần dữ liệu sạch.
+- Trang tiếp theo: Công nợ, rồi Thông báo → đợt riêng bán món trừ kho (cách B) → Kiểm kê (đổi thứ tự 10/12, xem `docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md` Phiên 6).
+
+#### Đợt Kho — Nhập kho: Impeccable chấm + dò lỗi rồi sửa (10/12/2026, rms_test)
+- Chấm trước khi sửa: 25/40, dò lỗi kỹ thuật 12/20 (`.impeccable/critique/2026-12-10T03-09-40Z…`, `.impeccable/audit/2026-12-10T03-09-40Z…`). Chủ dự án duyệt sửa P0–P2, để lại lỗi dùng chung toàn app; hộp xác nhận có tóm tắt + danh sách; lưu xong mở phiếu nhập vừa lập; dải cam thành dòng gợi ý nhẹ, làm mờ dòng đã nhận đủ, ô giá có dấu chấm.
+- Danh sách: bảng 9 cột → 5 cột vừa khung ở 1024 (loại + mã phiếu mua dưới mã phiếu nhập, người nhập dưới thời điểm; từ 1280 thêm Số nguyên liệu), hết mất cột Trạng thái; đổi lọc về trang 1 ngay khi vẽ (bỏ `useEffect`); trang trống khi đổi khoảng ngày có nút xóa lọc (về 30 ngày gần nhất); "tồn đầu kỳ" → "tồn ban đầu".
+- Chi tiết: bảng nguyên liệu vừa khung ở 1024 (số lượng / giá theo đơn vị kho thành dòng phụ, từ 1280 tách cột; tiêu đề "Tính theo đơn vị kho", "Giá theo đơn vị kho"); không tìm thấy (404) hiện "Không tìm thấy phiếu nhập" + nút về danh sách, lỗi mạng mới có Tải lại; hết lặp "Không thể hủy:".
+- Chọn phiếu chờ nhận: bấm cả dòng mở trang nhận hàng, mã phiếu là link, nút "Nhận hàng" luôn thấy ở 1024 (nhà cung cấp dưới mã, ngày dự kiến dưới trạng thái).
+- Nhận hàng: cột "Còn phải nhận" (số đậm, dưới ghi "Đặt … · đã nhận …"); dòng đã nhận đủ nền mờ + nhãn "Đã nhận đủ" (vẫn sửa được); ghi chú dòng nằm dưới tên nguyên liệu khi < 1280 (hết bị khuất); dải cam luôn bật → câu gợi ý trong đầu bảng, cảnh báo cam chỉ hiện khi có dòng nhận dư / giá khác; ô giá có dấu chấm hàng nghìn; gõ chữ vào số lượng → báo "Số lượng không hợp lệ" tại ô; lỗi → con trỏ tới ô lỗi đầu, lỗi được đọc; 404 / phiếu không còn chờ nhận → trang trống có nút đi tiếp.
+- Nhập không phiếu: bảng vừa khung ở 1024 (thành tiền dưới ô đơn giá); đổi nơi mua khi đã có dòng → hỏi "Đổi nơi mua?"; xóa dòng không làm lỗi nhảy sang dòng khác; ô giá có dấu chấm; lỗi → con trỏ tới ô lỗi đầu, lỗi được đọc.
+- Cả hai cách nhập: hộp "Xác nhận nhập kho?" ghi nơi mua / mã phiếu mua + tối đa 6 dòng "nguyên liệu — số lượng — thành tiền" (dòng nhận dư / giá khác ghi rõ) + tổng; lưu xong mở chi tiết phiếu nhập vừa lập.
+- Giữ chữ "giá vốn" cho khớp các trang Nguyên liệu đã duyệt.
+- Đặc tả Word `DacTa_UC_QuanLyKho.docx` UC-KHO-17 / 18 / 19 cập nhật theo (hộp xác nhận, mở phiếu vừa lập, hỏi khi đổi nơi mua, cột danh sách).
+- Kiểm 1440 / 1024 / tối: mọi bảng vừa khung ở 1024, 1280, 1440; bộ dò 0; không ghi dữ liệu khi kiểm; `tsc` sạch, eslint 0 lỗi.
+- Còn treo (vòng toàn app): xem `docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md` mục "Đợt Kho — Phiên 5".
+- Trang tiếp theo: Xuất kho.
+
+#### Đợt Kho — Phiếu mua: Impeccable chấm + dò lỗi rồi sửa (09/12/2026, rms_test)
+- Chấm trước khi sửa: 27/40, dò lỗi kỹ thuật 13/20 (`.impeccable/critique/`, `.impeccable/audit/`). Chủ dự án duyệt sửa hết P1–P3, để lại lỗi dùng chung toàn app; luôn hỏi lại khi đặt hàng; bỏ nút "Xem" ở phiếu đã xong; làm luôn việc treo #1 và #7.
+- Danh sách: bảng gọn đủ cột ở 1024 (NCC thành dòng phụ dưới mã, ngày dự kiến dưới trạng thái; từ 1280 tách cột NCC + Dự kiến nhận, từ 1400 thêm Ngày đặt); nhãn thanh toán dưới Tổng cộng (bỏ cột Thanh toán); nhãn "Trễ hạn" cạnh trạng thái; bỏ "Xem chi tiết" con mắt, nút Sửa / Nhận hàng mờ, phiếu đã xong chỉ bấm dòng; đổi lọc không tải 2 lần.
+- Bộ lọc mới "Dự kiến về hôm nay" và "Trễ hạn" (backend `PurchaseOrderService.statusMatches`: `due_today`, `late`); Tổng quan kho: "Phiếu mua trễ hạn" → `?status=late`, "Hàng dự kiến về hôm nay" (từ 2 phiếu) → `?status=due_today` (việc treo #7, giữ cả hai khối). Bộ test 06 thêm 2 bước.
+- Nhãn "Nhận một phần" đổi sang xanh như "Chưa nhận" (việc treo #1); màu cam chỉ còn cho tiền (Thanh toán một phần, Còn nợ).
+- Chi tiết: bảng nguyên liệu đủ cột ở 1024 (đã nhận dưới số đặt, đơn giá dưới thành tiền; quy cách từ 1400px hoặc dòng phụ); Thông tin phiếu + Lịch sử trạng thái chia 2 cột từ 1280 (hết gãy số điện thoại ở 1024); không tìm thấy (404) tách khỏi lỗi mạng; thanh toán "Hiệu lực" → "Đã trả".
+- Form tạo / sửa nháp: 2 cột từ 1280 (Thông tin phiếu | Tổng tiền 300px gồm giảm giá, thuế, chi phí khác), bảng nguyên liệu trải ngang đủ cột ở 1024 (bỏ cột Tồn hiện tại + Quy cách → dòng phụ dưới ô chọn); "Không thấy nguyên liệu cần mua?" chuyển xuống chân bảng; bấm Đặt hàng luôn hỏi lại (NCC, số nguyên liệu, tổng cộng, cảnh báo nếu có); Enter trong ô = Lưu nháp; báo lỗi thì con trỏ tới ô lỗi đầu và cuộn ra giữa (không bị thanh lưu che), lỗi từng dòng gắn vào ô và được đọc; hộp đổi NCC nói số dòng sẽ bị xóa; hết "-0 đ"; mở sửa phiếu đã đặt hiện "Phiếu này đã đặt hàng" + nút xem phiếu.
+- Đặc tả Word `DacTa_UC_QuanLyKho.docx` UC-KHO-12 / 13 cập nhật theo (cột, bộ lọc, lối tắt Dashboard, xác nhận đặt hàng, Enter lưu nháp).
+- Kiểm 1440 / 1024 / tối: 0 tràn, mọi bảng vừa khung ở 1024 và 1280, 0 lỗi tương phản, bộ dò 0, không ghi dữ liệu khi kiểm; `tsc` + eslint sạch; test API kho 132/132.
+- Còn treo (vòng toàn app): khung cuộn bảng không nhận phím (`PageParts` L50), "Còn N chỗ chưa đúng" không được đọc (`StickySaveBar` L41), `Segmented`.
+- Trang tiếp theo: Nhập kho.
+
 #### Dò lỗi kỹ thuật khu Quản lý (09/12/2026, rms_test)
 - `/impeccable audit` 28 trang × 1440 / 1024 / tối: 15/20, không tràn ngang, không lỗi JavaScript.
 - Sửa: màu chữ cảnh báo khu nội bộ đậm hơn (`--warning` #9a5410, đạt 4,95:1); số phút bàn trễ trên sơ đồ theo màu đỏ của giao diện sáng/tối; nút "Hủy" hóa đơn ở Xem số liệu không còn mờ.

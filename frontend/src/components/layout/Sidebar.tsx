@@ -18,6 +18,8 @@ export interface SidebarProps {
   allowMultiple?: boolean;
   /** Gọi sau khi người dùng chọn một trang (dùng để đóng drawer trên mobile). */
   onNavigate?: () => void;
+  /** Đường dẫn dùng để chọn mục sáng thay cho đường dẫn thật (PageMeta.navPath). */
+  activePath?: string;
   /** Ẩn ô lọc khi sidebar ở chế độ drawer hẹp. */
   showFilter?: boolean;
 }
@@ -63,10 +65,15 @@ export function Sidebar({
   allowMultiple = true,
   onNavigate,
   showFilter = true,
+  activePath,
 }: SidebarProps) {
   const location = useLocation();
+  const pathname = activePath ?? location.pathname;
   /** Trang Dashboard của khu đang xem (/quan-ly hoặc /kho): chỉ tô khi đúng đường dẫn đó. */
   const home = AREA_HOME[areaFromPath(location.pathname)];
+  // Trang tự chỉ định mục sáng (activePath) thì không theo NavLink nữa: NavLink chỉ so đường dẫn thật.
+  const navActive = (to: string, routerActive: boolean) =>
+    activePath === undefined ? routerActive : to === home ? activePath === home : activePath === to || activePath.startsWith(to + '/');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const navRef = useRef<HTMLElement>(null);
@@ -74,11 +81,11 @@ export function Sidebar({
   const activeParentId = useMemo(() => {
     for (const group of groups) {
       for (const item of group.items) {
-        if (findActiveChild(item.children, location.pathname)) return item.id;
+        if (findActiveChild(item.children, pathname)) return item.id;
       }
     }
     return null;
-  }, [groups, location.pathname]);
+  }, [groups, pathname]);
 
   // Mục con đang active thì cha tự mở.
   useEffect(() => {
@@ -160,7 +167,7 @@ export function Sidebar({
   // Dùng Link + tự tính trạng thái chọn (findActiveChild) thay cho NavLink: NavLink coi /mon-an là đang chọn
   // cả khi ở /mon-an/them nên tô xanh cả hai mục con.
   const renderSubItem = (sub: MenuSubItem, parentId: string, siblings: MenuSubItem[]): ReactNode => {
-    const isActive = findActiveChild(siblings, location.pathname)?.id === sub.id;
+    const isActive = findActiveChild(siblings, pathname)?.id === sub.id;
     return (
       <li key={sub.id}>
         <Link
@@ -187,7 +194,7 @@ export function Sidebar({
     const Icon = getMenuIcon(item.icon);
     const hasChildren = Boolean(item.children?.length);
     const open = hasChildren && isOpen(item.id);
-    const containsActive = Boolean(findActiveChild(item.children, location.pathname));
+    const containsActive = Boolean(findActiveChild(item.children, pathname));
     const badge = badgeFor(item);
 
     if (collapsed) {
@@ -236,10 +243,11 @@ export function Sidebar({
                 end={item.path === home}
                 onClick={onNavigate}
                 aria-label={item.label}
+                aria-current={navActive(item.path ?? home, true) ? 'page' : 'false'}
                 className={({ isActive }) =>
                   cn(
                     'relative flex h-11 w-full items-center justify-center rounded-control transition-colors duration-150',
-                    isActive
+                    navActive(item.path ?? home, isActive)
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                   )
@@ -276,10 +284,11 @@ export function Sidebar({
             to={item.path ?? home}
             end={item.path === home}
             onClick={onNavigate}
+            aria-current={navActive(item.path ?? home, true) ? 'page' : 'false'}
             className={({ isActive }) =>
               cn(
                 'flex min-h-[40px] items-center gap-3 rounded-control px-3 py-2 text-[14.5px] font-medium transition-colors duration-150',
-                isActive
+                navActive(item.path ?? home, isActive)
                   ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
               )

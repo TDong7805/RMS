@@ -11,8 +11,8 @@ export type BannerTone = 'info' | 'warning' | 'danger' | 'success';
 
 const TONE: Record<BannerTone, { icon: ReactNode; ring: string }> = {
   info: { icon: <Info size={17} />, ring: 'border-[var(--border)] [&_.bn-icon]:text-[var(--info)]' },
-  warning: { icon: <AlertTriangle size={17} />, ring: 'border-[var(--warning)]/35 bg-[var(--warning-soft)] [&_.bn-icon]:text-[var(--warning)]' },
-  danger: { icon: <OctagonAlert size={17} />, ring: 'border-[var(--danger)]/30 bg-[var(--danger-soft)] [&_.bn-icon]:text-[var(--danger)]' },
+  warning: { icon: <AlertTriangle size={17} />, ring: 'border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-[var(--warning-soft)] [&_.bn-icon]:text-[var(--warning)]' },
+  danger: { icon: <OctagonAlert size={17} />, ring: 'border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[var(--danger-soft)] [&_.bn-icon]:text-[var(--danger)]' },
   success: { icon: <CheckCircle2 size={17} />, ring: 'border-[var(--border)] [&_.bn-icon]:text-[var(--success)]' },
 };
 

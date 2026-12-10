@@ -210,7 +210,7 @@ public class PurchaseOrderService {
 
     /* ------------------------------------------------------------------ UC-KHO-12: danh sách */
 
-    /** status: all | draft | waiting (Chưa nhận + Nhận một phần) | received | closed | cancelled. */
+    /** status: all | draft | waiting (Chưa nhận + Nhận một phần) | due_today | late | received | closed | cancelled. */
     public PurchaseOrderPage list(String keyword, String supplierId, String status, String payment, String from,
                                   String to, int page) {
         List<PurchaseOrderRow> rows = filtered(keyword, supplierId, status, payment, from, to);
@@ -257,6 +257,10 @@ public class PurchaseOrderService {
             case "draft" -> "draft".equals(p.status());
             case "cancelled" -> "cancelled".equals(p.status());
             case "waiting" -> "ordered".equals(p.status()) && Set.of("not_received", "partial").contains(p.receiveStatus());
+            // Lối tắt từ Tổng quan kho: phiếu đang chờ có ngày dự kiến nhận là hôm nay / đã quá hạn.
+            case "due_today" -> "ordered".equals(p.status()) && Set.of("not_received", "partial").contains(p.receiveStatus())
+                && Times.today().equals(p.expectedDate());
+            case "late" -> isLate(p);
             case "received", "closed", "not_received", "partial" -> "ordered".equals(p.status()) && status.equals(p.receiveStatus());
             default -> true;
         };

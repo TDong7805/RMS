@@ -84,7 +84,7 @@ export function MenuGroupsPage() {
             </thead>
             <tbody>
               {rows.map((g) => (
-                <tr key={g.id} className="hover:bg-[var(--bg-subtle)]">
+                <tr key={g.id} className="group hover:bg-[var(--bg-subtle)]">
                   <Td>
                     <div className="flex min-w-0 items-center gap-3">
                       <DishThumb dish={{ image: g.image, name: g.name }} />
@@ -103,7 +103,7 @@ export function MenuGroupsPage() {
                     )}
                   </Td>
                   <Td className="text-right">
-                    <RowActions
+                    <RowActions quiet
                       name={g.name}
                       onPrimary={() => start(g)}
                       items={[{ label: 'Xóa nhóm', icon: <Trash2 size={15} />, danger: true, onSelect: () => setToDelete(g) }]}

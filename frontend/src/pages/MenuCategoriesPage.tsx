@@ -100,7 +100,7 @@ export function MenuCategoriesPage() {
               {rows.map((c) => {
                 const index = all.indexOf(c);
                 return (
-                <tr key={c.id} className="hover:bg-[var(--bg-subtle)]">
+                <tr key={c.id} className="group hover:bg-[var(--bg-subtle)]">
                   <Td>
                     <div className="flex items-center gap-1">
                       <MoveButton label={`Đưa ${c.name} lên trên`} disabled={!canMove || index === 0} onClick={() => move(index, -1)}>
@@ -129,7 +129,7 @@ export function MenuCategoriesPage() {
                     />
                   </Td>
                   <Td className="text-right">
-                    <RowActions
+                    <RowActions quiet
                       name={c.name}
                       onPrimary={() => open({ id: c.id, name: c.name, active: c.active, image: c.image })}
                       items={[
