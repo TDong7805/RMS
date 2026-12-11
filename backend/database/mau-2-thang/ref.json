@@ -1,0 +1,4953 @@
+{
+ "dish": [
+  {
+   "cat": "Khai vị",
+   "code": "MA001",
+   "name": "Bò cuốn lá lốt nướng",
+   "group": null,
+   "price": 89000,
+   "status": "selling",
+   "catSort": 1,
+   "catActive": 1
+  },
+  {
+   "cat": "Khai vị",
+   "code": "MA003",
+   "name": "Bò Úc tataki sốt ponzu",
+   "group": null,
+   "price": 145000,
+   "status": "selling",
+   "catSort": 1,
+   "catActive": 1
+  },
+  {
+   "cat": "Khai vị",
+   "code": "MA002",
+   "name": "Gỏi bò tái chanh",
+   "group": null,
+   "price": 95000,
+   "status": "selling",
+   "catSort": 1,
+   "catActive": 1
+  },
+  {
+   "cat": "Khai vị",
+   "code": "MA004",
+   "name": "Khoai tây chiên phô mai bò băm",
+   "group": null,
+   "price": 85000,
+   "status": "selling",
+   "catSort": 1,
+   "catActive": 1
+  },
+  {
+   "cat": "Khai vị",
+   "code": "MA005",
+   "name": "Súp bò hầm rau củ",
+   "group": null,
+   "price": 69000,
+   "status": "selling",
+   "catSort": 1,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA012",
+   "name": "Bít tết chảo gang kiểu Việt",
+   "group": null,
+   "price": 169000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA008",
+   "name": "Ribeye bò Úc 300g",
+   "group": null,
+   "price": 525000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA009",
+   "name": "Ribeye Wagyu Úc MB4+ 200g",
+   "group": null,
+   "price": 890000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA010",
+   "name": "T-bone bò Úc 450g",
+   "group": null,
+   "price": 650000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA006",
+   "name": "Thăn ngoại bò Úc (Striploin) 250g",
+   "group": null,
+   "price": 395000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA007",
+   "name": "Thăn nội bò Úc (Tenderloin) 200g",
+   "group": null,
+   "price": 465000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bít tết Úc",
+   "code": "MA011",
+   "name": "Tomahawk bò Úc 1,1kg (2–3 người)",
+   "group": null,
+   "price": 1590000,
+   "status": "selling",
+   "catSort": 2,
+   "catActive": 1
+  },
+  {
+   "cat": "Bò nướng & áp chảo",
+   "code": "MA015",
+   "name": "Ba chỉ bò Úc nướng sa tế",
+   "group": null,
+   "price": 159000,
+   "status": "selling",
+   "catSort": 3,
+   "catActive": 1
+  },
+  {
+   "cat": "Bò nướng & áp chảo",
+   "code": "MA013",
+   "name": "Bò lúc lắc khoai tây",
+   "group": null,
+   "price": 179000,
+   "status": "selling",
+   "catSort": 3,
+   "catActive": 1
+  },
+  {
+   "cat": "Bò nướng & áp chảo",
+   "code": "MA016",
+   "name": "Bò Úc nướng đá nóng",
+   "group": null,
+   "price": 285000,
+   "status": "selling",
+   "catSort": 3,
+   "catActive": 1
+  },
+  {
+   "cat": "Bò nướng & áp chảo",
+   "code": "MA017",
+   "name": "Lưỡi bò nướng muối ớt",
+   "group": null,
+   "price": 189000,
+   "status": "selling",
+   "catSort": 3,
+   "catActive": 1
+  },
+  {
+   "cat": "Bò nướng & áp chảo",
+   "code": "MA014",
+   "name": "Sườn bò Úc nướng BBQ",
+   "group": null,
+   "price": 345000,
+   "status": "selling",
+   "catSort": 3,
+   "catActive": 1
+  },
+  {
+   "cat": "Lẩu bò",
+   "code": "MA018",
+   "name": "Lẩu bò nhúng giấm",
+   "group": null,
+   "price": 395000,
+   "status": "selling",
+   "catSort": 4,
+   "catActive": 1
+  },
+  {
+   "cat": "Lẩu bò",
+   "code": "MA019",
+   "name": "Lẩu bò Úc sa tế",
+   "group": null,
+   "price": 445000,
+   "status": "selling",
+   "catSort": 4,
+   "catActive": 1
+  },
+  {
+   "cat": "Lẩu bò",
+   "code": "MA020",
+   "name": "Lẩu đuôi bò hầm thuốc bắc",
+   "group": null,
+   "price": 425000,
+   "status": "selling",
+   "catSort": 4,
+   "catActive": 1
+  },
+  {
+   "cat": "Lẩu bò",
+   "code": "MA021",
+   "name": "Lẩu shabu Wagyu nước dashi",
+   "group": null,
+   "price": 690000,
+   "status": "selling",
+   "catSort": 4,
+   "catActive": 1
+  },
+  {
+   "cat": "Món nước",
+   "code": "MA023",
+   "name": "Bún bò Huế",
+   "group": null,
+   "price": 79000,
+   "status": "selling",
+   "catSort": 5,
+   "catActive": 1
+  },
+  {
+   "cat": "Món nước",
+   "code": "MA024",
+   "name": "Hủ tiếu bò kho",
+   "group": null,
+   "price": 79000,
+   "status": "selling",
+   "catSort": 5,
+   "catActive": 1
+  },
+  {
+   "cat": "Món nước",
+   "code": "MA022",
+   "name": "Phở bò Úc tái nạm",
+   "group": null,
+   "price": 85000,
+   "status": "selling",
+   "catSort": 5,
+   "catActive": 1
+  },
+  {
+   "cat": "Món nước",
+   "code": "MA025",
+   "name": "Phở Wagyu Úc",
+   "group": null,
+   "price": 165000,
+   "status": "selling",
+   "catSort": 5,
+   "catActive": 1
+  },
+  {
+   "cat": "Cơm, mì & burger",
+   "code": "MA029",
+   "name": "Burger bò Úc phô mai",
+   "group": null,
+   "price": 145000,
+   "status": "selling",
+   "catSort": 6,
+   "catActive": 1
+  },
+  {
+   "cat": "Cơm, mì & burger",
+   "code": "MA026",
+   "name": "Cơm bò lúc lắc",
+   "group": null,
+   "price": 115000,
+   "status": "selling",
+   "catSort": 6,
+   "catActive": 1
+  },
+  {
+   "cat": "Cơm, mì & burger",
+   "code": "MA027",
+   "name": "Cơm chiên tỏi bò Úc",
+   "group": null,
+   "price": 99000,
+   "status": "selling",
+   "catSort": 6,
+   "catActive": 1
+  },
+  {
+   "cat": "Cơm, mì & burger",
+   "code": "MA030",
+   "name": "Mì xào giòn bò",
+   "group": null,
+   "price": 109000,
+   "status": "selling",
+   "catSort": 6,
+   "catActive": 1
+  },
+  {
+   "cat": "Cơm, mì & burger",
+   "code": "MA028",
+   "name": "Mì Ý bò bằm sốt cà chua",
+   "group": null,
+   "price": 125000,
+   "status": "selling",
+   "catSort": 6,
+   "catActive": 1
+  },
+  {
+   "cat": "Tráng miệng",
+   "code": "MA031",
+   "name": "Bánh flan caramen",
+   "group": null,
+   "price": 39000,
+   "status": "selling",
+   "catSort": 7,
+   "catActive": 1
+  },
+  {
+   "cat": "Tráng miệng",
+   "code": "MA033",
+   "name": "Chè khúc bạch",
+   "group": null,
+   "price": 45000,
+   "status": "selling",
+   "catSort": 7,
+   "catActive": 1
+  },
+  {
+   "cat": "Tráng miệng",
+   "code": "MA032",
+   "name": "Kem vani sốt sô-cô-la",
+   "group": null,
+   "price": 49000,
+   "status": "selling",
+   "catSort": 7,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA035",
+   "name": "Bia thủ công Úc (chai 330ml)",
+   "group": "Bia",
+   "price": 79000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA036",
+   "name": "Bia tươi (ly 500ml)",
+   "group": "Bia",
+   "price": 45000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA042",
+   "name": "Coca-Cola (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA043",
+   "name": "Coca-Cola Zero (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA045",
+   "name": "Fanta Cam (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA046",
+   "name": "Fanta Nho (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA038",
+   "name": "Nước ép cam tươi",
+   "group": null,
+   "price": 49000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA041",
+   "name": "Nước suối (chai 500ml)",
+   "group": null,
+   "price": 25000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA047",
+   "name": "Sá xị Chương Dương (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA044",
+   "name": "Sprite (lon 330ml)",
+   "group": "Nước ngọt có ga",
+   "price": 35000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA037",
+   "name": "Trà đào cam sả",
+   "group": null,
+   "price": 55000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA040",
+   "name": "Vang đỏ Úc (chai 750ml)",
+   "group": "Vang đỏ Úc",
+   "price": 890000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Đồ uống",
+   "code": "MA034",
+   "name": "Vang đỏ Úc (ly)",
+   "group": "Vang đỏ Úc",
+   "price": 145000,
+   "status": "selling",
+   "catSort": 8,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA050",
+   "name": "Bánh mì bơ tỏi (4 lát)",
+   "group": null,
+   "price": 35000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA056",
+   "name": "Bún tươi thêm",
+   "group": null,
+   "price": 15000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA054",
+   "name": "Đĩa bò Úc nhúng thêm (150g)",
+   "group": null,
+   "price": 129000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA055",
+   "name": "Đĩa rau nấm thêm",
+   "group": null,
+   "price": 59000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA048",
+   "name": "Khoai tây nghiền bơ",
+   "group": null,
+   "price": 45000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA049",
+   "name": "Salad trộn dầu giấm",
+   "group": null,
+   "price": 49000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA052",
+   "name": "Sốt nấm thêm",
+   "group": null,
+   "price": 25000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA051",
+   "name": "Sốt tiêu đen thêm",
+   "group": null,
+   "price": 25000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Gọi thêm",
+   "code": "MA053",
+   "name": "Sốt vang đỏ thêm",
+   "group": null,
+   "price": 25000,
+   "status": "selling",
+   "catSort": 9,
+   "catActive": 1
+  },
+  {
+   "cat": "Món theo mùa",
+   "code": "MA039",
+   "name": "Bò Wagyu A5 Nhật (mùa lễ hội)",
+   "group": null,
+   "price": 1890000,
+   "status": "stopped",
+   "catSort": 10,
+   "catActive": 0
+  }
+ ],
+ "combo": [
+  {
+   "to": null,
+   "from": null,
+   "name": "Set Steak cho 2 người",
+   "items": [
+    {
+     "qty": 1,
+     "dish": "MA003",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA006",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA008",
+     "variant": 0
+    },
+    {
+     "qty": 2,
+     "dish": "MA032",
+     "variant": 0
+    },
+    {
+     "qty": 2,
+     "dish": "MA034",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA048",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA049",
+     "variant": 0
+    }
+   ],
+   "price": 1390000,
+   "active": 1,
+   "onMenu": 1
+  },
+  {
+   "to": null,
+   "from": null,
+   "name": "Set Tomahawk chia sẻ",
+   "items": [
+    {
+     "qty": 1,
+     "dish": "MA011",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA040",
+     "variant": 0
+    },
+    {
+     "qty": 2,
+     "dish": "MA048",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA049",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA050",
+     "variant": 0
+    }
+   ],
+   "price": 2390000,
+   "active": 1,
+   "onMenu": 1
+  },
+  {
+   "to": null,
+   "from": null,
+   "name": "Set Lẩu nhóm 4 người",
+   "items": [
+    {
+     "qty": 1,
+     "dish": "MA001",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA002",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA019",
+     "variant": 0
+    },
+    {
+     "qty": 4,
+     "dish": "MA031",
+     "variant": 0
+    },
+    {
+     "qty": 4,
+     "dish": "MA042",
+     "variant": 1
+    },
+    {
+     "qty": 2,
+     "dish": "MA054",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA055",
+     "variant": 0
+    }
+   ],
+   "price": 1090000,
+   "active": 1,
+   "onMenu": 1
+  },
+  {
+   "to": "14:00:00.000000",
+   "from": "10:30:00.000000",
+   "name": "Set Bữa trưa văn phòng",
+   "items": [
+    {
+     "qty": 1,
+     "dish": "MA005",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA026",
+     "variant": 0
+    },
+    {
+     "qty": 1,
+     "dish": "MA037",
+     "variant": 0
+    }
+   ],
+   "price": 199000,
+   "active": 1,
+   "onMenu": 1
+  }
+ ],
+ "recipe": [
+  {
+   "ing": "NL015",
+   "qty": 0.04,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.2,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.01,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL028",
+   "qty": 0.03,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL031",
+   "qty": 0.15,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.003,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL052",
+   "qty": 0.05,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL061",
+   "qty": 0.08,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL063",
+   "qty": 0.01,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL077",
+   "qty": 0.03,
+   "dish": "MA001"
+  },
+  {
+   "ing": "NL004",
+   "qty": 0.12,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.3,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL024",
+   "qty": 0.03,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.05,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.005,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.04,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL063",
+   "qty": 0.015,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL064",
+   "qty": 0.01,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.01,
+   "dish": "MA002"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.13,
+   "dish": "MA003"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA003"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.005,
+   "dish": "MA003"
+  },
+  {
+   "ing": "NL042",
+   "qty": 0.04,
+   "dish": "MA003"
+  },
+  {
+   "ing": "NL082",
+   "qty": 0.04,
+   "dish": "MA003"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.2,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.05,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL031",
+   "qty": 0.08,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.003,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL064",
+   "qty": 0.01,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL068",
+   "qty": 0.04,
+   "dish": "MA004"
+  },
+  {
+   "ing": "NL013",
+   "qty": 0.08,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL014",
+   "qty": 0.08,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.05,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.05,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL041",
+   "qty": 0.04,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL056",
+   "qty": 0.25,
+   "dish": "MA005"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.27,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.15,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.02,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.01,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA006"
+  },
+  {
+   "ing": "NL002",
+   "qty": 0.22,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.15,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.02,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL043",
+   "qty": 0.06,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL070",
+   "qty": 0.03,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA007"
+  },
+  {
+   "ing": "NL003",
+   "qty": 0.32,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.05,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.15,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.02,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.05,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA008"
+  },
+  {
+   "ing": "NL007",
+   "qty": 0.21,
+   "dish": "MA009"
+  },
+  {
+   "ing": "NL055",
+   "qty": 0.03,
+   "dish": "MA009"
+  },
+  {
+   "ing": "NL082",
+   "qty": 0.02,
+   "dish": "MA009"
+  },
+  {
+   "ing": "NL083",
+   "qty": 0.003,
+   "dish": "MA009"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA009"
+  },
+  {
+   "ing": "NL010",
+   "qty": 0.47,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.1,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL044",
+   "qty": 1,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL045",
+   "qty": 0.06,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.005,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL086",
+   "qty": 0.02,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.005,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA010"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.1,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.03,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL030",
+   "qty": 1.15,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.08,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL041",
+   "qty": 0.15,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL086",
+   "qty": 0.02,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.1,
+   "dish": "MA011"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.12,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL022",
+   "qty": 1,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.01,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.05,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL041",
+   "qty": 0.03,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL042",
+   "qty": 0.03,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL056",
+   "qty": 1,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.01,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.01,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA012"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.15,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.15,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.02,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.05,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.05,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL034",
+   "qty": 0.06,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL073",
+   "qty": 0.002,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL074",
+   "qty": 0.002,
+   "dish": "MA013"
+  },
+  {
+   "ing": "NL009",
+   "qty": 0.45,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL040",
+   "qty": 0.03,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL045",
+   "qty": 0.06,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.005,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL084",
+   "qty": 0.06,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.005,
+   "dish": "MA014"
+  },
+  {
+   "ing": "NL011",
+   "qty": 0.2,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL015",
+   "qty": 0.05,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.3,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.005,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.02,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL062",
+   "qty": 0.3,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL074",
+   "qty": 0.003,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL076",
+   "qty": 0.03,
+   "dish": "MA015"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.22,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.01,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.05,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL050",
+   "qty": 0.05,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL073",
+   "qty": 0.002,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL074",
+   "qty": 0.003,
+   "dish": "MA016"
+  },
+  {
+   "ing": "NL012",
+   "qty": 0.25,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.01,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.005,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.02,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL040",
+   "qty": 0.04,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL074",
+   "qty": 0.003,
+   "dish": "MA017"
+  },
+  {
+   "ing": "NL004",
+   "qty": 0.5,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL015",
+   "qty": 0.1,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.15,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL018",
+   "qty": 1,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.01,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.1,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.05,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL052",
+   "qty": 0.25,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL061",
+   "qty": 0.3,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL062",
+   "qty": 0.5,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL077",
+   "qty": 0.05,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.05,
+   "dish": "MA018"
+  },
+  {
+   "ing": "NL004",
+   "qty": 0.2,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL006",
+   "qty": 0.05,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL011",
+   "qty": 0.3,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL014",
+   "qty": 0.4,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.1,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.03,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL046",
+   "qty": 0.2,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL049",
+   "qty": 0.15,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL061",
+   "qty": 0.3,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL076",
+   "qty": 0.05,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL078",
+   "qty": 0.04,
+   "dish": "MA019"
+  },
+  {
+   "ing": "NL006",
+   "qty": 0.05,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL008",
+   "qty": 0.6,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL024",
+   "qty": 0.03,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.005,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL039",
+   "qty": 0.02,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL048",
+   "qty": 0.3,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL051",
+   "qty": 0.2,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL061",
+   "qty": 0.3,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL066",
+   "qty": 1,
+   "dish": "MA020"
+  },
+  {
+   "ing": "NL006",
+   "qty": 0.05,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL007",
+   "qty": 0.15,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL047",
+   "qty": 0.2,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL049",
+   "qty": 0.1,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL065",
+   "qty": 0.15,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL081",
+   "qty": 0.02,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL082",
+   "qty": 0.04,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL106",
+   "qty": 1,
+   "dish": "MA021"
+  },
+  {
+   "ing": "NL004",
+   "qty": 0.07,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL005",
+   "qty": 0.2,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL013",
+   "qty": 0.04,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL014",
+   "qty": 0.1,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.2,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL024",
+   "qty": 0.01,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.003,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL039",
+   "qty": 0.005,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL067",
+   "qty": 0.005,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL079",
+   "qty": 0.01,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL080",
+   "qty": 0.01,
+   "dish": "MA022"
+  },
+  {
+   "ing": "NL004",
+   "qty": 0.08,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL014",
+   "qty": 0.1,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.2,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL021",
+   "qty": 0.2,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL024",
+   "qty": 0.01,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.03,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL076",
+   "qty": 0.01,
+   "dish": "MA023"
+  },
+  {
+   "ing": "NL013",
+   "qty": 0.15,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.05,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.1,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.02,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.02,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL041",
+   "qty": 0.05,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL060",
+   "qty": 0.15,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL067",
+   "qty": 0.005,
+   "dish": "MA024"
+  },
+  {
+   "ing": "NL005",
+   "qty": 0.2,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL007",
+   "qty": 0.04,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL014",
+   "qty": 0.1,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.15,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL037",
+   "qty": 0.02,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL039",
+   "qty": 0.005,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL067",
+   "qty": 0.005,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL079",
+   "qty": 0.01,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL080",
+   "qty": 0.01,
+   "dish": "MA025"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.1,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.04,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.005,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL020",
+   "qty": 0.15,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.01,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL034",
+   "qty": 0.04,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL040",
+   "qty": 0.03,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL085",
+   "qty": 0.02,
+   "dish": "MA026"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.07,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL017",
+   "qty": 0.01,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL020",
+   "qty": 0.2,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL022",
+   "qty": 1,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.02,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.02,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL080",
+   "qty": 0.01,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL081",
+   "qty": 0.01,
+   "dish": "MA027"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.08,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.05,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL031",
+   "qty": 0.1,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL058",
+   "qty": 0.12,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL069",
+   "qty": 0.01,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL085",
+   "qty": 0.08,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL086",
+   "qty": 0.01,
+   "dish": "MA028"
+  },
+  {
+   "ing": "NL015",
+   "qty": 0.03,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.03,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.05,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL031",
+   "qty": 0.18,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.08,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL057",
+   "qty": 1,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL068",
+   "qty": 0.03,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL080",
+   "qty": 0.01,
+   "dish": "MA029"
+  },
+  {
+   "ing": "NL001",
+   "qty": 0.08,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL025",
+   "qty": 0.08,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.03,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL036",
+   "qty": 0.003,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL041",
+   "qty": 0.03,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL048",
+   "qty": 0.08,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL059",
+   "qty": 0.12,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL081",
+   "qty": 0.015,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.01,
+   "dish": "MA030"
+  },
+  {
+   "ing": "NL022",
+   "qty": 1,
+   "dish": "MA031"
+  },
+  {
+   "ing": "NL070",
+   "qty": 0.08,
+   "dish": "MA031"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.02,
+   "dish": "MA031"
+  },
+  {
+   "ing": "NL072",
+   "qty": 0.12,
+   "dish": "MA032"
+  },
+  {
+   "ing": "NL091",
+   "qty": 0.02,
+   "dish": "MA032"
+  },
+  {
+   "ing": "NL097",
+   "qty": 1,
+   "dish": "MA032"
+  },
+  {
+   "ing": "NL070",
+   "qty": 0.08,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL071",
+   "qty": 0.04,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.02,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL092",
+   "qty": 0.005,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL093",
+   "qty": 0.25,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL094",
+   "qty": 0.003,
+   "dish": "MA033"
+  },
+  {
+   "ing": "NL027",
+   "qty": 0.2,
+   "dish": "MA034"
+  },
+  {
+   "ing": "NL026",
+   "qty": 1,
+   "dish": "MA035"
+  },
+  {
+   "ing": "NL105",
+   "qty": 0.5,
+   "dish": "MA036"
+  },
+  {
+   "ing": "NL038",
+   "qty": 0.01,
+   "dish": "MA037"
+  },
+  {
+   "ing": "NL053",
+   "qty": 0.05,
+   "dish": "MA037"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.02,
+   "dish": "MA037"
+  },
+  {
+   "ing": "NL095",
+   "qty": 0.15,
+   "dish": "MA037"
+  },
+  {
+   "ing": "NL096",
+   "qty": 1,
+   "dish": "MA037"
+  },
+  {
+   "ing": "NL053",
+   "qty": 0.4,
+   "dish": "MA038"
+  },
+  {
+   "ing": "NL075",
+   "qty": 0.01,
+   "dish": "MA038"
+  },
+  {
+   "ing": "NL032",
+   "qty": 0.15,
+   "dish": "MA039"
+  },
+  {
+   "ing": "NL054",
+   "qty": 0.05,
+   "dish": "MA039"
+  },
+  {
+   "ing": "NL081",
+   "qty": 0.02,
+   "dish": "MA039"
+  },
+  {
+   "ing": "NL083",
+   "qty": 0.005,
+   "dish": "MA039"
+  },
+  {
+   "ing": "NL027",
+   "qty": 1,
+   "dish": "MA040"
+  },
+  {
+   "ing": "NL104",
+   "qty": 1,
+   "dish": "MA041"
+  },
+  {
+   "ing": "NL098",
+   "qty": 1,
+   "dish": "MA042"
+  },
+  {
+   "ing": "NL099",
+   "qty": 1,
+   "dish": "MA043"
+  },
+  {
+   "ing": "NL100",
+   "qty": 1,
+   "dish": "MA044"
+  },
+  {
+   "ing": "NL101",
+   "qty": 1,
+   "dish": "MA045"
+  },
+  {
+   "ing": "NL102",
+   "qty": 1,
+   "dish": "MA046"
+  },
+  {
+   "ing": "NL103",
+   "qty": 1,
+   "dish": "MA047"
+  },
+  {
+   "ing": "NL019",
+   "qty": 0.15,
+   "dish": "MA048"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.015,
+   "dish": "MA048"
+  },
+  {
+   "ing": "NL070",
+   "qty": 0.03,
+   "dish": "MA048"
+  },
+  {
+   "ing": "NL071",
+   "qty": 0.02,
+   "dish": "MA048"
+  },
+  {
+   "ing": "NL074",
+   "qty": 0.002,
+   "dish": "MA048"
+  },
+  {
+   "ing": "NL015",
+   "qty": 0.06,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL016",
+   "qty": 0.05,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL033",
+   "qty": 0.02,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL040",
+   "qty": 0.04,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL086",
+   "qty": 0.01,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL087",
+   "qty": 0.01,
+   "dish": "MA049"
+  },
+  {
+   "ing": "NL018",
+   "qty": 0.05,
+   "dish": "MA050"
+  },
+  {
+   "ing": "NL023",
+   "qty": 0.015,
+   "dish": "MA050"
+  },
+  {
+   "ing": "NL035",
+   "qty": 0.005,
+   "dish": "MA050"
+  },
+  {
+   "ing": "NL056",
+   "qty": 0.5,
+   "dish": "MA050"
+  },
+  {
+   "ing": "NL088",
+   "qty": 0.05,
+   "dish": "MA051"
+  },
+  {
+   "ing": "NL089",
+   "qty": 0.05,
+   "dish": "MA052"
+  },
+  {
+   "ing": "NL090",
+   "qty": 0.05,
+   "dish": "MA053"
+  },
+  {
+   "ing": "NL011",
+   "qty": 0.16,
+   "dish": "MA054"
+  },
+  {
+   "ing": "NL046",
+   "qty": 0.1,
+   "dish": "MA055"
+  },
+  {
+   "ing": "NL047",
+   "qty": 0.1,
+   "dish": "MA055"
+  },
+  {
+   "ing": "NL048",
+   "qty": 0.05,
+   "dish": "MA055"
+  },
+  {
+   "ing": "NL049",
+   "qty": 0.1,
+   "dish": "MA055"
+  },
+  {
+   "ing": "NL050",
+   "qty": 0.06,
+   "dish": "MA055"
+  },
+  {
+   "ing": "NL061",
+   "qty": 0.15,
+   "dish": "MA056"
+  }
+ ],
+ "ing": [
+  {
+   "avg": 520000,
+   "min": 5,
+   "qty": 3.5,
+   "code": "NL001",
+   "kmin": null,
+   "name": "Thăn ngoại bò Úc (striploin)",
+   "note": "Bảo quản ngăn mát 0–4°C, dùng trong 5 ngày.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 780000,
+   "min": 3,
+   "qty": 11,
+   "code": "NL002",
+   "kmin": null,
+   "name": "Thăn nội bò Úc (tenderloin)",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 676666.67,
+   "min": 5,
+   "qty": 15,
+   "code": "NL003",
+   "kmin": null,
+   "name": "Ribeye bò Úc",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 260000,
+   "min": 6,
+   "qty": 20,
+   "code": "NL004",
+   "kmin": null,
+   "name": "Bắp bò",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 18000,
+   "min": 8,
+   "qty": 6,
+   "code": "NL005",
+   "kmin": null,
+   "name": "Bánh phở tươi",
+   "note": "Giao mỗi sáng, dùng trong ngày.",
+   "unit": "kg",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 218021.58,
+   "min": 1,
+   "qty": 4,
+   "code": "NL006",
+   "kmin": null,
+   "name": "Nấm đông cô",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 1850000,
+   "min": 2,
+   "qty": 5.6,
+   "code": "NL007",
+   "kmin": null,
+   "name": "Ribeye Wagyu Úc MB4+",
+   "note": "Hàng cao cấp, kiểm đếm theo miếng khi nhận.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 240000,
+   "min": 3,
+   "qty": 8,
+   "code": "NL008",
+   "kmin": null,
+   "name": "Đuôi bò",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 420000,
+   "min": 4,
+   "qty": 14,
+   "code": "NL009",
+   "kmin": null,
+   "name": "Sườn bò Úc (short rib)",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 560000,
+   "min": 3,
+   "qty": 0,
+   "code": "NL010",
+   "kmin": null,
+   "name": "T-bone bò Úc",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 330000,
+   "min": 4,
+   "qty": 12.8,
+   "code": "NL011",
+   "kmin": null,
+   "name": "Ba chỉ bò Úc",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 290000,
+   "min": 2,
+   "qty": 6,
+   "code": "NL012",
+   "kmin": null,
+   "name": "Lưỡi bò",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 210000,
+   "min": 4,
+   "qty": 10,
+   "code": "NL013",
+   "kmin": null,
+   "name": "Gân & nạm bò",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 45000,
+   "min": 15,
+   "qty": 45,
+   "code": "NL014",
+   "kmin": null,
+   "name": "Xương bò (nấu nước dùng)",
+   "note": null,
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 35491.8,
+   "min": 3,
+   "qty": 11.2,
+   "code": "NL015",
+   "kmin": null,
+   "name": "Rau xà lách",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 28285.71,
+   "min": 4,
+   "qty": 18.5,
+   "code": "NL016",
+   "kmin": null,
+   "name": "Cà chua",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 40000,
+   "min": 1,
+   "qty": 0.8,
+   "code": "NL017",
+   "kmin": null,
+   "name": "Hành lá",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 8000,
+   "min": 10,
+   "qty": 50,
+   "code": "NL018",
+   "kmin": null,
+   "name": "Rau thơm các loại",
+   "note": "Húng quế, ngò gai, rau răm, giá.",
+   "unit": "bó",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 30000,
+   "min": 10,
+   "qty": 28,
+   "code": "NL019",
+   "kmin": null,
+   "name": "Khoai tây",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 32000,
+   "min": 20,
+   "qty": 66,
+   "code": "NL020",
+   "kmin": null,
+   "name": "Gạo ST25",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 16000,
+   "min": 5,
+   "qty": 23,
+   "code": "NL021",
+   "kmin": null,
+   "name": "Bún bò Huế (sợi to)",
+   "note": null,
+   "unit": "kg",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 3500,
+   "min": 60,
+   "qty": 45,
+   "code": "NL022",
+   "kmin": null,
+   "name": "Trứng gà",
+   "note": null,
+   "unit": "quả",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 260000,
+   "min": 2,
+   "qty": 5.1,
+   "code": "NL023",
+   "kmin": null,
+   "name": "Bơ lạt",
+   "note": null,
+   "unit": "kg",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 44280.57,
+   "min": 6,
+   "qty": 25,
+   "code": "NL024",
+   "kmin": null,
+   "name": "Nước mắm Phú Quốc",
+   "note": null,
+   "unit": "chai",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 41472.98,
+   "min": 10,
+   "qty": 38,
+   "code": "NL025",
+   "kmin": null,
+   "name": "Dầu ăn",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 52000,
+   "min": 48,
+   "qty": 183,
+   "code": "NL026",
+   "kmin": null,
+   "name": "Bia thủ công Úc (chai 330ml)",
+   "note": null,
+   "unit": "chai",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 420000,
+   "min": 6,
+   "qty": 22,
+   "code": "NL027",
+   "kmin": null,
+   "name": "Vang đỏ Úc (chai 750ml)",
+   "note": "1 chai rót được 5 ly 150ml.",
+   "unit": "chai",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": null,
+   "min": 0.5,
+   "qty": 0,
+   "code": "NL028",
+   "kmin": null,
+   "name": "Lá lốt",
+   "note": "Mới thêm, chưa nhập hàng.",
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 280000,
+   "min": 3,
+   "qty": 8.6,
+   "code": "NL029",
+   "kmin": null,
+   "name": "Ba chỉ bò Mỹ",
+   "note": "Ngừng dùng từ tháng này (chuyển sang ba chỉ bò Úc), dùng hết phần còn lại.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 0
+  },
+  {
+   "avg": 650000,
+   "min": 3,
+   "qty": 9.8,
+   "code": "NL030",
+   "kmin": null,
+   "name": "Tomahawk bò Úc",
+   "note": "Nhận nguyên miếng ~1,1–1,2 kg.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 240000,
+   "min": 3,
+   "qty": 11.4,
+   "code": "NL031",
+   "kmin": null,
+   "name": "Thịt bò xay",
+   "note": "Xay trong ngày, dùng trong 2 ngày.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": null,
+   "min": 0,
+   "qty": 0,
+   "code": "NL032",
+   "kmin": null,
+   "name": "Bò Wagyu A5 Nhật (theo mùa)",
+   "note": "Chỉ nhập dịp Giáng sinh – Tết.",
+   "unit": "kg",
+   "group": "meat",
+   "active": 1
+  },
+  {
+   "avg": 25000,
+   "min": 5,
+   "qty": 21,
+   "code": "NL033",
+   "kmin": null,
+   "name": "Hành tây",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 2,
+   "qty": 9.2,
+   "code": "NL034",
+   "kmin": null,
+   "name": "Ớt chuông (đỏ, vàng)",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 50000,
+   "min": 1,
+   "qty": 3.8,
+   "code": "NL035",
+   "kmin": null,
+   "name": "Tỏi",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 0.5,
+   "qty": 1.7,
+   "code": "NL036",
+   "kmin": null,
+   "name": "Ớt tươi",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 30000,
+   "min": 2,
+   "qty": 8.4,
+   "code": "NL037",
+   "kmin": null,
+   "name": "Chanh",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 25000,
+   "min": 1,
+   "qty": 4.2,
+   "code": "NL038",
+   "kmin": null,
+   "name": "Sả",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 40000,
+   "min": 0.5,
+   "qty": 1.5,
+   "code": "NL039",
+   "kmin": null,
+   "name": "Gừng",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 20000,
+   "min": 2,
+   "qty": 8.4,
+   "code": "NL040",
+   "kmin": null,
+   "name": "Dưa leo",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 22000,
+   "min": 3,
+   "qty": 10.6,
+   "code": "NL041",
+   "kmin": null,
+   "name": "Cà rốt",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 18000,
+   "min": 2,
+   "qty": 6,
+   "code": "NL042",
+   "kmin": null,
+   "name": "Củ cải trắng",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 120000,
+   "min": 1,
+   "qty": 3.8,
+   "code": "NL043",
+   "kmin": null,
+   "name": "Măng tây",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 8000,
+   "min": 10,
+   "qty": 38,
+   "code": "NL044",
+   "kmin": null,
+   "name": "Bắp Mỹ",
+   "note": null,
+   "unit": "quả",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 20000,
+   "min": 2,
+   "qty": 6.8,
+   "code": "NL045",
+   "kmin": null,
+   "name": "Bắp cải (trắng, tím)",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 20000,
+   "min": 2,
+   "qty": 8.4,
+   "code": "NL046",
+   "kmin": null,
+   "name": "Rau muống",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 22000,
+   "min": 2,
+   "qty": 7.6,
+   "code": "NL047",
+   "kmin": null,
+   "name": "Cải thảo",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 25000,
+   "min": 2,
+   "qty": 8.4,
+   "code": "NL048",
+   "kmin": null,
+   "name": "Cải ngọt / cải bẹ xanh",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 1,
+   "qty": 5.4,
+   "code": "NL049",
+   "kmin": null,
+   "name": "Nấm kim châm",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 90000,
+   "min": 1,
+   "qty": 4.6,
+   "code": "NL050",
+   "kmin": null,
+   "name": "Nấm đùi gà",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 35000,
+   "min": 1,
+   "qty": 3.8,
+   "code": "NL051",
+   "kmin": null,
+   "name": "Khoai môn",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 15000,
+   "min": 4,
+   "qty": 17,
+   "code": "NL052",
+   "kmin": null,
+   "name": "Thơm (dứa)",
+   "note": null,
+   "unit": "quả",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 35000,
+   "min": 5,
+   "qty": 23,
+   "code": "NL053",
+   "kmin": null,
+   "name": "Cam tươi",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 70000,
+   "min": 0.5,
+   "qty": 1.3,
+   "code": "NL054",
+   "kmin": null,
+   "name": "Hành baro",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 120000,
+   "min": 0.3,
+   "qty": 1.1,
+   "code": "NL055",
+   "kmin": null,
+   "name": "Ớt xanh (shishito)",
+   "note": null,
+   "unit": "kg",
+   "group": "produce",
+   "active": 1
+  },
+  {
+   "avg": 5000,
+   "min": 20,
+   "qty": 104,
+   "code": "NL056",
+   "kmin": null,
+   "name": "Bánh mì baguette",
+   "note": "Giao mỗi sáng.",
+   "unit": "cái",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 9000,
+   "min": 12,
+   "qty": 50,
+   "code": "NL057",
+   "kmin": null,
+   "name": "Bánh burger (brioche)",
+   "note": null,
+   "unit": "cái",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 70000,
+   "min": 2,
+   "qty": 6.8,
+   "code": "NL058",
+   "kmin": null,
+   "name": "Mì Ý spaghetti",
+   "note": "Gói 500 g.",
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 2,
+   "qty": 6.8,
+   "code": "NL059",
+   "kmin": null,
+   "name": "Mì trứng sợi nhỏ",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 25000,
+   "min": 3,
+   "qty": 10.6,
+   "code": "NL060",
+   "kmin": null,
+   "name": "Hủ tiếu sợi",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 15000,
+   "min": 5,
+   "qty": 27,
+   "code": "NL061",
+   "kmin": null,
+   "name": "Bún tươi (sợi nhỏ)",
+   "note": "Giao mỗi sáng, dùng trong ngày.",
+   "unit": "kg",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 15000,
+   "min": 5,
+   "qty": 23,
+   "code": "NL062",
+   "kmin": null,
+   "name": "Bánh tráng",
+   "note": "Gói 20 lá.",
+   "unit": "gói",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 80000,
+   "min": 0.5,
+   "qty": 1.7,
+   "code": "NL063",
+   "kmin": null,
+   "name": "Đậu phộng rang",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 120000,
+   "min": 0.5,
+   "qty": 1.5,
+   "code": "NL064",
+   "kmin": null,
+   "name": "Hành phi",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 30000,
+   "min": 1,
+   "qty": 4.2,
+   "code": "NL065",
+   "kmin": null,
+   "name": "Đậu hũ non",
+   "note": null,
+   "unit": "kg",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 45000,
+   "min": 5,
+   "qty": 17,
+   "code": "NL066",
+   "kmin": null,
+   "name": "Gói thuốc bắc hầm lẩu",
+   "note": "Táo đỏ, kỷ tử, đẳng sâm.",
+   "unit": "gói",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 300000,
+   "min": 0.3,
+   "qty": 1.3,
+   "code": "NL067",
+   "kmin": null,
+   "name": "Gia vị nấu nước dùng",
+   "note": "Quế, hồi, thảo quả.",
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 280000,
+   "min": 1,
+   "qty": 3.8,
+   "code": "NL068",
+   "kmin": null,
+   "name": "Phô mai cheddar",
+   "note": null,
+   "unit": "kg",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 600000,
+   "min": 0.3,
+   "qty": 0.9,
+   "code": "NL069",
+   "kmin": null,
+   "name": "Phô mai parmesan",
+   "note": null,
+   "unit": "kg",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 35000,
+   "min": 5,
+   "qty": 23,
+   "code": "NL070",
+   "kmin": null,
+   "name": "Sữa tươi không đường",
+   "note": "Thùng 12 hộp 1 lít.",
+   "unit": "lít",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 140000,
+   "min": 2,
+   "qty": 6.4,
+   "code": "NL071",
+   "kmin": null,
+   "name": "Kem tươi (whipping cream)",
+   "note": null,
+   "unit": "lít",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 150000,
+   "min": 4,
+   "qty": 13.6,
+   "code": "NL072",
+   "kmin": null,
+   "name": "Kem vani",
+   "note": "Hộp 4 lít, bảo quản ngăn đá.",
+   "unit": "lít",
+   "group": "dairy",
+   "active": 1
+  },
+  {
+   "avg": 250000,
+   "min": 0.5,
+   "qty": 1.3,
+   "code": "NL073",
+   "kmin": null,
+   "name": "Tiêu đen hạt",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 10000,
+   "min": 2,
+   "qty": 5.6,
+   "code": "NL074",
+   "kmin": null,
+   "name": "Muối",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 22000,
+   "min": 5,
+   "qty": 15,
+   "code": "NL075",
+   "kmin": null,
+   "name": "Đường",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 150000,
+   "min": 0.5,
+   "qty": 1.9,
+   "code": "NL076",
+   "kmin": null,
+   "name": "Sa tế",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL077",
+   "kmin": null,
+   "name": "Mắm nêm",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 80000,
+   "min": 0.5,
+   "qty": 1.5,
+   "code": "NL078",
+   "kmin": null,
+   "name": "Chao",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 70000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL079",
+   "kmin": null,
+   "name": "Tương đen",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 50000,
+   "min": 1,
+   "qty": 3.8,
+   "code": "NL080",
+   "kmin": null,
+   "name": "Tương ớt",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 45000,
+   "min": 1,
+   "qty": 3,
+   "code": "NL081",
+   "kmin": null,
+   "name": "Nước tương",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 180000,
+   "min": 0.5,
+   "qty": 1.7,
+   "code": "NL082",
+   "kmin": null,
+   "name": "Sốt ponzu",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 400000,
+   "min": 0.1,
+   "qty": 0.3,
+   "code": "NL083",
+   "kmin": null,
+   "name": "Wasabi",
+   "note": null,
+   "unit": "kg",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 120000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL084",
+   "kmin": null,
+   "name": "Sốt BBQ",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 60000,
+   "min": 2,
+   "qty": 6.8,
+   "code": "NL085",
+   "kmin": null,
+   "name": "Cà chua nghiền (sốt cà chua)",
+   "note": null,
+   "unit": "kg",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 220000,
+   "min": 1,
+   "qty": 3,
+   "code": "NL086",
+   "kmin": null,
+   "name": "Dầu ô liu",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 25000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL087",
+   "kmin": null,
+   "name": "Giấm",
+   "note": null,
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 180000,
+   "min": 2,
+   "qty": 8.4,
+   "code": "NL088",
+   "kmin": null,
+   "name": "Sốt tiêu đen pha sẵn",
+   "note": "Bếp trung tâm pha sẵn.",
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 200000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL089",
+   "kmin": null,
+   "name": "Sốt nấm pha sẵn",
+   "note": "Bếp trung tâm pha sẵn.",
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 260000,
+   "min": 1,
+   "qty": 3.4,
+   "code": "NL090",
+   "kmin": null,
+   "name": "Sốt vang đỏ pha sẵn",
+   "note": "Bếp trung tâm pha sẵn.",
+   "unit": "lít",
+   "group": "spice",
+   "active": 1
+  },
+  {
+   "avg": 180000,
+   "min": 0.5,
+   "qty": 1.9,
+   "code": "NL091",
+   "kmin": null,
+   "name": "Sốt sô-cô-la",
+   "note": null,
+   "unit": "lít",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 400000,
+   "min": 0.2,
+   "qty": 0.6,
+   "code": "NL092",
+   "kmin": null,
+   "name": "Hạnh nhân lát",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 45000,
+   "min": 6,
+   "qty": 21,
+   "code": "NL093",
+   "kmin": null,
+   "name": "Vải ngâm",
+   "note": "Lon 565 g.",
+   "unit": "lon",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 500000,
+   "min": 0.1,
+   "qty": 0.3,
+   "code": "NL094",
+   "kmin": null,
+   "name": "Bột gelatin",
+   "note": null,
+   "unit": "kg",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 55000,
+   "min": 6,
+   "qty": 21,
+   "code": "NL095",
+   "kmin": null,
+   "name": "Đào ngâm",
+   "note": "Lon 820 g.",
+   "unit": "lon",
+   "group": "other",
+   "active": 1
+  },
+  {
+   "avg": 1500,
+   "min": 50,
+   "qty": 170,
+   "code": "NL096",
+   "kmin": null,
+   "name": "Trà đen túi lọc",
+   "note": "Hộp 100 túi.",
+   "unit": "túi",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 2000,
+   "min": 30,
+   "qty": 106,
+   "code": "NL097",
+   "kmin": null,
+   "name": "Bánh quế cuộn",
+   "note": "Hộp 50 cái.",
+   "unit": "cái",
+   "group": "dry",
+   "active": 1
+  },
+  {
+   "avg": 9000,
+   "min": 48,
+   "qty": 226,
+   "code": "NL098",
+   "kmin": null,
+   "name": "Coca-Cola (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 9500,
+   "min": 24,
+   "qty": 93,
+   "code": "NL099",
+   "kmin": null,
+   "name": "Coca-Cola Zero (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 9000,
+   "min": 24,
+   "qty": 101,
+   "code": "NL100",
+   "kmin": null,
+   "name": "Sprite (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 9000,
+   "min": 24,
+   "qty": 93,
+   "code": "NL101",
+   "kmin": null,
+   "name": "Fanta Cam (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 9000,
+   "min": 24,
+   "qty": 77,
+   "code": "NL102",
+   "kmin": null,
+   "name": "Fanta Nho (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 8500,
+   "min": 24,
+   "qty": 85,
+   "code": "NL103",
+   "kmin": null,
+   "name": "Sá xị Chương Dương (lon 330ml)",
+   "note": null,
+   "unit": "lon",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 5000,
+   "min": 48,
+   "qty": 206,
+   "code": "NL104",
+   "kmin": null,
+   "name": "Nước suối (chai 500ml)",
+   "note": null,
+   "unit": "chai",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 45000,
+   "min": 20,
+   "qty": 104,
+   "code": "NL105",
+   "kmin": null,
+   "name": "Bia tươi",
+   "note": "Bom 20 lít.",
+   "unit": "lít",
+   "group": "drink",
+   "active": 1
+  },
+  {
+   "avg": 20000,
+   "min": 5,
+   "qty": 17,
+   "code": "NL106",
+   "kmin": null,
+   "name": "Gói nước dùng dashi",
+   "note": null,
+   "unit": "gói",
+   "group": "dry",
+   "active": 1
+  }
+ ],
+ "sup": [
+  {
+   "pay": "transfer",
+   "code": "NCC001",
+   "name": "Công ty Thịt bò nhập khẩu Úc Châu",
+   "active": 1
+  },
+  {
+   "pay": "transfer",
+   "code": "NCC002",
+   "name": "Công ty Thực phẩm Đại Phát",
+   "active": 1
+  },
+  {
+   "pay": "cash",
+   "code": "NCC003",
+   "name": "Rau sạch Đà Lạt Xanh",
+   "active": 1
+  },
+  {
+   "pay": "transfer",
+   "code": "NCC004",
+   "name": "Đại lý đồ uống Minh Phát",
+   "active": 1
+  },
+  {
+   "pay": "transfer",
+   "code": "NCC005",
+   "name": "Gia vị Hương Việt",
+   "active": 1
+  },
+  {
+   "pay": "transfer",
+   "code": "NCC006",
+   "name": "Bò nhập khẩu Phương Nam",
+   "active": 0
+  }
+ ],
+ "si": [
+  {
+   "ing": "NL001",
+   "sup": "NCC001",
+   "from": "2026-11-21",
+   "unit": "kg",
+   "price": 520000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 3
+  },
+  {
+   "ing": "NL002",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 780000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL003",
+   "sup": "NCC001",
+   "from": "2026-12-05",
+   "unit": "kg",
+   "price": 690000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 3
+  },
+  {
+   "ing": "NL007",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 1850000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL009",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 420000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL011",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 330000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 3
+  },
+  {
+   "ing": "NL030",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 650000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL032",
+   "sup": "NCC001",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 4500000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL004",
+   "sup": "NCC002",
+   "from": "2026-12-02",
+   "unit": "kg",
+   "price": 260000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 3
+  },
+  {
+   "ing": "NL008",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 240000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL012",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 290000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL013",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 210000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL014",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 45000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 10
+  },
+  {
+   "ing": "NL020",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "bao",
+   "price": 800000,
+   "active": 1,
+   "factor": 25,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL022",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "khay",
+   "price": 105000,
+   "active": 1,
+   "factor": 30,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL023",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 260000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL029",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 280000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL031",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 240000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL056",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "cái",
+   "price": 5000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 20
+  },
+  {
+   "ing": "NL057",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "túi",
+   "price": 54000,
+   "active": 1,
+   "factor": 6,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL058",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "gói",
+   "price": 35000,
+   "active": 1,
+   "factor": 0.5,
+   "minOrder": 4
+  },
+  {
+   "ing": "NL059",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL060",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 25000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL062",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "gói",
+   "price": 15000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL065",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 30000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL068",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 280000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL069",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 600000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL070",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 420000,
+   "active": 1,
+   "factor": 12,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL071",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 140000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL072",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "hộp",
+   "price": 600000,
+   "active": 1,
+   "factor": 4,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL085",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL086",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 220000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL091",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 180000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL092",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 400000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL093",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 540000,
+   "active": 1,
+   "factor": 12,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL094",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 500000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL095",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 660000,
+   "active": 1,
+   "factor": 12,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL096",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "hộp",
+   "price": 150000,
+   "active": 1,
+   "factor": 100,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL097",
+   "sup": "NCC002",
+   "from": "2026-11-06",
+   "unit": "hộp",
+   "price": 100000,
+   "active": 1,
+   "factor": 50,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL005",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 18000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL015",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 35000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL016",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 28000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL017",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 40000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL018",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "bó",
+   "price": 8000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 10
+  },
+  {
+   "ing": "NL019",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 30000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL021",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 16000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL033",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 25000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL034",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL035",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 50000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL036",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL037",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 30000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL038",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 25000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL039",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 40000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL040",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 20000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL041",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 22000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL042",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 18000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL043",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 120000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL044",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "quả",
+   "price": 8000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL045",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 20000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL046",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 20000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL047",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 22000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL048",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 25000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL049",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL050",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 90000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL051",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 35000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL052",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "quả",
+   "price": 15000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL053",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 35000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL054",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 70000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL055",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 120000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL061",
+   "sup": "NCC003",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 15000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 5
+  },
+  {
+   "ing": "NL026",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 1248000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL027",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 2520000,
+   "active": 1,
+   "factor": 6,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL098",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 216000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL099",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 228000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL100",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 216000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL101",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 216000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL102",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 216000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL103",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 204000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL104",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 120000,
+   "active": 1,
+   "factor": 24,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL105",
+   "sup": "NCC004",
+   "from": "2026-11-06",
+   "unit": "bom",
+   "price": 900000,
+   "active": 1,
+   "factor": 20,
+   "minOrder": 1
+  },
+  {
+   "ing": "NL006",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 220000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL024",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "thùng",
+   "price": 540000,
+   "active": 1,
+   "factor": 12,
+   "minOrder": null
+  },
+  {
+   "ing": "NL025",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "can",
+   "price": 210000,
+   "active": 1,
+   "factor": 5,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL063",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 80000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL064",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 120000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL066",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "gói",
+   "price": 45000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL067",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 300000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL073",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 250000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL074",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 10000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL075",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 22000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL076",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 150000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL077",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 60000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL078",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 80000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL079",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 70000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL080",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 50000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL081",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 45000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL082",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 180000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL083",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 400000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL084",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 120000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL087",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 25000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL088",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 180000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": 2
+  },
+  {
+   "ing": "NL089",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 200000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL090",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "lít",
+   "price": 260000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL106",
+   "sup": "NCC005",
+   "from": "2026-11-06",
+   "unit": "gói",
+   "price": 20000,
+   "active": 1,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL003",
+   "sup": "NCC006",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 720000,
+   "active": 0,
+   "factor": 1,
+   "minOrder": null
+  },
+  {
+   "ing": "NL010",
+   "sup": "NCC006",
+   "from": "2026-11-06",
+   "unit": "kg",
+   "price": 560000,
+   "active": 0,
+   "factor": 1,
+   "minOrder": 3
+  }
+ ],
+ "user": [
+  {
+   "base": 0,
+   "name": "Trần Thùy Linh",
+   "rate": 30000,
+   "role": "cashier",
+   "shared": 0,
+   "status": "active",
+   "username": "linh.tran"
+  },
+  {
+   "base": 0,
+   "name": "Lê Đăng Khoa",
+   "rate": 30000,
+   "role": "cashier",
+   "shared": 0,
+   "status": "active",
+   "username": "khoa.le"
+  },
+  {
+   "base": 0,
+   "name": "Phan Thu Trang",
+   "rate": 30000,
+   "role": "cashier",
+   "shared": 0,
+   "status": "locked",
+   "username": "trang.phan"
+  },
+  {
+   "base": 0,
+   "name": "Quầy thu ngân",
+   "rate": 0,
+   "role": "cashier",
+   "shared": 1,
+   "status": "active",
+   "username": "khu.thu.ngan"
+  },
+  {
+   "base": 0,
+   "name": "Phạm Quốc Hùng",
+   "rate": 35000,
+   "role": "kitchen",
+   "shared": 0,
+   "status": "active",
+   "username": "hung.pham"
+  },
+  {
+   "base": 0,
+   "name": "Võ Ngọc Mai",
+   "rate": 35000,
+   "role": "kitchen",
+   "shared": 0,
+   "status": "active",
+   "username": "mai.vo"
+  },
+  {
+   "base": 0,
+   "name": "Đặng Thanh Sơn",
+   "rate": 35000,
+   "role": "kitchen",
+   "shared": 0,
+   "status": "active",
+   "username": "son.dang"
+  },
+  {
+   "base": 0,
+   "name": "Huỳnh Minh Đức",
+   "rate": 33000,
+   "role": "kitchen",
+   "shared": 0,
+   "status": "active",
+   "username": "duc.huynh"
+  },
+  {
+   "base": 0,
+   "name": "Màn hình bếp",
+   "rate": 0,
+   "role": "kitchen",
+   "shared": 1,
+   "status": "active",
+   "username": "khu.bep"
+  },
+  {
+   "base": 0,
+   "name": "Nguyễn Anh Tuấn",
+   "rate": 0,
+   "role": "manager",
+   "shared": 0,
+   "status": "active",
+   "username": "tuan.nguyen"
+  },
+  {
+   "base": 0,
+   "name": "Hoàng Gia Nam",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "active",
+   "username": "nam.hoang"
+  },
+  {
+   "base": 0,
+   "name": "Ngô Tường Vy",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "active",
+   "username": "vy.ngo"
+  },
+  {
+   "base": 0,
+   "name": "Đỗ Hồng Phúc",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "active",
+   "username": "phuc.do"
+  },
+  {
+   "base": 0,
+   "name": "Trương Bảo An",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "locked",
+   "username": "an.truong"
+  },
+  {
+   "base": 0,
+   "name": "Lý Như Quỳnh",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "active",
+   "username": "quynh.ly"
+  },
+  {
+   "base": 0,
+   "name": "Vũ Thanh Bình",
+   "rate": 25000,
+   "role": "waiter",
+   "shared": 0,
+   "status": "active",
+   "username": "binh.vu"
+  },
+  {
+   "base": 0,
+   "name": "Bùi Phương Thảo",
+   "rate": 32000,
+   "role": "warehouse",
+   "shared": 0,
+   "status": "active",
+   "username": "thao.bui"
+  },
+  {
+   "base": 0,
+   "name": "Đinh Thị Hoa",
+   "rate": 32000,
+   "role": "warehouse",
+   "shared": 0,
+   "status": "active",
+   "username": "hoa.dinh"
+  }
+ ],
+ "table": [
+  {
+   "area": "Khu gia đình",
+   "code": "L2-01",
+   "seats": 4
+  },
+  {
+   "area": "Khu gia đình",
+   "code": "L2-02",
+   "seats": 10
+  },
+  {
+   "area": "Phòng VIP",
+   "code": "VIP01",
+   "seats": 8
+  },
+  {
+   "area": "Phòng VIP",
+   "code": "VIP02",
+   "seats": 12
+  },
+  {
+   "area": "Sân vườn",
+   "code": "SV01",
+   "seats": 4
+  },
+  {
+   "area": "Sân vườn",
+   "code": "SV02",
+   "seats": 8
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T01",
+   "seats": 2
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T02",
+   "seats": 2
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T03",
+   "seats": 4
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T04",
+   "seats": 4
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T05",
+   "seats": 4
+  },
+  {
+   "area": "Sảnh chính",
+   "code": "T06",
+   "seats": 6
+  }
+ ],
+ "shift": [
+  {
+   "end": "14:00:00.000000",
+   "name": "Ca sáng",
+   "start": "06:00:00.000000",
+   "active": 1
+  },
+  {
+   "end": "22:00:00.000000",
+   "name": "Ca chiều",
+   "start": "14:00:00.000000",
+   "active": 1
+  },
+  {
+   "end": "14:00:00.000000",
+   "name": "Ca gãy",
+   "start": "10:00:00.000000",
+   "active": 1
+  },
+  {
+   "end": "23:00:00.000000",
+   "name": "Ca tối",
+   "start": "17:00:00.000000",
+   "active": 1
+  }
+ ],
+ "hours": [
+  {
+   "to": "22:00:00.000000",
+   "dow": 0,
+   "from": "09:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "22:00:00.000000",
+   "dow": 1,
+   "from": "10:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "22:00:00.000000",
+   "dow": 2,
+   "from": "10:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "22:00:00.000000",
+   "dow": 3,
+   "from": "10:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "22:00:00.000000",
+   "dow": 4,
+   "from": "10:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "23:00:00.000000",
+   "dow": 5,
+   "from": "10:00:00.000000",
+   "open": 1
+  },
+  {
+   "to": "23:00:00.000000",
+   "dow": 6,
+   "from": "09:00:00.000000",
+   "open": 1
+  }
+ ]
+}

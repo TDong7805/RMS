@@ -212,7 +212,7 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
 - `WarehouseDashboardPage.tsx`: khung "Phiếu mua chờ nhận" không còn bị cắt dòng cuối ở 1440 (cao theo nội dung, khung kiểm kê giãn lấp chỗ); 4 ô số 2 ô/hàng dưới 1280px; 2 bảng dưới xếp dọc dưới 1280px (đủ cột ở 1024). Kiểm 1440 / 1024 / tối, `tsc` + `eslint` sạch.
 - Thêm (chủ dự án duyệt): bảng Nhập – xuất – tồn gọn 7 cột (mã dưới tên, đủ cột ở 1024), cột Xuất chữ cam, dấu trừ "−" thống nhất, phiếu nhận hôm nay ghi "Hôm nay", hao hụt gộp 1 dòng/nguyên liệu.
 - Bố cục mới theo Tổng quan Quản lý (chủ dự án duyệt): dải số liệu liền + cột nhỏ 7 ngày, biểu đồ + "Cần xem", bảng cần nhập | phiếu mua chờ nhận (danh sách gọn) + hao hụt (thanh ngang). Dùng chung `BlockHead` / `HeadLink` / `KpiCell` của `features/dashboard/OverviewBlocks.tsx`.
-- Tồn âm NL004: do dữ liệu mẫu lệch ngày, không phải lỗi app (trigger chặn tồn âm); sửa bằng migration `db/dev` mới khi bổ sung dữ liệu Kho.
+- Tồn âm NL004: do dữ liệu mẫu lệch ngày, không phải lỗi app (trigger chặn tồn âm); sửa bằng migration `db/dev` mới khi bổ sung dữ liệu Kho. **Đã xong 11/12/2026** bằng bộ dữ liệu mẫu 2 tháng (Phiên 23): tồn không bao giờ âm.
 - Đề xuất chưa sửa + câu hỏi tồn âm: `docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md` mục "Đợt Kho — Phiên 1".
 
 #### Đợt Kho — Impeccable chấm + dò lỗi Tổng quan kho và Nguyên liệu (09/12/2026, rms_test)
@@ -502,7 +502,7 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - Nguyên nhân: `V3_1` được sửa thêm MA040–MA056 ngày 19/11, sau khi `rms_db` đã chạy bản cũ 39 món (17/11). Lần sửa mã kiểm tra Flyway ngày 08/12 không thêm món. Vì vậy nhóm "Nước ngọt có ga" có 0 món và các set thiếu món.
   - Cách sửa: thêm bản dữ liệu mẫu mới `db/dev/V34_1__bo_sung_mon_mau_thieu.sql` (chỉ thêm khi còn thiếu). Đã thử trên `rms_test` tạo mới: không đổi gì. Trên `rms_db` (đã sao lưu ở `backend/backups/rms_db_truoc_V34_1_2026-12-08.sql`): 56 món, đủ ảnh, nhóm nước ngọt 6 món, các set có lại 7 / 5 / 7 món.
   - 3 set cũ "Chỉ trợ lý gợi ý" giữ nguyên theo ý chủ dự án.
-  - **Còn mở:** dữ liệu mẫu Kho trên `rms_db` cũng thiếu tương tự (29 nguyên liệu, bản mẫu hiện tại hơn 100). Công thức của 17 món bổ sung chưa thêm vì nguyên liệu chưa có. Chủ dự án chốt: **để tới đợt sửa Kho** (khi đó thêm bản bổ sung tương tự cho nguyên liệu + công thức).
+  - **Còn mở (đã xử lý 11/12/2026: lệnh nạp mẫu 2 tháng tự bổ sung nguyên liệu, giá nhà cung cấp, công thức còn thiếu):** dữ liệu mẫu Kho trên `rms_db` cũng thiếu tương tự (29 nguyên liệu, bản mẫu hiện tại hơn 100). Công thức của 17 món bổ sung chưa thêm vì nguyên liệu chưa có. Chủ dự án chốt: **để tới đợt sửa Kho** (khi đó thêm bản bổ sung tương tự cho nguyên liệu + công thức).
 - **Ảnh món trên `rms_db` vẫn là bộ cũ (08/12/2026, khuya):**
   - Nguyên nhân: bộ ảnh nền đen mới (commit `1883f37`, 03/12: 48 ảnh món, 3 ảnh nhóm) đã thay trong `backend/database/seed-images`, nhưng `SeedImageLoader` chỉ gắn ảnh cho mục chưa có ảnh, nên 39 món của `rms_db` giữ bản chép ngày 17/11.
   - Sửa (chủ dự án chọn "tự cập nhật"): bộ nạp ghi nhớ dấu vân tay file mẫu + khóa ảnh đã chép (`dev.seed_image_versions`). File mẫu đổi mà mục vẫn dùng đúng ảnh đã chép thì tự thay và xóa ảnh cũ; Quản lý đã đổi ảnh thì không đụng. CSDL cũ: chép lại một lần, trừ mục có nhật ký "Cập nhật …".
@@ -518,3 +518,19 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
 - **#8 Nguyên liệu:** mặc định xếp theo mức gấp (Hết hàng → Sắp hết → Đủ, ngừng sử dụng cuối; cùng mức thì tồn / tối thiểu thấp hơn lên trước) — máy chủ thêm `sort=level`; cột Tình trạng tồn bấm để đổi chiều. Ô tick ở từng dòng (nguyên liệu đang dùng, giữ khi chuyển trang) + nút "Tạo phiếu mua (n)" mở form Phiếu mua điền sẵn (`?nl=`), "Bỏ chọn".
 - Test API: `06-kho.mjs` thêm bước xếp theo mức gấp. Đặc tả `DacTa_UC_QuanLyKho.docx` UC-KHO-02: cách xếp mặc định + luồng 6e tick chọn → Tạo phiếu mua.
 - **Chấm lại Nguyên liệu** (critique A+B cùng báo cáo với Chấm công): 28/40, bộ dò 0. Đã sửa P1 + P2: tick giữ khi mở chi tiết rồi quay lại (lưu trong thẻ trình duyệt; bấm Tạo phiếu mua thì xóa), bấm cả ô đầu dòng là tick (không lỡ mở chi tiết); dưới 1280 mã thành dòng phụ dưới tên (tên không còn 3 dòng); lời nhắc bằng chữ "Tick nguyên liệu để gộp vào một phiếu mua" / "Đã chọn n · m món ở trang khác hoặc đang bị lọc" (đọc to khi đổi); dòng đã tick vẫn đổi nền khi rê chuột; lời nhắc + Bỏ chọn + Tạo phiếu mua thành một nhóm canh phải. Để sau (P3): ô chọn tất cả trạng thái một phần, gợi ý cho dòng ngừng dùng, chú thích chiều xếp "Gấp nhất trước", vùng bấm 32px.
+
+#### Dữ liệu mẫu 2 tháng (11/12/2026, Phiên 23, rms_test)
+- **Lệnh mới** `node backend/database/mau-2-thang/nap-mau.mjs [--db rms_db]`: xóa dữ liệu phát sinh rồi mô phỏng 2 tháng tới ngày chạy lệnh (cùng ngày thì cùng bộ số). `.\dev.ps1 -ResetTest` tự chạy sau khi backend lên. Với `rms_db`: sao lưu vào `backend/backups/` rồi hỏi lại; không xóa CSDL. Thiếu nguyên liệu / công thức mẫu thì tự bổ sung (xử lý chỗ thiếu Kho của `rms_db`).
+- **Vì sao chạy lúc nạp, không sinh sẵn file:** hệ số thứ 6–7 phải rơi đúng thứ của ngày nạp; file cố định nạp vào ngày khác sẽ lệch ngày đông khách.
+- **Tham số đo từ `data-raw/`** (`mau-2-thang/tham-so.json`): giờ đông khách theo Pizza (đỉnh 12–13h, 18–19h, dồn sang tối vì quán bò), hệ số thứ theo Recruit nhóm Yakiniku (T2 0,80 … T6 1,24, T7 1,21), cỡ nhóm, đặt trước mấy ngày (36% trong ngày, 16% trước 1 ngày), mưa theo ngày 2025 của Open-Meteo (≥ 5 mm bớt 10%, ≥ 20 mm bớt 15%), vài ngày lễ.
+- **Kết quả một lần nạp (11/12):** ~1.350 đơn, ~21,9 bàn/ngày, 3,4 khách/bàn, ~1,24 triệu/hóa đơn, ~1,64 tỷ / 61 ngày; ~330 lịch đặt (hủy, không đến, 7 ngày tới); 109 phiếu mua (thịt 2 lần/tuần, rau gần như mỗi ngày, đồ uống / gia vị 1 lần/tuần), ~118 phiếu nhập, ~137 phiếu xuất / chuyển, 9 kiểm kê, ~98 lần trả nợ, ~59.000 dòng sổ kho; ~1.000 ca, ~800 lượt chấm công, 1 kỳ lương đã chốt. Món nổi bật trên website: Ribeye, Phở bò, Striploin, Bít tết chảo gang…
+- **Tự kiểm trong lệnh:** hóa đơn = tổng món, thanh toán = hóa đơn, set = giá set, mã không trùng, sổ kho cộng lại = tồn từng nguyên liệu, không tồn âm (cả Kho chính lẫn Bếp & quầy). Kiểm thêm trên CSDL: 0 nguyên liệu lệch sổ.
+- **Test API trên `rms_test` làm mới:** 986/986. Hai bước từng hỏng do dữ liệu, đã sửa ở bộ sinh: người đã khóa (Phan Thu Trang) vẫn có ca tuần trước; bếp luôn được chuyển đủ ít nhất 2 phần món dùng nhiều nguyên liệu nhất (trước đó Tomahawk không bao giờ đủ 1,1 kg nên Set Tomahawk bị ẩn). Lịch đặt còn lại của hôm nay xếp ngoài Sảnh chính.
+- **Chụp kiểm (không bấm nút đổi dữ liệu):** Tổng quan + Xem số liệu Quản lý, Tổng quan kho, Nguyên liệu, Sơ đồ + Hóa đơn Thu ngân, Chấm công, website; Giờ đông khách / Số khách đã có số.
+- **Dọn chữ "dự báo"** (đã chốt 09/12): mục JUnit ở `TIEN_DO_THU_NGAN_BEP.md`, 1 câu ở `CodeUC_QLNH.docx` và `DacTa_UC_DatMon_Bep_ThuNgan.docx` (nhóm món: "để kho trừ đúng từng loại"), kế hoạch / quy tắc giao diện (không đưa lên git).
+- **Đã nạp vào `rms_db`** (chủ dự án đồng ý, 11/12/2026 15:23):
+  - chạy backend một lần để `rms_db` lên bản 37 (V35, V35_1, V36, V37 đều chạy thành công);
+  - sao lưu `backend/backups/rms_db_truoc_nap_mau_2026-12-11_1523.sql`;
+  - bổ sung 77 nguyên liệu còn thiếu, kèm giá nhà cung cấp và công thức: giờ có 106 nguyên liệu, 319 dòng công thức, mọi món đang bán đều có công thức;
+  - nạp 1.329 đơn, 1,56 tỷ; sổ kho khớp tồn, không tồn âm.
+

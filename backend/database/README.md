@@ -32,6 +32,24 @@ Flyway xem bảng `flyway_schema_history` và tự chạy những file SQL chưa
 | `src/main/resources/db/dev/V20_1__phuc_vu_khu_vuc_mau.sql` | Gán khu cho các ca mẫu của phục vụ (nam.hoang, vy.ngo → Tầng 1; phuc.do → Tầng 2; quynh.ly → Sân vườn; binh.vu → Phòng VIP) | Chỉ profile `dev` |
 | `backend/database/rms_verify.sql` | 11 phép kiểm tra ràng buộc, tự ROLLBACK | Chạy tay khi cần, trên CSDL phát triển |
 
+## Dữ liệu mẫu 2 tháng (nạp lại được, tính tới hôm nay)
+
+Các file `db/dev` tính ngày theo **lúc tạo CSDL**, nên vài tuần sau số liệu cũ đi. Lệnh dưới **xóa dữ liệu phát sinh**
+(đơn, hóa đơn, đặt bàn, ca làm, chấm công, lương, phiếu kho, công nợ, thông báo) rồi **mô phỏng lại 2 tháng tới hôm nay**.
+Món, công thức, nguyên liệu, nhà cung cấp, tài khoản, bàn, website giữ nguyên.
+
+```powershell
+node backend/database/mau-2-thang/nap-mau.mjs                 # rms_test (mặc định)
+node backend/database/mau-2-thang/nap-mau.mjs --db rms_db     # sao lưu rms_db vào backend/backups/ rồi hỏi lại trước khi nạp
+node backend/database/mau-2-thang/nap-mau.mjs --chi-ghi x.sql # chỉ ghi câu lệnh ra file
+```
+
+- CSDL phải ở bản 37 trở lên (chạy backend một lần trước). Thiếu nguyên liệu / công thức mẫu thì lệnh tự bổ sung ("chỉ thêm khi còn thiếu").
+- `.\dev.ps1 -ResetTest` tự chạy lệnh này sau khi backend lên.
+- Tham số (giờ đông khách, hệ số thứ, cỡ nhóm, đặt trước mấy ngày, mưa) ở `mau-2-thang/tham-so.json`, đo từ dữ liệu nhà hàng thật
+  trong `data-raw/` (không đưa lên git, nguồn ở `data-raw/NGUON.txt`). Dữ liệu gốc dùng để bổ sung: `mau-2-thang/ref.json`.
+- Cùng một ngày chạy thì ra cùng bộ số. Không dùng cho môi trường thật.
+
 Phần nào của dữ liệu mẫu đang mô phỏng actor chưa làm: xem [docs/du-lieu/DU_LIEU_GIA.md](../../docs/du-lieu/DU_LIEU_GIA.md).
 
 Profile `dev` là mặc định khi chạy `mvn spring-boot:run`, IntelliJ hoặc `dev.bat`. Khi chạy thật (`prod`), thư mục

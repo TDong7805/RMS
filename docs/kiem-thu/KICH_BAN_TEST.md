@@ -45,7 +45,7 @@ Từ 26/11/2026 không vai trò nào bị khóa vì chưa chấm công (bếp, p
 ### Lưu ý dữ liệu mẫu
 
 - Bàn **T03, VIP01, SV01** đang có khách; **VIP01** đang yêu cầu thanh toán. Bàn trống để thử: **T05** (khu Sảnh chính, Tầng 1).
-- *T-bone bò Úc 450g* tạm hết hôm nay. Có khoảng 2 tháng hóa đơn, chấm công từ đầu tháng trước, kỳ lương tháng trước đã chốt.
+- *T-bone bò Úc 450g* hết hàng (nhà cung cấp Phương Nam đã ngừng) và tạm hết hôm nay. Có khoảng 2 tháng bán hàng tính tới hôm nay (~22 bàn/ngày, thứ 6–7 đông hơn, mọi đơn có số khách, ~20% bàn đặt trước), kho chạy theo lượng bán (phiếu mua, nhập, chuyển vào bếp, kiểm kê hằng tuần, công nợ), ca làm + chấm công khớp ca, kỳ lương tháng trước đã chốt. Hôm nay còn vài lịch đặt ở Khu gia đình / Phòng VIP / Sân vườn; Sảnh chính để trống cho khách vãng lai. Nạp lại tới ngày hiện tại: `node backend/database/mau-2-thang/nap-mau.mjs` (hoặc `.\dev.ps1 -ResetTest`).
 - Chỉ gửi món được trong giờ mở cửa. **Bắt buộc phục vụ xác nhận món** đang bật (Cấu hình → Gọi món tại bàn).
 - Với mọi trang có bảng: kiểm thêm **phân trang** (10 dòng / trang, dòng "Hiển thị x–y trên z"), **trạng thái rỗng** khi lọc không ra gì,
   và **thu nhỏ cửa sổ** (bảng cuộn ngang, không vỡ). Không ghi lại ở từng trang cho đỡ dài.
