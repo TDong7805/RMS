@@ -7,10 +7,11 @@ import { StaffPortalShell } from '@/features/self/StaffPortalShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
-import { BlockError, EmptyState } from '@/components/common/EmptyState';
-import { Field, SelectInput, TextInput } from '@/components/common/Form';
+import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
+import { Field, SearchInput, SelectInput, TextInput } from '@/components/common/Form';
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
-import { DataTable, PageHeader, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { normalizeVi } from '@/lib/normalize';
 import { createAttendance, deleteAttendance, getAttendance, getEmployees, updateAttendance } from '@/api/payroll';
 import { attendancePhotoUrl } from '@/api/attendance-admin';
 import { AttendanceImportDialog } from '@/features/payroll/AttendanceImportDialog';
@@ -20,6 +21,7 @@ import type { AttendanceInput, AttendanceRow } from '@/types';
 
 const monthStart = () => `${todayKey().slice(0, 8)}01`;
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
+const PAGE_SIZE = 20;
 const hours = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 function rangeError(from: string, to: string) {
@@ -48,6 +50,15 @@ export default function AttendancePage() {
   const [deleting, setDeleting] = useState<AttendanceRow | null>(null);
   const [photos, setPhotos] = useState<AttendanceRow | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ['thu-ngan', 'attendance'] });
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  // Đổi lọc / tìm thì về trang 1 (đặt trong lúc vẽ, không dùng effect).
+  const filterKey = `${userId}|${from}|${to}|${q}`;
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (prevKey !== filterKey) {
+    setPrevKey(filterKey);
+    setPage(1);
+  }
 
   const del = useMutation({
     mutationFn: (r: AttendanceRow) => deleteAttendance(r.id),
@@ -63,6 +74,18 @@ export default function AttendancePage() {
   });
 
   const d = list.data;
+  const needle = normalizeVi(q.trim());
+  const byName = <T extends { userName: string }>(rows: T[]) => (needle ? rows.filter((r) => normalizeVi(r.userName).includes(needle)) : rows);
+  const items = d ? byName(d.items) : [];
+  const totals = d ? byName(d.totals) : [];
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  // Danh sách ngắn lại (xóa dòng cuối của trang cuối, tải lại ít hơn) thì lùi về trang cuối còn dòng.
+  const cur = Math.min(page, pageCount);
+  const shown = items.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
+  // 3 ô số theo đúng phần đang xem: có chữ trong ô tìm thì tính trên các dòng đã lọc.
+  const stats = !d ? null : needle
+    ? { hours: items.reduce((n, r) => n + r.hours, 0), count: items.length, people: totals.length, missing: items.filter((r) => !r.checkOut).length }
+    : { hours: d.totalHours, count: d.items.length, people: d.totals.length, missing: d.missingOutCount };
   return (
     <StaffPortalShell wide crumb="Chấm công nhân viên">
       <div className="min-w-0 space-y-4">
@@ -81,10 +104,22 @@ export default function AttendancePage() {
             <SelectInput
               aria-label="Lọc nhân viên"
               value={userId}
-              onChange={(e) => setUserId(e.target.value)}
+              onChange={(e) => {
+                setUserId(e.target.value);
+                setQ(''); // ô chọn và ô tìm cùng lọc theo nhân viên — dùng một ô thì xóa ô kia để không chặn nhau
+              }}
               placeholder="Tất cả nhân viên"
               options={(employees.data ?? []).map((e) => ({ value: e.id, label: `${e.name} – ${e.roleName}${e.locked ? ' (đã khóa)' : ''}` }))}
               className="w-full sm:w-[280px]"
+            />
+            <SearchInput
+              value={q}
+              onChange={(v) => {
+                setQ(v);
+                if (v.trim()) setUserId('');
+              }}
+              placeholder="Tìm theo tên nhân viên"
+              className="w-full sm:w-[220px]"
             />
             <div className="flex items-center gap-2">
               <TextInput type="date" aria-label="Từ ngày" value={from} max={to} onChange={(e) => setFrom(e.target.value)} invalid={Boolean(err)} className="w-[150px]" />
@@ -102,22 +137,24 @@ export default function AttendancePage() {
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-3">
-              <StatTile label="Tổng giờ công" value={hours(d.totalHours)} tone="accent" hint={`${d.items.length} lượt chấm công`} />
-              <StatTile label="Nhân viên có chấm công" value={d.totals.length} />
-              <StatTile label="Thiếu giờ ra" value={d.missingOutCount} tone={d.missingOutCount ? 'warning' : 'default'} hint={d.missingOutCount ? 'Cần sửa trước khi chốt lương' : 'Không có'} />
+              <StatTile label="Tổng giờ công" value={hours(stats!.hours)} tone="accent" hint={`${stats!.count} lượt chấm công${needle ? ' · theo ô tìm' : ''}`} />
+              <StatTile label="Nhân viên có chấm công" value={stats!.people} />
+              <StatTile label="Thiếu giờ ra" value={stats!.missing} tone={stats!.missing ? 'warning' : 'default'} hint={stats!.missing ? 'Cần sửa trước khi chốt lương' : 'Không có'} />
             </div>
             <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
               <Card className="overflow-hidden">
                 {d.items.length === 0 ? (
                   <div className="p-5"><EmptyState icon={ClipboardCheck} title="Chưa có chấm công trong khoảng ngày này" description="Nhập từ file Excel hoặc thêm tay." /></div>
+                ) : items.length === 0 ? (
+                  <FilteredEmpty title={`Không có nhân viên nào tên “${q.trim()}”`} onClear={() => setQ('')} />
                 ) : (
                   <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-                    <DataTable minWidth={900}>
+                    <DataTable minWidth={860 /* 1280: khung bảng ~890px khi có cột Tổng giờ bên phải */}>
                       <thead>
-                        <tr><Th>Nhân viên</Th><Th>Ngày</Th><Th>Giờ vào</Th><Th>Giờ ra</Th><Th className="text-right">Số giờ</Th><Th>Nguồn</Th><Th>Ghi chú</Th><Th /></tr>
+                        <tr><Th>Nhân viên</Th><Th>Ngày</Th><Th>Giờ vào</Th><Th>Giờ ra</Th><Th className="text-right">Số giờ</Th><Th>Nguồn</Th><Th>Ghi chú</Th><Th><span className="sr-only">Thao tác</span></Th></tr>
                       </thead>
                       <tbody>
-                        {d.items.map((r) => (
+                        {shown.map((r) => (
                           <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
                             <Td><p className="font-semibold">{r.userName}</p><p className="text-[12px] text-[var(--text-muted)]">{r.roleName}</p></Td>
                             <Td className="whitespace-nowrap font-mono text-[13px]">{dmy(r.date)}</Td>
@@ -155,18 +192,19 @@ export default function AttendancePage() {
                         ))}
                       </tbody>
                     </DataTable>
+                    <Pagination page={cur} pageCount={pageCount} total={items.length} pageSize={PAGE_SIZE} onChange={setPage} unit="lượt" />
                   </div>
                 )}
               </Card>
               <Card padded className="h-fit">
                 <CardHeader title="Tổng giờ theo nhân viên" description={`${dmy(from)} – ${dmy(to)}`} />
-                {d.totals.length === 0 ? (
+                {totals.length === 0 ? (
                   <p className="mt-3 text-[13.5px] text-[var(--text-muted)]">Không có dữ liệu.</p>
                 ) : (
                   <ul className="mt-3 divide-y divide-[var(--border)] text-[13.5px]">
-                    {d.totals.map((t) => (
+                    {totals.map((t) => (
                       <li key={t.userId} className="flex items-center justify-between gap-2 py-2">
-                        <button type="button" className="min-w-0 text-left hover:text-[var(--accent)]" onClick={() => setUserId(t.userId)}>
+                        <button type="button" className="min-w-0 text-left hover:text-[var(--accent)]" onClick={() => { setUserId(t.userId); setQ(''); }}>
                           <p className="truncate font-semibold">{t.userName}</p>
                           <p className="text-[12px] text-[var(--text-muted)]">{t.days} ngày{t.missingOut ? ` · ${t.missingOut} thiếu giờ ra` : ''}</p>
                         </button>

@@ -23,7 +23,8 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
           <p className="mt-1 text-[14px] text-[var(--text-secondary)] [text-wrap:pretty]">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {/* max-w-full: màn hẹp (390) nút tự xuống dòng thay vì đẩy trang tràn ngang. */}
+      {actions ? <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }

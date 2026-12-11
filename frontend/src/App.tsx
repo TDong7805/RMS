@@ -5,6 +5,7 @@ import { RouterProvider, createBrowserRouter, useLocation } from 'react-router-d
 import { useEffect } from 'react';
 import { initTheme, useUiStore } from '@/lib/ui-store';
 import { SessionWatcher } from '@/components/auth/RequireAuth';
+import { IdleLogout } from '@/components/auth/IdleLogout';
 import { AppRoutes } from './routes';
 
 const queryClient = new QueryClient({
@@ -70,6 +71,7 @@ function Root() {
     <>
       <AppToaster />
       <SessionWatcher />
+      <IdleLogout />
       <AppRoutes />
     </>
   );

@@ -143,7 +143,7 @@ export function DishFormPage() {
         ) : !loaded ? (
           <Card padded><div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div></Card>
         ) : (
-          <form id="dish-form" onSubmit={submit} noValidate className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <form id="dish-form" onSubmit={submit} noValidate className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               <Card padded>
                 <CardHeader title="Thông tin cơ bản" />
@@ -215,7 +215,8 @@ export function DishFormPage() {
               </Card>
             </div>
 
-            <div className="min-w-0 space-y-4">
+            {/* Dưới 1280: Ảnh + Đang bán nằm dưới form, 2 ô cạnh nhau (từ 640px); từ 1280 thành cột phải 300px. */}
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:flex xl:flex-col">
               <Card padded>
                 <CardHeader title="Ảnh món ăn" />
                 <div className="mt-3">

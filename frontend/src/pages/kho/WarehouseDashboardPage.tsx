@@ -213,7 +213,8 @@ function OverviewBody({ d, fetching, periodLabel }: { d: WarehouseDashboard; fet
           ) : (
             <>
               <p className="px-5 pb-2 text-[12.5px] text-[var(--text-muted)]">Chọn các nguyên liệu muốn mua rồi bấm “Đặt mua các món đã chọn”.</p>
-              <DataTable minWidth={460}>
+              {/* Màn hẹp (390): bỏ cột Tình trạng, nhãn nằm dưới tên — bảng vừa khung, không cuộn ngang. */}
+              <DataTable minWidth={330}>
                 <thead>
                   <tr>
                     <Th className="w-12">
@@ -230,7 +231,7 @@ function OverviewBody({ d, fetching, periodLabel }: { d: WarehouseDashboard; fet
                     <Th>Nguyên liệu</Th>
                     <Th className="text-right">Tồn</Th>
                     <Th className="text-right">Tối thiểu</Th>
-                    <Th>Tình trạng</Th>
+                    <Th className="hidden sm:table-cell">Tình trạng</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -245,10 +246,11 @@ function OverviewBody({ d, fetching, periodLabel }: { d: WarehouseDashboard; fet
                       <Td>
                         <Link to={`/kho/nguyen-lieu/${r.id}`} className="font-semibold hover:text-[var(--accent)]">{r.name}</Link>
                         <span className="ml-2 font-mono text-[12px] text-[var(--text-muted)]">{r.code}</span>
+                        <span className="mt-1 block sm:hidden"><StockLevelBadge level={r.level} /></span>
                       </Td>
                       <Td className="whitespace-nowrap text-right font-mono">{formatQty(r.onHand, r.unit)}</Td>
                       <Td className="whitespace-nowrap text-right font-mono text-[var(--text-secondary)]">{formatQty(r.minLevel, r.unit)}</Td>
-                      <Td><StockLevelBadge level={r.level} /></Td>
+                      <Td className="hidden sm:table-cell"><StockLevelBadge level={r.level} /></Td>
                     </tr>
                   ))}
                 </tbody>
@@ -267,12 +269,12 @@ function OverviewBody({ d, fetching, periodLabel }: { d: WarehouseDashboard; fet
 }
 
 /** Cột nhỏ theo ngày dưới con số (ngày cuối tô đậm), giống dải số liệu Quản lý. Lấy tối đa 7 ngày cuối của biểu đồ. */
-function SeriesBars({ series, field, tone }: { series: WarehouseDashboard['series']; field: 'inValue' | 'outValue'; tone: 'in' | 'out' }) {
+function SeriesBars({ series, field }: { series: WarehouseDashboard['series']; field: 'inValue' | 'outValue' }) {
   const days = series.slice(-7);
   return (
     <TrendBars
       label={`${field === 'inValue' ? 'Tiền nhập' : 'Giá trị xuất'} ${days.length} ngày`}
-      lastClass={tone === 'in' ? 'bg-[var(--chart-line)]' : 'bg-[var(--chart-4)]'}
+      // Cột hôm nay luôn chàm đậm: cột ngày cũ (--chart-bar) đã đậm lên 3:1, màu chart-4 nhạt sẽ lẫn với cột cũ.
       points={days.map((p) => ({ key: p.label, tick: p.label.slice(0, 2), title: p.label, value: p[field], valueText: formatCurrency(p[field]) }))}
     />
   );
@@ -320,10 +322,10 @@ function KpiBand({ d, periodLabel }: { d: WarehouseDashboard; periodLabel: strin
         <BandRow>Trong kỳ · {periodLabel}</BandRow>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-px border-t border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
-        <KpiCell label="Tổng tiền nhập" bars={<SeriesBars series={d.series} field="inValue" tone="in" />} foot={<span className="text-[var(--text-muted)]" title="Theo phiếu mua và nhập không phiếu">Phiếu mua + nhập không phiếu</span>}>
+        <KpiCell label="Tổng tiền nhập" bars={<SeriesBars series={d.series} field="inValue" />} foot={<span className="text-[var(--text-muted)]" title="Theo phiếu mua và nhập không phiếu">Phiếu mua + nhập không phiếu</span>}>
           {formatCurrency(d.purchaseTotal)}
         </KpiCell>
-        <KpiCell label="Tổng giá trị xuất" bars={<SeriesBars series={d.series} field="outValue" tone="out" />} foot={<span className="text-[var(--text-muted)]">Theo giá vốn lúc xuất</span>}>
+        <KpiCell label="Tổng giá trị xuất" bars={<SeriesBars series={d.series} field="outValue" />} foot={<span className="text-[var(--text-muted)]">Theo giá vốn lúc xuất</span>}>
           {formatCurrency(d.issueValue)}
         </KpiCell>
         <KpiCell label="Giá trị hao hụt" foot={<span className="text-[var(--text-muted)]">Xuất hủy + kiểm kê giảm</span>}>

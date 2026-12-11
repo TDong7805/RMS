@@ -223,7 +223,7 @@ html[data-shell='noi-bo'] [data-theme='light'] {
   --chart-line: #24347a;
   --chart-line-previous: #b4bbcd;
   --chart-grid: #e8ebf2;
-  --chart-bar: #d5daee;
+  --chart-bar: #858fc0; /* 3,1:1 so với nền thẻ trắng (cột nhỏ ngày cũ không chìm — trước 1,39:1) */
   --chart-1: #24347a;
   --chart-2: #d9821f;
   --chart-3: #1f6b4c;

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { cn } from '@/lib/cn';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, CheckCheck, Plus, Send, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -294,9 +295,9 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
           />
         </Toolbar>
         {/* 1024: cột Sổ sách (và Tồn hiện tại của Quản lý) nằm dưới số thực tế; từ 1280 tách cột riêng.
-            Phiếu xem / duyệt vừa khung 1024; phiếu đang đếm (có ô nhập) cuộn ngang để ô nhập không bị ép hẹp. */}
+            Phiếu đang đếm (có ô nhập): dưới 1400px ô Lý do · ghi chú xuống một hàng riêng dưới dòng — bảng vừa khung, không cuộn ngang. */}
         <div className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
-        <DataTable minWidth={editable ? 880 : 640 /* phiếu đang đếm có ô nhập: giữ ô đủ rộng, khung cuộn ngang ở 1024 */}>
+        <DataTable minWidth={640}>
           <thead>
             <tr>
               <Th>Nguyên liệu</Th>
@@ -304,7 +305,7 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
               <Th>Số lượng thực tế</Th>
               <Th className="text-right">Chênh lệch</Th>
               <Th className="text-right">Giá trị{valueLabel}</Th>
-              <Th>Lý do · ghi chú</Th>
+              <Th className={editable ? 'hidden min-[1400px]:table-cell' : undefined}>Lý do · ghi chú</Th>
               {mode === 'manager' ? <Th className="hidden text-right xl:table-cell" title="Có thể khác Sổ sách nếu hàng đã chuyển sau lúc đếm; duyệt chỉ cộng / trừ phần chênh lệch">Tồn hiện tại (nơi kiểm)</Th> : null}
               {editable ? <Th className="text-right"><span className="sr-only">Thao tác</span></Th> : null}
             </tr>
@@ -317,8 +318,41 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                 const draft = drafts[l.id] ?? {};
                 const needEst = l.diff !== null && l.diff > 0 && l.avgCost === null;
                 const err = (k: string) => errors[`lines.${l.id}.${k}`];
+                // Dòng có chênh lệch (hoặc đã có lý do) cần ô Lý do: dưới 1400px hiện ở hàng riêng ngay dưới.
+                const reasonRow = editable && Boolean(l.diff || l.reason);
+                const reasonFields = (inline: boolean) => (
+                  <div className={inline ? 'space-y-1.5' : 'flex flex-wrap items-start gap-2'}>
+                    <div className={inline ? undefined : 'w-[220px]'}>
+                      <SelectInput
+                        aria-label={`Lý do ${l.name}`}
+                        value={l.reason ?? ''}
+                        invalid={Boolean(err('reason'))}
+                        onChange={(e) => void saveLine(l, { reason: (e.target.value || null) as StocktakeReason | null })}
+                        placeholder="— Chọn lý do —"
+                        options={REASONS.map((r) => ({ value: r, label: STOCKTAKE_REASON[r] }))}
+                      />
+                      <RowError text={err('reason')} />
+                    </div>
+                    <div className={inline ? undefined : 'min-w-[200px] flex-1'}>
+                      <TextInput
+                        aria-label={`Ghi chú ${l.name}`}
+                        placeholder={l.reason === 'other' ? 'Ghi chú (bắt buộc)' : 'Ghi chú'}
+                        maxLength={200}
+                        value={draft.note ?? l.note}
+                        invalid={Boolean(err('note'))}
+                        onChange={(e) => setDrafts((p) => ({ ...p, [l.id]: { ...p[l.id], note: e.target.value } }))}
+                        onBlur={() => {
+                          const t = drafts[l.id]?.note;
+                          if (t !== undefined && t !== l.note) void saveLine(l, { note: t });
+                        }}
+                      />
+                      <RowError text={err('note')} />
+                    </div>
+                  </div>
+                );
                 return (
-                  <tr key={l.id} className="align-top">
+                  <Fragment key={l.id}>
+                  <tr className={cn('align-top', reasonRow && 'max-[1399px]:[&>td]:border-b-0')}>
                     <Td className="min-w-[160px] xl:min-w-[200px]">
                       <p className="font-semibold">{l.name}</p>
                       <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.code}</span> · {INGREDIENT_GROUPS[l.group]}{!l.active ? ' · ngừng sử dụng' : ''}</p>
@@ -383,32 +417,9 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                         ) : null
                       ) : null}
                     </Td>
-                    <Td className="w-[180px] xl:w-[220px]">
+                    <Td className={editable ? 'hidden w-[220px] min-[1400px]:table-cell' : 'w-[180px] xl:w-[220px]'}>
                       {editable && l.diff ? (
-                        <div className="space-y-1.5">
-                          <SelectInput
-                            aria-label={`Lý do ${l.name}`}
-                            value={l.reason ?? ''}
-                            invalid={Boolean(err('reason'))}
-                            onChange={(e) => void saveLine(l, { reason: (e.target.value || null) as StocktakeReason | null })}
-                            placeholder="— Chọn lý do —"
-                            options={REASONS.map((r) => ({ value: r, label: STOCKTAKE_REASON[r] }))}
-                          />
-                          <RowError text={err('reason')} />
-                          <TextInput
-                            aria-label={`Ghi chú ${l.name}`}
-                            placeholder={l.reason === 'other' ? 'Ghi chú (bắt buộc)' : 'Ghi chú'}
-                            maxLength={200}
-                            value={draft.note ?? l.note}
-                            invalid={Boolean(err('note'))}
-                            onChange={(e) => setDrafts((p) => ({ ...p, [l.id]: { ...p[l.id], note: e.target.value } }))}
-                            onBlur={() => {
-                              const t = drafts[l.id]?.note;
-                              if (t !== undefined && t !== l.note) void saveLine(l, { note: t });
-                            }}
-                          />
-                          <RowError text={err('note')} />
-                        </div>
+                        reasonFields(true)
                       ) : (
                         <>
                           <span className="text-[13px]">{l.reason ? STOCKTAKE_REASON[l.reason] : '—'}</span>
@@ -423,6 +434,15 @@ export function StocktakeView({ stocktake: st, mode, onDeleted, onDecided }: Pro
                       </Td>
                     ) : null}
                   </tr>
+                  {reasonRow ? (
+                    <tr className="min-[1400px]:hidden">
+                      <Td colSpan={8} className="pt-0">
+                        <p className="mb-1 text-[12px] font-semibold text-[var(--text-secondary)]">Lý do chênh lệch · ghi chú</p>
+                        {l.diff ? reasonFields(false) : <span className="text-[13px]">{l.reason ? STOCKTAKE_REASON[l.reason] : '—'}{l.note ? ` · ${l.note}` : ''}</span>}
+                      </Td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 );
               })
             )}

@@ -96,6 +96,15 @@ const sv = await bep('/api/bep/items/serve', { method: 'POST', body: JSON.string
 ok('bếp bấm Đã lấy → món rời danh sách Chờ lấy', sv.status === 200 && !sv.body.recent.some((i) => readyIds.includes(i.id)), sv);
 const floor2 = await tn('/api/thu-ngan/floor');
 ok('sơ đồ thu ngân: VIP01 hết món chờ mang ra', !floor2.body.ready.some((r) => r.tableCode === 'VIP01'), floor2.body.ready);
+// Hoàn tác "Đã mang đi" (bấm nhầm, ngay sau khi bấm): món quay lại Chờ mang ra.
+ok('thu ngân không gọi được Hoàn tác mang đi', (await tn('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) })).status === 403);
+ok('Hoàn tác mang đi: thiếu danh sách món → lỗi', (await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: [] }) })).status >= 400);
+const us = await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) });
+ok('bếp Hoàn tác mang đi → món về lại Chờ mang ra', us.status === 200 && readyIds.every((id) => us.body.recent.some((i) => i.id === id)), us);
+ok('sơ đồ thu ngân: VIP01 lại có món chờ mang ra', (await tn('/api/thu-ngan/floor')).body.ready.some((r) => r.tableCode === 'VIP01'));
+ok('Hoàn tác lần 2 (món không còn ở Đã mang ra) → lỗi', (await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) })).status >= 400);
+const sv2 = await bep('/api/bep/items/serve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) });
+ok('bấm Đã mang đi lại sau khi hoàn tác', sv2.status === 200 && !sv2.body.recent.some((i) => readyIds.includes(i.id)), sv2);
 const ntf = await tn('/api/notifications');
 ok('thu ngân nhận thông báo bếp hủy món', ntf.body.items.some((n) => /Bếp hủy món/.test(n.title) && n.href?.startsWith('/thu-ngan/don/')), ntf.body.items.slice(0, 2));
 ok('thu ngân không gọi được API bếp', (await tn('/api/bep/queue')).status === 403);

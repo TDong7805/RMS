@@ -11,7 +11,7 @@ import {
   kitchenCancelItem,
   setDishSoldOut,
   startItems,
-  kitchenServeItems,
+  kitchenServeItems, kitchenUnserveItems,
   undoItem,
 } from '@/api/ordering';
 import { beep, beepCancel, unlockAudio, useLiveEvents } from '@/features/ordering/live';
@@ -787,8 +787,21 @@ function ReadyList({ recent, now, onDone, onError }: { recent: KitchenItem[]; no
   const serve = async (list: KitchenItem[]) => {
     setBusy(true);
     try {
-      onDone(await kitchenServeItems(list.map((i) => i.id)));
-      toast.success(list.length > 1 ? `${list[0].tableCode}: đã mang đi ${list.length} món` : `${list[0].tableCode}: đã mang đi ${list[0].dishName}`);
+      const ids = list.map((i) => i.id);
+      onDone(await kitchenServeItems(ids));
+      // Bấm nhầm: 10 giây để Hoàn tác — món quay lại cột Chờ mang ra.
+      toast.success(list.length > 1 ? `${list[0].tableCode}: đã mang đi ${list.length} món` : `${list[0].tableCode}: đã mang đi ${list[0].dishName}`, {
+        duration: 10_000,
+        action: {
+          label: 'Hoàn tác',
+          onClick: () => {
+            kitchenUnserveItems(ids).then((q) => {
+              onDone(q);
+              toast.success(`${list[0].tableCode}: đã đưa ${list.length > 1 ? `${list.length} món` : list[0].dishName} về Chờ mang ra`);
+            }, onError);
+          },
+        },
+      });
     } catch (e) {
       onError(e);
     } finally {

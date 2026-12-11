@@ -142,7 +142,10 @@ export default function InvoicesPage() {
         footer={
           detail.data ? (
             <>
-              <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(detail.data!)}>In hóa đơn</Button>
+              {/* Hóa đơn đã hủy chỉ để xem lại, không in (tránh đưa nhầm cho khách). */}
+              {detail.data.status !== 'cancelled' ? (
+                <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(detail.data!)}>In hóa đơn</Button>
+              ) : null}
               <span className="flex-1" />
               {detail.data.status === 'unpaid' ? (
                 <>

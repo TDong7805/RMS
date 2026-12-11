@@ -100,6 +100,11 @@ export function kitchenServeItems(ids: string[]): Promise<KitchenQueue> {
   return api.post<KitchenQueue>('/api/bep/items/serve', { ids });
 }
 
+/** Hoàn tác "Đã mang đi" vừa bấm (màn bếp cho 10 giây) — món quay lại cột Chờ mang ra. */
+export function kitchenUnserveItems(ids: string[]): Promise<KitchenQueue> {
+  return api.post<KitchenQueue>('/api/bep/items/unserve', { ids });
+}
+
 export function undoItem(id: string): Promise<KitchenQueue> {
   return api.post<KitchenQueue>(`/api/bep/items/${encodeURIComponent(id)}/undo`);
 }

@@ -26,6 +26,13 @@ ok('thu ngân không vào được API kho', (await tn.get('/api/kho/dashboard')
 r = await kho.get('/api/kho/ingredients?stock=all');
 const list = r.body.items;
 ok('F2 danh sách nguyên liệu', r.status === 200 && r.body.total >= 25, r.body.total);
+{
+  // #8: xếp theo mức gấp — hết hàng → sắp hết → đủ, nguyên liệu ngừng sử dụng cuối.
+  const lv = await kho.get('/api/kho/ingredients?stock=all&sort=level');
+  const rank = (x) => ({ out: 0, low: 1 }[x.stockLevel] ?? 2) + (x.status === 'active' ? 0 : 3);
+  const ranks = lv.body.items.map(rank);
+  ok('F2 xếp theo mức gấp: hết hàng lên đầu, thứ tự không lùi', lv.status === 200 && lv.body.items[0]?.stockLevel === 'out' && ranks.every((v, i) => i === 0 || v >= ranks[i - 1]), lv.body.items?.slice(0, 5).map((x) => [x.code, x.stockLevel, x.status]));
+}
 r = await kho.post('/api/kho/ingredients', { name: '', group: 'meat', unit: 'kg', minLevel: 1 });
 ok('F2 thiếu tên → 422', r.status === 422 && r.body.fields?.name, r);
 const dupName = list[0].name;

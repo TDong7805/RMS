@@ -166,7 +166,10 @@ public class IngredientService {
         return list(keyword, group, status, stock, "", page);
     }
 
-    /** #38: sort = code | name | onHand | stockValue, thêm "-" ở đầu để giảm dần (vd. "-onHand"). Mặc định theo mã. */
+    /**
+     * #38: sort = code | name | onHand | stockValue | level, thêm "-" ở đầu để giảm dần (vd. "-onHand"). Mặc định theo mã.
+     * level = mức gấp: hết hàng → sắp hết → đủ (đang dùng trước, ngừng sử dụng cuối); cùng mức thì tồn / tối thiểu thấp hơn lên trước.
+     */
     public Paged<Ingredient> list(String keyword, String group, String status, String stock, String sort, int page) {
         Map<Long, List<String>> dishes = dishNames();
         List<Ingredient> all = rows("").stream()
@@ -188,10 +191,22 @@ public class IngredientService {
             case "name" -> java.util.Comparator.comparing(Ingredient::name, String.CASE_INSENSITIVE_ORDER);
             case "onHand" -> java.util.Comparator.comparingDouble(Ingredient::onHand);
             case "stockValue" -> java.util.Comparator.comparingDouble(i -> i.avgCost() == null ? 0 : i.onHand() * i.avgCost());
+            case "level" -> java.util.Comparator.<Ingredient>comparingInt(IngredientService::urgency)
+                .thenComparingDouble(i -> i.minLevel() > 0 ? i.onHand() / i.minLevel() : Double.MAX_VALUE);
             default -> java.util.Comparator.comparing(Ingredient::code);
         };
         c = c.thenComparing(Ingredient::code);
         return desc ? c.reversed() : c;
+    }
+
+    /** 0 hết hàng · 1 sắp hết · 2 đủ; nguyên liệu ngừng sử dụng xếp sau tất cả (+3). */
+    private static int urgency(Ingredient i) {
+        int r = switch (i.stockLevel() == null ? "" : i.stockLevel()) {
+            case "out" -> 0;
+            case "low" -> 1;
+            default -> 2;
+        };
+        return "active".equals(i.status()) ? r : r + 3;
     }
 
     public Ingredient one(String idText) {
