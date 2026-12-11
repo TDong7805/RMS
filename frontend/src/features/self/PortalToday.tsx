@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, ClipboardCheck, FileText, History, Package, Users } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, FileText, HandPlatter, History, Package, Users } from 'lucide-react';
 import { getClock, getMyShifts, SELF_KEYS } from '@/api/self';
 import { ClockTab } from '@/features/self/MyInfo';
 import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
@@ -134,6 +134,11 @@ export function PortalTodayBody() {
       {user?.role === 'warehouse' ? (
         <Group title="Khu làm việc của bạn">
           <Row to="/kho" icon={Package} title="Về khu Kho" />
+        </Group>
+      ) : null}
+      {user?.role === 'waiter' ? (
+        <Group title="Khu làm việc của bạn">
+          <Row to="/phuc-vu" icon={HandPlatter} title="Về khu Phục vụ" sub="Việc, sơ đồ bàn, thực đơn" />
         </Group>
       ) : null}
       {user?.role === 'cashier' ? (

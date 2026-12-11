@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Home, Package, UserRound, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, FileText, HandPlatter, Home, Package, UserRound, Users } from 'lucide-react';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { useAuth } from '@/lib/auth';
@@ -49,7 +49,8 @@ export function StaffPortalShell({ children, wide = false, hero, crumb }: {
         { to: PORTAL_PATHS.payroll, label: 'Bảng lương', icon: Users },
       ]
     : [];
-  const workArea = user?.role === 'warehouse' ? { to: '/kho', label: 'Về khu Kho', icon: Package } : null;
+  const workArea = user?.role === 'warehouse' ? { to: '/kho', label: 'Về khu Kho', icon: Package }
+    : user?.role === 'waiter' ? { to: '/phuc-vu', label: 'Về khu Phục vụ', icon: HandPlatter } : null;
   const onHome = pathname === PORTAL_PATHS.home;
   const tabParam = params.get('tab') ?? '';
   // Thanh dưới: mục cha được tô. Ca làm / Phiếu lương / Hồ sơ là chính nó; còn lại (Lịch sử, Thông báo, văn phòng) → Hôm nay.

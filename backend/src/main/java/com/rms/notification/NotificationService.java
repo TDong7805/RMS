@@ -128,14 +128,15 @@ public class NotificationService {
         boolean waiter = "waiter".equals(role);
         return switch (refTable) {
             // Chấm công khuôn mặt: quản lý → trang duyệt khuôn mặt; thu ngân / bếp (tài khoản riêng) → Cổng nhân viên;
-            // phục vụ → trang "Của tôi" trong khu phục vụ.
-            case "users" -> manager ? "/quan-ly/nhan-vien/khuon-mat" : waiter ? "/phuc-vu/toi"
-                : cashier || "kitchen".equals(role) ? "/nhan-vien" : null;
+            // phục vụ cũng về Cổng nhân viên (11/12/2026: mục "Của tôi" của khu phục vụ chuyển sang Cổng).
+            case "users" -> manager ? "/quan-ly/nhan-vien/khuon-mat"
+                : cashier || waiter || "kitchen".equals(role) ? "/nhan-vien" : null;
             case "ingredients" -> warehouse ? "/kho/nguyen-lieu/" + refId : null;
             case "purchase_orders" -> warehouse ? "/kho/phieu-mua/" + refId : null;
             case "stocktakes" -> warehouse ? "/kho/kiem-ke/" + refId : manager ? "/quan-ly/kiem-ke/" + refId : null;
             case "reservations" -> manager ? "/quan-ly/dat-ban/lich-su?id=" + refId : null;
-            case "orders" -> cashier ? "/thu-ngan/don/" + refId : waiter ? "/phuc-vu/yeu-cau?order=" + refId : null;
+            // Phục vụ: trang "Việc" (gộp đơn chờ xác nhận), cuộn tới đơn đó.
+            case "orders" -> cashier ? "/thu-ngan/don/" + refId : waiter ? "/phuc-vu?order=" + refId : null;
             case "service_requests" -> cashier ? "/thu-ngan/yeu-cau?id=" + refId : waiter ? "/phuc-vu/yeu-cau?id=" + refId : null;
             case "invoices" -> cashier ? "/thu-ngan/hoa-don?id=" + refId : null;
             default -> null;

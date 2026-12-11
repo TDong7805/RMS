@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, KeyRound, LogOut, Package, UserRound } from 'lucide-react';
+import { ChevronDown, HandPlatter, KeyRound, LogOut, Package, UserRound } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { initialsOf, useAuth, useLogout } from '@/lib/auth';
 
@@ -71,11 +71,12 @@ export function UserMenu({ onDark = false }: { /** Nút nằm trên thanh màu c
             Đổi mật khẩu
           </DropdownMenu.Item>
           {/* 10/12/2026: kho dùng chung một tài khoản cho khu Kho và Cổng nhân viên (chấm công, ca, phiếu lương). */}
-          {user?.role === 'warehouse' ? (
+          {/* 11/12/2026: phục vụ cũng vậy (mục "Của tôi" của khu Phục vụ chuyển sang Cổng). */}
+          {user?.role === 'warehouse' || user?.role === 'waiter' ? (
             pathname.startsWith('/nhan-vien') ? (
-              <DropdownMenu.Item className={itemClass} onSelect={() => navigate('/kho')}>
-                <Package size={16} strokeWidth={1.75} aria-hidden />
-                Về khu Kho
+              <DropdownMenu.Item className={itemClass} onSelect={() => navigate(user.role === 'waiter' ? '/phuc-vu' : '/kho')}>
+                {user.role === 'waiter' ? <HandPlatter size={16} strokeWidth={1.75} aria-hidden /> : <Package size={16} strokeWidth={1.75} aria-hidden />}
+                {user.role === 'waiter' ? 'Về khu Phục vụ' : 'Về khu Kho'}
               </DropdownMenu.Item>
             ) : (
               <DropdownMenu.Item className={itemClass} onSelect={() => navigate('/nhan-vien')}>

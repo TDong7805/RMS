@@ -67,7 +67,7 @@ export const SIMPLE_STATE: Record<SimpleState, { label: string; bg: string; fg: 
 /**
  * Kiểu "tô nhạt" của màn Thu ngân (10/12/2026, hướng "Dải việc trên, sơ đồ rộng"): bàn không tô đặc màu nữa mà là
  * nền nhạt + viền 2px + một chữ trạng thái. Màu theo bộ chàm của Quản lý; nhóm cùng màu thì phân biệt bằng chữ.
- * Quản lý (simple) và Phục vụ vẫn dùng STATE ở trên cho tới đợt của khu đó.
+ * Quản lý (simple) vẫn dùng STATE ở trên; Phục vụ dùng TINT từ 11/12/2026 (bàn chờ xác nhận tô hồng — PINK_CONFIRM).
  */
 export type TintGroup = 'free' | 'seated' | 'message' | 'ready' | 'calling' | 'late' | 'reserved' | 'inactive';
 export const TINT: Record<TintGroup, { label: string; border: string; bg: string; fg: string; dashed?: boolean }> = {
@@ -98,6 +98,8 @@ export const TINT_OF: Record<TableState, TintGroup> = {
 };
 export const tintGroup = (t: FloorTable): TintGroup => TINT_OF[tintState(t)];
 export const TINT_LEGEND: TintGroup[] = ['free', 'seated', 'message', 'calling', 'late', 'ready', 'reserved'];
+/** Khu Phục vụ: bàn có món khách gửi chờ xác nhận. */
+export const PINK_CONFIRM = { label: 'Chờ xác nhận', border: 'var(--pink)', bg: 'var(--pink-soft)', fg: 'var(--pink-text)', dashed: false };
 /** Bàn đặt trước mà đã quá giờ hẹn, khách chưa tới: viền đỏ đứt. */
 const LATE_ARRIVAL = { border: 'var(--danger)', fg: 'var(--danger-text)' };
 export const reservationLate = (t: FloorTable) => Boolean(!t.order && t.reservation && new Date(t.reservation.time).getTime() < Date.now());
@@ -290,7 +292,7 @@ export function PlanBackdrop({ win, cell, walls, zones, children, htmlLabels = f
 export const zonesOf = (areas: { id: string; name: string; floorId: string; zone: Zone | null }[], floorId: string): PlanZone[] =>
   areas.filter((a) => a.floorId === floorId && a.zone).map((a) => ({ id: a.id, name: a.name, zone: a.zone! }));
 
-export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1, simple = false, tint = false }: {
+export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSelect, showZoneNames = true, tableScale = 1, simple = false, tint = false, pinkConfirm = false }: {
   floor: CashierFloor;
   floorId: string;
   win: PlanWindow;
@@ -305,6 +307,8 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
   tableScale?: number;
   /** Kiểu tô nhạt của màn Thu ngân (TINT). */
   tint?: boolean;
+  /** Khu Phục vụ (11/12/2026): bàn có đơn chờ xác nhận tô hồng (khớp thẻ bàn của phục vụ); thu ngân giữ màu "có khách". */
+  pinkConfirm?: boolean;
 }) {
   const cell = CELL * zoom;
   const fl = floor.floors.find((x) => x.id === floorId);
@@ -317,7 +321,7 @@ export function FloorCanvas({ floor, floorId, win, tables, zoom, selected, onSel
       {tables.length === 0 ? <p className="absolute inset-0 grid place-items-center text-[14px] text-[var(--text-muted)]">Khu vực này chưa có bàn.</p> : null}
       {tables.map((t) => (
         <div key={t.id} className="absolute grid place-items-center" style={{ left: (t.x - win.x) * cell, top: (t.y - win.y) * cell, width: cell, height: cell }}>
-          {tint ? <TintTable t={t} zoom={zoom * tableScale} selected={selected === t.id} onClick={() => onSelect(t.id)} /> : <TableShape t={t} zoom={zoom * tableScale} simple={simple} selected={selected === t.id} onClick={() => onSelect(t.id)} />}
+          {tint ? <TintTable t={t} zoom={zoom * tableScale} selected={selected === t.id} onClick={() => onSelect(t.id)} pinkConfirm={pinkConfirm} /> : <TableShape t={t} zoom={zoom * tableScale} simple={simple} selected={selected === t.id} onClick={() => onSelect(t.id)} />}
         </div>
       ))}
       {tint ? <ZoneLabels zones={zones} win={win} cell={cell} badgeFs={Math.max(12, 10.5 * zoom * tableScale)} /> : null}
@@ -449,9 +453,9 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
  * Bàn kiểu tô nhạt (màn Thu ngân 10/12/2026): nền nhạt + viền 2px theo nhóm màu, mã bàn + một chữ trạng thái ngay
  * trong bàn (không chỉ dựa vào màu). Ghế nhạt cùng màu viền. Dưới bàn: tạm tính / tên khách đặt như kiểu cũ.
  */
-export function TintTable({ t, zoom, selected, onClick }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void }) {
-  const c = tintOf(t);
+export function TintTable({ t, zoom, selected, onClick, pinkConfirm = false }: { t: FloorTable; zoom: number; selected: boolean; onClick: () => void; pinkConfirm?: boolean }) {
   const st = tintState(t);
+  const c = pinkConfirm && st === 'confirm' ? PINK_CONFIRM : tintOf(t);
   const small = zoom < 0.6;
   // Đủ chỗ cho chữ trạng thái 12px (vd. "Gọi tính tiền") trong bàn; thu nhỏ quá thì chỉ còn mã bàn.
   const base = Math.max(78 * zoom, small ? 0 : 84);

@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, Flame, Minus, Plus, Search, Send, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
+import { Flame, Minus, Plus, Search, Send, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
+import { ConfirmDialog } from '@/components/common/Modal';
 import { getWaiterFloor, getWaiterMenu, waiterSendItems, WAITER_KEYS } from '@/api/waiter';
 import type { SendLine } from '@/api/ordering';
 import { WaiterShell } from '@/features/waiter/WaiterShell';
@@ -27,7 +28,18 @@ type Line = { key: string; dishId?: string; setId?: string; name: string; image:
  *  - /phuc-vu/thuc-don          : tra cứu (thành phần, dị nguyên, độ cay, món đã hết) để tư vấn khách.
  *  - /phuc-vu/goi-mon/:tableId  : gọi món hộ khách — lưới món có nút +, set mở màn chi tiết như trang QR (chọn độ chín,
  *    loại nước), giỏ dạng danh sách (ảnh, giá, ghi chú, − / +), nút lớn "Gửi bếp · tổng tiền".
+ * 11/12/2026 (lần 3): thanh trên ghi rõ "Gọi món · Bàn X" + nút quay lại, ẩn tab dưới; giỏ giữ theo bàn trong phiên
+ * (sessionStorage) — rời trang khi giỏ còn món thì hỏi lại. Bo góc nhỏ theo khu nhân viên.
  */
+const cartKey = (tableId: string) => `rms.waiter.cart.${tableId}`;
+const loadCart = (tableId: string | undefined): Line[] => {
+  if (!tableId) return [];
+  try {
+    return JSON.parse(sessionStorage.getItem(cartKey(tableId)) ?? '[]') as Line[];
+  } catch {
+    return [];
+  }
+};
 export default function WaiterMenuPage() {
   const { tableId } = useParams();
   const ordering = Boolean(tableId);
@@ -40,8 +52,15 @@ export default function WaiterMenuPage() {
   const [keyword, setKeyword] = useState('');
   const [detail, setDetail] = useState<MenuDish | null>(null);
   const [openSet, setOpenSet] = useState<MenuSet | null>(null);
-  const [cart, setCart] = useState<Line[]>([]);
+  const [cart, setCart] = useState<Line[]>(() => loadCart(tableId));
   const [cartOpen, setCartOpen] = useState(false);
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  useEffect(() => {
+    if (!tableId) return;
+    if (cart.length) sessionStorage.setItem(cartKey(tableId), JSON.stringify(cart));
+    else sessionStorage.removeItem(cartKey(tableId));
+  }, [cart, tableId]);
+  const back = () => (cart.length ? setLeaveAsk(true) : navigate('/phuc-vu/so-do'));
 
   const m = menu.data;
   const catId = cat || m?.categories[0]?.id || '';
@@ -82,30 +101,26 @@ export default function WaiterMenuPage() {
     onSuccess: () => {
       toast.success(`Đã gửi ${count} món của bàn ${table?.code ?? ''} cho bếp`);
       setCart([]);
+      sessionStorage.removeItem(cartKey(tableId!));
       void qc.invalidateQueries({ queryKey: WAITER_KEYS.all });
-      navigate('/phuc-vu');
+      navigate('/phuc-vu/so-do');
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Không gửi được món'),
   });
 
   return (
-    <WaiterShell title={ordering ? `GỌI MÓN – BÀN ${table?.code ?? ''}` : 'THỰC ĐƠN'} fill>
+    <WaiterShell title={ordering ? `Gọi món · Bàn ${table?.code ?? ''}` : 'Thực đơn'} onBack={ordering ? back : undefined} hideTabs={ordering} fill>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="space-y-2.5 border-b border-[var(--border)] bg-[var(--bg-surface)] p-3">
-          <div className="flex items-center gap-2">
-            {ordering ? (
-              <button type="button" aria-label="Quay lại sơ đồ" onClick={() => navigate('/phuc-vu')} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)]"><ArrowLeft size={19} /></button>
-            ) : null}
-            <label className="flex h-11 flex-1 items-center gap-2 rounded-full bg-[var(--bg-subtle)] px-4">
-              <Search size={17} className="text-[var(--text-muted)]" />
-              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món, thành phần…" className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
-              {keyword ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')}><X size={15} /></button> : null}
-            </label>
-          </div>
+          <label className="flex h-12 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-3 focus-within:ring-2 focus-within:ring-[var(--accent)]">
+            <Search size={17} aria-hidden className="text-[var(--text-muted)]" />
+            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-label="Tìm món" placeholder="Tìm món, thành phần…" className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--text-muted)]" />
+            {keyword ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')} className="grid place-items-center text-[var(--text-muted)]"><X size={16} aria-hidden /></button> : null}
+          </label>
           {!keyword.trim() && m ? (
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Danh mục">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto [mask-image:linear-gradient(90deg,#000_90%,transparent)]" role="tablist" aria-label="Danh mục">
               {[...m.categories.map((c) => ({ id: c.id, name: c.name })), ...(m.sets.length ? [{ id: SETS, name: 'Set menu' }] : [])].map((c) => (
-                <button key={c.id} type="button" role="tab" aria-selected={c.id === catId} onClick={() => setCat(c.id)} className={cn('h-9 shrink-0 rounded-full px-4 text-[13.5px] font-semibold', c.id === catId ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{c.name}</button>
+                <button key={c.id} type="button" role="tab" aria-selected={c.id === catId} onClick={() => setCat(c.id)} className={cn('shrink-0 rounded-[6px] px-3.5 text-[14px] font-semibold', c.id === catId ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]')}>{c.name}</button>
               ))}
             </div>
           ) : null}
@@ -115,7 +130,7 @@ export default function WaiterMenuPage() {
           {menu.isError ? (
             <BlockError onRetry={() => void menu.refetch()} retrying={menu.isFetching} />
           ) : !m ? (
-            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-[20px]" />)}</div>
+            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-[8px]" />)}</div>
           ) : sets.length ? (
             <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">
               {sets.map((s) => (
@@ -159,10 +174,10 @@ export default function WaiterMenuPage() {
 
         {ordering && count ? (
           <div className="border-t border-[var(--border)] bg-[var(--bg-surface)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button type="button" onClick={() => setCartOpen(true)} className="flex h-14 w-full items-center gap-3 rounded-full bg-[var(--accent)] px-5 text-white shadow-lg active:scale-[0.99]">
-              <ShoppingBag size={19} />
+            <button type="button" onClick={() => setCartOpen(true)} className="flex h-14 w-full items-center gap-3 rounded-[8px] bg-[var(--accent)] px-5 text-white active:scale-[0.99]">
+              <ShoppingBag size={19} aria-hidden />
               <span className="flex-1 text-left text-[16px] font-bold">Xem giỏ · {count} món</span>
-              <span className="font-mono text-[16px] font-bold">{formatCurrency(total)}</span>
+              <span className="text-[16px] font-bold tabular-nums">{formatCurrency(total)}</span>
             </button>
           </div>
         ) : null}
@@ -171,15 +186,15 @@ export default function WaiterMenuPage() {
       {detail ? (
         <Sheet onClose={() => setDetail(null)} title={dishTitle(detail)}>
           {detail.image ? <img src={detail.image} alt="" className="mx-auto mb-3 aspect-square w-44 rounded-full object-cover shadow-md" /> : null}
-          <p className="text-center font-mono text-[18px] font-bold text-[var(--accent)]">{formatCurrency(detail.price)}{detail.soldOut ? <span className="ml-2 text-[13px] text-[var(--danger)]">· Hết món hôm nay</span> : null}</p>
+          <p className="text-center text-[18px] font-bold tabular-nums text-[var(--accent)]">{formatCurrency(detail.price)}{detail.soldOut ? <span className="ml-2 text-[13px] text-[var(--danger-text)]">· Hết món hôm nay</span> : null}</p>
           {detail.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{detail.description}</p> : null}
-          <dl className="mt-3 space-y-2 rounded-[16px] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
+          <dl className="mt-3 space-y-2 rounded-[8px] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
             <div><dt className="font-semibold">Thành phần</dt><dd className="text-[var(--text-secondary)]">{detail.ingredients || 'Chưa cập nhật'}</dd></div>
             <div><dt className="font-semibold">Chất gây dị ứng</dt><dd className={detail.allergens.length ? 'font-semibold text-[var(--warning)]' : 'text-[var(--text-secondary)]'}>{detail.allergens.length ? detail.allergens.join(', ') : 'Không có'}</dd></div>
             <div><dt className="font-semibold">Độ cay</dt><dd className="text-[var(--text-secondary)]">{['Không cay', 'Cay nhẹ', 'Cay vừa', 'Rất cay'][detail.spicyLevel] ?? '—'}</dd></div>
           </dl>
           {ordering && !detail.soldOut ? (
-            <Button className="mt-4 h-12 w-full rounded-full text-[15px]" leadingIcon={<Plus size={17} />} onClick={() => { addDish(detail, 1); setDetail(null); }}>Thêm vào giỏ · {formatCurrency(detail.price)}</Button>
+            <Button className="mt-4 h-12 w-full text-[15px]" leadingIcon={<Plus size={17} aria-hidden />} onClick={() => { addDish(detail, 1); setDetail(null); }}>Thêm vào giỏ · {formatCurrency(detail.price)}</Button>
           ) : null}
         </Sheet>
       ) : null}
@@ -198,11 +213,11 @@ export default function WaiterMenuPage() {
           </div>
         ) : (
           <Sheet onClose={() => setOpenSet(null)} title={openSet.name}>
-            {openSet.image ? <img src={openSet.image} alt="" className="mb-3 aspect-[16/10] w-full rounded-[16px] object-cover" /> : null}
-            <p className="font-mono text-[18px] font-bold text-[var(--accent)]">{formatCurrency(openSet.price)} <span className="text-[13px] font-normal text-[var(--text-muted)] line-through">{formatCurrency(openSet.originalPrice)}</span></p>
+            {openSet.image ? <img src={openSet.image} alt="" className="mb-3 aspect-[16/10] w-full rounded-[8px] object-cover" /> : null}
+            <p className="text-[18px] font-bold tabular-nums text-[var(--accent)]">{formatCurrency(openSet.price)} <span className="text-[13px] font-normal text-[var(--text-muted)] line-through">{formatCurrency(openSet.originalPrice)}</span></p>
             {openSet.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{openSet.description}</p> : null}
-            <ul className="mt-3 space-y-1 rounded-[16px] bg-[var(--bg-subtle)] p-3 text-[14px]">
-              {openSet.items.map((i) => <li key={i.dishId}><b className="font-mono">{i.qty}×</b> {i.name}{i.allowVariant ? <span className="text-[12.5px] text-[var(--text-muted)]"> · đổi loại được</span> : null}</li>)}
+            <ul className="mt-3 space-y-1 rounded-[8px] bg-[var(--bg-subtle)] p-3 text-[14px]">
+              {openSet.items.map((i) => <li key={i.dishId}><b className="tabular-nums">{i.qty}×</b> {i.name}{i.allowVariant ? <span className="text-[12.5px] text-[var(--text-muted)]"> · đổi loại được</span> : null}</li>)}
             </ul>
           </Sheet>
         )
@@ -213,11 +228,16 @@ export default function WaiterMenuPage() {
           {cart.length === 0 ? <p className="text-[13.5px] text-[var(--text-muted)]">Giỏ trống.</p> : (
             <ul className="space-y-2.5">
               {cart.map((l) => (
-                <li key={l.key} className="flex gap-3 rounded-[20px] bg-[var(--bg-subtle)] p-3">
-                  <Thumb image={l.image} size={64} />
+                <li key={l.key} className="flex gap-3 rounded-[8px] border border-[var(--border)] p-3">
+                  <Thumb image={l.image} size={56} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-semibold leading-snug">{l.name}</p>
-                    <p className="font-mono text-[15px] font-bold">{formatCurrency(l.price * l.qty)}</p>
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14.5px] font-semibold leading-snug">{l.name}</p>
+                        <p className="text-[15px] font-bold tabular-nums">{formatCurrency(l.price * l.qty)}</p>
+                      </div>
+                      <Stepper value={l.qty} onMinus={() => setQty(l.key, l.qty - 1)} onPlus={() => setQty(l.key, l.qty + 1)} />
+                    </div>
                     {l.parts ? (
                       <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{l.parts.map((p) => `${p.qty}× ${p.name}${p.note ? ` (${p.note})` : ''}`).join(' · ')}</p>
                     ) : (
@@ -226,30 +246,40 @@ export default function WaiterMenuPage() {
                         maxLength={200}
                         aria-label={`Ghi chú ${l.name}`}
                         onChange={(e) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, note: e.target.value } : x)))}
-                        placeholder="Thêm ghi chú (ít cay, không hành…)"
-                        className="mt-1 h-11 w-full rounded-full bg-[var(--bg-surface)] px-3 text-[16px] outline-none placeholder:text-[var(--text-muted)]"
+                        placeholder="Ghi chú: ít cay, không hành…"
+                        className="mt-2 h-11 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 outline-none placeholder:text-[var(--text-muted)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                       />
                     )}
                   </div>
-                  <div className="self-center"><Stepper value={l.qty} onMinus={() => setQty(l.key, l.qty - 1)} onPlus={() => setQty(l.key, l.qty + 1)} /></div>
                 </li>
               ))}
             </ul>
           )}
-          <div className="mt-4 flex items-center justify-between border-t border-dashed border-[var(--border)] pt-3 text-[17px] font-bold"><span>Tổng</span><span className="font-mono">{formatCurrency(total)}</span></div>
+          <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-[17px] font-bold"><span>Tổng</span><span className="tabular-nums">{formatCurrency(total)}</span></div>
           <button
             type="button"
             data-waiter-action
             disabled={!cart.length || send.isPending}
             onClick={() => send.mutate()}
-            className="mt-3 flex h-14 w-full items-center gap-3 rounded-full bg-[var(--accent)] px-5 text-white shadow-lg disabled:opacity-60"
+            className="mt-3 flex h-14 w-full items-center gap-3 rounded-[8px] bg-[var(--accent)] px-5 text-white disabled:opacity-60"
           >
-            <Send size={18} />
+            <Send size={18} aria-hidden />
             <span className="flex-1 text-left text-[16px] font-bold">{send.isPending ? 'Đang gửi…' : 'Gửi bếp'}</span>
-            <span className="font-mono text-[16px] font-bold">{formatCurrency(total)}</span>
+            <span className="text-[16px] font-bold tabular-nums">{formatCurrency(total)}</span>
           </button>
         </Sheet>
       ) : null}
+
+      <ConfirmDialog
+        open={leaveAsk}
+        onOpenChange={setLeaveAsk}
+        title={`Rời giỏ món bàn ${table?.code ?? ''}?`}
+        description={`Giỏ còn ${count} món chưa gửi bếp. Giỏ vẫn được giữ — quay lại gọi món bàn này là thấy.`}
+        confirmLabel="Về sơ đồ"
+        cancelLabel="Ở lại"
+        tone="primary"
+        onConfirm={() => { setLeaveAsk(false); navigate('/phuc-vu/so-do'); }}
+      />
     </WaiterShell>
   );
 }
@@ -258,7 +288,7 @@ function Thumb({ image, size }: { image: string | null; size: number }) {
   return image ? (
     <img src={image} alt="" loading="lazy" className="shrink-0 rounded-full object-cover shadow-sm" style={{ width: size, height: size }} />
   ) : (
-    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--bg-surface)]" style={{ width: size, height: size }}><UtensilsCrossed size={size / 3} className="text-[var(--text-muted)]" /></span>
+    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)]" style={{ width: size, height: size }}><UtensilsCrossed size={size / 3} aria-hidden className="text-[var(--text-muted)]" /></span>
   );
 }
 
@@ -269,24 +299,24 @@ function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action,
   stacked?: boolean;
 }) {
   return (
-    <div className={cn('flex flex-col rounded-[22px] bg-[var(--bg-surface)] p-3 shadow-sm', soldOut && 'opacity-60')}>
+    <div className={cn('flex flex-col rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] p-3', soldOut && 'opacity-60')}>
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col items-center text-center" aria-label={`Xem ${name}`}>
         <Thumb image={image} size={96} />
         <span className="mt-2 line-clamp-2 text-[14px] font-semibold leading-snug">{name}</span>
         {sub ? <span className="mt-0.5 text-[12px] text-[var(--text-muted)]">{sub}</span> : null}
         <span className="mt-1 flex items-center gap-1.5">
-          {soldOut ? <span className="rounded-full bg-[var(--danger-soft)] px-2 text-[12px] font-bold text-[var(--danger)]">Hết món</span> : null}
-          {spicy > 0 ? <span className="inline-flex text-[#dc2626]">{Array.from({ length: spicy }, (_, i) => <Flame key={i} size={12} />)}</span> : null}
+          {soldOut ? <span className="rounded-[4px] bg-[var(--danger-soft)] px-2 text-[12px] font-bold text-[var(--danger-text)]">Hết món</span> : null}
+          {spicy > 0 ? <span className="inline-flex text-[var(--danger)]" aria-label={['', 'Cay nhẹ', 'Cay vừa', 'Rất cay'][spicy]}>{Array.from({ length: spicy }, (_, i) => <Flame key={i} size={12} aria-hidden />)}</span> : null}
         </span>
       </button>
       {stacked ? (
         <>
-          <span className="mt-2 whitespace-nowrap text-center font-mono text-[15px] font-bold">{formatCurrency(price)}</span>
+          <span className="mt-2 whitespace-nowrap text-center text-[15px] font-bold tabular-nums">{formatCurrency(price)}</span>
           <div className="mt-2">{action}</div>
         </>
       ) : (
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="whitespace-nowrap font-mono text-[15px] font-bold">{formatCurrency(price)}</span>
+          <span className="whitespace-nowrap text-[15px] font-bold tabular-nums">{formatCurrency(price)}</span>
           {action}
         </div>
       )}
@@ -296,33 +326,55 @@ function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action,
 
 function RoundAdd({ count, label, disabled, onClick }: { count: number; label: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-white shadow-md active:scale-95 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:shadow-none">
-      <Plus size={19} />
-      {count ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[12px] font-bold text-white">{count}</span> : null}
+    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="relative grid shrink-0 place-items-center rounded-[6px] bg-[var(--accent)] text-white active:scale-95 disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)]">
+      <Plus size={19} aria-hidden />
+      {count ? <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--text-primary)] px-1 text-[12px] font-bold text-white">{count}</span> : null}
     </button>
   );
 }
 
 function Stepper({ value, onMinus, onPlus }: { value: number; onMinus: () => void; onPlus: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-1 rounded-full bg-[var(--accent)] p-1 text-white">
-      <button type="button" aria-label="Bớt" onClick={onMinus} className="grid h-8 w-8 place-items-center rounded-full bg-white/20"><Minus size={15} /></button>
-      <span className="w-5 text-center font-mono text-[14px] font-bold">{value}</span>
-      <button type="button" aria-label="Thêm" onClick={onPlus} className="grid h-8 w-8 place-items-center rounded-full bg-white/20"><Plus size={15} /></button>
+    <div className="flex shrink-0 items-center justify-between gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)]">
+      <button type="button" aria-label="Bớt" onClick={onMinus} className="grid place-items-center rounded-[6px] text-[var(--accent)]"><Minus size={16} aria-hidden /></button>
+      <span className="w-6 text-center text-[15px] font-bold tabular-nums" aria-live="polite">{value}</span>
+      <button type="button" aria-label="Thêm" onClick={onPlus} className="grid place-items-center rounded-[6px] text-[var(--accent)]"><Plus size={16} aria-hidden /></button>
     </div>
   );
 }
 
-/** Bảng trượt từ dưới lên (điện thoại) / hộp giữa màn hình (máy lớn). */
+/**
+ * Bảng trượt từ dưới lên (điện thoại) / hộp giữa màn hình (máy lớn). Hộp thoại đúng chuẩn: Esc đóng, con trỏ vào nút đóng,
+ * Tab chỉ đi trong hộp, đóng thì trả con trỏ về nút đã mở.
+ */
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (!ref.current || !ref.current.contains(document.activeElement)) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const items = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, a[href]')];
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus(); };
+  }, []);
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} />
-      <div role="dialog" aria-label={title} className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-[28px] bg-[var(--bg-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:inset-x-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:w-[480px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px]">
-        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-[var(--border)] sm:hidden" />
+      <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} aria-hidden />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-[12px] bg-[var(--bg-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-sheet)] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[480px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[12px]">
+        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-[var(--border-strong)] sm:hidden" aria-hidden />
         <div className="mb-3 flex items-start justify-between gap-2">
           <h2 className="text-[17px] font-bold">{title}</h2>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)]"><X size={17} /></button>
+          <button type="button" data-autofocus aria-label="Đóng" onClick={onClose} className="grid shrink-0 place-items-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"><X size={18} aria-hidden /></button>
         </div>
         {children}
       </div>

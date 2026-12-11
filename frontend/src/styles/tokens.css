@@ -207,9 +207,16 @@ html[data-shell='noi-bo'] [data-theme='light'] {
   --plum-text: #6e4581;
   --danger-text: #a12f22;
   --danger-border: #e3b3ab;
+  /* Khu Phục vụ (11/12/2026): hồng = đơn khách gửi chờ phục vụ xác nhận. */
+  --pink: #be185d;
+  --pink-soft: #fce7f3;
+  --pink-text: #9d174d;
   /* Chữ nhạt trên thanh chàm. */
   --on-accent-muted: #d5daf3;
   --on-accent-now: #f08070; /* vạch "bây giờ" trên thanh chàm */
+  --on-accent-live: #5fd39a; /* chấm "đã vào ca" trên thanh chàm */
+  --on-accent-alert: #ffb4a8; /* chấm báo trên tab chàm đang chọn */
+  --shadow-sheet: 0 -12px 32px -12px rgba(28, 34, 51, 0.35); /* khung trượt lên từ đáy */
   --accent-tint: #f6f7fc;   /* nền cột hôm nay (bảng tuần) */
   --accent-border: #b8c0e4; /* viền ô ca trên nền accent-soft */
 

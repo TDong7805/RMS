@@ -8,7 +8,7 @@ import { useMarkAllAsRead, useMarkAsRead, useNotificationsQuery } from '@/featur
 import { WaiterShell } from '@/features/waiter/WaiterShell';
 import type { AppNotification } from '@/types';
 
-/** Thông báo của nhân viên phục vụ (khách gọi trong khu, khuôn mặt chấm công được duyệt…). */
+/** Thông báo của nhân viên phục vụ (đơn khách gửi chờ xác nhận, khuôn mặt chấm công được duyệt…). */
 export default function WaiterNotificationsPage() {
   const navigate = useNavigate();
   const { data, isLoading, isError, refetch, isFetching } = useNotificationsQuery();
@@ -19,14 +19,14 @@ export default function WaiterNotificationsPage() {
     if (item.href) navigate(item.href);
   };
   return (
-    <WaiterShell title="THÔNG BÁO">
+    <WaiterShell title="Thông báo">
       <div className="mx-auto max-w-2xl space-y-3">
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" disabled={!data?.unreadCount} loading={markAll.isPending} leadingIcon={<CheckCheck size={15} />} onClick={() => markAll.mutate()}>
+          <Button variant="outline" size="sm" disabled={!data?.unreadCount} loading={markAll.isPending} leadingIcon={<CheckCheck size={15} aria-hidden />} onClick={() => markAll.mutate()}>
             Đánh dấu tất cả đã đọc
           </Button>
         </div>
-        <div className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--bg-surface)]">
+        <div className="overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)]">
           {isError ? (
             <div className="p-4"><BlockError onRetry={() => void refetch()} retrying={isFetching} /></div>
           ) : isLoading ? (

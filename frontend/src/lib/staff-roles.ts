@@ -29,7 +29,7 @@ export const STAFF_ROLES: Record<StaffRole, StaffRoleInfo> = {
     name: 'Phục vụ',
     icon: HandPlatter,
     jobs: 'Trên điện thoại: xác nhận món gọi qua QR, gọi món hộ khách',
-    destination: 'Sơ đồ khu của bạn',
+    destination: 'Việc cần làm trong khu của bạn',
   },
   kitchen: {
     name: 'Bếp',
