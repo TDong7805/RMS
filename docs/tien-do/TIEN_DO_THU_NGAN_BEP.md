@@ -551,3 +551,15 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - **Kiểm thử:** `-ResetTest` rồi chạy toàn bộ: 979/979 (bộ mới `23-nhan-nha-hang`, thêm bước lỗi #1 ở bộ 17).
 - **Để sau:** dọn phần sót của "Gọi nhân viên" ở đợt rà cắt gọn code; X6 phân trang Chấm công nhân viên; X12 Kho tràn ngang ở 390px; X13 cột nhỏ nhạt; sơ đồ một tầng cuộn dọc nhẹ ở 1366×650; tự đăng xuất máy dùng chung.
 
+
+### Lần 2 — khu Bếp và trang đăng nhập 11/12/2026 (Phiên 18–19)
+- **Trang đăng nhập / Đổi mật khẩu:** mảng phải nền sáng vệt màu chàm, danh sách 5 khu (việc chính + nơi vào); "Giữ đăng nhập trên máy này" + dòng nhắc "Không chọn nếu máy dùng chung."; câu "Quên mật khẩu?" mới; bỏ nút sáng / tối (trang luôn sáng); nút con mắt 44px.
+- **Màn hình bếp chia 3 cột:** Mới gọi (nút lớn "Bắt đầu" cuối thẻ) · Đang làm (ô ✓ từng món, nút "Xong cả bàn") · Chờ mang ra ("Mang món này", "Mang đi cả bàn", "Trả lại"). Nút "…" trên thẻ mở bảng từng món ghi đợt / giờ, có Hủy món / Bắt đầu / Xong và xem chi tiết đơn. Một bàn gọi thêm khi đợt trước đang làm thì có ở cả hai cột, có nhãn "Gọi thêm" / "Có món đang làm".
+- **Dải "Đang chờ làm"** luôn hiện dưới đáy (gộp số phần từng món), bấm để mở bảng Tổng hợp món. Cách xem Theo món cũng chia theo cột, gộp "T01 ×3". Màn hẹp dưới 1024px chọn cột bằng tab.
+- **Màu:** khung chàm như khu nhân viên; giữ màu trạng thái quen thuộc (xanh dương Mới, cam Đang làm, xanh lá Xong); món trễ chỉ hiện ở ô phút + viền thẻ theo mốc trong Cài đặt; ghi chú khung viền có biểu tượng; nền tối trung tính. Bo góc 8px.
+- **Đọc từ xa / bấm bằng tay:** tên món 20px, ghi chú 16px đậm, bỏ mã đơn trên thẻ, giờ chờ "65′" (dưới 100 phút); mọi nút ≥ 44px ở cả 3 trang. Số đếm trên nút, đầu cột và dải dưới đều tính theo phần.
+- **Cài đặt màn hình:** bỏ mục "Số cột thẻ". Phím tắt giữ nguyên, đánh số nối cột Mới gọi rồi Đang làm, số chỉ hiện khi có bấm bàn phím; Enter làm nút lớn của thẻ. Món tạm hết: nút ghi việc ("Báo tạm hết" / "Bán lại").
+- **Kiểm tra nguyên liệu:** sửa câu sai "Bán món không tự trừ kho" thành "Món xuống bếp đã tự trừ nguyên liệu trong kho, hủy món thì cộng lại…"; "Giới hạn bởi" → "Hết trước vì"; "Nhập công thức →".
+- **Công thức món:** bếp không xem giá vốn / % giá bán nữa; cột "Lượng cho 1 phần"; một nút "Thêm nguyên liệu".
+- **Kiểm tra:** Impeccable chấm khu Bếp 27/40 → 31/40, kỹ thuật 13/20 → 16/20, sau đó sửa tiếp toàn bộ lỗi còn lại; không tràn ngang 820–1440; tsc + eslint sạch. Không đổi backend.
+- **Để sau:** nút Hoàn tác cho "Đã mang đi" (cần thêm API).

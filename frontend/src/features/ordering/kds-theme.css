@@ -2,84 +2,121 @@
  * Bộ màu riêng của khu Bếp (màn hình bếp, kiểm tra nguyên liệu, công thức).
  * Mỗi máy tự chọn nền sáng / tối (lưu trong máy, mặc định sáng) — xem kdsSettings.ts.
  * Dùng trong Tailwind dạng bg-[var(--k-surface)]; màu biến không dùng được hậu tố độ mờ (/20) nên có sẵn các màu "soft".
+ *
+ * 11/12/2026 (lần 2 Bếp): khung chàm như khu nhân viên (#24347a), bo góc 6–8px.
+ * Mỗi màu một nghĩa — giữ màu trạng thái quen thuộc của bếp:
+ *   xanh dương = Mới gọi / nút Bắt đầu · cam = Đang làm · xanh lá = Xong / Chờ mang ra · tím = Gọi lại
+ *   chàm chỉ cho khung, thương hiệu và chỗ đang chọn; món trễ chỉ hiện ở ô phút + viền thẻ (mốc màu trong Cài đặt).
  */
 .kds {
-  --k-bg: #eef1f4;
-  --k-header: #ffffff;
+  --radius: 8px;
+  --k-bg: #eef1f6;
   --k-surface: #ffffff;
-  --k-surface-2: #f6f8fa;
-  --k-fill: rgba(15, 23, 42, 0.06);
-  --k-fill-2: rgba(15, 23, 42, 0.11);
-  --k-line: rgba(15, 23, 42, 0.12);
-  --k-text: #0f172a;
-  --k-muted: #64748b;
-  --k-invert-bg: #0f172a;
+  --k-surface-2: #f3f5f9;
+  --k-column: #e6eaf1;
+  --k-fill: rgba(28, 34, 51, 0.06);
+  --k-fill-2: rgba(28, 34, 51, 0.11);
+  --k-line: #e0e4ec;
+  --k-line-strong: #c9cfdb;
+  --k-text: #1c2233;
+  --k-muted: #5f667a;
+  --k-invert-bg: #24347a;
   --k-invert-text: #ffffff;
-  --k-brand: #059669;
-  --k-brand-strong: #047857;
-  --k-brand-soft: #d1fae5;
+  /* Khung chàm: thanh trên cùng */
+  --k-bar: #24347a;
+  --k-on-bar: #ffffff;
+  --k-on-bar-muted: #d5daf3;
+  --k-bar-fill: rgba(255, 255, 255, 0.12);
+  --k-bar-fill-2: rgba(255, 255, 255, 0.2);
+  --k-brand: #24347a;
+  --k-brand-strong: #24347a;
+  --k-brand-soft: #e4e7f4;
   --k-on-brand: #ffffff;
   --k-new: #2563eb;
+  --k-new-text: #1d4ed8;
   --k-new-soft: #e0ebff;
   --k-on-new: #ffffff;
   --k-cook: #d97706;
+  --k-cook-text: #92400e;
   --k-cook-soft: #fef3c7;
   --k-on-cook: #1a1305; /* #27: chữ trắng trên cam chỉ 3,2:1 */
-  --k-danger: #dc2626;
+  --k-done: #047857;
+  --k-done-text: #047857;
+  --k-done-soft: #d1fae5;
+  --k-on-done: #ffffff;
+  --k-danger: #b33526;
   --k-danger-contrast: #ffffff;
-  --k-danger-soft: #fee2e2;
+  --k-danger-soft: #f8e1dd;
   --k-recall: #7c3aed;
   --k-recall-soft: #ede9fe;
-  --k-note-bg: #fde047;
-  --k-note-text: #1a1700;
-  --k-overlay: rgba(15, 23, 42, 0.45);
-  --k-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --k-on-recall: #ffffff;
+  --k-overlay: rgba(28, 34, 51, 0.45);
+  --k-shadow: 0 1px 2px rgba(28, 34, 51, 0.06), 0 2px 8px rgba(28, 34, 51, 0.06);
+  /* Vòng focus bàn phím theo màu chàm (globals.css dùng --accent) */
+  --accent: #24347a;
+  /* Tiêu đề h1–h4 (globals.css) theo màu chữ bếp, kể cả nền tối */
+  --text-primary: var(--k-text);
   background: var(--k-bg);
   color: var(--k-text);
   color-scheme: light;
 }
 
+/* Nền tối trung tính (không ngả xanh lá), cho bếp thiếu sáng / chói đèn. */
 .kds[data-kds-mode='dark'] {
-  --k-bg: #0d1210;
-  --k-header: #121916;
-  --k-surface: #18211d;
-  --k-surface-2: #141c19;
+  --k-bg: #0e1220;
+  --k-surface: #151a2a;
+  --k-surface-2: #1a2032;
+  --k-column: #111627;
   --k-fill: rgba(255, 255, 255, 0.07);
   --k-fill-2: rgba(255, 255, 255, 0.13);
   --k-line: rgba(255, 255, 255, 0.11);
-  --k-text: #e9efec;
-  --k-muted: rgba(233, 239, 236, 0.58);
-  --k-invert-bg: #e9efec;
-  --k-invert-text: #0d1210;
-  --k-brand: #34d399;
-  --k-brand-strong: #10b981;
-  --k-brand-soft: rgba(16, 185, 129, 0.16);
-  --k-on-brand: #06231a;
+  --k-line-strong: rgba(255, 255, 255, 0.22);
+  --k-text: #e8ebf3;
+  --k-muted: #a3aac0;
+  --k-invert-bg: #c9d1f5;
+  --k-invert-text: #10162b;
+  --k-bar: #1b2552;
+  --k-on-bar: #ffffff;
+  --k-on-bar-muted: #c3cbee;
+  --k-bar-fill: rgba(255, 255, 255, 0.1);
+  --k-bar-fill-2: rgba(255, 255, 255, 0.18);
+  --k-brand: #aab6f0;
+  --k-brand-strong: #aab6f0;
+  --k-brand-soft: rgba(170, 182, 240, 0.16);
+  --k-on-brand: #10162b;
   --k-new: #60a5fa;
-  --k-new-soft: rgba(59, 130, 246, 0.16);
+  --k-new-text: #93c5fd;
+  --k-new-soft: rgba(59, 130, 246, 0.18);
   --k-on-new: #0a1a33;
   --k-cook: #fbbf24;
+  --k-cook-text: #fcd34d;
   --k-cook-soft: rgba(245, 158, 11, 0.16);
   --k-on-cook: #1a1305;
+  --k-done: #34d399;
+  --k-done-text: #6ee7b7;
+  --k-done-soft: rgba(16, 185, 129, 0.16);
+  --k-on-done: #06231a;
   --k-danger: #f87171;
   --k-danger-contrast: #2b0b0b;
   --k-danger-soft: rgba(239, 68, 68, 0.16);
   --k-recall: #c4b5fd;
   --k-recall-soft: rgba(139, 92, 246, 0.2);
+  --k-on-recall: #1b0b33; /* audit 11/12: chữ trắng trên tím nhạt chỉ 1,85:1 */
   --k-overlay: rgba(0, 0, 0, 0.6);
   --k-shadow: none;
+  --accent: #aab6f0;
   color-scheme: dark;
 }
 
 /* Món mới đến: nháy viền vài giây. */
 @keyframes kds-flash {
   0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  50% { box-shadow: 0 0 0 4px var(--k-brand); }
+  50% { box-shadow: 0 0 0 4px var(--k-new); }
 }
 .kds-flash { animation: kds-flash 1s ease-in-out 6; }
 
 @media (prefers-reduced-motion: reduce) {
-  .kds-flash { animation: none; box-shadow: 0 0 0 3px var(--k-brand); }
+  .kds-flash { animation: none; box-shadow: 0 0 0 3px var(--k-new); }
 }
 
 /* #26: món trễ gấp đôi mốc cuối — nhấp nháy để không lẫn với món vừa chạm mốc. */
@@ -92,4 +129,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .kds-overdue { animation: none; outline: 3px dashed #dc2626; outline-offset: 2px; }
+}
+
+/* Dải lọc cuộn ngang: mờ dần ở mép phải để báo còn mục. */
+.kds-fade-end {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  padding-right: 28px;
 }

@@ -18,19 +18,14 @@ interface Line {
 type Has = 'all' | 'missing' | 'done';
 type Option = RecipeIngredientOption & { inactive?: boolean };
 
-const money = (v: number) => `${Math.round(v).toLocaleString('vi-VN')} đ`;
-const pct = (v: number) => `${v.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
 const parseQty = (s: string) => Number(s.replace(',', '.'));
 let seq = 0;
 const newKey = () => `l${++seq}`;
 
-/** Màu nhãn % giá vốn / giá bán: ≤ 35% tốt, ≤ 45% cần để ý, cao hơn là lãi mỏng. */
-const costTone = (p: number) =>
-  p <= 35 ? 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]' : p <= 45 ? 'bg-[var(--k-cook-soft)] text-[var(--k-cook)]' : 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]';
-
 /**
- * UC-BEP-07: khai báo công thức định lượng cho một phần món (theo đơn vị kho của nguyên liệu) — D14:
- * trái danh sách món (tìm, lọc Chưa có / Đã có, nhãn % giá vốn), phải bảng định lượng; thanh dính đáy giá vốn / phần · % giá bán · Lưu.
+ * UC-BEP-07: nhập công thức cho một phần món (theo đơn vị kho của nguyên liệu) — D14:
+ * trái danh sách món (tìm, lọc Chưa có / Đã có), phải bảng nguyên liệu; thanh dính đáy Hủy thay đổi · Lưu.
+ * 11/12/2026: bếp không xem giá vốn / % giá bán nữa (để Quản lý xem).
  */
 export default function RecipesPage() {
   const { dishId = '' } = useParams<{ dishId: string }>();
@@ -56,22 +51,22 @@ export default function RecipesPage() {
   const count = (h: Has) => base.filter((d) => h === 'all' || (h === 'missing' ? d.ingredientCount === 0 : d.ingredientCount > 0)).length;
 
   return (
-    <KitchenShell title="Công thức định lượng">
+    <KitchenShell title="Công thức món">
       <div className="mx-auto grid max-w-[1400px] gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="flex min-h-0 flex-col rounded-xl border border-[var(--k-line)] bg-[var(--k-surface)] lg:h-[calc(100dvh-96px)]">
+        <section className="flex min-h-0 flex-col rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] lg:h-[calc(100dvh-104px)]">
           <div className="space-y-2 border-b border-[var(--k-line)] p-3">
-            <label className={cn(kInput, 'flex items-center gap-2')}>
-              <Search size={15} className="text-[var(--k-muted)]" />
-              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món…" className="min-w-0 flex-1 bg-transparent outline-none" aria-label="Tìm món" />
+            <label className={cn(kInput, 'flex items-center gap-2 py-0 focus-within:border-[var(--k-brand)] focus-within:ring-2 focus-within:ring-[var(--k-brand)]')}>
+              <Search size={17} className="text-[var(--k-muted)]" aria-hidden />
+              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món…" className="min-h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--k-muted)]" aria-label="Tìm món" />
             </label>
             <select aria-label="Lọc danh mục" value={category} onChange={(e) => setCategory(e.target.value)} className={cn(kInput, 'w-full')}>
               <option value="">Tất cả danh mục</option>
               {(list.data?.categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-[var(--k-fill)] p-0.5 text-[13.5px] font-semibold" role="tablist" aria-label="Lọc công thức">
+            <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-[var(--k-fill)] p-0.5 text-[14.5px] font-semibold" role="tablist" aria-label="Lọc công thức">
               {([['all', 'Tất cả'], ['missing', 'Chưa có'], ['done', 'Đã có']] as [Has, string][]).map(([h, label]) => (
-                <button key={h} type="button" role="tab" aria-selected={has === h} onClick={() => setHas(h)} className={cn('rounded-md px-2 py-1.5', has === h ? 'bg-[var(--k-surface)] shadow-sm' : 'text-[var(--k-muted)]')}>
-                  {label} <b className="font-mono">{count(h)}</b>
+                <button key={h} type="button" role="tab" aria-selected={has === h} onClick={() => setHas(h)} className={cn('min-h-11 rounded-md px-2', has === h ? 'bg-[var(--k-surface)] shadow-sm' : 'text-[var(--k-muted)]')}>
+                  {label} <b className="tabular-nums">{count(h)}</b>
                 </button>
               ))}
             </div>
@@ -80,21 +75,21 @@ export default function RecipesPage() {
             {!list.data ? (
               Array.from({ length: 8 }).map((_, i) => <li key={i} className="m-1 h-12 animate-pulse rounded-lg bg-[var(--k-fill)]" />)
             ) : dishes.length === 0 ? (
-              <li className="p-6 text-center text-[13.5px] text-[var(--k-muted)]">Không có món phù hợp.</li>
+              <li className="p-6 text-center text-[14px] text-[var(--k-muted)]">Không có món phù hợp.</li>
             ) : (
               dishes.map((d) => <DishRow key={d.id} dish={d} active={d.id === dishId} onClick={() => navigate(`/bep/cong-thuc/${d.id}`)} />)
             )}
           </ul>
         </section>
 
-        <section className="flex min-h-[420px] flex-col rounded-xl border border-[var(--k-line)] bg-[var(--k-surface)] lg:h-[calc(100dvh-96px)]">
+        <section className="flex min-h-[420px] flex-col rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] lg:h-[calc(100dvh-104px)]">
           {dishId ? (
             <RecipeEditor key={dishId} dishId={dishId} onDirty={setDirty} />
           ) : (
             <div className="grid flex-1 place-items-center p-6 text-center text-[var(--k-muted)]">
               <div>
-                <BookOpen size={40} className="mx-auto mb-3 opacity-60" />
-                Chọn một món ở danh sách bên trái để xem / khai báo công thức.
+                <BookOpen size={40} className="mx-auto mb-3 opacity-60" aria-hidden />
+                Chọn một món ở danh sách bên trái để xem hoặc nhập công thức.
               </div>
             </div>
           )}
@@ -106,7 +101,7 @@ export default function RecipesPage() {
           onClose={() => blocker.reset()}
           footer={<>
             <button type="button" className={kBtnGhost} onClick={() => blocker.reset()}>Ở lại</button>
-            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)] hover:bg-[var(--k-danger)]')} onClick={() => { setDirty(false); blocker.proceed(); }}>Bỏ thay đổi</button>
+            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]')} onClick={() => { setDirty(false); blocker.proceed(); }}>Bỏ thay đổi</button>
           </>}
         >
           Công thức đang sửa chưa được lưu. Rời đi thì các thay đổi sẽ mất.
@@ -117,26 +112,21 @@ export default function RecipesPage() {
 }
 
 function DishRow({ dish: d, active, onClick }: { dish: RecipeDishRow; active: boolean; onClick: () => void }) {
-  const p = d.price > 0 ? (d.cost / d.price) * 100 : null;
   return (
     <li>
       <button
         type="button"
         onClick={onClick}
         aria-current={active ? 'true' : undefined}
-        className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[var(--k-fill)]', active && 'bg-[var(--k-fill-2)]')}
+        className={cn('flex min-h-12 w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[var(--k-fill)]', active && 'bg-[var(--k-brand-soft)]')}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-semibold text-[var(--k-text)]">{d.name}</span>
-          <span className="text-[12px] text-[var(--k-muted)]">{d.categoryName}{d.ingredientCount ? ` · ${d.ingredientCount} nguyên liệu` : ''}{d.status === 'stopped' ? ' · Ngừng bán' : ''}</span>
+          <span className="block truncate text-[15px] font-semibold text-[var(--k-text)]">{d.name}</span>
+          <span className="text-[13px] text-[var(--k-muted)]">{d.categoryName}{d.ingredientCount ? ` · ${d.ingredientCount} nguyên liệu` : ''}{d.status === 'stopped' ? ' · Ngừng bán' : ''}</span>
         </span>
         {!d.ingredientCount ? (
-          <span className="shrink-0 rounded bg-[var(--k-fill-2)] px-2 py-0.5 text-[12px] font-semibold text-[var(--k-muted)]">Chưa có</span>
-        ) : p === null || d.cost <= 0 ? (
-          <span className="shrink-0 rounded bg-[var(--k-fill-2)] px-2 py-0.5 text-[12px] text-[var(--k-muted)]" title="Nguyên liệu chưa có giá vốn">—</span>
-        ) : (
-          <span className={cn('shrink-0 rounded px-2 py-0.5 font-mono text-[12.5px] font-bold', costTone(p))} title={`Giá vốn ${money(d.cost)} / giá bán ${money(d.price)}`}>{pct(p)}</span>
-        )}
+          <span className="shrink-0 rounded border border-[var(--k-cook)] px-2 py-0.5 text-[12.5px] font-semibold text-[var(--k-cook-text)]">Chưa có công thức</span>
+        ) : null}
       </button>
     </li>
   );
@@ -175,13 +165,6 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
     (recipe.data?.lines ?? []).filter((l) => !l.active).forEach((l) => m.set(l.ingredientId, { id: l.ingredientId, code: l.code, name: l.name, unit: l.unit, avgCost: l.avgCost, stock: 0, inactive: true }));
     return m;
   }, [options.data, recipe.data]);
-
-  const lineCost = (l: Line) => {
-    const o = byId.get(l.ingredientId);
-    const q = parseQty(l.qty);
-    return o?.avgCost && q > 0 ? q * o.avgCost : 0;
-  };
-  const total = lines.reduce((s, l) => s + lineCost(l), 0);
 
   /** Cuộn tới dòng lỗi đầu tiên và đặt con trỏ vào ô lỗi. */
   const showErrors = (errs: Record<string, string>) => {
@@ -233,7 +216,6 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
   const r = recipe.data;
   const set = (key: string, patch: Partial<Line>) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const errCount = Object.keys(errors).length;
-  const ratio = r.price > 0 ? (total / r.price) * 100 : null;
   const addLine = () => {
     setLines((prev) => [...prev, { key: newKey(), ingredientId: '', qty: '' }]);
     requestAnimationFrame(() => tableRef.current?.querySelector<HTMLElement>('[data-line]:last-child [data-field="ingredientId"]')?.focus());
@@ -244,26 +226,25 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--k-line)] px-4 py-3">
         <div className="min-w-0">
           <h2 className="truncate text-[20px] font-extrabold text-[var(--k-text)]">{r.name}</h2>
-          <p className="text-[13px] text-[var(--k-muted)]">{r.categoryName} · giá bán {money(r.price)}{r.status === 'stopped' ? ' · Ngừng bán' : ''}</p>
+          <p className="text-[13.5px] text-[var(--k-muted)]">{r.categoryName}{r.status === 'stopped' ? ' · Ngừng bán' : ''}</p>
         </div>
-        <button type="button" className={kBtnGhost} onClick={addLine}><Plus size={15} />Thêm nguyên liệu</button>
+        <button type="button" className={kBtnGhost} onClick={addLine}><Plus size={17} aria-hidden />Thêm nguyên liệu</button>
       </div>
 
       <div ref={tableRef} data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <p className="mb-2 text-[12.5px] text-[var(--k-muted)]">Định lượng cho <b className="text-[var(--k-text)]">một phần</b> món, theo đơn vị kho của nguyên liệu (ví dụ 0,08 kg).</p>
+        <p className="mb-2 text-[14px] text-[var(--k-muted)]">Nhập lượng dùng cho <b className="text-[var(--k-text)]">một phần</b> món, theo đơn vị kho của nguyên liệu (ví dụ 0,08 kg).</p>
         <div className="rounded-lg border border-[var(--k-line)]">
           <table className="w-full text-[14px]">
-            <thead className="bg-[var(--k-fill)] text-left text-[12.5px] text-[var(--k-muted)]">
+            <thead className="bg-[var(--k-surface-2)] text-left text-[13px] text-[var(--k-muted)]">
               <tr>
                 <th className="px-3 py-2 font-semibold">Nguyên liệu</th>
-                <th className="w-[190px] px-3 py-2 font-semibold">Định lượng / phần</th>
-                <th className="w-[120px] px-3 py-2 text-right font-semibold">Giá vốn</th>
-                <th className="w-[48px]" />
+                <th className="w-[210px] px-3 py-2 font-semibold">Lượng cho 1 phần</th>
+                <th className="w-[56px]" />
               </tr>
             </thead>
             <tbody>
               {lines.length === 0 ? (
-                <tr><td colSpan={4} className="px-3 py-8 text-center text-[var(--k-muted)]">Chưa có nguyên liệu. Bấm “Thêm nguyên liệu”.</td></tr>
+                <tr><td colSpan={3} className="px-3 py-8 text-center text-[var(--k-muted)]">Chưa có nguyên liệu. Bấm “Thêm nguyên liệu”.</td></tr>
               ) : (
                 lines.map((l, i) => {
                   const o = byId.get(l.ingredientId);
@@ -281,7 +262,7 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
                           invalid={Boolean(eIng)}
                           onChange={(id) => set(l.key, { ingredientId: id })}
                         />
-                        {eIng ? <p className="mt-1 text-[12px] font-semibold text-[var(--k-danger)]">{eIng}</p> : null}
+                        {eIng ? <p className="mt-1 text-[13px] font-semibold text-[var(--k-danger)]">{eIng}</p> : null}
                       </td>
                       <td className="px-3 py-2">
                         <div className={cn(kInput, 'flex items-center gap-2 py-0 pr-2', eQty && 'border-[var(--k-danger)]')}>
@@ -292,16 +273,15 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
                             inputMode="decimal"
                             placeholder="0"
                             onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.,]/g, '') })}
-                            className="min-w-0 flex-1 bg-transparent py-1.5 font-mono outline-none"
+                            className="min-h-11 min-w-0 flex-1 bg-transparent tabular-nums outline-none placeholder:text-[var(--k-muted)]"
                           />
-                          <span className="shrink-0 rounded bg-[var(--k-fill-2)] px-1.5 text-[12.5px] font-semibold text-[var(--k-muted)]">{o?.unit ?? 'đơn vị'}</span>
+                          <span className="shrink-0 rounded bg-[var(--k-fill-2)] px-1.5 text-[13px] font-semibold text-[var(--k-muted)]">{o?.unit ?? 'đơn vị'}</span>
                         </div>
-                        {eQty ? <p className="mt-1 text-[12px] font-semibold text-[var(--k-danger)]">{eQty}</p> : null}
+                        {eQty ? <p className="mt-1 text-[13px] font-semibold text-[var(--k-danger)]">{eQty}</p> : null}
                       </td>
-                      <td className="px-3 py-2 pt-3.5 text-right font-mono text-[var(--k-text)]">{o?.avgCost == null ? '—' : money(lineCost(l))}</td>
                       <td className="px-1 py-2">
-                        <button type="button" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center rounded-lg text-[var(--k-muted)] hover:bg-[var(--k-fill-2)] hover:text-[var(--k-danger)]">
-                          <Trash2 size={15} />
+                        <button type="button" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))} className="grid h-11 w-11 place-items-center rounded-lg text-[var(--k-muted)] hover:bg-[var(--k-fill-2)] hover:text-[var(--k-danger)]">
+                          <Trash2 size={18} aria-hidden />
                         </button>
                       </td>
                     </tr>
@@ -311,24 +291,15 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
             </tbody>
           </table>
         </div>
-        {lines.length ? (
-          <button type="button" className={cn(kBtnGhost, 'mt-2')} onClick={addLine}><Plus size={15} />Thêm nguyên liệu</button>
-        ) : null}
       </div>
 
-      {/* Thanh dính đáy: giá vốn / phần · % giá bán · Hủy thay đổi · Lưu */}
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-[var(--k-line)] bg-[var(--k-surface-2)] px-4 py-2.5">
-        <div className="min-w-0 flex-1 text-[14px]">
-          <p>
-            Giá vốn / phần <b className="font-mono text-[18px] text-[var(--k-text)]">{money(total)}</b>
-            {ratio !== null && total > 0 ? <span className={cn('ml-2 rounded px-1.5 py-0.5 font-mono text-[13px] font-bold', costTone(ratio))}>{pct(ratio)} giá bán</span> : null}
-          </p>
-          <p className={cn('text-[12.5px]', errCount ? 'font-semibold text-[var(--k-danger)]' : 'text-[var(--k-muted)]')}>
-            {errCount ? `Còn ${errCount} chỗ chưa đúng` : dirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi'} · tham khảo theo giá vốn bình quân hiện tại
-          </p>
-        </div>
+      {/* Thanh dính đáy: tình trạng · Hủy thay đổi · Lưu */}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-b-lg border-t border-[var(--k-line)] bg-[var(--k-surface-2)] px-4 py-2.5">
+        <p className={cn('min-w-0 flex-1 text-[14.5px]', errCount ? 'font-semibold text-[var(--k-danger)]' : dirty ? 'font-semibold text-[var(--k-cook-text)]' : 'text-[var(--k-muted)]')}>
+          {errCount ? `Còn ${errCount} chỗ chưa đúng` : dirty ? 'Có thay đổi chưa lưu' : `${lines.length} nguyên liệu · chưa có thay đổi`}
+        </p>
         <button type="button" className={kBtnGhost} disabled={!dirty || save.isPending} onClick={() => { setLines(toLines(r)); setErrors({}); }}>Hủy thay đổi</button>
-        <button type="button" className={cn(kBtnPrimary, 'px-5 py-2.5 text-[15px]')} disabled={save.isPending || !dirty} onClick={submit}><Save size={16} />Lưu công thức</button>
+        <button type="button" className={cn(kBtnPrimary, 'min-h-12 px-5')} disabled={save.isPending || !dirty} onClick={submit}><Save size={17} aria-hidden />Lưu công thức</button>
       </div>
 
       {confirmClear ? (
@@ -337,7 +308,7 @@ function RecipeEditor({ dishId, onDirty }: { dishId: string; onDirty: (v: boolea
           onClose={() => setConfirmClear(false)}
           footer={<>
             <button type="button" className={kBtnGhost} onClick={() => setConfirmClear(false)}>Hủy</button>
-            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)] hover:bg-[var(--k-danger)]')} disabled={save.isPending} onClick={() => save.mutate()}>Xóa công thức</button>
+            <button type="button" className={cn(kBtnPrimary, 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]')} disabled={save.isPending} onClick={() => save.mutate()}>Xóa công thức</button>
           </>}
         >
           Món <b className="text-[var(--k-text)]">{r.name}</b> sẽ trở về “Chưa có công thức” và không còn ước tính được số phần.
@@ -405,13 +376,13 @@ function IngredientPicker({ label, value, selected, options, used, invalid, onCh
             else if (e.key === 'Enter' && open && shown[hi]) { e.preventDefault(); pick(shown[hi]); }
             else if (e.key === 'Escape') setOpen(false);
           }}
-          className="min-w-0 flex-1 bg-transparent py-1.5 outline-none placeholder:text-[var(--k-muted)]"
+          className="min-h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--k-muted)]"
         />
-        <ChevronDown size={15} className="shrink-0 text-[var(--k-muted)]" />
+        <ChevronDown size={17} className="shrink-0 text-[var(--k-muted)]" aria-hidden />
       </div>
       {open ? (
         <ul ref={listRef} role="listbox" aria-label={label} className={cn('absolute left-0 right-0 z-30 max-h-[260px]', up ? 'bottom-full mb-1' : 'top-full mt-1', ' overflow-y-auto rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] p-1 shadow-xl')}>
-          {shown.length === 0 ? <li className="px-3 py-3 text-center text-[13px] text-[var(--k-muted)]">Không có nguyên liệu khớp “{text}”</li> : null}
+          {shown.length === 0 ? <li className="px-3 py-3 text-center text-[14px] text-[var(--k-muted)]">Không có nguyên liệu khớp “{text}”</li> : null}
           {shown.map((o, i) => {
             const taken = used.has(o.id);
             return (
@@ -423,10 +394,10 @@ function IngredientPicker({ label, value, selected, options, used, invalid, onCh
                 aria-disabled={taken}
                 onMouseDown={(e) => { e.preventDefault(); pick(o); }}
                 onMouseEnter={() => setHi(i)}
-                className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5', i === hi && !taken && 'bg-[var(--k-fill)]', o.id === value && 'font-bold', taken && 'cursor-not-allowed opacity-45')}
+                className={cn('flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5', i === hi && !taken && 'bg-[var(--k-fill)]', o.id === value && 'font-bold', taken && 'cursor-not-allowed opacity-45')}
               >
-                <span className="min-w-0 flex-1 truncate">{o.name} <span className="font-mono text-[12px] text-[var(--k-muted)]">{o.code}</span></span>
-                <span className="shrink-0 text-[12px] text-[var(--k-muted)]">{taken ? 'đã có ở dòng khác' : `tồn ${qtyStr(o.stock)} ${o.unit}`}</span>
+                <span className="min-w-0 flex-1 truncate">{o.name} <span className="text-[12.5px] text-[var(--k-muted)]">{o.code}</span></span>
+                <span className="shrink-0 text-[12.5px] text-[var(--k-muted)]">{taken ? 'đã có ở dòng khác' : `tồn ${qtyStr(o.stock)} ${o.unit}`}</span>
               </li>
             );
           })}

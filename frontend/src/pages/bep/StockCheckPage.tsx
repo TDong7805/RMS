@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { RefreshCw, Search } from 'lucide-react';
 import { getStockCheck } from '@/api/payroll';
 import { KITCHEN_STREAM, setDishSoldOut } from '@/api/ordering';
-import { KitchenShell, kBtnGhost, kInput } from '@/features/ordering/KitchenShell';
+import { KitchenShell, kBarBtn, kInput } from '@/features/ordering/KitchenShell';
 import { useLiveEvents } from '@/features/ordering/live';
 import { matchesKeyword } from '@/lib/normalize';
 import { cn } from '@/lib/cn';
@@ -17,7 +17,7 @@ type Level = '' | 'ok' | 'low' | 'out';
 const LEVEL = {
   // #28: đủ hàng để màu trung tính — chỉ sắp hết / hết hàng mới có màu, nổi lên giữa hàng chục ô.
   ok: { label: 'Đủ hàng', cls: 'bg-[var(--k-fill)] text-[var(--k-muted)]' },
-  low: { label: 'Sắp hết', cls: 'bg-[var(--k-cook-soft)] text-[var(--k-cook)]' },
+  low: { label: 'Sắp hết', cls: 'bg-[var(--k-cook-soft)] text-[var(--k-cook-text)]' },
   out: { label: 'Hết hàng', cls: 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]' },
 } as const;
 
@@ -75,23 +75,23 @@ export default function StockCheckPage() {
     <KitchenShell
       title="Kiểm tra nguyên liệu"
       actions={
-        <button type="button" className={kBtnGhost} onClick={() => void q.refetch()} disabled={q.isFetching}>
-          <RefreshCw size={15} className={q.isFetching ? 'animate-spin' : ''} />Làm mới
+        <button type="button" className={kBarBtn} onClick={() => void q.refetch()} disabled={q.isFetching}>
+          <RefreshCw size={17} className={q.isFetching ? 'animate-spin' : ''} aria-hidden />Làm mới
         </button>
       }
     >
       <div className="mx-auto max-w-[1200px] space-y-4">
         <div>
-          <p className="text-[13.5px] text-[var(--k-muted)]">Tồn kho lấy từ khu Kho. Số phần ước tính = tồn ÷ định lượng một phần (theo nguyên liệu thiếu nhất). Bán món không tự trừ kho.</p>
+          <p className="text-[14px] text-[var(--k-muted)]">Món xuống bếp đã tự trừ nguyên liệu trong kho, hủy món thì cộng lại. Số phần còn làm được tính theo nguyên liệu hết trước.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg bg-[var(--k-fill-2)] p-0.5 text-[14px] font-semibold" role="tablist" aria-label="Cách xem">
-            <button type="button" role="tab" aria-selected={view === 'dish'} onClick={() => setView('dish')} className={cn('rounded-md px-3 py-1.5', view === 'dish' && 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]')}>Theo món</button>
-            <button type="button" role="tab" aria-selected={view === 'ingredient'} onClick={() => setView('ingredient')} className={cn('rounded-md px-3 py-1.5', view === 'ingredient' && 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]')}>Theo nguyên liệu</button>
+          <div className="inline-flex rounded-lg bg-[var(--k-fill-2)] p-0.5 text-[15px] font-semibold" role="tablist" aria-label="Cách xem">
+            <button type="button" role="tab" aria-selected={view === 'dish'} onClick={() => setView('dish')} className={cn('min-h-11 rounded-md px-3.5', view === 'dish' ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'text-[var(--k-text)]')}>Theo món</button>
+            <button type="button" role="tab" aria-selected={view === 'ingredient'} onClick={() => setView('ingredient')} className={cn('min-h-11 rounded-md px-3.5', view === 'ingredient' ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'text-[var(--k-text)]')}>Theo nguyên liệu</button>
           </div>
-          <label className={cn(kInput, 'flex items-center gap-2')}>
-            <Search size={15} className="text-[var(--k-muted)]" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={view === 'dish' ? 'Tìm món…' : 'Tìm nguyên liệu…'} className="w-[180px] bg-transparent outline-none" aria-label="Tìm" />
+          <label className={cn(kInput, 'flex items-center gap-2 py-0 focus-within:border-[var(--k-brand)] focus-within:ring-2 focus-within:ring-[var(--k-brand)]')}>
+            <Search size={17} className="text-[var(--k-muted)]" aria-hidden />
+            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={view === 'dish' ? 'Tìm món…' : 'Tìm nguyên liệu…'} className="min-h-11 w-[200px] bg-transparent outline-none placeholder:text-[var(--k-muted)]" aria-label={view === 'dish' ? 'Tìm món' : 'Tìm nguyên liệu'} />
           </label>
           {view === 'dish' ? (
             <select aria-label="Lọc danh mục" value={category} onChange={(e) => setCategory(e.target.value)} className={kInput}>
@@ -107,19 +107,19 @@ export default function StockCheckPage() {
                 role="tab"
                 aria-selected={level === lv}
                 onClick={() => setLevel(lv)}
-                className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13.5px] font-semibold', level === lv ? 'border-transparent bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'border-[var(--k-line)] bg-[var(--k-surface)]')}
+                className={cn('inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-[15px] font-semibold', level === lv ? 'border-transparent bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'border-[var(--k-line-strong)] bg-[var(--k-surface)]')}
               >
                 {lv ? LEVEL[lv].label : 'Tất cả'}
-                <span className={cn('rounded-full px-1.5 font-mono text-[12px]', level === lv ? 'bg-[var(--k-surface)] text-[var(--k-text)]' : 'bg-[var(--k-fill-2)]')}>{levelCount(lv)}</span>
+                <span className={cn('rounded-full px-1.5 text-[13px] font-bold tabular-nums', level === lv ? 'bg-[var(--k-surface)] text-[var(--k-text)]' : 'bg-[var(--k-fill-2)]')}>{levelCount(lv)}</span>
               </button>
             ))}
           </div>
         </div>
 
         {q.isError ? (
-          <p className="py-16 text-center text-[var(--k-muted)]">Không tải được dữ liệu. <button type="button" className="underline" onClick={() => void q.refetch()}>Thử lại</button></p>
+          <p className="py-16 text-center text-[var(--k-muted)]">Không tải được dữ liệu. <button type="button" className="min-h-11 px-2 underline" onClick={() => void q.refetch()}>Thử lại</button></p>
         ) : !q.data ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-[var(--k-fill)]" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-lg bg-[var(--k-fill)]" />)}</div>
         ) : view === 'dish' ? (
           dishes.length === 0 ? (
             <p className="py-16 text-center text-[var(--k-muted)]">Không có món phù hợp.</p>
@@ -128,27 +128,27 @@ export default function StockCheckPage() {
               {dishes.map((d) => {
                 const lv = dishLevel(d);
                 return (
-                  <li key={d.id} className={cn('flex items-center gap-3 rounded-xl border bg-[var(--k-surface)] p-3', lv === 'out' ? 'border-2 border-[var(--k-danger)]' : lv === 'low' ? 'border-2 border-[var(--k-cook)]' : 'border-[var(--k-line)]')}>
+                  <li key={d.id} className={cn('flex items-center gap-3 rounded-lg border bg-[var(--k-surface)] p-3', lv === 'out' ? 'border-2 border-[var(--k-danger)]' : lv === 'low' ? 'border-2 border-[var(--k-cook)]' : 'border-[var(--k-line)]')}>
                     <div className={cn('grid h-14 w-16 shrink-0 place-items-center rounded-lg text-center', lv ? LEVEL[lv].cls : 'bg-[var(--k-fill)] text-[var(--k-muted)]')}>
-                      {d.portions === null ? <span className="text-[12px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
-                        <span><b className="block font-mono text-[22px] leading-none">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[12px]">phần</span></span>
+                      {d.portions === null ? <span className="text-[12.5px] font-semibold leading-tight">Chưa có<br />công thức</span> : (
+                        <span><b className="block text-[22px] font-extrabold leading-none tabular-nums">{d.portions >= 99999 ? '∞' : d.portions}</b><span className="text-[12.5px] font-semibold">phần</span></span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15.5px] font-bold text-[var(--k-text)]">
+                      <p className="truncate text-[16px] font-bold text-[var(--k-text)]">
                         {d.name}
-                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[12px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
-                        {!d.selling ? <span className="ml-2 rounded bg-[var(--k-fill-2)] px-1.5 text-[12px] text-[var(--k-muted)]">Ngừng bán</span> : null}
+                        {d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[12.5px] font-semibold text-[var(--k-danger)]">Tạm hết hôm nay</span> : null}
+                        {!d.selling ? <span className="ml-2 rounded border border-[var(--k-line-strong)] px-1.5 text-[12.5px] font-semibold text-[var(--k-text)]">Ngừng bán</span> : null}
                       </p>
-                      <p className="text-[12.5px] text-[var(--k-muted)]">{d.categoryName}</p>
+                      <p className="text-[13px] text-[var(--k-muted)]">{d.categoryName}</p>
                       {d.hasRecipe ? (
-                        <p className="truncate text-[12.5px] text-[var(--k-muted)]">Giới hạn bởi: {d.limiting.join(', ')}</p>
+                        <p className="truncate text-[13px] text-[var(--k-muted)]">Hết trước vì: {d.limiting.join(', ')}</p>
                       ) : (
-                        <Link to={`/bep/cong-thuc/${d.id}`} className="text-[12.5px] text-[var(--k-brand)] hover:underline">Khai báo công thức →</Link>
+                        <Link to={`/bep/cong-thuc/${d.id}`} className="inline-flex min-h-11 items-center text-[14px] font-semibold text-[var(--k-brand)] underline-offset-2 hover:underline">Nhập công thức →</Link>
                       )}
                     </div>
                     {d.portions === 0 && !d.soldOut && d.selling ? (
-                      <button type="button" className="shrink-0 rounded-lg bg-[var(--k-danger-soft)] px-3 py-1.5 text-[13px] font-semibold text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)]" disabled={soldOut.isPending} onClick={() => soldOut.mutate(d)}>
+                      <button type="button" className="min-h-11 shrink-0 rounded-lg border border-[var(--k-danger)] px-3.5 text-[14px] font-semibold text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)]" disabled={soldOut.isPending} onClick={() => soldOut.mutate(d)}>
                         Đánh dấu tạm hết
                       </button>
                     ) : null}
@@ -160,9 +160,9 @@ export default function StockCheckPage() {
         ) : ingredients.length === 0 ? (
           <p className="py-16 text-center text-[var(--k-muted)]">Không có nguyên liệu phù hợp.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[var(--k-line)]">
+          <div className="overflow-x-auto rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)]">
             <table className="w-full min-w-[760px] text-[14px]">
-              <thead className="bg-[var(--k-fill)] text-left text-[12.5px] text-[var(--k-muted)]">
+              <thead className="bg-[var(--k-surface-2)] text-left text-[13px] text-[var(--k-muted)]">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Nguyên liệu</th>
                   <th className="px-3 py-2 text-right font-semibold">Tồn hiện tại</th>
@@ -174,10 +174,10 @@ export default function StockCheckPage() {
               <tbody>
                 {ingredients.map((i) => (
                   <tr key={i.id} className={cn('border-t border-[var(--k-line)]', i.level === 'out' && 'bg-[var(--k-danger-soft)]', i.level === 'low' && 'bg-[var(--k-cook-soft)]')}>
-                    <td className="px-3 py-2"><b className="text-[var(--k-text)]">{i.name}</b> <span className="font-mono text-[12px] text-[var(--k-muted)]">{i.code}</span></td>
-                    <td className="px-3 py-2 text-right font-mono">{qty(i.stock)} {i.unit}</td>
-                    <td className="px-3 py-2 text-right font-mono text-[var(--k-muted)]">{qty(i.minLevel)} {i.unit}</td>
-                    <td className="px-3 py-2"><span className={cn('rounded px-2 py-0.5 text-[12.5px] font-semibold', LEVEL[i.level].cls)}>{LEVEL[i.level].label}</span></td>
+                    <td className="px-3 py-2"><b className="text-[var(--k-text)]">{i.name}</b> <span className="text-[12.5px] text-[var(--k-muted)]">{i.code}</span></td>
+                    <td className="px-3 py-2 text-right tabular-nums">{qty(i.stock)} {i.unit}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[var(--k-muted)]">{qty(i.minLevel)} {i.unit}</td>
+                    <td className="px-3 py-2"><span className={cn('rounded px-2 py-0.5 text-[13px] font-semibold', LEVEL[i.level].cls)}>{LEVEL[i.level].label}</span></td>
                     <td className="px-3 py-2 text-[13px] text-[var(--k-muted)]">{i.dishes.length ? i.dishes.join(', ') : '—'}</td>
                   </tr>
                 ))}
