@@ -57,9 +57,12 @@ public class KitchenService {
     private final CurrentUserService currentUser;
     private final NotificationService notifications;
     private final com.rms.shift.DutyService duty;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
 
     public KitchenService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
-                          NotificationService notifications, com.rms.shift.DutyService duty) {
+                          NotificationService notifications, com.rms.shift.DutyService duty,
+                          com.rms.warehouse.KitchenStock kitchenStock) {
+        this.kitchenStock = kitchenStock;
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -213,6 +216,35 @@ public class KitchenService {
         return queue();
     }
 
+    /** Hoàn tác "Đã mang đi": màn bếp cho bấm trong 10 giây; máy chủ nhận tới 60 giây (trừ hao mạng chậm). */
+    static final int UNSERVE_SECONDS = 60;
+
+    /**
+     * Hoàn tác "Đã mang đi" bấm nhầm: Đã mang ra → Đã xong (món quay lại cột Chờ mang ra). Chỉ món vừa mang đi
+     * (trong {@link #UNSERVE_SECONDS} giây) và bàn chưa lập hóa đơn.
+     */
+    @Transactional
+    public Queue unserve(IdsInput in) {
+        if (in == null || in.ids() == null || in.ids().isEmpty()) throw new BusinessException("Chưa chọn món");
+        // Khóa bàn trước món (cùng thứ tự với lập hóa đơn / thu tiền).
+        in.ids().stream().map(x -> core.tableOfItem(Ids.parse(x, "Không tìm thấy món"))).distinct().sorted().forEach(core::lockTable);
+        List<Row> rows = lock(in.ids());
+        LocalDateTime limit = Times.now().minusSeconds(UNSERVE_SECONDS);
+        int changed = 0;
+        for (Row r : rows) {
+            if (!"served".equals(r.status())) continue; // máy khác vừa xử lý
+            if (core.isLocked(r.orderId())) {
+                throw new BusinessException("Bàn " + r.tableCode() + " đã lập hóa đơn, không hoàn tác được");
+            }
+            int n = jdbc.sql("UPDATE order_items SET status = 'done', served_at = NULL, served_by = NULL WHERE id = ? AND served_at >= ?")
+                .params(r.id(), limit).update();
+            changed += n;
+        }
+        if (changed == 0) throw new BusinessException("Đã quá thời gian hoàn tác — món đã được mang ra");
+        publish(rows);
+        return queue();
+    }
+
     /** Hoàn tác "Hoàn thành" bấm nhầm: trong 30 phút, món chưa được mang ra. */
     @Transactional
     public Queue undo(String idText) {
@@ -251,6 +283,7 @@ public class KitchenService {
         String reason = "other".equals(reasonKey) ? note : CANCEL_REASONS.get(reasonKey) + (note.isEmpty() ? "" : ": " + note);
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'kitchen', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
             .params(reason, userId(), Times.now(), r.id()).update();
+        kitchenStock.restoreCancelled(r.orderId(), userId());
         if (Boolean.TRUE.equals(in.markSoldOut())) {
             jdbc.sql("UPDATE dishes d JOIN order_items oi ON oi.dish_id = d.id SET d.sold_out_date = ?, d.sold_out_by = ? WHERE oi.id = ?")
                 .params(Times.today(), userId(), r.id()).update();

@@ -73,8 +73,14 @@ const dishByCode = async (code) => (await m('GET', `/api/dishes?keyword=${code}`
 // ---------------------------------------------------------------- Danh sách, tìm, lọc
 let r = await m('GET', '/api/dishes');
 ok('Danh sách: 10 món/trang, 56 món, 6 trang', r.status === 200 && r.data.items.length === 10 && r.data.total === 56 && r.data.pageCount === 6, JSON.stringify({ t: r.data.total, p: r.data.pageCount }));
-const times = r.data.items.map((d) => d.updatedAt);
-ok('Sắp xếp: mới cập nhật trước', times.every((t, i) => i === 0 || times[i - 1] >= t));
+// Thứ tự như thực đơn khách thấy: theo thứ tự danh mục, trong danh mục theo tên (bảng chữ tiếng Việt).
+const catRank = new Map(cats.map((c, i) => [c.id, i]));
+const inMenuOrder = (items) => items.every((d, i) => {
+  if (i === 0) return true;
+  const a = items[i - 1], ra = catRank.get(a.categoryId), rb = catRank.get(d.categoryId);
+  return ra < rb || (ra === rb && a.name.localeCompare(d.name, 'vi') <= 0);
+});
+ok('Sắp xếp: theo thứ tự danh mục rồi tên món', inMenuOrder(r.data.items), r.data.items.map((d) => d.name).join(' | '));
 ok('Món có đủ trường (dị nguyên, thẻ AI, đã bán, giá số nguyên)', r.data.items.every((d) => Array.isArray(d.allergens) && Array.isArray(d.aiTags) && typeof d.usedInOrders === 'boolean' && Number.isInteger(d.price)));
 r = await m('GET', '/api/dishes?page=6');
 ok('Trang 6 có 6 món', r.data.items.length === 6 && r.data.page === 6);
@@ -240,14 +246,43 @@ ok('Sửa set', r.status === 200 && r.data.dishIds.length === 2 && !r.data.activ
 r = await m('DELETE', `/api/chatbot/combos/${combo.id}`);
 ok('Xóa set → 204', r.status === 204 && !(await m('GET', '/api/chatbot/combos')).data.some((c) => c.id === combo.id));
 
+// ---------------------------------------------------------------- Đổi thứ tự danh mục, "hết hôm nay"
+{
+  const before = (await m('GET', '/api/dish-categories')).data.map((c) => c.id);
+  const swapped = [before[1], before[0], ...before.slice(2)];
+  r = await m('PUT', '/api/dish-categories/order', { ids: swapped });
+  ok('Đổi thứ tự danh mục: trả về đúng thứ tự mới', r.status === 200 && JSON.stringify(r.data.map((c) => c.id)) === JSON.stringify(swapped), r.status + ' ' + JSON.stringify(r.data));
+  r = await m('GET', `/api/dishes?categoryId=${swapped[0]}`);
+  const firstCatDish = r.data.items[0];
+  r = await m('GET', '/api/dishes');
+  ok('Danh sách món đi theo thứ tự danh mục mới', r.data.items[0]?.categoryId === swapped[0] && r.data.items[0]?.id === firstCatDish?.id, r.data.items[0]?.name);
+  r = await m('PUT', '/api/dish-categories/order', { ids: before.slice(1) });
+  ok('Thiếu danh mục → 409', r.status === 409, r.status);
+  r = await m('PUT', '/api/dish-categories/order', { ids: [before[0], ...before.slice(0, -1)] });
+  ok('Trùng danh mục → 422', r.status === 422, r.status);
+  r = await m('PUT', '/api/dish-categories/order', { ids: before });
+  ok('Trả lại thứ tự cũ', r.status === 200 && JSON.stringify(r.data.map((c) => c.id)) === JSON.stringify(before));
+
+  const sample = (await m('GET', '/api/dishes?status=selling')).data.items[0];
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+  ok('Món chưa bị bếp báo hết → soldOutToday = false', sample && sample.soldOutToday === false);
+  sql(`UPDATE dishes SET sold_out_date='${today}' WHERE id=${sample.id}`);
+  ok('Bếp báo hết hôm nay → soldOutToday = true', (await m('GET', `/api/dishes/${sample.id}`)).data.soldOutToday === true);
+  sql(`UPDATE dishes SET sold_out_date='${yesterday}' WHERE id=${sample.id}`);
+  ok('Báo hết từ hôm qua → hôm nay bán lại (false)', (await m('GET', `/api/dishes/${sample.id}`)).data.soldOutToday === false);
+  sql(`UPDATE dishes SET sold_out_date=NULL, sold_out_by=NULL WHERE id=${sample.id}`);
+}
+
 // ---------------------------------------------------------------- Phân quyền, nhật ký
 const cashier = client();
 await cashier('POST', '/api/auth/login', { username: 'linh.tran', password: 'Rms@2026' });
+ok('Thu ngân đổi thứ tự danh mục → 403', (await cashier('PUT', '/api/dish-categories/order', { ids: [] })).status === 403);
 ok('Thu ngân gọi API món → 403', (await cashier('GET', '/api/dishes')).status === 403);
 ok('Chưa đăng nhập → 401', (await client()('GET', '/api/dishes')).status === 401);
 r = await m('GET', '/api/audit-logs?module=dish');
 const actions = (r.data.items ?? []).map((x) => x.action);
-ok('Nhật ký món: thêm, sửa, đổi trạng thái, xóa, danh mục', ['Thêm món ăn', 'Cập nhật món ăn', 'Đổi trạng thái món', 'Xóa món ăn', 'Thêm danh mục', 'Cập nhật danh mục'].every((a) => actions.includes(a)), actions.join(', '));
+ok('Nhật ký món: thêm, sửa, đổi trạng thái, xóa, danh mục, đổi thứ tự', ['Thêm món ăn', 'Cập nhật món ăn', 'Đổi trạng thái món', 'Xóa món ăn', 'Thêm danh mục', 'Cập nhật danh mục', 'Đổi thứ tự danh mục'].every((a) => actions.includes(a)), actions.join(', '));
 ok('Nhật ký sửa giá ghi rõ giá cũ → mới', r.data.items.some((x) => /giá 89\.000 ₫ → 45\.000 ₫/.test(x.detail ?? '')));
 r = await m('GET', '/api/audit-logs?module=chatbot');
 const cActions = (r.data.items ?? []).map((x) => x.action);

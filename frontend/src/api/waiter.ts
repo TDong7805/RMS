@@ -1,6 +1,6 @@
 import { api } from '@/lib/http';
 import type { SendLine } from '@/api/ordering';
-import type { CashierFloor, CashierOrderDetail, MoveTarget, OrderView, QrMenu, RequestList, ServiceRequest } from '@/types';
+import type { CashierFloor, CashierOrderDetail, MoveTarget, OrderView, QrMenu } from '@/types';
 
 /*
  * Khu Nhân viên phục vụ — backend com.rms.waiter.WaiterController (/api/phuc-vu/**).
@@ -51,7 +51,6 @@ export const WAITER_KEYS = {
   all: ['phuc-vu'] as const,
   floor: ['phuc-vu', 'floor'] as const,
   order: (id: string) => ['phuc-vu', 'order', id] as const,
-  requests: (status: string) => ['phuc-vu', 'requests', status] as const,
   menu: ['phuc-vu', 'menu'] as const,
   confirmations: ['phuc-vu', 'confirmations'] as const,
 };
@@ -79,7 +78,3 @@ export const getWaiterMenu = () => api.get<QrMenu>(pv('menu'));
 /** Gọi món hộ khách (giỏ món như trang QR). Bàn phải đã mở. */
 export const waiterSendItems = (tableId: string, items: SendLine[]) => api.post<OrderView>(pv(`tables/${enc(tableId)}/items`), { items });
 
-export const getWaiterRequests = (status: 'waiting' | 'done' | 'cancelled') => api.get<RequestList>(pv('requests'), { status });
-export const acceptRequest = (id: string) => api.post<ServiceRequest>(pv(`requests/${enc(id)}/accept`));
-export const finishRequest = (id: string) => api.post<ServiceRequest>(pv(`requests/${enc(id)}/done`));
-export const dropRequest = (id: string) => api.post<ServiceRequest>(pv(`requests/${enc(id)}/cancel`));

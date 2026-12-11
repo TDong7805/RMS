@@ -62,3 +62,11 @@ export function setAssignmentArea(id: string, areaId: string | null): Promise<Sh
 export function unassignShift(id: string): Promise<void> {
   return api.delete(`/api/shift-assignments/${encodeURIComponent(id)}`);
 }
+
+/**
+ * POST /api/shift-assignments/copy-week { weekStart } — chép phân công tuần trước sang tuần bắt đầu `weekStart`
+ * (chỉ ngày từ hôm nay). Lượt trùng giờ / đã có / của người đã khóa hoặc đã nghỉ bị bỏ qua, kèm lý do.
+ */
+export function copyWeek(weekStart: string): Promise<{ copied: number; skipped: string[] }> {
+  return api.post<{ copied: number; skipped: string[] }>('/api/shift-assignments/copy-week', { weekStart });
+}

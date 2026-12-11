@@ -4,8 +4,6 @@ import type {
   Reservation,
   ReservationFilter,
   ReservationFormConfig,
-  ReservationInput,
-  ReservationStatus,
 } from '@/types';
 
 export const RESERVATION_PAGE_SIZE = 10;
@@ -17,30 +15,11 @@ export const getReservations = (filter: ReservationFilter) =>
 /** Máy chủ trả 404 "Nội dung này không còn tồn tại" nếu bản ghi đã bị xóa. */
 export const getReservation = (id: string) => api.get<Reservation>(`/api/reservations/${id}`);
 
-/** 422 kèm lỗi từng trường khi không hợp lệ (sức chứa, trùng lịch, giờ hoạt động…). */
-export const updateReservation = (id: string, input: ReservationInput) =>
-  api.put<Reservation>(`/api/reservations/${id}`, input);
+/* Quản lý chỉ xem (chốt 09/12): không còn API sửa lịch / đổi trạng thái ở đây — thu ngân dùng /api/thu-ngan/reservations. */
 
-const NEXT_STATUS: Record<ReservationStatus, ReservationStatus[]> = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['seated', 'cancelled', 'no_show'],
-  seated: ['completed'],
-  completed: [],
-  cancelled: [],
-  no_show: [],
-};
-
-/** Chỉ để hiển thị nút; máy chủ vẫn kiểm tra lại (ReservationRules.NEXT_STATUS). */
-export function allowedNextStatuses(status: ReservationStatus): ReservationStatus[] {
-  return NEXT_STATUS[status];
-}
-
-export const setReservationStatus = (id: string, status: ReservationStatus) =>
-  api.patch<Reservation>(`/api/reservations/${id}/status`, { status });
-
-/** Thống kê nhanh đầu trang: lịch hôm nay, chờ xác nhận, số khách hôm nay. */
+/** Thống kê nhanh đầu trang: lịch hôm nay, chờ xác nhận (từ hôm nay), số khách hôm nay, lịch quá hạn còn chờ. */
 export const getReservationSummary = () =>
-  api.get<{ today: number; pending: number; guestsToday: number }>('/api/reservations/summary');
+  api.get<{ today: number; pending: number; guestsToday: number; overdue: number }>('/api/reservations/summary');
 
 /* ------------------------------------------------------------ Cấu hình form đặt bàn */
 

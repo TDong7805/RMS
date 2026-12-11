@@ -4,7 +4,7 @@
 //  #9:  hủy phiếu xuất (không xóa): trả tồn, tính lại giá vốn, ghi ai / lúc nào / vì sao; thủ kho chỉ hủy phiếu mình lập trong
 //       hạn giờ, Quản lý hủy được sau đó; chặn khi đang kiểm kê hoặc đã kiểm kê sau phiếu (chốt kỳ).
 // Tự tạo nguyên liệu + nhà cung cấp riêng (hậu tố thời gian) — chạy lại được.
-import { BASE, sql } from '../lib/env.mjs';
+import { BASE, sql, localDate } from '../lib/env.mjs';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 400)}`); };
@@ -21,7 +21,7 @@ const tn = await login('linh.tran');
 const SUF = Date.now().toString().slice(-6);
 const ing = async (id) => (await kho.get('/api/kho/ingredients/' + id)).body;
 const near = (a, b, eps = 0.011) => Math.abs(a - b) < eps;
-const today = new Date().toISOString().slice(0, 10);
+const today = localDate();
 
 /* ---------------- Chuẩn bị: nguyên liệu 20 kg giá vốn 100.000, nhà cung cấp, phiếu mua 10 kg × 100.000 */
 let r = await kho.post('/api/kho/ingredients', { name: 'Thăn ngoại test #9-10 ' + SUF, group: 'meat', unit: 'kg', minLevel: 1, note: '', openingQty: 20, openingCost: 100000 });
@@ -75,7 +75,7 @@ ok('#10 sau hủy: tồn 24', near(i1.onHand, 24, 1e-6), i1.onHand);
 const emp = (await kho.get('/api/kho/employees')).body;
 const hung = emp.find((e) => /Hùng/.test(e.fullName));
 const avgBefore = i1.avgCost;
-r = await kho.post('/api/kho/issues', { reason: 'kitchen', receiverId: hung?.id ?? '', note: 'ca trưa', lines: [{ ingredientId: I.id, qty: 5 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: hung?.id ?? '', note: 'ca trưa', lines: [{ ingredientId: I.id, qty: 5 }] });
 const is1 = r.body;
 ok('#9 xuất 5 kg cho bếp', r.status === 200 && is1.status === 'posted' && is1.canCancel === true, r.body);
 ok('#9 tồn còn 19', near((await ing(I.id)).onHand, 19, 1e-6));
@@ -100,7 +100,7 @@ ok('#9 lịch sử: phiếu hiện "Đã hủy", tổng giá trị không tính 
 
 /* Giá vốn tính lại khi có nhập xen giữa: xuất 4 kg, nhập 6 kg giá 150.000, rồi hủy phiếu xuất */
 i1 = await ing(I.id);
-r = await kho.post('/api/kho/issues', { reason: 'other', receiverId: '', note: 'thử giá vốn', lines: [{ ingredientId: I.id, qty: 4 }] });
+r = await kho.post('/api/kho/issues', { reason: 'other', location: 'main', receiverId: '', note: 'thử giá vốn', lines: [{ ingredientId: I.id, qty: 4 }] });
 const is2 = r.body;
 const cost2 = is2.lines[0].unitCost;
 await kho.post('/api/kho/receipts/direct', { supplierId: null, sourceName: 'Chợ', note: '', lines: [{ ingredientId: I.id, unit: 'kg', qty: 6, unitPrice: 150000 }] });
@@ -111,7 +111,7 @@ const expect = Math.round((mid.onHand * mid.avgCost + 4 * cost2) / (mid.onHand +
 ok('#9 hủy sau khi có nhập xen giữa: giá vốn tính lại bình quân gia quyền', r.status === 200 && near(after2.avgCost, expect, 0.02) && near(after2.onHand, mid.onHand + 4, 1e-6), { mid, after: after2.avgCost, expect });
 
 /* ---------------- #9: quyền — không phải người lập / quá hạn giờ */
-r = await kho.post('/api/kho/issues', { reason: 'kitchen', receiverId: '', note: '', lines: [{ ingredientId: I.id, qty: 1 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: '', note: 'thử', lines: [{ ingredientId: I.id, qty: 1 }] });
 const is3 = r.body;
 sql(`UPDATE stock_issues SET created_by = (SELECT id FROM users WHERE username = 'tuan.nguyen') WHERE id = ${is3.id}`);
 r = await kho.get('/api/kho/issues/' + is3.id);
@@ -119,7 +119,7 @@ ok('#9 phiếu người khác lập: thủ kho không hủy được (có lý do
 r = await kho.patch(`/api/kho/issues/${is3.id}/cancel`, { reason: 'Không phải phiếu của tôi' });
 ok('#9 thủ kho hủy phiếu người khác → bị chặn', r.status >= 400 && r.status !== 422, r.status);
 
-r = await kho.post('/api/kho/issues', { reason: 'kitchen', receiverId: '', note: '', lines: [{ ingredientId: I.id, qty: 1 }] });
+r = await kho.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: '', note: 'thử', lines: [{ ingredientId: I.id, qty: 1 }] });
 const is4 = r.body;
 sql(`UPDATE stock_issues SET created_at = DATE_SUB(created_at, INTERVAL 2 DAY) WHERE id = ${is4.id}`);
 r = await kho.get('/api/kho/issues/' + is4.id);
@@ -128,7 +128,7 @@ r = await ql.get('/api/kho/issues/' + is4.id);
 ok('#9 Quản lý xem phiếu xuất, hủy được', r.status === 200 && r.body.canCancel === true, r.body);
 r = await ql.get('/api/kho/issues');
 ok('#9 Quản lý xem danh sách phiếu xuất', r.status === 200 && Array.isArray(r.body.items), r.status);
-r = await ql.post('/api/kho/issues', { reason: 'kitchen', receiverId: '', note: '', lines: [{ ingredientId: I.id, qty: 1 }] });
+r = await ql.post('/api/kho/issues', { reason: 'damaged', location: 'main', receiverId: '', note: 'thử', lines: [{ ingredientId: I.id, qty: 1 }] });
 ok('#9 Quản lý KHÔNG lập phiếu xuất được → 403', r.status === 403, r.status);
 r = await ql.patch(`/api/kho/issues/${is4.id}/cancel`, { reason: 'Quản lý hủy phiếu quá hạn' });
 ok('#9 Quản lý hủy phiếu quá hạn', r.status === 200 && r.body.status === 'cancelled' && r.body.cancelledBy, r.body);

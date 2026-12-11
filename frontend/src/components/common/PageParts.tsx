@@ -1,4 +1,4 @@
-import type { ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Skeleton } from './Skeleton';
@@ -13,16 +13,18 @@ export interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 sm:flex-nowrap">
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Khung chữ cần tối thiểu ~24rem; hẹp hơn (vd 1024px nhiều nút) thì nút xuống dòng dưới, tiêu đề không bị cắt. */}
+      <div className="min-w-0 flex-[1_1_24rem]">
+        <h1 className="line-clamp-2 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{description}</p>
+          <p className="mt-1 text-[14px] text-[var(--text-secondary)] [text-wrap:pretty]">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {/* max-w-full: màn hẹp (390) nút tự xuống dòng thay vì đẩy trang tràn ngang. */}
+      {actions ? <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
@@ -45,8 +47,25 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
 /* ---------------------------------------------------------------- Table */
 
 export function DataTable({ children, minWidth = 720 }: { children: ReactNode; minWidth?: number }) {
+  // Bảng rộng hơn khung thì khung cuộn nhận phím (Tab tới rồi dùng mũi tên trái/phải); vừa khung thì không thêm điểm dừng Tab.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const check = () => setScrolls(box.scrollWidth > box.clientWidth + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="relative overflow-x-auto">
+    <div
+      ref={boxRef}
+      className="relative overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color-mix(in_srgb,var(--accent)_45%,transparent)]"
+      {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': 'Bảng, cuộn ngang để xem thêm cột' } : {})}
+    >
       <table className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth }}>
         {children}
       </table>
@@ -64,7 +83,7 @@ export function rowLink(go: () => void) {
       if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label, [role="menuitem"], [role="menu"]')) return;
       go();
     },
-    className: 'cursor-pointer hover:bg-[var(--bg-subtle)]',
+    className: 'group cursor-pointer hover:bg-[var(--bg-subtle)]',
   };
 }
 
@@ -98,7 +117,7 @@ export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] first:pl-5 last:pr-5',
+        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12.5px] font-semibold text-[var(--text-secondary)] first:pl-5 last:pr-5',
         className,
       )}
       {...rest}
@@ -141,9 +160,11 @@ export interface PaginationProps {
   pageSize: number;
   onChange: (page: number) => void;
   unit?: string;
+  /** Dòng tổng của bảng (vd. "Tổng giá trị …"), ghép chung một hàng với phân trang thay vì một thanh riêng. */
+  summary?: ReactNode;
 }
 
-export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 'bản ghi' }: PaginationProps) {
+export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 'bản ghi', summary }: PaginationProps) {
   if (total === 0) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -159,6 +180,7 @@ export function Pagination({ page, pageCount, total, pageSize, onChange, unit = 
       <p className="text-[12.5px] text-[var(--text-muted)]">
         Hiển thị <span className="font-mono font-semibold text-[var(--text-primary)]">{from}–{to}</span> trên{' '}
         <span className="font-mono font-semibold text-[var(--text-primary)]">{total}</span> {unit}
+        {summary ? <span className="text-[var(--text-secondary)]"><span aria-hidden className="mx-2 text-[var(--text-muted)]">·</span>{summary}</span> : null}
       </p>
       {pageCount > 1 ? (
         <nav aria-label="Phân trang" className="flex items-center gap-1">
@@ -223,6 +245,8 @@ export interface TabItem<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
+  /** Vạch ngăn nhỏ trước tab này để tách nhóm (VD nhóm quầy / nhóm kho). */
+  gapBefore?: boolean;
 }
 
 export function PageTabs<T extends string>({
@@ -241,8 +265,9 @@ export function PageTabs<T extends string>({
       {items.map((item) => {
         const active = item.value === value;
         return (
+          <Fragment key={item.value}>
+          {item.gapBefore ? <span aria-hidden className="mx-2 my-2.5 w-px shrink-0 bg-[var(--border-strong,var(--border))]" /> : null}
           <button
-            key={item.value}
             type="button"
             role="tab"
             aria-selected={active}
@@ -254,9 +279,11 @@ export function PageTabs<T extends string>({
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]',
             )}
           >
-            {item.icon}
+            {/* Dưới 1280 ẩn biểu tượng để đủ chỗ cho chữ (thanh tab không phải cuộn ngang ở 1024). */}
+            {item.icon ? <span aria-hidden className="hidden xl:inline-flex">{item.icon}</span> : null}
             {item.label}
           </button>
+          </Fragment>
         );
       })}
     </div>

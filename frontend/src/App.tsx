@@ -5,6 +5,7 @@ import { RouterProvider, createBrowserRouter, useLocation } from 'react-router-d
 import { useEffect } from 'react';
 import { initTheme, useUiStore } from '@/lib/ui-store';
 import { SessionWatcher } from '@/components/auth/RequireAuth';
+import { IdleLogout } from '@/components/auth/IdleLogout';
 import { AppRoutes } from './routes';
 
 const queryClient = new QueryClient({
@@ -26,9 +27,9 @@ const STAFF_PREFIXES = ['/quan-ly', '/thu-ngan', '/bep', '/kho', '/phuc-vu', '/d
 function AppToaster() {
   const { pathname } = useLocation();
   // Trang gọi món QR: thông báo ở trên cùng (không che tấm trượt / thanh giỏ ở đáy); tự tắt khi mở tấm hay màn chi tiết.
-  if (pathname.startsWith('/goi-mon')) return <Toaster position="top-center" richColors offset={16} mobileOffset={{ top: 16 }} />;
+  if (pathname.startsWith('/goi-mon')) return <Toaster containerAriaLabel="Thông báo" position="top-center" richColors offset={16} mobileOffset={{ top: 16 }} />;
   if (!STAFF_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
-    return <Toaster position="top-center" richColors closeButton offset={84} />;
+    return <Toaster containerAriaLabel="Thông báo" position="top-center" richColors closeButton offset={84} />;
   }
   // Trang nhân viên: thông báo kiểu Atlassian Flag (docs/thiet-ke/QUY_TAC_GIAO_DIEN.md) — thẻ trắng, biểu tượng màu
   // theo loại, tiêu đề đậm + 1 dòng mô tả, nút hành động (vd. "Hoàn tác") chữ màu chính.
@@ -40,6 +41,7 @@ function StaffToaster() {
   const theme = useUiStore((s) => s.theme);
   return (
     <Toaster
+      containerAriaLabel="Thông báo"
       position="top-right"
       closeButton
       theme={theme}
@@ -69,6 +71,7 @@ function Root() {
     <>
       <AppToaster />
       <SessionWatcher />
+      <IdleLogout />
       <AppRoutes />
     </>
   );

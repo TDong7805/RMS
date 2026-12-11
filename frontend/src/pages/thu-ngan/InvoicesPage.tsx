@@ -10,7 +10,7 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput, SelectInput, TextInput } from '@/components/common/Form';
 import { Modal } from '@/components/common/Modal';
-import { DataTable, DetailRow, PageHeader, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, DetailRow, PageHeader, rowLink, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
 import { CASHIER_STREAM, getInvoice, getInvoices } from '@/api/ordering';
 import { useLiveEvents } from '@/features/ordering/live';
@@ -64,7 +64,7 @@ export default function InvoicesPage() {
         <PageHeader title="Hóa đơn" description="Hóa đơn đã lập: thu tiền hóa đơn chưa thanh toán, in lại, hủy hóa đơn chưa thanh toán để mở lại đơn." />
         <Card className="overflow-hidden">
           <Toolbar>
-            <SearchInput value={keyword} onChange={setKeyword} placeholder="Mã HĐ, mã đơn, bàn, mã số thuế…" className="w-full sm:w-[250px]" ariaLabel="Tìm hóa đơn" />
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Mã hóa đơn, mã đơn, bàn…" className="w-full sm:w-[280px]" ariaLabel="Tìm hóa đơn" />
             <SelectInput
               aria-label="Lọc theo trạng thái"
               value={status}
@@ -98,11 +98,11 @@ export default function InvoicesPage() {
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
               <DataTable minWidth={1040}>
                 <thead>
-                  <tr><Th>Mã HĐ</Th><Th>Bàn</Th><Th>Mã đơn</Th><Th>Lập lúc</Th><Th>Thanh toán</Th><Th className="text-right">Tổng cộng</Th><Th>Hình thức</Th><Th>Thu ngân</Th><Th>Trạng thái</Th><Th /></tr>
+                  <tr><Th>Mã hóa đơn</Th><Th>Bàn</Th><Th>Mã đơn</Th><Th>Lập lúc</Th><Th>Thanh toán</Th><Th className="text-right">Tổng cộng</Th><Th>Hình thức</Th><Th>Thu ngân</Th><Th>Trạng thái</Th><Th /></tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((r) => (
-                    <tr key={r.id} data-invoice={r.id} className={cn('hover:bg-[var(--bg-subtle)]', flashId === r.id && 'rms-flash')}>
+                    <tr key={r.id} data-invoice={r.id} {...rowLink(() => setOpenId(r.id))} className={cn(rowLink(() => undefined).className, flashId === r.id && 'rms-flash')}>
                       <Td>
                         <button type="button" onClick={() => setOpenId(r.id)} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</button>
                       </Td>
@@ -142,7 +142,10 @@ export default function InvoicesPage() {
         footer={
           detail.data ? (
             <>
-              <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(detail.data!)}>In hóa đơn</Button>
+              {/* Hóa đơn đã hủy chỉ để xem lại, không in (tránh đưa nhầm cho khách). */}
+              {detail.data.status !== 'cancelled' ? (
+                <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(detail.data!)}>In hóa đơn</Button>
+              ) : null}
               <span className="flex-1" />
               {detail.data.status === 'unpaid' ? (
                 <>

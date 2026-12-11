@@ -1,78 +1,116 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Bank, CreditCard, Money, Receipt } from '@phosphor-icons/react';
+import { Bank, CreditCard, Money, PaperPlaneRight, Receipt } from '@phosphor-icons/react';
 import { Q, SPRING, Sheet, StageArt, vnd } from '@/features/ordering/QrParts';
 import { Screen, ScreenHeader } from '@/features/ordering/QrScreens';
 
-import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '@/features/ordering/requestLabels';
+import { METHOD_LABEL } from '@/features/ordering/requestLabels';
 import { TransferQrBox } from '@/features/ordering/TransferQrBox';
 import { cn } from '@/lib/cn';
-import type { CustomerRequest, OrderView, QrInvoice } from '@/types';
+import type { CustomerChat, CustomerRequest, OrderView, QrInvoice } from '@/types';
 
-/* Trang đặt món: Gọi nhân viên (UC-KH-05), Yêu cầu thanh toán + hóa đơn + cảm ơn (UC-KH-06). */
+/* Trang đặt món: Nhắn nhà hàng (V37, thay Gọi nhân viên), Yêu cầu thanh toán + hóa đơn + cảm ơn (UC-KH-06). */
 
-/** Gợi ý nhanh theo từng loại yêu cầu (bấm gợi ý chỉ điền nội dung, loại yêu cầu giữ nguyên). */
-const QUICK: Record<'support' | 'consult' | 'other', string[]> = {
-  support: ['Mở bàn giúp tôi', 'Thêm chén đũa', 'Thêm nước', 'Dọn bàn'],
-  consult: ['Món nào hợp 2 người?', 'Gợi ý món ít cay', 'Gợi ý đồ uống', 'Độ chín nào ngon?'],
-  other: [],
-};
+/** 3 lựa chọn cũ (Hỗ trợ / Tư vấn món / Khác) thành câu mở đầu — bấm là gửi. */
+const STARTERS = ['Bàn mình cần hỗ trợ', 'Nhờ tư vấn món giúp mình', 'Cho mình hỏi chút'];
+/** Câu nhanh khi đã nhắn. */
+const QUICK = ['Thêm chén đũa', 'Thêm nước', 'Dọn bàn giúp mình', 'Cảm ơn'];
 const SAFE = 'pb-[max(20px,env(safe-area-inset-bottom))]';
+const BODY_MAX = 200;
 
-/* ---------------------------------------------------------------- Gọi nhân viên */
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
-export function CallStaffSheet({ open, onClose, waiting, sending, onSend, onCancel, error, tableOpen = false }: {
+/* ---------------------------------------------------------------- Nhắn nhà hàng (V37, thay Gọi nhân viên) */
+
+export function ChatSheet({ open, onClose, chat, sending, error, onSend, onOpenTable, onRead }: {
   open: boolean;
   onClose: () => void;
-  waiting: CustomerRequest | null;
+  chat: CustomerChat;
   sending: boolean;
-  onSend: (type: 'support' | 'consult' | 'other', content: string) => void;
-  onCancel: (id: string) => void;
   error: string;
-  /** Bàn đã mở (có đơn) → không gợi ý "Mở bàn giúp tôi". */
-  tableOpen?: boolean;
+  onSend: (text: string) => void;
+  onOpenTable: () => void;
+  /** Mở khung mà còn tin chưa xem → báo đã xem. */
+  onRead: () => void;
 }) {
-  const [type, setType] = useState<'support' | 'consult' | 'other'>('support');
-  const [content, setContent] = useState('');
+  const [text, setText] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const { messages, unread, canType, left } = chat;
+  const mine = messages.filter((m) => m.sender === 'customer');
+  const lastMine = mine[mine.length - 1];
+
+  useEffect(() => {
+    if (open && unread > 0) onRead();
+  }, [open, unread, onRead]);
+  useEffect(() => {
+    if (open) listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [open, messages.length]);
+
+  const send = (v: string) => {
+    const body = v.trim();
+    if (!body || sending) return;
+    onSend(body);
+    setText('');
+  };
+
   return (
-    <Sheet open={open} onClose={onClose} title="Gọi nhân viên">
-      {waiting ? (
-        <div className={cn('space-y-4 px-4 pt-1', SAFE)}>
-          <div className={cn(Q.card, 'flex items-center gap-3 p-3 shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
-            <StageArt art="ready" compact size={64} className="h-16 w-16 shrink-0" />
-            <div>
-              <p className="text-[15px] font-semibold">
-                {waiting.status === 'forwarded' ? `Nhân viên${waiting.assignedName ? ' ' + waiting.assignedName : ''} đang đến bàn bạn` : 'Đã gửi yêu cầu, nhân viên sẽ đến ngay'}
-              </p>
-              <p className="mt-0.5 text-[13px] text-[var(--qr-muted)]">{REQUEST_TYPE_LABEL[waiting.type]}{waiting.content ? ` · ${waiting.content}` : ''}</p>
+    <Sheet open={open} onClose={onClose} title="Nhắn nhà hàng">
+      {/* 3 vùng (11/12): đầu đứng yên · giữa (tin nhắn) nền riêng, chỉ vùng này cuộn · đáy (câu nhanh + ô gõ) đứng yên. */}
+      <div className={cn('flex min-h-0 flex-col', messages.length ? 'h-[calc(80dvh-72px)]' : '')}>
+        <p className="shrink-0 border-b border-[var(--qr-line)] px-4 pb-3 text-[13px] leading-[1.45] text-[var(--qr-muted)]">Tin nhắn gửi tới quầy thu ngân. Muốn hỏi món thì dùng Trợ lý món nhé.</p>
+        {messages.length ? (
+          <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain bg-[var(--qr-card)] px-4 py-3" aria-live="polite">
+            {messages.map((m) => {
+              if (m.sender === 'system') {
+                return <p key={m.id} className="self-center rounded-full px-3 py-1 text-center text-[12.5px] text-[var(--qr-muted)] shadow-[inset_0_0_0_1px_var(--qr-line)]">{m.body}</p>;
+              }
+              const me = m.sender === 'customer';
+              return (
+                <div key={m.id} className={cn('flex max-w-[82%] flex-col', me ? 'items-end self-end' : 'items-start self-start')}>
+                  {!me ? <span className="mb-0.5 text-[12px] text-[var(--qr-muted)]">{m.sender === 'auto' ? 'Nhà hàng' : m.staffName ?? 'Thu ngân'}</span> : null}
+                  <p className={cn('whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2 text-[15px] leading-[1.4]', me ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'bg-[var(--qr-ground)] shadow-[inset_0_0_0_1px_var(--qr-line)]')}>{m.body}</p>
+                  <span className="mt-0.5 text-[12px] text-[var(--qr-muted)]">
+                    {hhmm(m.createdAt)}{me && m.id === lastMine?.id ? (m.read ? ' · Đã xem' : ' · Đã gửi') : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className={cn('shrink-0 space-y-3 px-4 pt-3', messages.length && 'border-t border-[var(--qr-line)]', SAFE)}>
+        {canType ? (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {(mine.length ? QUICK : STARTERS).map((q) => (
+                <button key={q} type="button" disabled={sending || left === 0} onClick={() => send(q)} className="min-h-11 rounded-[12px] px-3.5 text-[14px] shadow-[inset_0_0_0_1px_var(--qr-line)] transition-shadow active:scale-[0.97] disabled:opacity-45">{q}</button>
+              ))}
             </div>
+            <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Tin nhắn</span>
+                <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, BODY_MAX))} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(text); } }} rows={1} disabled={left === 0} placeholder={left === 0 ? 'Đã hết lượt nhắn' : 'Nhập tin nhắn…'} className={cn(Q.input, 'max-h-28 resize-none')} />
+              </label>
+              <button type="submit" disabled={sending || !text.trim() || left === 0} aria-label="Gửi tin nhắn" className={cn(Q.btn, 'shrink-0 px-4')}>
+                <PaperPlaneRight size={20} weight="fill" />
+              </button>
+            </form>
+            {error ? <p className="text-[13px] text-[var(--qr-danger)]">{error}</p> : null}
+            {text.length > BODY_MAX - 40 || left <= 5 ? (
+              <p className="text-[12.5px] text-[var(--qr-muted)]">
+                {text.length > BODY_MAX - 40 ? `${text.length}/${BODY_MAX} ký tự` : ''}{text.length > BODY_MAX - 40 && left <= 5 ? ' · ' : ''}{left <= 5 ? (left ? `Còn ${left} tin nhắn` : 'Bàn đã gửi tối đa số tin, vui lòng gọi nhân viên gần nhất') : ''}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[15px] leading-[1.5]">Bàn chưa mở. Nhờ nhân viên đến mở bàn để gọi món và nhắn tin.</p>
+            {error ? <p className="text-[13px] text-[var(--qr-danger)]">{error}</p> : null}
+            <button type="button" disabled={sending} onClick={onOpenTable} className={cn(Q.btn, 'w-full')}>{sending ? 'Đang gửi…' : 'Nhờ mở bàn'}</button>
           </div>
-          <div className="flex gap-3">
-            {waiting.status === 'new' ? <button type="button" disabled={sending} onClick={() => onCancel(waiting.id)} className={cn(Q.btnGhost, 'flex-1')}>Hủy yêu cầu</button> : null}
-            <button type="button" onClick={onClose} className={cn(Q.btn, 'flex-1')}>Đóng</button>
-          </div>
+        )}
         </div>
-      ) : (
-        <div className={cn('space-y-4 px-4 pt-1', SAFE)}>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Loại yêu cầu">
-            {(['support', 'consult', 'other'] as const).map((k) => (
-              <motion.button whileTap={{ scale: 0.94 }} key={k} type="button" role="radio" aria-checked={type === k} onClick={() => { setType(k); if (Object.values(QUICK).flat().includes(content)) setContent(''); }} className={cn('min-h-11 rounded-[12px] px-2 text-[14px] font-semibold transition-colors', type === k ? 'bg-[var(--qr-solid)] text-[var(--qr-on-solid)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>
-                {REQUEST_TYPE_LABEL[k]}
-              </motion.button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {QUICK[type].filter((q) => !(tableOpen && q === 'Mở bàn giúp tôi')).map((q) => (
-              <button key={q} type="button" onClick={() => setContent(q)} className={cn('min-h-11 rounded-[12px] px-3.5 text-[14px] transition-shadow', content === q ? 'font-semibold shadow-[inset_0_0_0_1.5px_var(--qr-text)]' : 'shadow-[inset_0_0_0_1px_var(--qr-line)]')}>{q}</button>
-            ))}
-          </div>
-          <div>
-            <textarea value={content} onChange={(e) => setContent(e.target.value.slice(0, 300))} rows={2} placeholder={type === 'other' ? 'Nội dung yêu cầu (bắt buộc)' : 'Nội dung (không bắt buộc)'} aria-label="Nội dung yêu cầu" className={cn(Q.input, 'resize-none')} />
-            {error ? <p className="mt-1 text-[13px] text-[var(--qr-danger)]">{error}</p> : null}
-          </div>
-          <button type="button" disabled={sending} onClick={() => onSend(type, content)} className={cn(Q.btn, 'w-full')}>{sending ? 'Đang gửi…' : 'Gửi yêu cầu'}</button>
-        </div>
-      )}
+      </div>
     </Sheet>
   );
 }

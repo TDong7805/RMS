@@ -13,7 +13,7 @@ import { qk, useChatbotMenu, useCombos } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { cn } from '@/lib/cn';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatMoneyInput } from '@/lib/format';
 import { matchesKeyword } from '@/lib/normalize';
 import type { ComboInput, ComboItem } from '@/types';
 
@@ -54,7 +54,7 @@ export function SetFormPage() {
       onMenu: combo.onMenu, sellFrom: combo.sellFrom?.slice(0, 5) ?? null, sellTo: combo.sellTo?.slice(0, 5) ?? null,
       items: combo.items.map((i) => ({ ...i })),
     };
-    const snap = { form: f, priceText: combo.price != null ? String(combo.price) : '', timed: Boolean(combo.sellFrom) };
+    const snap = { form: f, priceText: combo.price != null ? formatMoneyInput(String(combo.price)) : '', timed: Boolean(combo.sellFrom) };
     setForm(f);
     setPriceText(snap.priceText);
     setTimed(snap.timed);
@@ -151,7 +151,7 @@ export function SetFormPage() {
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Giá set (VND)" htmlFor="set-price" error={errors.price} hint={price ? formatCurrency(price) : 'Bắt buộc khi bán trên thực đơn'}>
-                      <TextInput id="set-price" inputMode="numeric" value={priceText} invalid={Boolean(errors.price)} onChange={(e) => { setPriceText(e.target.value); setErrors({}); }} placeholder="1390000" />
+                      <TextInput id="set-price" inputMode="numeric" value={priceText} invalid={Boolean(errors.price)} onChange={(e) => { setPriceText(formatMoneyInput(e.target.value)); setErrors({}); }} placeholder="VD: 1.390.000" />
                     </Field>
                     <Field label="Giờ bán" error={errors.sellFrom || errors.sellTo}>
                       <div className="flex h-10 items-center gap-2">
@@ -181,7 +181,7 @@ export function SetFormPage() {
                     {selling.map((d) => {
                       const it = form.items.find((i) => i.dishId === d.id);
                       return (
-                        <div key={d.id} className={cn('flex items-center gap-2.5 rounded-[9px] px-2 py-1.5 hover:bg-[var(--bg-subtle)]', it && 'bg-[var(--accent-soft)]/50')}>
+                        <div key={d.id} className={cn('flex items-center gap-2.5 rounded-[var(--radius-icon,9px)] px-2 py-1.5 hover:bg-[var(--bg-subtle)]', it && 'bg-[color-mix(in_srgb,var(--accent-soft)_50%,transparent)]')}>
                           <input type="checkbox" aria-label={`Chọn ${d.name}`} checked={Boolean(it)} onChange={() => setItem(d.id, it ? null : {})} className="h-4 w-4 accent-[var(--accent)]" />
                           <DishThumb dish={d} size={30} />
                           <span className="min-w-0 flex-1 truncate text-[13.5px]">{d.name}</span>
@@ -221,8 +221,14 @@ export function SetFormPage() {
                 </div>
               </Card>
               <Card padded className="space-y-3">
-                <ToggleRow title="Bán trên thực đơn" description="Khách thấy và gọi được qua mã QR" checked={form.onMenu} onChange={(v) => setForm({ ...form, onMenu: v })} />
-                <ToggleRow title="Đang bán" description="Tắt: ẩn khỏi thực đơn và trợ lý AI" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+                <ToggleRow title="Đang bán" description="Tắt: ẩn khỏi thực đơn và trợ lý ngừng gợi ý. Hóa đơn cũ vẫn giữ nguyên." checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+                <ToggleRow
+                  title="Hiện trên thực đơn khách"
+                  description={form.active ? 'Tắt: khách không thấy trên thực đơn, trợ lý vẫn gợi ý khi phù hợp.' : 'Bật "Đang bán" trước.'}
+                  checked={form.onMenu}
+                  disabled={!form.active}
+                  onChange={(v) => setForm({ ...form, onMenu: v })}
+                />
               </Card>
             </div>
           </form>
@@ -230,7 +236,7 @@ export function SetFormPage() {
 
         {guard.dialog}
         {initial ? (
-          <StickySaveBar dirty={dirty} saving={mutation.isPending} errorCount={errorCount} summary={summary} saveLabel={isEdit ? 'Lưu' : 'Thêm set'} onSave={() => submit()} onDiscard={discard} />
+          <StickySaveBar dirty={dirty} saving={mutation.isPending} errorCount={errorCount} summary={summary} blockedText={isEdit ? undefined : 'Đặt tên và chọn món rồi bấm Thêm set'} saveLabel={isEdit ? 'Lưu' : 'Thêm set'} onSave={() => submit()} onDiscard={discard} />
         ) : null}
       </div>
     </AppShell>

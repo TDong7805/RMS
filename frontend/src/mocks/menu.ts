@@ -56,7 +56,7 @@ export const menuGroups: MenuGroup[] = [
         children: [
           { id: 'site-content', label: 'Nội dung trang', path: '/quan-ly/website' },
           { id: 'post-list', label: 'Bài viết', path: '/quan-ly/bai-viet' },
-          { id: 'reservation-update', label: 'Form đặt bàn', path: '/quan-ly/dat-ban/cap-nhat' },
+          { id: 'reservation-update', label: 'Mẫu đặt bàn', path: '/quan-ly/dat-ban/cap-nhat' },
         ],
       },
     ],
@@ -107,19 +107,7 @@ export const warehouseMenuGroups: MenuGroup[] = [
     label: 'TÀI CHÍNH',
     items: [{ id: 'kho-debt', label: 'Công nợ nhà cung cấp', icon: 'wallet', path: '/kho/cong-no' }],
   },
-  {
-    id: 'kho-system',
-    label: 'HỆ THỐNG',
-    items: [
-      {
-        id: 'kho-notifications',
-        label: 'Thông báo',
-        icon: 'bell',
-        path: '/kho/thong-bao',
-        badge: { source: 'notifications', variant: 'danger' },
-      },
-    ],
-  },
+  // 11/12/2026 (G1): bỏ nhóm "Hệ thống › Thông báo" — dùng chuông ở đầu trang (có số chưa đọc, "Xem tất cả" → /kho/thong-bao).
 ];
 /* ---------------------------------------------------------------- Khu Thu ngân (DacTa_UC_DatMon_Bep_ThuNgan) */
 

@@ -158,7 +158,9 @@ public class DebtService {
             v.add("paidDate", "Ngày thanh toán phải từ " + min.format(DMY) + " đến hôm nay");
         }
         String reference = Vi.trim(in.reference());
-        if (reference.length() > 50) v.add("reference", "Mã tham chiếu tối đa 50 ký tự");
+        if (reference.length() > 50) v.add("reference", "Mã giao dịch tối đa 50 ký tự");
+        // #21 (10/12/2026): chuyển khoản phải có mã giao dịch để đối soát, giống thu ngân; tiền mặt không bắt buộc.
+        else if ("transfer".equals(method) && reference.isEmpty()) v.add("reference", "Nhập mã giao dịch để đối soát (chuyển khoản)");
         String note = Vi.trim(in.note());
         if (note.length() > 300) v.add("note", "Ghi chú tối đa 300 ký tự");
         v.throwIfAny();

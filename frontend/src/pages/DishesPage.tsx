@@ -2,15 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ban, Eye, FolderTree, Play, Plus, Tag, Trash2, UtensilsCrossed } from 'lucide-react';
 import { Card } from '@/components/common/Card';
-import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
 import { FilterChips } from '@/components/common/FilterChips';
-import { SearchInput, Toggle } from '@/components/common/Form';
+import { SearchInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, Pagination, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { RowActions } from '@/components/common/RowActions';
-import { DishDetailModal, DishThumb } from '@/features/dishes/DishParts';
+import { DishDetailModal, DishThumb, SaleSwitch, SoldOutTag } from '@/features/dishes/DishParts';
 import { MenuLayout } from '@/features/dishes/MenuLayout';
 import { DISH_PAGE_SIZE, deleteDish, setDishStatus } from '@/api/dishes';
 import { qk, useCategories, useDishes } from '@/features/management/queries';
@@ -52,6 +51,9 @@ export function DishesPage() {
     success: (_r, d) => `Đã xóa món ${d.name}`,
     onSuccess: () => setDeleteTarget(null),
   });
+
+  /** Tắt bán (khách không gọi được nữa) thì hỏi lại; mở bán lại thì làm ngay. */
+  const requestToggle = (d: Dish) => (d.status === 'selling' ? setToggleTarget(d) : statusMutation.mutate(d));
 
   const hasFilter = Boolean(keyword || categoryId || status !== 'all');
   const clearFilters = () => {
@@ -104,47 +106,57 @@ export function DishesPage() {
           )
         ) : (
           <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-            <DataTable minWidth={880}>
+            {/* 1024: mã món + danh mục nằm dưới tên món; từ 1280 tách cột riêng và hiện mô tả. */}
+            <DataTable minWidth={640}>
               <thead>
                 <tr>
-                  <Th>Mã món</Th>
+                  <Th className="hidden xl:table-cell">Mã món</Th>
                   <Th>Món ăn</Th>
-                  <Th>Danh mục</Th>
+                  <Th className="hidden xl:table-cell">Danh mục</Th>
                   <Th className="text-right">Giá bán</Th>
-                  <Th>Trạng thái bán</Th>
+                  <Th>Trạng thái</Th>
                   <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
                 </tr>
               </thead>
               <tbody>
                 {list.data.items.map((d) => (
-                  <tr key={d.id} className="hover:bg-[var(--bg-subtle)]">
-                    <Td className="font-mono text-[12.5px] font-semibold">{d.code}</Td>
+                  <tr key={d.id} {...rowLink(() => setDetail(d))}>
+                    <Td className="hidden font-mono text-[12.5px] font-semibold xl:table-cell">{d.code}</Td>
                     <Td>
                       <button type="button" onClick={() => setDetail(d)} className="group flex min-w-0 items-center gap-3 text-left">
                         <DishThumb dish={d} />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold group-hover:text-[var(--accent)]">{d.name}</span>
-                          <span className="block max-w-[320px] truncate text-[12px] text-[var(--text-muted)]">{d.description || d.ingredients || '—'}</span>
+                          <span className="hidden max-w-[320px] truncate text-[12px] text-[var(--text-muted)] xl:block">{d.description || d.ingredients || '—'}</span>
+                          <span className="block truncate text-[12px] text-[var(--text-muted)] xl:hidden">
+                            <span className="font-mono">{d.code}</span> · {categoryName.get(d.categoryId) ?? '—'}
+                          </span>
                         </span>
                       </button>
                     </Td>
-                    <Td>{categoryName.get(d.categoryId) ?? '—'}</Td>
+                    <Td className="hidden xl:table-cell">{categoryName.get(d.categoryId) ?? '—'}</Td>
                     <Td className="text-right font-mono font-semibold">{formatCurrency(d.price)}</Td>
                     <Td>
-                      <div className="flex items-center gap-2">
-                        <Toggle checked={d.status === 'selling'} label={`Đổi trạng thái bán ${d.name}`} onChange={() => setToggleTarget(d)} />
-                        <Badge variant={DISH_STATUS[d.status].variant}>{DISH_STATUS[d.status].label}</Badge>
-                      </div>
+                      <SaleSwitch
+                        checked={d.status === 'selling'}
+                        onLabel="Đang bán"
+                        offLabel="Ngừng bán"
+                        label={`Bán món ${d.name}`}
+                        disabled={statusMutation.isPending && statusMutation.variables?.id === d.id}
+                        onChange={() => requestToggle(d)}
+                      >
+                        {d.soldOutToday ? <SoldOutTag /> : null}
+                      </SaleSwitch>
                     </Td>
                     <Td className="text-right">
-                      <RowActions
+                      <RowActions quiet
                         name={d.name}
                         onPrimary={() => navigate(`/quan-ly/mon-an/${d.id}/sua`)}
                         items={[
                           { label: 'Xem chi tiết', icon: <Eye size={15} />, onSelect: () => setDetail(d) },
                           d.status === 'selling'
-                            ? { label: 'Ngừng bán', icon: <Ban size={15} />, onSelect: () => setToggleTarget(d) }
-                            : { label: 'Mở bán lại', icon: <Play size={15} />, onSelect: () => setToggleTarget(d) },
+                            ? { label: 'Ngừng bán', icon: <Ban size={15} />, onSelect: () => requestToggle(d) }
+                            : { label: 'Mở bán lại', icon: <Play size={15} />, onSelect: () => requestToggle(d) },
                           { label: 'Xóa món', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleteTarget(d) },
                         ]}
                       />
@@ -169,13 +181,13 @@ export function DishesPage() {
         open={Boolean(toggleTarget)}
         onOpenChange={(o) => !o && setToggleTarget(null)}
         tone="primary"
-        title={toggleTarget?.status === 'selling' ? 'Ngừng bán món này?' : 'Mở bán lại món này?'}
+        title="Ngừng bán món này?"
         description={
-          toggleTarget?.status === 'selling'
-            ? `“${toggleTarget?.name}” sẽ ẩn khỏi thực đơn, khách không gọi được và trợ lý AI ngừng gợi ý. Hóa đơn cũ vẫn giữ nguyên.`
-            : `“${toggleTarget?.name}” sẽ hiện lại trên thực đơn cho khách gọi món.`
+          toggleTarget?.soldOutToday
+            ? `Bếp đã báo “${toggleTarget.name}” hết hôm nay, qua ngày mới món tự bán lại. Chỉ ngừng bán nếu muốn bỏ món khỏi thực đơn lâu dài.`
+            : `“${toggleTarget?.name}” sẽ ẩn khỏi thực đơn, khách không gọi được và trợ lý ngừng gợi ý. Hóa đơn cũ vẫn giữ nguyên, muốn bán lại thì bật lên.`
         }
-        confirmLabel={toggleTarget?.status === 'selling' ? 'Ngừng bán' : 'Mở bán'}
+        confirmLabel="Ngừng bán"
         loading={statusMutation.isPending}
         onConfirm={() => toggleTarget && statusMutation.mutate(toggleTarget)}
       />

@@ -1,5 +1,6 @@
 // [12-nhom-mon-set.mjs] Nhóm món (thẻ gộp nhiều loại) và Set menu: thực đơn QR, gửi set, chia giá, bếp, hóa đơn, quản lý
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+openAllDay('12'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -22,6 +23,13 @@ const table = (code) => ({ id: sql(`SELECT id FROM dining_tables WHERE code='${c
 const dishId = (code) => sql(`SELECT id FROM dishes WHERE code='${code}'`);
 // Chuẩn bị: các bộ trước có thể đánh dấu "tạm hết" vài món (vd. bánh flan) → set chứa món đó bị ẩn. Bỏ đánh dấu trước khi thử.
 sql('UPDATE dishes SET sold_out_date = NULL, sold_out_by = NULL WHERE sold_out_date IS NOT NULL');
+// V35 (bán món trừ kho): dữ liệu mẫu để Lá lốt tồn 0 → Bò cuốn lá lốt tự hết → Set Lẩu bị ẩn. Nhập 1 kg rồi chuyển vào bếp.
+{
+  const kho = await login('thao.bui');
+  const laLot = sql("SELECT id FROM ingredients WHERE name = 'Lá lốt'");
+  await kho.post('/api/kho/receipts/direct', { supplierId: null, sourceName: 'Chợ', note: '', lines: [{ ingredientId: laLot, unit: 'kg', qty: 1, unitPrice: 50000 }] });
+  await kho.post('/api/kho/issues', { reason: 'transfer', location: null, receiverId: '', note: '', lines: [{ ingredientId: laLot, qty: 1 }] });
+}
 
 /* ---------------- Thực đơn QR: nhóm món, set, bán chạy theo nhóm */
 const floor = (await tn.get('/api/thu-ngan/floor')).body;

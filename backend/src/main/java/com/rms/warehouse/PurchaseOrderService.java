@@ -48,6 +48,10 @@ public class PurchaseOrderService {
                                    String paymentStatus, double total, double payable, double paid, double debt,
                                    boolean late, int lineCount, String createdAt) {}
 
+    /** Danh sách + tổng tiền và còn nợ của mọi phiếu khớp bộ lọc (không tính phiếu nháp và đã hủy). */
+    public record PurchaseOrderPage(List<PurchaseOrderRow> items, int total, int page, int pageCount, double totalValue,
+                                    double totalDebt) {}
+
     public record LineDto(String id, String ingredientId, String ingredientCode, String ingredientName, String stockUnit,
                           boolean ingredientActive, String purchaseUnit, double factor, Double qtyOrdered, double qtyReceived,
                           Double unitPrice, double amount, double onHand, CurrentLink currentLink) {}
@@ -206,10 +210,15 @@ public class PurchaseOrderService {
 
     /* ------------------------------------------------------------------ UC-KHO-12: danh sách */
 
-    /** status: all | draft | waiting (Chưa nhận + Nhận một phần) | received | closed | cancelled. */
-    public Paged<PurchaseOrderRow> list(String keyword, String supplierId, String status, String payment, String from,
-                                        String to, int page) {
-        return Paged.of(filtered(keyword, supplierId, status, payment, from, to), page, PAGE_SIZE);
+    /** status: all | draft | waiting (Chưa nhận + Nhận một phần) | due_today | late | received | closed | cancelled. */
+    public PurchaseOrderPage list(String keyword, String supplierId, String status, String payment, String from,
+                                  String to, int page) {
+        List<PurchaseOrderRow> rows = filtered(keyword, supplierId, status, payment, from, to);
+        List<PurchaseOrderRow> counted = rows.stream().filter(r -> !"draft".equals(r.status()) && !"cancelled".equals(r.status())).toList();
+        double value = counted.stream().mapToDouble(PurchaseOrderRow::total).sum();
+        double debt = counted.stream().mapToDouble(PurchaseOrderRow::debt).sum();
+        Paged<PurchaseOrderRow> p = Paged.of(rows, page, PAGE_SIZE);
+        return new PurchaseOrderPage(p.items(), p.total(), p.page(), p.pageCount(), value, debt);
     }
 
     List<PurchaseOrderRow> filtered(String keyword, String supplierId, String status, String payment, String from, String to) {
@@ -248,6 +257,10 @@ public class PurchaseOrderService {
             case "draft" -> "draft".equals(p.status());
             case "cancelled" -> "cancelled".equals(p.status());
             case "waiting" -> "ordered".equals(p.status()) && Set.of("not_received", "partial").contains(p.receiveStatus());
+            // Lối tắt từ Tổng quan kho: phiếu đang chờ có ngày dự kiến nhận là hôm nay / đã quá hạn.
+            case "due_today" -> "ordered".equals(p.status()) && Set.of("not_received", "partial").contains(p.receiveStatus())
+                && Times.today().equals(p.expectedDate());
+            case "late" -> isLate(p);
             case "received", "closed", "not_received", "partial" -> "ordered".equals(p.status()) && status.equals(p.receiveStatus());
             default -> true;
         };

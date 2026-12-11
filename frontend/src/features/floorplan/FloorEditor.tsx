@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { toast } from 'sonner';
-import { MousePointer2, Minus, Pencil, Plus, QrCode, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
+import { MousePointer2, Pencil, Plus, QrCode, Redo2, Square, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { StickySaveBar } from '@/components/common/StickySaveBar';
+import { ZoomControl } from '@/features/floorplan/ZoomControl';
 import { saveFloorLayout } from '@/api/tables';
 import { CELL, PlanBackdrop, TableShape, WALL_STYLE, floorWindow, type PlanZone } from '@/features/ordering/floorParts';
 import { qk } from '@/features/management/queries';
@@ -271,7 +272,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
   const selWall = sel?.kind === 'wall' ? draft.walls[sel.index] : null;
   const selZoneArea = sel?.kind === 'zone' ? areas.find((a) => a.id === sel.areaId) : null;
   const areaName = (id: string) => areas.find((a) => a.id === id)?.name ?? '—';
-  const asFloorTable = (t: DiningTable): FloorTable => ({ ...t, order: null, reservation: null, supportRequest: false, paymentRequest: false, status: t.status });
+  const asFloorTable = (t: DiningTable): FloorTable => ({ ...t, order: null, reservation: null, unreadMessages: 0, paymentRequest: false, status: t.status });
 
   const TOOLS: { value: Tool; label: string; hint: string; icon: React.ReactNode }[] = [
     { value: 'select', label: 'Chọn & kéo', hint: 'Kéo bàn sang ô trống. Bấm tường / vùng để chọn, phím Delete để xóa.', icon: <MousePointer2 size={16} /> },
@@ -283,7 +284,8 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
     <>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* ------------------------------------------------ Khung trái */}
-        <aside className="space-y-3">
+        {/* Cột trái dính khi cuộn và tự cuộn bên trong, để khung "Đang chọn" không bị thanh Lưu ở đáy che. */}
+        <aside className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6.5rem)] lg:self-start lg:overflow-y-auto">
           <section className="rounded-item border border-[var(--border)] bg-[var(--bg-surface)] p-3">
             <h3 className="px-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">Công cụ</h3>
             <div className="mt-2 grid gap-1">
@@ -293,7 +295,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
                   type="button"
                   aria-pressed={tool === t.value}
                   onClick={() => { setTool(t.value); setSel(null); }}
-                  className={cn('flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors', tool === t.value ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]')}
+                  className={cn('flex items-center gap-2.5 rounded-[var(--radius-icon,10px)] px-2.5 py-2 text-left text-[13.5px] font-medium transition-colors', tool === t.value ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]')}
                 >
                   {t.icon}
                   {t.label}
@@ -309,7 +311,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
                     type="button"
                     aria-pressed={wallKind === k}
                     onClick={() => setWallKind(k)}
-                    className={cn('flex items-center gap-3 rounded-[10px] border px-2.5 py-2 text-[13px]', wallKind === k ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:bg-[var(--bg-subtle)]')}
+                    className={cn('flex items-center gap-3 rounded-[var(--radius-icon,10px)] border px-2.5 py-2 text-[13px]', wallKind === k ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:bg-[var(--bg-subtle)]')}
                   >
                     <svg width={34} height={8} aria-hidden><line x1={2} y1={4} x2={32} y2={4} stroke={WALL_STYLE[k].color} strokeWidth={WALL_STYLE[k].width * 0.7} strokeDasharray={WALL_STYLE[k].dash} strokeLinecap="round" /></svg>
                     {WALL_STYLE[k].label}
@@ -326,7 +328,7 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
                     type="button"
                     aria-pressed={zoneArea === a.id}
                     onClick={() => setZoneArea(a.id)}
-                    className={cn('flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 text-left text-[13px]', zoneArea === a.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:bg-[var(--bg-subtle)]')}
+                    className={cn('flex items-center justify-between gap-2 rounded-[var(--radius-icon,10px)] border px-2.5 py-2 text-left text-[13px]', zoneArea === a.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:bg-[var(--bg-subtle)]')}
                   >
                     <span className="truncate font-medium">{a.name}</span>
                     <span className={cn('shrink-0 text-[12px]', draft.zones[a.id] ? 'text-[var(--accent)]' : 'text-[var(--warning)]')}>{draft.zones[a.id] ? 'Đã vẽ' : 'Chưa vẽ'}</span>
@@ -334,14 +336,6 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
                 ))}
               </div>
             ) : null}
-          </section>
-
-          <section className="rounded-item border border-[var(--border)] bg-[var(--bg-surface)] p-3">
-            <h3 className="px-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">Bàn</h3>
-            <p className="mt-1 px-1 text-[12.5px] text-[var(--text-secondary)]">{tables.length} bàn · {tables.reduce((s, t) => s + (t.status === 'inactive' ? 0 : t.seats), 0)} ghế đang dùng</p>
-            <Button size="sm" variant="outline" className="mt-2 w-full" leadingIcon={<Plus size={14} />} disabled={areas.length === 0} onClick={() => onAddTable(selZoneArea?.id ?? (tool === 'zone' ? zoneArea : areas[0]?.id ?? ''))}>
-              Thêm bàn
-            </Button>
           </section>
 
           <section className="rounded-item border border-[var(--border)] bg-[var(--bg-surface)] p-3">
@@ -389,6 +383,14 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
               <p className="mt-1 px-1 text-[12.5px] text-[var(--text-muted)]">Bấm vào bàn, tường hoặc vùng khu trên sơ đồ.</p>
             )}
           </section>
+          <section className="rounded-item border border-[var(--border)] bg-[var(--bg-surface)] p-3">
+            <h3 className="px-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">Bàn</h3>
+            <p className="mt-1 px-1 text-[12.5px] text-[var(--text-secondary)]">{tables.length} bàn · {tables.reduce((s, t) => s + (t.status === 'inactive' ? 0 : t.seats), 0)} ghế đang dùng</p>
+            <Button size="sm" variant="outline" className="mt-2 w-full" leadingIcon={<Plus size={14} />} disabled={areas.length === 0} onClick={() => onAddTable(selZoneArea?.id ?? (tool === 'zone' ? zoneArea : areas[0]?.id ?? ''))}>
+              Thêm bàn
+            </Button>
+          </section>
+
         </aside>
 
         {/* ------------------------------------------------ Lưới */}
@@ -399,16 +401,12 @@ export function FloorEditor({ floor, areas, tables, onAddTable, onEditTable, onD
               <Button size="sm" variant="ghost" aria-label="Làm lại" title="Làm lại (Ctrl+Y)" disabled={history.at >= history.list.length - 1} onClick={redo}><Redo2 size={15} /></Button>
               <span className="ml-2 text-[12.5px] text-[var(--text-muted)]">{floor.name} · {floor.cols} × {floor.rows} ô</span>
             </div>
-            <div className="flex items-center gap-1 rounded-[10px] bg-[var(--bg-subtle)] p-1">
-              <button type="button" aria-label="Thu nhỏ" onClick={() => setZoomAdj((z) => +(z - 0.1).toFixed(2))} className="grid h-7 w-7 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Minus size={14} /></button>
-              <button type="button" onClick={() => setZoomAdj(0)} className="w-12 text-center font-mono text-[12px] font-semibold" title="Vừa khung">{Math.round(zoom * 100)}%</button>
-              <button type="button" aria-label="Phóng to" onClick={() => setZoomAdj((z) => +(z + 0.1).toFixed(2))} className="grid h-7 w-7 place-items-center rounded-lg hover:bg-[var(--bg-surface)]"><Plus size={14} /></button>
-            </div>
+            <ZoomControl zoom={zoom} onChange={setZoomAdj} />
           </div>
           <div ref={boxRef} className="overflow-auto p-3">
             <div
               ref={canvasRef}
-              className={cn('relative mx-auto touch-none select-none rounded-[14px] bg-[var(--bg-surface)]', tool === 'select' ? 'cursor-default' : 'cursor-crosshair')}
+              className={cn('relative mx-auto touch-none select-none rounded-[var(--radius-menu,14px)] bg-[var(--bg-surface)]', tool === 'select' ? 'cursor-default' : 'cursor-crosshair')}
               style={{ width: floor.cols * cell, height: floor.rows * cell }}
               onPointerDown={onDown}
               onPointerMove={onMove}

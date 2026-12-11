@@ -48,7 +48,8 @@ public class DishService {
     public record Dish(String id, String code, String name, String categoryId, long price, String description,
                        String image, String status, String ingredients, List<String> allergens, int spicyLevel,
                        List<String> aiTags, boolean aiEnabled, boolean usedInOrders, String createdAt,
-                       String updatedAt, String statusUpdatedAt, String groupId, String variantLabel) {}
+                       String updatedAt, String statusUpdatedAt, String groupId, String variantLabel,
+                       boolean soldOutToday) {}
 
     /** groupId: nhóm món (null = đứng riêng); variantLabel: tên loại hiện ở khung chọn của nhóm (bỏ trống = tên món). */
     public record DishInput(String name, String categoryId, BigDecimal price, String description, String image,
@@ -75,7 +76,8 @@ public class DishService {
     private record Row(long id, String code, String name, long categoryId, long price, String description,
                        String imageKey, String status, String ingredients, int spicyLevel, boolean aiEnabled,
                        boolean usedInOrders, java.time.LocalDateTime createdAt, java.time.LocalDateTime updatedAt,
-                       java.time.LocalDateTime statusUpdatedAt, Long groupId, String variantLabel) {}
+                       java.time.LocalDateTime statusUpdatedAt, Long groupId, String variantLabel,
+                       int categorySort, java.time.LocalDate soldOutDate) {}
 
     private record Cat(long id, String name, boolean active, String imageKey) {}
 
@@ -85,8 +87,9 @@ public class DishService {
     private static final String SELECT = """
         SELECT d.id, d.code, d.name, d.category_id, d.price, d.description, d.image_url, d.status, d.ingredients_text,
                d.spicy_level, d.ai_enabled, d.created_at, d.updated_at, d.status_updated_at, d.group_id, d.variant_label,
+               d.sold_out_date, c.sort_order AS category_sort,
                EXISTS (SELECT 1 FROM order_items oi WHERE oi.dish_id = d.id) AS used_in_orders
-        FROM dishes d
+        FROM dishes d JOIN dish_categories c ON c.id = d.category_id
         """;
 
     private final JdbcClient jdbc;
@@ -101,6 +104,13 @@ public class DishService {
 
     /* ------------------------------------------------------------------ Đọc */
 
+    /** Thứ tự như thực đơn khách thấy: danh mục (theo thứ tự danh mục), rồi tên món theo bảng chữ tiếng Việt. */
+    private static final java.text.Collator VI_COLLATOR = java.text.Collator.getInstance(Locale.forLanguageTag("vi"));
+    private static final Comparator<Row> MENU_ORDER = Comparator.comparingInt(Row::categorySort)
+        .thenComparingLong(Row::categoryId)
+        .thenComparing(Row::name, VI_COLLATOR)
+        .thenComparingLong(Row::id);
+
     public Paged<Dish> list(String keyword, String categoryId, String status, int page) {
         String kw = Vi.trim(keyword);
         Long cat = Ids.parseOrNull(categoryId);
@@ -108,7 +118,7 @@ public class DishService {
             .filter(r -> Vi.blank(categoryId) || "all".equals(categoryId) || (cat != null && r.categoryId() == cat))
             .filter(r -> Vi.blank(status) || "all".equals(status) || r.status().equals(status))
             .filter(r -> kw.isEmpty() || Vi.matches(r.name(), kw) || Vi.matches(r.code(), kw))
-            .sorted(Comparator.comparing(Row::updatedAt).reversed().thenComparing(Row::id, Comparator.reverseOrder()))
+            .sorted(MENU_ORDER)
             .toList();
         Paged<Row> paged = Paged.of(rows, page, PAGE_SIZE);
         return paged.map(attach(paged.items()));
@@ -148,7 +158,8 @@ public class DishService {
             rs.getString("image_url"), rs.getString("status"), Objects.toString(rs.getString("ingredients_text"), ""),
             rs.getInt("spicy_level"), rs.getBoolean("ai_enabled"), rs.getBoolean("used_in_orders"),
             Db.dateTime(rs, "created_at"), Db.dateTime(rs, "updated_at"), Db.dateTime(rs, "status_updated_at"),
-            rs.getObject("group_id") == null ? null : rs.getLong("group_id"), rs.getString("variant_label"));
+            rs.getObject("group_id") == null ? null : rs.getLong("group_id"), rs.getString("variant_label"),
+            rs.getInt("category_sort"), rs.getObject("sold_out_date", java.time.LocalDate.class));
     }
 
     /** Gắn dị nguyên và thẻ AI cho các dòng (2 câu truy vấn cho cả danh sách, không truy vấn từng món). */
@@ -170,7 +181,8 @@ public class DishService {
             images.url(r.imageKey()), r.status(), r.ingredients(), allergens.getOrDefault(r.id(), List.of()),
             r.spicyLevel(), tags.getOrDefault(r.id(), List.of()), r.aiEnabled(), r.usedInOrders(),
             Times.iso(r.createdAt()), Times.iso(r.updatedAt()), Times.iso(r.statusUpdatedAt()),
-            r.groupId() == null ? null : Ids.str(r.groupId()), r.variantLabel());
+            r.groupId() == null ? null : Ids.str(r.groupId()), r.variantLabel(),
+            "selling".equals(r.status()) && Times.today().equals(r.soldOutDate()));
     }
 
     private static String notFound() {
@@ -384,6 +396,28 @@ public class DishService {
         }
         long savedId = id;
         return categories().stream().filter(c -> c.id().equals(Ids.str(savedId))).findFirst().orElseThrow();
+    }
+
+    /** Đổi thứ tự danh mục (thứ tự hiện ở trang gọi món, thực đơn khách và danh sách món). ids: đủ mọi danh mục, theo thứ tự mới. */
+    @Transactional
+    public List<Category> reorderCategories(List<String> ids) {
+        List<Long> current = jdbc.sql("SELECT id FROM dish_categories ORDER BY sort_order, id").query(Long.class).list();
+        List<Long> wanted = new ArrayList<>();
+        for (String s : ids == null ? List.<String>of() : ids) {
+            Long id = Ids.parseOrNull(s);
+            if (id == null || wanted.contains(id)) throw new ValidationException("ids", "Danh sách danh mục không hợp lệ");
+            wanted.add(id);
+        }
+        if (wanted.size() != current.size() || !wanted.containsAll(current))
+            throw new BusinessException("Danh sách danh mục đã thay đổi, hãy tải lại trang rồi thử lại");
+        if (!wanted.equals(current)) {
+            for (int i = 0; i < wanted.size(); i++) {
+                jdbc.sql("UPDATE dish_categories SET sort_order = ? WHERE id = ?").params(i + 1, wanted.get(i)).update();
+            }
+            List<String> names = categories().stream().map(Category::name).toList();
+            audit.log("dish", "Đổi thứ tự danh mục", String.join(" → ", names));
+        }
+        return categories();
     }
 
     private Cat category(long id) {

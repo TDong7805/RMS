@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
-import { Card } from '@/components/common/Card';
 import { Field, TextArea } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { cancelIssue } from '@/api/warehouse-issues';
-import { InfoItem } from '@/features/warehouse/parts';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
-import { formatDateTime } from '@/lib/labels';
 import type { IssueDetail } from '@/types';
+import { CancelledNote } from './parts';
 
 /**
  * #9: hủy phiếu xuất — HỦY chứ không xóa: phiếu còn trong lịch sử với trạng thái "Đã hủy", tồn trả lại kho,
@@ -51,7 +49,7 @@ export function CancelIssueDialog({ issue, open, onClose, invalidate }: {
         mutation.mutate(undefined);
       }}
     >
-      <Field label="Lý do hủy" htmlFor="is-cancel" required error={error} hint={`${reason.length}/300 ký tự`}>
+      <Field label="Lý do hủy" htmlFor="is-cancel" required error={error} hint={`Ít nhất 5 ký tự · ${reason.length}/300`}>
         <TextArea
           id="is-cancel"
           rows={2}
@@ -72,16 +70,11 @@ export function CancelIssueDialog({ issue, open, onClose, invalidate }: {
 /** Khung "Đã hủy" / lý do không hủy được, hiện dưới tiêu đề phiếu xuất. */
 export function IssueCancelInfo({ issue }: { issue: IssueDetail }) {
   if (issue.status === 'cancelled') {
-    return (
-      <Card padded className="border-[var(--danger)]">
-        <InfoItem label="Đã hủy">
-          {issue.cancelReason} — {issue.cancelledBy ?? '—'}{issue.cancelledAt ? ` · ${formatDateTime(issue.cancelledAt)}` : ''}
-        </InfoItem>
-      </Card>
-    );
+    return <CancelledNote title="Phiếu xuất đã hủy · tồn đã được cộng trả lại kho" reason={issue.cancelReason} by={issue.cancelledBy} at={issue.cancelledAt} />;
   }
   if (!issue.canCancel && issue.cannotCancelReason) {
-    return <p className="text-[12.5px] text-[var(--text-muted)]">Không hủy được phiếu xuất này: {issue.cannotCancelReason}</p>;
+    // Lý do từ máy chủ đã mở đầu bằng "Không thể hủy:" → bỏ để không lặp chữ.
+    return <p className="text-[12.5px] text-[var(--text-muted)]">Không hủy được phiếu xuất này: {issue.cannotCancelReason.replace(/^Không thể hủy:\s*/i, '')}</p>;
   }
   return null;
 }

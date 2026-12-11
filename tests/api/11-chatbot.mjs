@@ -47,7 +47,7 @@ ok('FAQ thiếu dữ liệu → 422 đủ các ô', r.status === 422 && r.data.f
 r = await m('POST', '/api/chatbot/faqs', { question: 'x'.repeat(201), answer: 'y'.repeat(1001), categoryId: catId('Đặt bàn'), active: true });
 ok('Quá độ dài → 422', r.status === 422 && /200/.test(r.data.fields.question) && /1000/.test(r.data.fields.answer));
 r = await m('POST', '/api/chatbot/faqs', { question: '  nhà hàng MỞ CỬA lúc mấy giờ? ', answer: 'abc', categoryId: catId('Đặt bàn'), active: true });
-ok('Câu hỏi trùng FAQ đã có → 422', r.status === 422 && /đã có trong FAQ/.test(r.data.fields.question));
+ok('Câu hỏi trùng FAQ đã có → 422', r.status === 422 && /đã có trong danh sách câu hỏi thường gặp/.test(r.data.fields.question));
 
 // ---------------------------------------------------------------- Câu hỏi chưa giải đáp
 r = await m('GET', '/api/chatbot/unanswered');
@@ -81,7 +81,7 @@ await cashier('POST', '/api/auth/login', { username: 'linh.tran', password: 'Rms
 ok('Thu ngân gọi API chatbot → 403', (await cashier('GET', '/api/chatbot/config')).status === 403);
 r = await m('GET', '/api/audit-logs?module=chatbot');
 const actions = (r.data.items ?? []).map((x) => x.action);
-ok('Nhật ký: cấu hình, thêm / sửa / xóa FAQ, bỏ qua câu hỏi', ['Cập nhật cấu hình', 'Thêm FAQ', 'Sửa FAQ', 'Xóa FAQ', 'Bỏ qua câu hỏi chưa giải đáp'].every((a) => actions.includes(a)), actions.join(', '));
+ok('Nhật ký: cấu hình, thêm / sửa / xóa FAQ, bỏ qua câu hỏi', ['Cập nhật cấu hình', 'Thêm câu hỏi thường gặp', 'Sửa câu hỏi thường gặp', 'Xóa câu hỏi thường gặp', 'Bỏ qua câu hỏi chưa giải đáp'].every((a) => actions.includes(a)), actions.join(', '));
 ok('Nhật ký ghi FAQ giải đáp câu hỏi khách hay hỏi', r.data.items.some((x) => /giải đáp câu hỏi khách hay hỏi/.test(x.detail ?? '')));
 
 console.log(`\n${pass}/${pass + fail} PASS`);

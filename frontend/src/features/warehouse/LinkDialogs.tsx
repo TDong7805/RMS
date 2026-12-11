@@ -10,7 +10,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
 import { formatQty, formatSpec, PRICE_CHANGE, PURCHASE_UNITS } from './labels';
-import { parseMoney, parseQty } from './parts';
+import { formatMoneyInput, parseMoney, parseQty } from './parts';
 import { useIngredientOptions, usePriceHistory, wk } from './queries';
 import type { SupplierLink, SupplierLinkInput } from '@/types';
 
@@ -58,7 +58,7 @@ export function LinkFormDialog({ mode, open, supplierId, link, linkedIngredientI
         ingredientId: link.ingredientId,
         purchaseUnit: link.purchaseUnit,
         factor: String(link.factor),
-        price: mode === 'reactivate' ? '' : String(link.price),
+        price: mode === 'reactivate' ? '' : formatMoneyInput(String(link.price)),
         minOrder: link.minOrder === null ? '' : String(link.minOrder),
       });
   }, [open, mode, link]);
@@ -190,7 +190,7 @@ export function LinkFormDialog({ mode, open, supplierId, link, linkedIngredientI
             error={errors.price}
             hint={unitPrice !== null && stockUnit ? `= ${formatCurrency(unitPrice)} / ${stockUnit}` : mode === 'reactivate' ? 'Nhập giá mới, không tự lấy lại giá cũ' : undefined}
           >
-            <TextInput id="lk-price" inputMode="numeric" value={form.price} invalid={Boolean(errors.price)} onChange={(e) => set('price', e.target.value)} placeholder="VD: 240000" />
+            <TextInput id="lk-price" inputMode="numeric" value={form.price} invalid={Boolean(errors.price)} onChange={(e) => set('price', formatMoneyInput(e.target.value))} placeholder="VD: 240.000" />
           </Field>
           <Field label={`Số lượng đặt tối thiểu (${form.purchaseUnit || 'đơn vị mua'})`} htmlFor="lk-min" error={errors.minOrder} hint="Để trống: không yêu cầu">
             <TextInput id="lk-min" inputMode="decimal" value={form.minOrder} invalid={Boolean(errors.minOrder)} onChange={(e) => set('minOrder', e.target.value)} />

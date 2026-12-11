@@ -56,9 +56,10 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function A
             onClick={() => setVisible((v) => !v)}
             aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-pressed={visible}
-            className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            aria-controls={id}
+            className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-[6px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
           >
-            {visible ? <EyeOff size={17} strokeWidth={1.75} /> : <Eye size={17} strokeWidth={1.75} />}
+            {visible ? <EyeOff size={18} strokeWidth={1.75} aria-hidden /> : <Eye size={18} strokeWidth={1.75} aria-hidden />}
           </button>
         ) : null}
       </div>

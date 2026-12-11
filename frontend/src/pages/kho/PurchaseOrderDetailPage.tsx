@@ -5,7 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
-import { BlockError } from '@/components/common/EmptyState';
+import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { DataTable, StatTile, Td, Th } from '@/components/common/PageParts';
 import { RowActions, type RowAction } from '@/components/common/RowActions';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
@@ -26,6 +26,7 @@ import {
 import { InfoItem } from '@/features/warehouse/parts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
+import { BusinessError } from '@/lib/mock';
 import type { PurchaseCancelReason, PurchaseCloseReason, PurchaseOrderDetail, SupplierPayment } from '@/types';
 
 function reasonLabel(event: string, reason: string | null): string {
@@ -41,6 +42,7 @@ export function PurchaseOrderDetailPage() {
   const navigate = useNavigate();
   const detail = usePurchaseOrder(id);
   const po = detail.data;
+  const notFound = detail.error instanceof BusinessError && detail.error.status === 404;
   const [cancelTarget, setCancelTarget] = useState<PurchaseTarget | null>(null);
   const [closeTarget, setCloseTarget] = useState<PurchaseTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PurchaseTarget | null>(null);
@@ -58,7 +60,15 @@ export function PurchaseOrderDetailPage() {
         {detail.isError ? (
           <>
             <SubPageHeader title="Chi tiết phiếu mua" backTo="/kho/phieu-mua" />
-            <BlockError message="Không tìm thấy phiếu mua" onRetry={() => navigate('/kho/phieu-mua')} />
+            {notFound ? (
+              <EmptyState
+                title="Không tìm thấy phiếu mua"
+                description="Phiếu này không còn trong danh sách (có thể phiếu nháp đã bị xóa)."
+                action={<Button variant="outline" onClick={() => navigate('/kho/phieu-mua')}>Về danh sách phiếu mua</Button>}
+              />
+            ) : (
+              <BlockError onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+            )}
           </>
         ) : !po ? (
           <div className="space-y-4">
@@ -141,7 +151,7 @@ function Body({
         />
       </div>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card padded>
           <CardHeader title="Thông tin phiếu" />
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -163,7 +173,7 @@ function Body({
             {po.events.map((e) => (
               <li key={e.id} className="border-l-2 border-[var(--border)] pl-3">
                 <p className="text-[13.5px] font-semibold">{PURCHASE_EVENT[e.event]}</p>
-                {e.reason ? <p className="text-[13px]">{reasonLabel(e.event, e.reason)}{e.note ? ` — ${e.note}` : ''}</p> : null}
+                {e.reason ? <p className="text-[13px] [text-wrap:pretty]">{reasonLabel(e.event, e.reason)}{e.note ? ` — ${e.note}` : ''}</p> : null}
                 <p className="text-[12px] text-[var(--text-muted)]">{e.by} · {formatDateTime(e.at)}</p>
               </li>
             ))}
@@ -173,36 +183,47 @@ function Body({
 
       <Card className="overflow-hidden">
         <div className="p-5 pb-3"><CardHeader title="Nguyên liệu" /></div>
-        <DataTable minWidth={1040}>
+        {/* 1024: 4 cột (đã nhận dưới số đặt, đơn giá dưới thành tiền); từ 1280 tách Đã nhận + Đơn giá; từ 1400 thêm Quy cách. */}
+        <DataTable minWidth={600}>
           <thead>
             <tr>
               <Th>Nguyên liệu</Th>
-              <Th>Quy cách</Th>
+              <Th className="hidden min-[1400px]:table-cell">Quy cách</Th>
               <Th className="text-right">Số lượng đặt</Th>
-              <Th className="text-right">Đã nhận</Th>
+              <Th className="hidden text-right xl:table-cell">Đã nhận</Th>
               <Th className="text-right">Còn lại</Th>
-              <Th className="text-right">Đơn giá</Th>
+              <Th className="hidden text-right xl:table-cell">Đơn giá</Th>
               <Th className="text-right">Thành tiền</Th>
             </tr>
           </thead>
           <tbody>
             {po.lines.map((l) => {
               const remaining = l.qtyOrdered === null ? null : Math.max(0, Math.round((l.qtyOrdered - l.qtyReceived) * 1000) / 1000);
+              const sameUnit = l.factor === 1 && l.purchaseUnit === l.stockUnit;
               return (
                 <tr key={l.id}>
-                  <Td>
+                  <Td className="min-w-[180px]">
                     <Link to={`/kho/nguyen-lieu/${l.ingredientId}`} className="font-semibold hover:text-[var(--accent)]">{l.ingredientName}</Link>
-                    <p className="font-mono text-[12px] text-[var(--text-muted)]">{l.ingredientCode}</p>
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      <span className="font-mono">{l.ingredientCode}</span>
+                      {sameUnit ? null : <span className="min-[1400px]:hidden"> · {formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</span>}
+                    </p>
                   </Td>
-                  <Td className="text-[13px]">{formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</Td>
-                  <Td className="text-right font-mono">{l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered, l.purchaseUnit)}</Td>
-                  <Td className="text-right font-mono">{formatQty(l.qtyReceived, l.purchaseUnit)}</Td>
-                  <Td className="text-right font-mono">
+                  <Td className="hidden text-[13px] min-[1400px]:table-cell">{formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</Td>
+                  <Td className="whitespace-nowrap text-right font-mono">
+                    {l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered, l.purchaseUnit)}
+                    <p className="text-[12px] text-[var(--text-muted)] xl:hidden">Đã nhận {formatQty(l.qtyReceived, l.purchaseUnit)}</p>
+                  </Td>
+                  <Td className="hidden whitespace-nowrap text-right font-mono xl:table-cell">{formatQty(l.qtyReceived, l.purchaseUnit)}</Td>
+                  <Td className="whitespace-nowrap text-right font-mono">
                     {remaining === null ? '—' : formatQty(remaining, l.purchaseUnit)}
                     {remaining && l.factor !== 1 ? <p className="text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(remaining * l.factor * 1000) / 1000, l.stockUnit)}</p> : null}
                   </Td>
-                  <Td className="text-right font-mono">{l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)}</Td>
-                  <Td className="text-right font-mono font-semibold">{formatCurrency(l.amount)}</Td>
+                  <Td className="hidden whitespace-nowrap text-right font-mono xl:table-cell">{l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)}</Td>
+                  <Td className="whitespace-nowrap text-right font-mono">
+                    <span className="font-semibold">{formatCurrency(l.amount)}</span>
+                    {l.unitPrice === null ? null : <p className="text-[12px] text-[var(--text-muted)] xl:hidden">{formatCurrency(l.unitPrice)} / {l.purchaseUnit}</p>}
+                  </Td>
                 </tr>
               );
             })}
@@ -247,18 +268,21 @@ function Body({
         <Card className="overflow-hidden">
           <div className="p-5 pb-3"><CardHeader title="Lịch sử thanh toán" /></div>
           {po.payments.length === 0 ? (
-            <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có thanh toán.</p>
+            <EmptyState title="Chưa có thanh toán" className="mx-5 mb-5 py-6" />
           ) : (
             <DataTable minWidth={520}>
-              <thead><tr><Th>Mã</Th><Th>Ngày</Th><Th className="text-right">Số tiền</Th><Th>Phương thức</Th><Th>Trạng thái</Th><Th><span className="sr-only">Hủy</span></Th></tr></thead>
+              <thead><tr><Th>Mã lần trả</Th><Th>Ngày trả</Th><Th className="text-right">Số tiền</Th><Th>Phương thức</Th><Th>Trạng thái</Th><Th><span className="sr-only">Thao tác</span></Th></tr></thead>
               <tbody>
                 {po.payments.map((p) => (
                   <tr key={p.id}>
-                    <Td className="font-mono text-[12.5px]">{p.code || '—'}</Td>
-                    <Td className="text-[13px]">{formatDateTime(p.paidAt)}</Td>
-                    <Td className="text-right font-mono">{formatCurrency(p.amount)}</Td>
+                    <Td className="whitespace-nowrap font-mono text-[12.5px] font-semibold">{p.code || '—'}</Td>
+                    <Td className="whitespace-nowrap text-[13px]">
+                      {formatDateTime(p.paidAt)}
+                      <p className="text-[12px] text-[var(--text-muted)]">{p.by}</p>
+                    </Td>
+                    <Td className={`whitespace-nowrap text-right font-mono font-semibold ${p.status === 'cancelled' ? 'text-[var(--text-muted)] line-through' : ''}`}>{formatCurrency(p.amount)}</Td>
                     <Td>{PAYMENT_METHOD[p.method]}</Td>
-                    <Td><Badge variant={p.status === 'valid' ? 'accent' : 'neutral'}>{p.status === 'valid' ? 'Hiệu lực' : 'Đã hủy'}</Badge></Td>
+                    <Td><Badge variant={p.status === 'valid' ? 'accent' : 'danger'}>{p.status === 'valid' ? 'Đã ghi' : 'Đã hủy'}</Badge></Td>
                     <Td className="text-right">{p.status === 'valid' ? <RowActions name={p.code} items={[{ label: 'Hủy thanh toán', icon: <Ban size={15} />, danger: true, onSelect: () => onCancelPayment(p) }]} /> : null}</Td>
                   </tr>
                 ))}

@@ -28,7 +28,7 @@ export function ChatbotFaqTab() {
 
   const deleteMutation = useApiMutation((f: Faq) => deleteFaq(f.id), {
     invalidate: [[...qk.chatbot, 'faqs']],
-    success: 'Đã xóa FAQ',
+    success: 'Đã xóa câu hỏi',
     onSuccess: () => setToDelete(null),
   });
   const dismissMutation = useApiMutation((id: string) => dismissUnanswered(id), {
@@ -47,15 +47,15 @@ export function ChatbotFaqTab() {
       <Card className="min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5">
           <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm câu hỏi, câu trả lời…" className="w-full sm:w-[240px]" />
-          <SelectInput aria-label="Lọc danh mục FAQ" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} placeholder="Mọi danh mục" options={categories.map((c) => ({ value: c.id, label: c.name }))} className="w-full sm:w-[200px]" />
-          <Button size="sm" className="ml-auto" leadingIcon={<Plus size={14} />} onClick={() => setModal({ open: true, faq: null })}>Thêm FAQ</Button>
+          <SelectInput aria-label="Lọc danh mục câu hỏi" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} placeholder="Mọi danh mục" options={categories.map((c) => ({ value: c.id, label: c.name }))} className="w-full sm:w-[200px]" />
+          <Button size="sm" className="ml-auto" leadingIcon={<Plus size={14} />} onClick={() => setModal({ open: true, faq: null })}>Thêm câu hỏi</Button>
         </div>
         {query.isError ? (
           <div className="p-5"><BlockError onRetry={() => void query.refetch()} /></div>
         ) : query.isLoading ? (
           <TableSkeleton rows={5} cols={2} />
         ) : faqs.length === 0 ? (
-          <div className="p-5"><EmptyState icon={HelpCircle} title="Không có FAQ phù hợp" /></div>
+          <div className="p-5"><EmptyState icon={HelpCircle} title="Không có câu hỏi phù hợp" /></div>
         ) : (
           <ul className="divide-y divide-[var(--border)]">
             {faqs.map((f) => (
@@ -69,8 +69,8 @@ export function ChatbotFaqTab() {
                   <p className="mt-0.5 text-[13px] leading-5 text-[var(--text-secondary)]">{f.answer}</p>
                 </div>
                 <div className="flex shrink-0 gap-0.5">
-                  <Button size="sm" variant="ghost" aria-label="Sửa FAQ" onClick={() => setModal({ open: true, faq: f })}><Pencil size={14} /></Button>
-                  <Button size="sm" variant="ghost" aria-label="Xóa FAQ" onClick={() => setToDelete(f)}><Trash2 size={14} /></Button>
+                  <Button size="sm" variant="ghost" aria-label="Sửa câu hỏi" onClick={() => setModal({ open: true, faq: f })}><Pencil size={14} /></Button>
+                  <Button size="sm" variant="ghost" aria-label="Xóa câu hỏi" onClick={() => setToDelete(f)}><Trash2 size={14} /></Button>
                 </div>
               </li>
             ))}
@@ -91,7 +91,7 @@ export function ChatbotFaqTab() {
                 <p className="text-[13.5px] font-semibold">{u.question}</p>
                 <p className="mt-0.5 text-[12px] text-[var(--text-muted)]"><span className="font-mono font-semibold text-[var(--warning)]">{u.askedCount}</span> lượt hỏi · {formatRelativeTime(u.lastAskedAt)}</p>
                 <div className="mt-2 flex gap-1.5">
-                  <Button size="sm" variant="secondary" leadingIcon={<Plus size={13} />} onClick={() => setModal({ open: true, faq: null, preset: u })}>Tạo FAQ</Button>
+                  <Button size="sm" variant="secondary" leadingIcon={<Plus size={13} />} onClick={() => setModal({ open: true, faq: null, preset: u })}>Thêm vào câu hỏi thường gặp</Button>
                   <Button size="sm" variant="ghost" leadingIcon={<X size={13} />} onClick={() => dismissMutation.mutate(u.id)}>Bỏ qua</Button>
                 </div>
               </li>
@@ -104,7 +104,7 @@ export function ChatbotFaqTab() {
       <ConfirmDialog
         open={Boolean(toDelete)}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title="Xóa FAQ?"
+        title="Xóa câu hỏi này?"
         description={`“${toDelete?.question}” sẽ bị xóa khỏi kho tri thức của chatbot.`}
         confirmLabel="Xóa"
         loading={deleteMutation.isPending}
@@ -131,7 +131,7 @@ function FaqModal({ state, categories, unanswered, onClose }: { state: ModalStat
 
   const mutation = useApiMutation((input: FaqInput) => saveFaq(state.faq?.id ?? null, input), {
     invalidate: [[...qk.chatbot, 'faqs'], [...qk.chatbot, 'unanswered']],
-    success: state.faq ? 'Đã cập nhật FAQ' : 'Đã thêm FAQ, chatbot sẽ dùng ở phiên tiếp theo',
+    success: state.faq ? 'Đã cập nhật câu hỏi' : 'Đã thêm câu hỏi, trợ lý sẽ dùng từ lượt chat sau',
     onFieldErrors: setErrors,
     onSuccess: onClose,
   });
@@ -146,7 +146,7 @@ function FaqModal({ state, categories, unanswered, onClose }: { state: ModalStat
       open={state.open}
       onOpenChange={(o) => !o && onClose()}
       size="lg"
-      title={state.faq ? 'Sửa FAQ' : 'Thêm FAQ'}
+      title={state.faq ? 'Sửa câu hỏi' : 'Thêm câu hỏi'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Hủy</Button>
@@ -169,7 +169,7 @@ function FaqModal({ state, categories, unanswered, onClose }: { state: ModalStat
         </div>
         <div>
           <p className="mb-1.5 text-[13px] font-semibold">Câu hỏi chưa giải đáp</p>
-          <p className="mb-2 text-[12px] text-[var(--text-muted)]">Bấm để dùng làm câu hỏi FAQ.</p>
+          <p className="mb-2 text-[12px] text-[var(--text-muted)]">Bấm để thêm vào câu hỏi thường gặp.</p>
           <ul className="max-h-[320px] space-y-1.5 overflow-y-auto">
             {unanswered.length === 0 ? <li className="text-[12.5px] text-[var(--text-muted)]">Không có.</li> : null}
             {unanswered.map((u) => (
@@ -177,7 +177,7 @@ function FaqModal({ state, categories, unanswered, onClose }: { state: ModalStat
                 <button
                   type="button"
                   onClick={() => setForm((p) => ({ ...p, question: u.question, fromUnansweredId: u.id }))}
-                  className={cn('w-full rounded-[10px] border px-2.5 py-2 text-left text-[12.5px] transition-colors', form.fromUnansweredId === u.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--accent)]')}
+                  className={cn('w-full rounded-item border px-2.5 py-2 text-left text-[12.5px] transition-colors', form.fromUnansweredId === u.id ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--accent)]')}
                 >
                   {u.question}
                   <span className="mt-0.5 block font-mono text-[12px] text-[var(--text-muted)]">{u.askedCount} lượt hỏi</span>

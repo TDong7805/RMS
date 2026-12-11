@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, PlugZap, Sparkles, XCircle } from 'lucide-react';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
+import { Segmented } from '@/components/common/Segmented';
 import { Field, TextArea, TextInput, ToggleRow } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import { api } from '@/lib/http';
@@ -44,7 +45,7 @@ export function AiModelCard() {
       <CardHeader
         title="Trí tuệ nhân tạo (Google Gemini)"
         icon={<Sparkles size={17} />}
-        description="Trợ lý gọi món trên trang QR trả lời bằng Gemini, dựa trên thực đơn hôm nay, FAQ và cấu hình ở trên. Gemini lỗi, hết lượt hoặc chưa có key thì trợ lý tự trả lời theo luật."
+        description="Trợ lý gọi món trên trang QR trả lời bằng Gemini, dựa trên thực đơn hôm nay, câu hỏi thường gặp và cấu hình ở trên. Gemini lỗi, hết lượt hoặc chưa có khóa thì trợ lý tự trả lời theo luật."
       />
       {!f || !d ? <Skeleton className="mt-4 h-48" /> : (
         <div className="mt-4 space-y-4">
@@ -57,8 +58,8 @@ export function AiModelCard() {
             </span>
           </div>
           <ToggleRow title="Dùng Gemini cho trợ lý gọi món" description="Tắt: trợ lý chỉ trả lời theo luật (miễn phí, không cần mạng)." checked={f.enabled} onChange={(v) => set('enabled', v)} />
-          <Field label="Mức tự do khi trả lời (0–1)" htmlFor="ai-temp" error={errors.temperature} hint="0 = chỉ nói đúng theo thực đơn và FAQ; càng gần 1 trợ lý diễn đạt càng thoải mái" className="sm:max-w-[320px]">
-            <TextInput id="ai-temp" inputMode="decimal" value={f.temperature} onChange={(e) => set('temperature', e.target.value)} invalid={Boolean(errors.temperature)} />
+          <Field label="Cách trợ lý diễn đạt" error={errors.temperature} hint="Bám sát: nói gần đúng chữ trong thực đơn và câu hỏi thường gặp. Thoải mái: câu chữ tự nhiên hơn nhưng dễ lan man.">
+            <TempPicker value={f.temperature} onChange={(v) => set('temperature', v)} />
           </Field>
           {/* #41: thông số kỹ thuật gom lại, mặc định đóng — tự mở khi có lỗi ở đây. */}
           <details className="rounded-item border border-[var(--border)] px-3 py-2" open={Boolean(errors.modelName || errors.apiKeyRef)}>
@@ -89,4 +90,14 @@ export function AiModelCard() {
       )}
     </Card>
   );
+}
+
+/* Ba mức thay cho ô số "temperature" (máy chủ nhận 0–1). Giá trị đang lưu không trùng mức nào thì hiện thêm "Đang đặt riêng". */
+const TEMP_LEVELS = [{ value: '0.2', label: 'Bám sát' }, { value: '0.4', label: 'Vừa (nên dùng)' }, { value: '0.7', label: 'Thoải mái' }];
+
+function TempPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const current = String(Number(value.replace(',', '.')));
+  const known = TEMP_LEVELS.some((l) => l.value === current);
+  const options = [...TEMP_LEVELS, ...(known ? [] : [{ value: current, label: `Đang đặt riêng (${current.replace('.', ',')})` }])];
+  return <Segmented ariaLabel="Cách trợ lý diễn đạt" options={options} value={current} onChange={onChange} />;
 }

@@ -85,7 +85,7 @@ export default function ChangePasswordPage() {
         </p>
 
         {forced ? (
-          <div className="mt-5 flex gap-2.5 rounded-item border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
+          <div className="mt-5 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[var(--warning-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
             <ShieldCheck size={17} className="mt-0.5 shrink-0 text-[var(--warning)]" aria-hidden />
             <span>
               Đây là mật khẩu do quản lý cấp. Hãy đặt mật khẩu của riêng bạn trước khi bắt đầu sử dụng hệ thống.
@@ -96,7 +96,7 @@ export default function ChangePasswordPage() {
         {formError ? (
           <div
             role="alert"
-            className="mt-5 flex gap-2.5 rounded-item border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
+            className="mt-5 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--danger)_25%,transparent)] bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
           >
             <CircleAlert size={17} className="mt-0.5 shrink-0" aria-hidden />
             <span>{formError}</span>

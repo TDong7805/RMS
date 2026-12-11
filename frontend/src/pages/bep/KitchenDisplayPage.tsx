@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, Check, ChefHat, CircleCheckBig, HandPlatter, Keyboard, ListChecks, Play, Plus, RotateCcw, Search, Timer, Trash2, Volume2, Wifi, WifiOff, X } from 'lucide-react';
+import { Check, ChefHat, CircleCheckBig, Ellipsis, HandPlatter, Keyboard, ListChecks, MessageSquareText, Play, Plus, RotateCcw, Search, Timer, Trash2, Volume2, Wifi, WifiOff, X } from 'lucide-react';
 import {
   completeItems,
   getKitchenOrder,
@@ -11,11 +11,11 @@ import {
   kitchenCancelItem,
   setDishSoldOut,
   startItems,
-  kitchenServeItems,
+  kitchenServeItems, kitchenUnserveItems,
   undoItem,
 } from '@/api/ordering';
 import { beep, beepCancel, unlockAudio, useLiveEvents } from '@/features/ordering/live';
-import { KitchenBrand, KitchenLogoutDialog, KitchenMenu, KitchenMenuButton, kBtnGhost, kIconBtn } from '@/features/ordering/KitchenShell';
+import { KitchenBrand, KitchenLogoutDialog, KitchenMenu, KitchenMenuButton, kBtnGhost, kIconBtn, kInput } from '@/features/ordering/KitchenShell';
 import {
   DEFAULT_KDS_SETTINGS,
   KDS_COLORS,
@@ -26,7 +26,6 @@ import {
   waitLabel,
   useKdsSettings,
   type KdsColor,
-  type KdsColumns,
   type KdsSettings,
   type KdsTextSize,
   type KdsThreshold,
@@ -37,7 +36,8 @@ import { cn } from '@/lib/cn';
 import type { KitchenCancelReason, KitchenItem, KitchenQueue } from '@/types';
 
 type View = 'table' | 'dish';
-type StatusFilter = 'all' | 'pending' | 'cooking';
+type Lane = 'pending' | 'cooking';
+type MobileCol = Lane | 'ready';
 
 const KEYS = { queue: ['bep', 'queue'] as const, dishes: ['bep', 'dishes'] as const };
 
@@ -45,6 +45,8 @@ const minutesSince = (iso: string, now: number) => Math.max(0, Math.floor((now -
 const clock = (d: Date) => d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 const hhmm = (iso: string | null) => (iso ? clock(new Date(iso)) : '');
 const CANCEL_BY: Record<string, string> = { customer: 'Khách hủy', cashier: 'Thu ngân hủy' };
+/** Món đã xong quá số phút này mà chưa mang đi → báo đỏ (món đang nguội). */
+const PASS_LATE_MIN = 5;
 
 function useNow(intervalMs = 15_000) {
   const [now, setNow] = useState(Date.now());
@@ -55,26 +57,29 @@ function useNow(intervalMs = 15_000) {
   return now;
 }
 
-/* ---------------------------------------------------------------- Nhóm món: mỗi bàn một thẻ, trong thẻ chia theo đợt gọi */
+/* ---------------------------------------------------------------- Nhóm món: mỗi bàn một thẻ trong từng cột, trong thẻ chia theo đợt gọi */
 
 interface Batch {
   batchNo: number;
   createdAt: string;
   items: KitchenItem[];
-  /** Món khách / thu ngân vừa hủy trong đợt này (nhãn ĐÃ ĐỔI). */
+  /** Món khách / thu ngân vừa hủy trong đợt này (nhãn Đã hủy). */
   changed: KitchenItem[];
 }
 
 interface TableTicket {
+  /** Khóa thẻ: cột + đơn (một bàn có thể nằm ở cả hai cột khi khách gọi thêm). */
+  key: string;
+  lane: Lane;
   orderId: string;
   first: KitchenItem;
-  /** Đợt mới nhất ở trên. */
+  /** Đợt cũ ở trên (bếp làm món chờ lâu trước). */
   batches: Batch[];
   active: KitchenItem[];
   oldest: string;
 }
 
-function groupByTable(items: KitchenItem[], changed: KitchenItem[]): TableTicket[] {
+function groupByTable(lane: Lane, items: KitchenItem[], changed: KitchenItem[]): TableTicket[] {
   const orders = new Map<string, Map<number, Batch>>();
   const firsts = new Map<string, KitchenItem>();
   const batchOf = (i: KitchenItem) => {
@@ -89,21 +94,23 @@ function groupByTable(items: KitchenItem[], changed: KitchenItem[]): TableTicket
     if (!firsts.has(i.orderId)) firsts.set(i.orderId, i);
     batchOf(i).items.push(i);
   });
-  // Món vừa hủy chỉ hiện trên thẻ của bàn còn món đang chờ / đang làm (bàn hết món thì không giữ thẻ lại).
+  // Món vừa hủy chỉ hiện trên thẻ của bàn còn món (bàn hết món thì không giữ thẻ lại).
   changed.filter((i) => orders.has(i.orderId)).forEach((i) => batchOf(i).changed.push(i));
   return [...orders.entries()]
     .map(([orderId, byBatch]) => {
-      const batches = [...byBatch.values()].sort((a, b) => b.batchNo - a.batchNo);
+      const batches = [...byBatch.values()].sort((a, b) => a.batchNo - b.batchNo);
       const active = batches.flatMap((b) => b.items);
       const oldest = active.reduce((m, i) => (i.createdAt < m ? i.createdAt : m), active[0].createdAt);
-      return { orderId, first: firsts.get(orderId)!, batches, active, oldest };
+      return { key: `${lane}:${orderId}`, lane, orderId, first: firsts.get(orderId)!, batches, active, oldest };
     })
     .sort((a, b) => a.oldest.localeCompare(b.oldest));
 }
 
 /**
- * Màn hình bếp (UC-BEP-01..05) — kiểu màn hình hiển thị trong bếp (KDS): toàn màn hình, mỗi bàn một thẻ chia theo đợt gọi,
- * đồng hồ chờ đổi màu theo mốc tự chỉnh, lọc theo trạng thái / danh mục, phím tắt, cài đặt riêng từng máy (sáng / tối, số cột, cỡ chữ, trạm).
+ * Màn hình bếp (UC-BEP-01..05) — kiểu màn hình hiển thị trong bếp (KDS), 3 cột theo trạng thái:
+ * Mới gọi (nút Bắt đầu) · Đang làm (✓ từng món, nút Xong cả bàn) · Chờ mang ra (nút Đã mang đi).
+ * Đồng hồ chờ đổi màu theo mốc tự chỉnh, lọc danh mục, dải Tổng hợp món dưới đáy, phím tắt, cài đặt riêng từng máy.
+ * Chốt lần 2 Bếp 11/12/2026 (mẫu .impeccable/mocks/bep/ba-cot.html).
  */
 export default function KitchenDisplayPage() {
   const qc = useQueryClient();
@@ -112,16 +119,19 @@ export default function KitchenDisplayPage() {
   const [settings, setSettings] = useKdsSettings();
   const [started, setStarted] = useState(() => sessionStorage.getItem('rms-kds-started') === '1');
   const [view, setView] = useState<View>('table');
-  const [status, setStatus] = useState<StatusFilter>('all');
   const [catTab, setCatTab] = useState('');
   const wide = useWide();
-  const [panel, setPanel] = useState<'menu' | 'soldOut' | 'done' | 'settings' | null>(null);
+  const [mobileCol, setMobileCol] = useState<MobileCol>('pending');
+  const [panel, setPanel] = useState<'menu' | 'soldOut' | 'settings' | null>(null);
   const [summary, setSummary] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [detailOrder, setDetailOrder] = useState<string | null>(null);
+  const [moreTicket, setMoreTicket] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<KitchenItem | null>(null);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
+  /** Số phím tắt trên thẻ chỉ hiện khi máy có bấm bàn phím (màn cảm ứng không thấy số). */
+  const [keyboardUsed, setKeyboardUsed] = useState(false);
   const seen = useRef<Set<string> | null>(null);
   const seenChanged = useRef<Set<string> | null>(null);
 
@@ -163,35 +173,41 @@ export default function KitchenDisplayPage() {
   };
   const start = useMutation({ mutationFn: startItems, onSuccess: setQueue, onError });
   const complete = useMutation({ mutationFn: completeItems, onSuccess: setQueue, onError });
+  const busy = start.isPending || complete.isPending;
 
   const all = useMemo(() => queue.data?.items ?? [], [queue.data]);
   const stationItems = all.filter(inStation);
-  const statusItems = stationItems.filter((i) => status === 'all' || i.status === status);
-  const items = statusItems.filter((i) => !catTab || i.categoryId === catTab);
+  const items = stationItems.filter((i) => !catTab || i.categoryId === catTab);
+  const pendingItems = items.filter((i) => i.status === 'pending');
+  const cookingItems = items.filter((i) => i.status === 'cooking');
   const changed = (queue.data?.changed ?? []).filter((i) => inStation(i) && (!catTab || i.categoryId === catTab));
-  const tickets = groupByTable(items, status === 'cooking' ? [] : changed);
+  const pendingOrders = new Set(pendingItems.map((i) => i.orderId));
+  const freshTickets = groupByTable('pending', pendingItems, changed);
+  const cookTickets = groupByTable('cooking', cookingItems, changed.filter((i) => !pendingOrders.has(i.orderId)));
+  const cookingOrders = new Set(cookingItems.map((i) => i.orderId));
+  const tickets = view === 'table' ? [...freshTickets, ...cookTickets] : [];
+  const moreOf = moreTicket ? tickets.find((t) => t.key === moreTicket) ?? null : null;
 
   const categoryTabs = useMemo(() => {
     const counts = new Map<string, number>();
-    statusItems.forEach((i) => counts.set(i.categoryId, (counts.get(i.categoryId) ?? 0) + 1));
+    stationItems.forEach((i) => counts.set(i.categoryId, (counts.get(i.categoryId) ?? 0) + i.qty));
     return (queue.data?.categories ?? []).filter((c) => (station.length === 0 || station.includes(c.id)) && (counts.get(c.id) || c.id === catTab))
       .map((c) => ({ ...c, count: counts.get(c.id) ?? 0 }));
-  }, [statusItems, queue.data, station, catTab]);
+  }, [stationItems, queue.data, station, catTab]);
   const stationNames = (queue.data?.categories ?? []).filter((c) => station.includes(c.id)).map((c) => c.name);
 
   const startTicket = (t: TableTicket) => {
     const ids = t.active.filter((i) => i.status === 'pending').map((i) => i.id);
     if (ids.length) start.mutate(ids);
   };
-  const completeTicket = (t: TableTicket) => {
-    const cooking = t.active.filter((i) => i.status === 'cooking').map((i) => i.id);
-    complete.mutate(cooking.length ? cooking : t.active.map((i) => i.id));
-  };
+  const completeTicket = (t: TableTicket) => complete.mutate(t.active.map((i) => i.id));
+  /** Phím Enter / nút lớn: Mới gọi → Bắt đầu, Đang làm → Xong. */
+  const mainAction = (t: TableTicket) => (t.lane === 'pending' ? startTicket(t) : completeTicket(t));
 
-  // Phím tắt (bàn phím rời): số 1–9, 0 = thẻ thứ 10; ← → chuyển thẻ; Space = bắt đầu; Enter = xong; Esc = bỏ chọn.
-  const keyState = useRef({ tickets, selected, startTicket, completeTicket });
-  keyState.current = { tickets, selected, startTicket, completeTicket };
-  const blocked = !started || panel !== null || confirmLogout || (summary && !wide) || detailOrder !== null || cancelTarget !== null || view !== 'table';
+  // Phím tắt (bàn phím rời): số 1–9, 0 = thẻ thứ 10 (đếm cột Mới gọi trước, rồi Đang làm); ← → chuyển thẻ; Space = bắt đầu; Enter = xong; Esc = bỏ chọn.
+  const keyState = useRef({ tickets, selected, startTicket, mainAction });
+  keyState.current = { tickets, selected, startTicket, mainAction };
+  const blocked = !started || panel !== null || confirmLogout || summary || detailOrder !== null || moreTicket !== null || cancelTarget !== null || view !== 'table';
   useEffect(() => {
     if (blocked) return;
     const onKey = (e: KeyboardEvent) => {
@@ -199,32 +215,36 @@ export default function KitchenDisplayPage() {
       if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const { tickets: list, selected: sel } = keyState.current;
-      const idx = list.findIndex((t) => t.orderId === sel);
+      const idx = list.findIndex((t) => t.key === sel);
       if (/^[0-9]$/.test(e.key)) {
+        setKeyboardUsed(true);
         const n = e.key === '0' ? 9 : Number(e.key) - 1;
-        if (list[n]) setSelected(list[n].orderId);
+        if (list[n]) setSelected(list[n].key);
         e.preventDefault();
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        setKeyboardUsed(true);
         if (!list.length) return;
         const next = idx < 0 ? 0 : (idx + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length;
-        setSelected(list[next].orderId);
+        setSelected(list[next].key);
         e.preventDefault();
       } else if (e.key === 'Escape') {
         setSelected(null);
       } else if ((e.key === ' ' || e.key === 'Enter') && idx >= 0) {
         e.preventDefault();
-        if (e.key === ' ') keyState.current.startTicket(list[idx]);
-        else keyState.current.completeTicket(list[idx]);
+        const t = list[idx];
+        if (e.key === ' ') keyState.current.startTicket(t);
+        else keyState.current.mainAction(t);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [blocked]);
 
-  // Thẻ đang chọn không còn (đã xong hết) → bỏ chọn.
+  // Thẻ đang chọn không còn (đã chuyển cột / xong hết) → bỏ chọn.
+  const ticketKeys = tickets.map((t) => t.key).join('|');
   useEffect(() => {
-    if (selected && !tickets.some((t) => t.orderId === selected)) setSelected(null);
-  }, [tickets, selected]);
+    if (selected && !ticketKeys.split('|').includes(selected)) setSelected(null);
+  }, [ticketKeys, selected]);
 
   const begin = () => {
     unlockAudio();
@@ -233,152 +253,146 @@ export default function KitchenDisplayPage() {
     setStarted(true);
   };
 
-  const pendingCount = stationItems.filter((i) => i.status === 'pending').length;
-  const cookingCount = stationItems.length - pendingCount;
+  const qtyOf = (list: KitchenItem[]) => list.reduce((s, i) => s + i.qty, 0);
   const readyItems = (queue.data?.recent ?? []).filter(inStation);
-  const readyCount = readyItems.length;
-  const summaryActive = stationItems.filter((i) => !catTab || i.categoryId === catTab);
-  const summaryReady = readyItems.filter((i) => !catTab || i.categoryId === catTab);
+  const readyShown = readyItems.filter((i) => !catTab || i.categoryId === catTab);
   const avg = queue.data?.avgMinutesToday;
   const zoom = TEXT_SIZES[settings.textSize].zoom;
-  const gridStyle: CSSProperties = {
-    gridTemplateColumns: settings.columns === 'auto' ? 'repeat(auto-fill, minmax(290px, 1fr))' : `repeat(${settings.columns}, minmax(0, 1fr))`,
-    zoom,
+  const boardStyle: CSSProperties = { zoom };
+  const indexOf = (t: TableTicket) => tickets.findIndex((x) => x.key === t.key);
+
+  const ticketCard = (t: TableTicket) => (
+    <TableCard
+      key={t.key}
+      ticket={t}
+      index={indexOf(t)}
+      showKey={keyboardUsed}
+      now={now}
+      thresholds={settings.thresholds}
+      flash={flash}
+      selected={selected === t.key}
+      busy={busy}
+      alsoInOther={t.lane === 'pending' ? cookingOrders.has(t.orderId) : pendingOrders.has(t.orderId)}
+      onSelect={() => setSelected(selected === t.key ? null : t.key)}
+      onTable={() => setDetailOrder(t.orderId)}
+      onMain={() => mainAction(t)}
+      onDone={(ids) => complete.mutate(ids)}
+      onMore={() => setMoreTicket(t.key)}
+    />
+  );
+
+  const laneBody = (lane: Lane) => {
+    if (queue.isError && !queue.data) {
+      return (
+        <div className="grid place-items-center py-10 text-center text-[16px] text-[var(--k-muted)]">
+          <div>Không tải được dữ liệu<br /><button type="button" onClick={() => void queue.refetch()} className={cn(kBtnGhost, 'mt-3')}>Tải lại</button></div>
+        </div>
+      );
+    }
+    if (!queue.data) return <p className="py-10 text-center text-[var(--k-muted)]">Đang tải…</p>;
+    const list = lane === 'pending' ? pendingItems : cookingItems;
+    if (list.length === 0) {
+      return (
+        <div className="grid place-items-center py-12 text-center text-[var(--k-muted)]">
+          <div>
+            <ChefHat size={44} strokeWidth={1.3} className="mx-auto" aria-hidden />
+            <p className="mt-2 text-[16px] font-semibold">
+              {catTab || station.length ? (lane === 'pending' ? 'Không có món mới trong mục đang lọc' : 'Không có món đang làm trong mục đang lọc') : lane === 'pending' ? 'Chưa có món mới gọi' : 'Chưa có món đang làm'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+    if (view === 'dish') return <DishLane lane={lane} items={list} now={now} thresholds={settings.thresholds} busy={busy} onMain={(ids) => (lane === 'pending' ? start.mutate(ids) : complete.mutate(ids))} />;
+    return <div className="grid items-start gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(290px,1fr))]">{(lane === 'pending' ? freshTickets : cookTickets).map(ticketCard)}</div>;
   };
+
+  const columns: { id: MobileCol; title: string; count: number; dot: string; hint?: string }[] = [
+    { id: 'pending', title: 'Mới gọi', count: qtyOf(pendingItems), dot: 'var(--k-new)', hint: 'chờ lâu nhất lên đầu' },
+    { id: 'cooking', title: 'Đang làm', count: qtyOf(cookingItems), dot: 'var(--k-cook)', hint: view === 'table' ? 'bấm ✓ từng món' : undefined },
+    { id: 'ready', title: 'Chờ mang ra', count: qtyOf(readyShown), dot: 'var(--k-done)' },
+  ];
 
   return (
     <div className="kds flex h-dvh flex-col" data-kds-mode={settings.mode}>
-      {/* Thanh trên cùng: ☰ · đếm trạng thái (bấm để lọc) · đồng hồ */}
-      <header className="flex flex-wrap items-center gap-3 border-b border-[var(--k-line)] bg-[var(--k-header)] px-3 py-2">
+      {/* Thanh chàm trên cùng: ☰ · lọc danh mục · Theo bàn / Theo món · kết nối · đồng hồ */}
+      <header className="flex min-h-16 shrink-0 items-center gap-3 bg-[var(--k-bar)] px-3 py-2 text-[var(--k-on-bar)]">
         <KitchenMenuButton onClick={() => setPanel('menu')} />
-        <KitchenBrand />
-        <div className="mx-auto flex flex-wrap items-center gap-1 rounded-xl bg-[var(--k-fill)] p-1 text-[15px] font-semibold" role="tablist" aria-label="Lọc trạng thái">
-          <StatusTab active={status === 'all'} onClick={() => setStatus('all')} label="Tất cả" count={stationItems.length} />
-          <StatusTab active={status === 'pending'} onClick={() => setStatus('pending')} label="Mới" count={pendingCount} dot="var(--k-new)" />
-          <StatusTab active={status === 'cooking'} onClick={() => setStatus('cooking')} label="Đang làm" count={cookingCount} dot="var(--k-cook)" />
-          {/* Chờ lấy luôn hiện ở cột phải (màn rộng); màn hẹp thì bấm để mở */}
-          <span className="hidden items-center gap-1.5 px-3 py-1.5 text-[var(--k-muted)] lg:inline-flex" title="Món đã xong, chờ mang đi — ở cột bên phải">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--k-brand)]" />Chờ lấy<b className="font-mono text-[var(--k-text)]">{readyCount}</b>
-          </span>
-          <button type="button" onClick={() => setPanel('done')} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[var(--k-muted)] lg:hidden">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--k-brand)]" />Chờ lấy<b className="font-mono text-[var(--k-text)]">{readyCount}</b>
+        <KitchenBrand onBar />
+        {station.length ? (
+          <button type="button" onClick={() => setPanel('settings')} className="min-h-11 shrink-0 rounded-lg border border-dashed border-[var(--k-bar-fill-2)] px-3 text-[14px] text-[var(--k-on-bar-muted)]" title="Danh mục màn hình này phụ trách (đổi trong Cài đặt)">
+            Trạm: <b className="text-[var(--k-on-bar)]">{stationNames.join(', ') || '—'}</b>
           </button>
+        ) : null}
+        <div className="no-scrollbar kds-fade-end ml-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label="Lọc danh mục">
+          <CatTab active={!catTab} onClick={() => setCatTab('')} label={station.length ? 'Cả trạm' : 'Mọi danh mục'} count={stationItems.reduce((n, i) => n + i.qty, 0)} />
+          {categoryTabs.map((c) => <CatTab key={c.id} active={catTab === c.id} onClick={() => setCatTab(catTab === c.id ? '' : c.id)} label={c.name} count={c.count} />)}
         </div>
-        <div className="flex items-center gap-2">
-          <span className={cn('grid h-9 w-9 place-items-center rounded-lg', connected ? 'text-[var(--k-brand)]' : 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]')} title={connected ? 'Đang nhận món trực tiếp' : 'Mất kết nối – đang thử lại'} aria-label={connected ? 'Đang nhận món trực tiếp' : 'Mất kết nối'}>
-            {connected ? <Wifi size={18} /> : <WifiOff size={18} />}
+        <div className="inline-flex shrink-0 rounded-lg bg-[var(--k-bar-fill)] p-0.5 text-[15px] font-semibold" role="group" aria-label="Cách xem">
+          <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} className={cn('min-h-11 rounded-md px-3.5', view === 'table' ? 'bg-white text-[#24347a]' : 'text-[var(--k-on-bar-muted)]')}>Theo bàn</button>
+          <button type="button" aria-pressed={view === 'dish'} onClick={() => setView('dish')} className={cn('min-h-11 rounded-md px-3.5', view === 'dish' ? 'bg-white text-[#24347a]' : 'text-[var(--k-on-bar-muted)]')}>Theo món</button>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="hidden text-right text-[12.5px] leading-tight text-[var(--k-on-bar-muted)] xl:block" title="Thời gian trung bình từ lúc khách gọi đến lúc bếp bấm xong, tính các món đã xong hôm nay">
+            <Timer size={13} className="mr-1 inline align-[-2px]" aria-hidden />TB hôm nay<br />
+            <b className="text-[16px] text-[var(--k-on-bar)]">{avg == null ? '—' : `${avg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} phút`}</b>
           </span>
-          <span className="hidden items-center gap-1.5 rounded-lg bg-[var(--k-fill)] px-2.5 py-1.5 text-[13.5px] xl:inline-flex" title="Thời gian trung bình từ lúc khách gọi đến lúc bếp bấm xong, tính các món đã xong hôm nay">
-            <Timer size={15} className="text-[var(--k-muted)]" />TB hôm nay <b className="font-mono">{avg == null ? '—' : `${avg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} phút`}</b>
+          <span className={cn('grid h-10 w-10 place-items-center rounded-lg', !connected && 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]')} title={connected ? 'Đang nhận món trực tiếp' : 'Mất kết nối – đang thử lại'} aria-label={connected ? 'Đang nhận món trực tiếp' : 'Mất kết nối'} role="img">
+            {connected ? <Wifi size={20} aria-hidden /> : <WifiOff size={20} aria-hidden />}
           </span>
-          <span className="font-mono text-[22px] font-bold">{clock(new Date(now))}</span>
+          <span className="text-[24px] font-extrabold tabular-nums">{clock(new Date(now))}</span>
         </div>
       </header>
 
-      {/* Dải lọc: trạm + danh mục + cách xem + tổng hợp món */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--k-line)] bg-[var(--k-header)] px-3 py-2">
-        {station.length ? (
-          <button type="button" onClick={() => setPanel('settings')} className="rounded-full border border-dashed border-[var(--k-line)] px-3 py-1 text-[13px] text-[var(--k-muted)]" title="Danh mục màn hình này phụ trách (đổi trong Cài đặt)">
-            Trạm: <b className="text-[var(--k-text)]">{stationNames.join(', ') || '—'}</b>
-          </button>
-        ) : null}
-        <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label="Lọc danh mục">
-          <CatTab active={!catTab} onClick={() => setCatTab('')} label="Tất cả" count={statusItems.length} />
-          {categoryTabs.map((c) => <CatTab key={c.id} active={catTab === c.id} onClick={() => setCatTab(catTab === c.id ? '' : c.id)} label={c.name} count={c.count} />)}
+      {/* #24: mất mạng mà đã có dữ liệu → giữ bảng món cũ, báo rõ bằng dải đỏ thay vì làm trắng bảng. */}
+      {queue.data && (queue.isError || !connected) ? (
+        <div role="status" className="flex shrink-0 items-center gap-3 bg-[var(--k-danger-soft)] px-4 py-2.5 text-[16px] font-semibold text-[var(--k-danger)]">
+          <WifiOff size={22} aria-hidden />
+          <span className="min-w-0 flex-1">
+            Mất kết nối — đang hiện món lúc {new Date(queue.dataUpdatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, món mới có thể chưa hiện. Đang thử lại…
+          </span>
+          <button type="button" onClick={() => void queue.refetch()} className={kBtnGhost}>Tải lại</button>
         </div>
-        <div className="inline-flex rounded-lg bg-[var(--k-fill)] p-0.5 text-[14px] font-semibold">
-          <button type="button" onClick={() => setView('table')} className={cn('rounded-md px-3 py-1.5', view === 'table' && 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]')}>Theo bàn</button>
-          <button type="button" onClick={() => setView('dish')} className={cn('rounded-md px-3 py-1.5', view === 'dish' && 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]')}>Theo món</button>
+      ) : null}
+
+      {/* Màn hẹp (dưới 1024px): chọn một cột để xem */}
+      {!wide ? (
+        <div className="flex shrink-0 gap-1 border-b border-[var(--k-line)] bg-[var(--k-surface)] p-2" role="tablist" aria-label="Chọn cột">
+          {columns.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={mobileCol === c.id} onClick={() => setMobileCol(c.id)} className={cn('inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-[15px] font-semibold', mobileCol === c.id ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'text-[var(--k-muted)]')}>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.dot }} aria-hidden />{c.title}<b className="tabular-nums">{c.count}</b>
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          aria-pressed={summary}
-          onClick={() => setSummary(!summary)}
-          className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold', summary ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'bg-[var(--k-fill)] hover:bg-[var(--k-fill-2)]')}
-          title="Gom số lượng từng món theo trạng thái"
-        >
-          <ListChecks size={16} />Tổng hợp món
-        </button>
+      ) : null}
+
+      <div className="grid min-h-0 flex-1 gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_300px]" style={boardStyle}>
+        {columns.map((c) => (wide || mobileCol === c.id ? (
+          <section key={c.id} aria-label={c.title} className="flex min-h-0 flex-col rounded-lg border border-[var(--k-line)] bg-[var(--k-column)]">
+            {wide ? (
+              <div className="flex shrink-0 items-center gap-2.5 px-3 py-2.5">
+                <span className="h-3 w-3 rounded-full" style={{ background: c.dot }} aria-hidden />
+                <h2 className="text-[18px] font-extrabold text-[var(--k-text)]">{c.title}</h2>
+                <span className="text-[18px] font-extrabold tabular-nums">{c.count}</span>
+                {c.hint ? <span className="ml-auto text-[13px] text-[var(--k-muted)]">{c.hint}</span> : null}
+              </div>
+            ) : null}
+            <div className={cn('min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5', !wide && 'pt-2.5')}>
+              {c.id === 'ready' ? <ReadyList recent={readyShown} now={now} onDone={setQueue} onError={onError} /> : laneBody(c.id)}
+            </div>
+          </section>
+        ) : null))}
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Thẻ bàn / thẻ món */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* #24: mất mạng mà đã có dữ liệu → giữ bảng món cũ, báo rõ bằng dải đỏ thay vì làm trắng bảng. */}
-          {queue.data && (queue.isError || !connected) ? (
-            <div role="status" className="flex shrink-0 items-center gap-3 bg-[var(--k-danger-soft)] px-4 py-2.5 text-[16px] font-semibold text-[var(--k-danger)]">
-              <WifiOff size={22} aria-hidden />
-              <span className="min-w-0 flex-1">
-                Mất kết nối — đang hiện món lúc {new Date(queue.dataUpdatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, món mới có thể chưa hiện. Đang thử lại…
-              </span>
-              <button type="button" onClick={() => void queue.refetch()} className="shrink-0 rounded-lg bg-[var(--k-fill-2)] px-4 py-2 text-[15px] text-[var(--k-text)]">Tải lại</button>
-            </div>
-          ) : null}
-          {queue.isError && !queue.data ? (
-            <div className="grid flex-1 place-items-center text-[18px] text-[var(--k-muted)]">
-              <div className="text-center">Không tải được dữ liệu<br /><button type="button" onClick={() => void queue.refetch()} className="mt-3 rounded-lg bg-[var(--k-fill-2)] px-4 py-2 text-[15px] text-[var(--k-text)]">Tải lại</button></div>
-            </div>
-          ) : !queue.data ? (
-            <div className="grid flex-1 place-items-center text-[var(--k-muted)]">Đang tải…</div>
-          ) : items.length === 0 ? (
-            <div className="grid flex-1 place-items-center">
-              <div className="text-center text-[var(--k-muted)]">
-                <ChefHat size={64} strokeWidth={1.2} className="mx-auto" />
-                <p className="mt-3 text-[22px] font-semibold">{all.length ? 'Không có món nào khớp bộ lọc' : 'Chưa có món cần chế biến'}</p>
-              </div>
-            </div>
-          ) : view === 'table' ? (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              <div className="grid items-start gap-3" style={gridStyle}>
-                {tickets.map((t, idx) => (
-                  <TableCard
-                    key={t.orderId}
-                    ticket={t}
-                    index={idx}
-                    now={now}
-                    thresholds={settings.thresholds}
-                    flash={flash}
-                    selected={selected === t.orderId}
-                    busy={start.isPending || complete.isPending}
-                    onSelect={() => setSelected(selected === t.orderId ? null : t.orderId)}
-                    onTable={() => setDetailOrder(t.orderId)}
-                    onStartAll={() => startTicket(t)}
-                    onCompleteAll={() => completeTicket(t)}
-                    onStart={(ids) => start.mutate(ids)}
-                    onComplete={(ids) => complete.mutate(ids)}
-                    onCancel={setCancelTarget}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            <DishView items={items} now={now} thresholds={settings.thresholds} style={gridStyle} onStart={(ids) => start.mutate(ids)} onComplete={(ids) => complete.mutate(ids)} />
-          )}
-        </div>
-
-        {/* Cột phải cố định (màn rộng): Chờ lấy — hoặc Tổng hợp món khi bật */}
-        <aside className="hidden w-[340px] shrink-0 flex-col border-l border-[var(--k-line)] bg-[var(--k-surface)] lg:flex" aria-label={summary ? 'Tổng hợp món' : 'Chờ lấy'}>
-          {summary ? (
-            <>
-              <ColumnHead title="Tổng hợp món" onClose={() => setSummary(false)} closeLabel="Về Chờ lấy" />
-              <SummaryList active={summaryActive} ready={summaryReady} />
-            </>
-          ) : (
-            <>
-              <ColumnHead title={`Chờ lấy · ${readyCount} món`} />
-              <ReadyList recent={readyItems} now={now} onDone={setQueue} onError={onError} />
-            </>
-          )}
-        </aside>
-      </div>
+      <SummaryStrip items={items} onOpen={() => setSummary(true)} />
 
       {!started ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--k-bg)]">
           <div className="text-center">
-            <span className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-[var(--k-brand)] text-[var(--k-on-brand)]"><ChefHat size={46} strokeWidth={1.5} /></span>
+            <span className="mx-auto grid h-20 w-20 place-items-center rounded-lg bg-[var(--k-brand)] text-[var(--k-on-brand)]"><ChefHat size={46} strokeWidth={1.5} aria-hidden /></span>
             <p className="mt-4 text-[26px] font-extrabold">Màn hình bếp</p>
             <p className="mt-1 text-[15px] text-[var(--k-muted)]">Bấm để bắt đầu và bật âm báo khi có món mới.</p>
-            <button type="button" onClick={begin} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--k-brand-strong)] px-8 py-4 text-[20px] font-bold text-[var(--k-on-brand)]"><Volume2 size={22} />Bắt đầu</button>
+            <button type="button" onClick={begin} className="mt-6 inline-flex min-h-14 items-center gap-2 rounded-lg bg-[var(--k-brand-strong)] px-8 text-[20px] font-bold text-[var(--k-on-brand)]"><Volume2 size={22} aria-hidden />Bắt đầu</button>
           </div>
         </div>
       ) : null}
@@ -394,30 +408,26 @@ export default function KitchenDisplayPage() {
         />
       ) : null}
       {panel === 'soldOut' ? <SoldOutPanel onClose={() => setPanel(null)} /> : null}
-      {panel === 'done' ? (
-        <Panel title={`Chờ lấy · ${readyCount} món`} onClose={() => setPanel(null)}>
-          <ReadyList recent={readyItems} now={now} onDone={setQueue} onError={onError} />
+      {summary ? (
+        <Panel title="Tổng hợp món" onClose={() => setSummary(false)}>
+          <SummaryList active={items} ready={readyShown} />
         </Panel>
       ) : null}
-      {summary && !wide ? (
-        <Panel title="Tổng hợp món" onClose={() => setSummary(false)}>
-          <SummaryList active={summaryActive} ready={summaryReady} />
-        </Panel>
+      {moreOf ? (
+        <TicketPanel
+          ticket={moreOf}
+          onClose={() => setMoreTicket(null)}
+          onDetail={() => { setMoreTicket(null); setDetailOrder(moreOf.orderId); }}
+          onStart={(ids) => start.mutate(ids)}
+          onComplete={(ids) => complete.mutate(ids)}
+          onCancel={(i) => { setMoreTicket(null); setCancelTarget(i); }}
+        />
       ) : null}
       {panel === 'settings' ? <SettingsPanel settings={settings} categories={queue.data?.categories ?? []} onChange={setSettings} onClose={() => setPanel(null)} /> : null}
       {detailOrder ? <OrderPanel orderId={detailOrder} onClose={() => setDetailOrder(null)} /> : null}
       {cancelTarget ? <CancelDialog item={cancelTarget} onClose={() => setCancelTarget(null)} onDone={setQueue} /> : null}
       {confirmLogout ? <KitchenLogoutDialog onClose={() => setConfirmLogout(false)} /> : null}
     </div>
-  );
-}
-
-function StatusTab({ active, onClick, label, count, dot }: { active: boolean; onClick: () => void; label: string; count: number; dot?: string }) {
-  return (
-    <button type="button" role="tab" aria-selected={active} onClick={onClick} className={cn('inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5', active ? 'bg-[var(--k-surface)] shadow-sm' : 'text-[var(--k-muted)]')}>
-      {dot ? <span className="h-2.5 w-2.5 rounded-full" style={{ background: dot }} /> : null}
-      {label}<b className="font-mono">{count}</b>
-    </button>
   );
 }
 
@@ -428,21 +438,22 @@ function CatTab({ active, onClick, label, count }: { active: boolean; onClick: (
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={cn('inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[14px] font-semibold', active ? 'border-transparent bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'border-[var(--k-line)] bg-[var(--k-surface)] text-[var(--k-text)]')}
+      className={cn('inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[15px] font-semibold', active ? 'bg-white text-[#24347a]' : 'bg-[var(--k-bar-fill)] text-[var(--k-on-bar-muted)] hover:bg-[var(--k-bar-fill-2)]')}
     >
-      {label}<span className={cn('rounded-full px-1.5 font-mono text-[12px]', active ? 'bg-[var(--k-surface)] text-[var(--k-text)]' : 'bg-[var(--k-fill-2)]')}>{count}</span>
+      {label}<b className={cn('tabular-nums', active ? 'text-[#24347a]' : 'text-[var(--k-on-bar)]')}>{count}</b>
     </button>
   );
 }
 
-/** Ô đồng hồ chờ: tô theo mốc màu đã vượt. */
-function Clock({ minutes, thresholds, size = 'lg' }: { minutes: number; thresholds: KdsThreshold[]; size?: 'lg' | 'sm' }) {
+/** Ô đồng hồ chờ: tô theo mốc màu đã vượt (chỉ chỗ này và viền thẻ nói "trễ"). */
+function Clock({ minutes, thresholds, size = 'lg', quiet }: { minutes: number; thresholds: KdsThreshold[]; size?: 'lg' | 'sm'; quiet?: boolean }) {
   const t = thresholdFor(minutes, thresholds);
-  const overdue = isOverdue(minutes, thresholds);
+  /** quiet = đồng hồ phụ (từng đợt): chỉ tô màu, không ⚠ / nháy để thẻ không có hai dấu trễ. */
+  const overdue = !quiet && isOverdue(minutes, thresholds);
   const style = t ? { background: KDS_COLORS[t.color].bg, color: KDS_COLORS[t.color].text } : undefined;
   return (
     <span
-      className={cn('shrink-0 rounded-md font-mono font-bold', size === 'lg' ? 'px-2 py-0.5 text-[18px]' : 'px-1.5 text-[13px]', !t && 'bg-[var(--k-fill-2)]', overdue && 'kds-overdue')}
+      className={cn('shrink-0 rounded-md font-extrabold tabular-nums', size === 'lg' ? 'px-2.5 py-0.5 text-[22px] leading-snug' : 'px-1.5 text-[14px]', !t && 'bg-[var(--k-surface-2)] text-[var(--k-muted)]', overdue && 'kds-overdue')}
       style={style}
       title={`Đã chờ ${minutes} phút${overdue ? ' — trễ rất lâu' : ''}`}
     >
@@ -451,187 +462,301 @@ function Clock({ minutes, thresholds, size = 'lg' }: { minutes: number; threshol
   );
 }
 
+function NoteBox({ text }: { text: string }) {
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 rounded-md border-[1.5px] border-[var(--k-text)] px-2 py-1 text-[16px] font-bold leading-snug">
+      <MessageSquareText size={16} className="mt-[3px] shrink-0" aria-hidden /><span className="min-w-0">{text}</span>
+    </p>
+  );
+}
+
+function ItemTags({ item: i }: { item: KitchenItem }) {
+  if (!i.setName && !i.recalledAt) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+      {i.setName ? <span className="rounded bg-[var(--k-fill)] px-1.5 text-[12.5px] font-bold text-[var(--k-muted)]" title="Món thuộc set khách gọi">Set · {i.setName.replace(/^Set /, '')}</span> : null}
+      {i.recalledAt ? <span className="inline-flex items-center gap-1 rounded bg-[var(--k-recall)] px-1.5 text-[12.5px] font-bold text-[var(--k-on-recall)]" title={`Bếp trả lại lúc ${hhmm(i.recalledAt)}`}><RotateCcw size={12} aria-hidden />Gọi lại</span> : null}
+    </div>
+  );
+}
+
 interface TableCardProps {
   ticket: TableTicket;
   index: number;
+  showKey: boolean;
   now: number;
   thresholds: KdsThreshold[];
   flash: Set<string>;
   selected: boolean;
   busy: boolean;
+  /** Bàn này còn món ở cột kia (khách gọi thêm khi đợt trước đang làm). */
+  alsoInOther: boolean;
   onSelect: () => void;
   onTable: () => void;
-  onStartAll: () => void;
-  onCompleteAll: () => void;
-  onStart: (ids: string[]) => void;
-  onComplete: (ids: string[]) => void;
-  onCancel: (i: KitchenItem) => void;
+  onMain: () => void;
+  onDone: (ids: string[]) => void;
+  onMore: () => void;
 }
 
-/** Thẻ của một bàn: sọc màu theo trạng thái (xanh dương = còn món mới, cam = đang làm), các đợt gọi (mới nhất ở trên). */
-function TableCard({ ticket, index, now, thresholds, flash, selected, busy, onSelect, onTable, onStartAll, onCompleteAll, onStart, onComplete, onCancel }: TableCardProps) {
+/**
+ * Thẻ của một bàn trong một cột. Nút lớn luôn ở cuối thẻ: cột Mới gọi = Bắt đầu, cột Đang làm = Xong cả bàn.
+ * Cột Đang làm có ô ✓ từng món để xong lẻ; việc ít dùng (bắt đầu / hủy từng món, xem đơn) nằm trong nút "…".
+ */
+function TableCard({ ticket, index, showKey, now, thresholds, flash, selected, busy, alsoInOther, onSelect, onTable, onMain, onDone, onMore }: TableCardProps) {
   const mins = minutesSince(ticket.oldest, now);
   const late = thresholdFor(mins, thresholds);
-  const pending = ticket.active.filter((i) => i.status === 'pending').length;
-  const cooking = ticket.active.length - pending;
-  const firstBatch = ticket.batches[ticket.batches.length - 1];
+  const overdue = isOverdue(mins, thresholds);
+  const isNew = ticket.lane === 'pending';
+  /** Số phần (không phải số dòng món) — khớp số ở đầu cột và dải dưới đáy. */
+  const n = ticket.active.reduce((sum, i) => sum + i.qty, 0);
   const multi = ticket.batches.length > 1;
   return (
     <article
       onClick={onSelect}
       aria-selected={selected}
       data-table={ticket.first.tableCode}
-      className={cn('flex cursor-pointer flex-col overflow-hidden rounded-xl bg-[var(--k-surface)] shadow-[var(--k-shadow)]', isOverdue(mins, thresholds) ? 'border-[5px]' : 'border-2', !late && 'border-[var(--k-line)]', selected && 'outline outline-[3px] outline-offset-2 outline-[color:var(--k-invert-bg)]')}
+      className={cn('flex cursor-pointer flex-col overflow-hidden rounded-lg bg-[var(--k-surface)] shadow-[var(--k-shadow)]', overdue ? 'border-4' : late ? 'border-2' : 'border border-[var(--k-line-strong)]', selected && 'outline outline-[3px] outline-offset-2 outline-[color:var(--k-brand)]')}
       style={late ? { borderColor: KDS_COLORS[late.color].bg } : undefined}
     >
-      <div className="h-1.5 shrink-0" style={{ background: pending ? 'var(--k-new)' : 'var(--k-cook)' }} />
-      <header className="flex items-start gap-2 px-3 pb-2 pt-2">
-        {index < 10 ? <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[var(--k-fill-2)] font-mono text-[12.5px] font-bold" title={`Phím ${(index + 1) % 10}`}>{(index + 1) % 10}</span> : null}
-        <button type="button" onClick={(e) => { e.stopPropagation(); onTable(); }} className="min-w-0 flex-1 text-left" title="Xem chi tiết đơn">
-          <p className="truncate text-[24px] font-extrabold leading-tight">{ticket.first.tableCode}</p>
-          <p className="truncate text-[12.5px] text-[var(--k-muted)]">{ticket.first.areaName} · {ticket.first.orderCode} · gọi {hhmm(firstBatch.createdAt)}</p>
+      <header className="flex items-start gap-2 px-3 pb-1.5 pt-2.5">
+        {showKey && index >= 0 && index < 10 ? <span className="mt-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[var(--k-fill-2)] text-[13px] font-bold tabular-nums" title={`Phím ${(index + 1) % 10}`}>{(index + 1) % 10}</span> : null}
+        <button type="button" onClick={(e) => { e.stopPropagation(); onTable(); }} className="min-w-0 flex-1 rounded-md text-left" title="Xem chi tiết đơn">
+          <p className="truncate text-[26px] font-extrabold leading-tight">{ticket.first.tableCode}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-[var(--k-muted)]">
+            <span>{ticket.first.areaName} · gọi {hhmm(ticket.oldest)}</span>
+            {alsoInOther ? (
+              <span className={cn('rounded px-1.5 text-[12.5px] font-bold', isNew ? 'bg-[var(--k-cook-soft)] text-[var(--k-cook-text)]' : 'bg-[var(--k-new-soft)] text-[var(--k-new-text)]')}>
+                {isNew ? 'Có món đang làm' : 'Có món mới gọi thêm'}
+              </span>
+            ) : null}
+          </p>
         </button>
         <Clock minutes={mins} thresholds={thresholds} />
       </header>
 
-      <div className="flex-1 border-t border-[var(--k-line)]">
-        {ticket.batches.map((b, bi) => {
-          const isNewest = multi && bi === 0;
-          const bActive = b.items.length > 0;
-          return (
-            <section key={b.batchNo} className={cn('border-b border-[var(--k-line)] last:border-b-0', b.items.some((i) => flash.has(i.id)) && 'kds-flash')}>
-              <div className={cn('flex items-center gap-2 px-3 py-1.5 text-[12.5px] font-bold uppercase tracking-wide', isNewest ? 'bg-[var(--k-new-soft)] text-[var(--k-new)]' : 'bg-[var(--k-surface-2)] text-[var(--k-muted)]')}>
+      <div className="flex-1">
+        {ticket.batches.map((b) => (
+          <section key={b.batchNo} className={cn('border-t border-[var(--k-line)]', b.items.some((i) => flash.has(i.id)) && 'kds-flash')}>
+            {multi || b.batchNo > 1 ? (
+              <div className="flex items-center gap-2 bg-[var(--k-surface-2)] px-3 py-1.5 text-[13.5px] font-bold text-[var(--k-muted)]">
                 <span>Đợt {b.batchNo} · {hhmm(b.createdAt)}</span>
-                {isNewest ? <span className="rounded bg-[var(--k-new)] px-1.5 text-[12px] text-[var(--k-on-new)]">Mới gọi thêm</span> : null}
-                <span className="ml-auto">{bActive ? <Clock minutes={minutesSince(b.createdAt, now)} thresholds={thresholds} size="sm" /> : null}</span>
+                {b.batchNo > 1 && isNew ? <span className="rounded bg-[var(--k-new-soft)] px-1.5 text-[12.5px] text-[var(--k-new-text)]">Gọi thêm</span> : null}
+                {multi && b.items.length ? <span className="ml-auto"><Clock minutes={minutesSince(b.createdAt, now)} thresholds={thresholds} size="sm" quiet /></span> : null}
               </div>
-              <ul className="divide-y divide-[var(--k-line)]">
-                {b.items.map((i) => <ItemRow key={i.id} item={i} onStart={onStart} onComplete={onComplete} onCancel={onCancel} />)}
-                {b.changed.map((i) => (
-                  <li key={i.id} className="flex items-start gap-2 px-3 py-2 opacity-80">
-                    <span className="min-w-[30px] font-mono text-[18px] font-bold text-[var(--k-danger)] line-through">{i.qty}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[16px] font-semibold text-[var(--k-danger)] line-through">{i.dishName}</p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-                        <span className="rounded bg-[var(--k-danger)] px-1.5 font-bold text-[var(--k-danger-contrast)]">ĐÃ ĐỔI</span>
-                        <span className="text-[var(--k-muted)]">{CANCEL_BY[i.cancelSource ?? ''] ?? 'Đã hủy'} lúc {hhmm(i.cancelledAt)} – không làm món này</span>
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+            ) : null}
+            <ul>
+              {b.items.map((i) => (
+                <li key={i.id} className={cn('grid items-start gap-2 px-3 py-2', isNew ? 'grid-cols-[30px_1fr]' : 'grid-cols-[30px_1fr_48px]')}>
+                  <span className="text-center text-[22px] font-extrabold leading-tight tabular-nums">{i.qty}</span>
+                  <div className="min-w-0">
+                    <p className="text-[20px] font-bold leading-snug">{i.dishName}</p>
+                    <ItemTags item={i} />
+                    {i.note ? <NoteBox text={i.note} /> : null}
+                  </div>
+                  {!isNew ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Xong ${i.dishName}`}
+                      title="Xong món này"
+                      onClick={(e) => { e.stopPropagation(); onDone([i.id]); }}
+                      className="grid h-12 w-12 place-items-center rounded-lg border-2 border-[var(--k-line-strong)] text-[var(--k-muted)] hover:border-[var(--k-done)] hover:bg-[var(--k-done-soft)] hover:text-[var(--k-done-text)] disabled:opacity-50"
+                    >
+                      <Check size={24} strokeWidth={2.75} aria-hidden />
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+              {b.changed.map((i) => (
+                <li key={i.id} className="grid grid-cols-[30px_1fr] items-start gap-2 bg-[var(--k-danger-soft)] px-3 py-2">
+                  <span className="text-center text-[18px] font-bold text-[var(--k-danger)] line-through">{i.qty}</span>
+                  <div className="min-w-0">
+                    <p className="text-[17px] font-semibold text-[var(--k-danger)] line-through">{i.dishName}</p>
+                    <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--k-danger)]">{CANCEL_BY[i.cancelSource ?? ''] ?? 'Đã hủy'} lúc {hhmm(i.cancelledAt)} · không làm món này</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
 
-      <div className="flex gap-2 p-2" onClick={(e) => e.stopPropagation()}>
-        {pending ? (
-          <button type="button" disabled={busy} onClick={onStartAll} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--k-new)] py-2.5 text-[16px] font-extrabold text-[var(--k-on-new)] disabled:opacity-60">
-            <Play size={17} fill="currentColor" />Bắt đầu ({pending})
-          </button>
-        ) : null}
-        <button type="button" disabled={busy} onClick={onCompleteAll} className={cn('inline-flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-[16px] font-extrabold disabled:opacity-60', cooking ? 'bg-[var(--k-brand-strong)] text-[var(--k-on-brand)]' : 'bg-[var(--k-fill-2)]')}>
-          <Check size={19} strokeWidth={3} />{cooking ? `Xong (${cooking})` : 'Xong cả bàn'}
+      <div className="flex gap-2 px-3 pb-3 pt-2" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={onMore} aria-label={`Thêm thao tác bàn ${ticket.first.tableCode}`} title={isNew ? 'Bắt đầu / hủy từng món, xem đơn' : 'Xong từng món, xem đơn'} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-lg border border-[var(--k-line-strong)] text-[var(--k-muted)] hover:bg-[var(--k-fill)]">
+          <Ellipsis size={22} aria-hidden />
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onMain}
+          className={cn('inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-lg text-[18px] font-extrabold disabled:opacity-60', isNew ? 'bg-[var(--k-new)] text-[var(--k-on-new)]' : 'bg-[var(--k-done)] text-[var(--k-on-done)]')}
+        >
+          {isNew ? <><Play size={18} fill="currentColor" aria-hidden />Bắt đầu{n > 1 ? ` (${n})` : ''}</> : <><Check size={20} strokeWidth={3} aria-hidden />{ticket.active.length > 1 ? `Xong cả bàn (${n})` : n > 1 ? `Xong (${n})` : 'Xong'}</>}
         </button>
       </div>
     </article>
   );
 }
 
-function ItemRow({ item: i, onStart, onComplete, onCancel }: { item: KitchenItem; onStart: (ids: string[]) => void; onComplete: (ids: string[]) => void; onCancel: (i: KitchenItem) => void }) {
-  const cooking = i.status === 'cooking';
+/** Nút "…" của thẻ: từng món có nút chữ rõ ràng (Hủy · Bắt đầu · Xong) + xem chi tiết đơn. */
+function TicketPanel({ ticket, onClose, onDetail, onStart, onComplete, onCancel }: {
+  ticket: TableTicket;
+  onClose: () => void;
+  onDetail: () => void;
+  onStart: (ids: string[]) => void;
+  onComplete: (ids: string[]) => void;
+  onCancel: (i: KitchenItem) => void;
+}) {
   return (
-    <li className={cn('flex items-start gap-2 px-3 py-2', cooking && 'bg-[var(--k-cook-soft)]')}>
-      <span className="min-w-[30px] font-mono text-[20px] font-extrabold text-[var(--k-brand)]">{i.qty}</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-semibold leading-snug">{i.dishName}</p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          {i.setName ? <span className="rounded bg-[var(--k-fill)] px-1.5 text-[12px] font-bold text-[var(--k-muted)]" title="Món thuộc set khách gọi">SET · {i.setName.replace(/^Set /, '')}</span> : null}
-          {cooking ? <span className="rounded bg-[var(--k-cook)] px-1.5 text-[12px] font-bold text-[var(--k-on-cook)]">ĐANG LÀM</span> : null}
-          {i.recalledAt ? <span className="rounded bg-[var(--k-recall)] px-1.5 text-[12px] font-bold text-white" title={`Bếp trả lại lúc ${hhmm(i.recalledAt)}`}>GỌI LẠI</span> : null}
-          {i.note ? <span className="rounded bg-[var(--k-note-bg)] px-1.5 text-[13.5px] font-bold text-[var(--k-note-text)]">{i.note}</span> : null}
-        </div>
+    <Panel title={`Bàn ${ticket.first.tableCode} · ${ticket.lane === 'pending' ? 'món mới gọi' : 'món đang làm'}`} onClose={onClose}>
+      <ul className="flex-1 overflow-y-auto">
+        {ticket.batches.filter((b) => b.items.length).map((b) => (
+          <li key={b.batchNo}>
+            <p className="flex items-center gap-2 border-b border-[var(--k-line)] bg-[var(--k-surface-2)] px-4 py-1.5 text-[14px] font-bold text-[var(--k-muted)]">
+              Đợt {b.batchNo} · gọi {hhmm(b.createdAt)}
+              {b.batchNo > 1 && ticket.lane === 'pending' ? <span className="rounded bg-[var(--k-new-soft)] px-1.5 text-[12.5px] text-[var(--k-new-text)]">Gọi thêm</span> : null}
+            </p>
+            <ul className="divide-y divide-[var(--k-line)]">
+        {b.items.map((i) => {
+          const cooking = i.status === 'cooking';
+          return (
+            <li key={i.id} className="px-4 py-3">
+              <div className="flex items-start gap-2">
+                <span className="min-w-[28px] text-[20px] font-extrabold tabular-nums">{i.qty}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[18px] font-bold leading-snug">{i.dishName}</p>
+                  <ItemTags item={i} />
+                  {i.note ? <NoteBox text={i.note} /> : null}
+                </div>
+              </div>
+              {/* #25: Hủy tách sang trái để không bấm nhầm với Xong khi tay ướt. */}
+              <div className="mt-2 flex items-center gap-2 pl-9">
+                {!cooking ? <button type="button" onClick={() => onCancel(i)} className={cn(kBtnGhost, 'text-[var(--k-danger)]')}><X size={17} aria-hidden />Hủy món</button> : null}
+                <span className="flex-1" />
+                {!cooking ? <button type="button" onClick={() => onStart([i.id])} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--k-new-soft)] px-3.5 text-[15px] font-bold text-[var(--k-new-text)]"><Play size={16} fill="currentColor" aria-hidden />Bắt đầu</button> : null}
+                <button type="button" onClick={() => onComplete([i.id])} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--k-done-soft)] px-3.5 text-[15px] font-bold text-[var(--k-done-text)]"><Check size={17} strokeWidth={3} aria-hidden />Xong</button>
+              </div>
+            </li>
+          );
+        })}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <div className="border-t border-[var(--k-line)] p-3">
+        <button type="button" onClick={onDetail} className={cn(kBtnGhost, 'w-full')}>Xem chi tiết đơn của bàn</button>
       </div>
-      {/* #25: nút 44px, cách 8px; Hủy tách sang trái (có vạch ngăn) để không bấm nhầm với Xong khi tay ướt. */}
-      <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
-        {!cooking ? (
-          <>
-            <button type="button" aria-label={`Hủy ${i.dishName}`} title="Hủy món (hết nguyên liệu…)" onClick={() => onCancel(i)} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)]"><Ban size={18} /></button>
-            <span className="mx-1 h-8 w-px bg-[var(--k-line)]" aria-hidden />
-            <button type="button" aria-label={`Bắt đầu ${i.dishName}`} title="Bắt đầu món này" onClick={() => onStart([i.id])} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-new-soft)] text-[var(--k-new)]"><Play size={18} fill="currentColor" /></button>
-          </>
-        ) : null}
-        <button type="button" aria-label={`Hoàn thành ${i.dishName}`} title="Xong món này" onClick={() => onComplete([i.id])} className="grid h-11 w-11 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)]"><Check size={20} strokeWidth={3} /></button>
-      </div>
-    </li>
+    </Panel>
   );
 }
 
-/** Cách xem "Theo món": gộp cùng món ở mọi bàn (để nấu một lần cho nhiều bàn). */
-function DishView({ items, now, thresholds, style, onStart, onComplete }: { items: KitchenItem[]; now: number; thresholds: KdsThreshold[]; style: CSSProperties; onStart: (ids: string[]) => void; onComplete: (ids: string[]) => void }) {
+/** Gộp cùng bàn + cùng ghi chú thành một ô "T01 ×3" (ghi chú khác nhau thì để riêng). */
+function byTable(items: KitchenItem[]) {
+  const m = new Map<string, { key: string; tableCode: string; note: string; qty: number }>();
+  items.forEach((i) => {
+    const key = `${i.orderId}|${i.note}`;
+    const c = m.get(key) ?? { key, tableCode: i.tableCode, note: i.note, qty: 0 };
+    c.qty += i.qty;
+    m.set(key, c);
+  });
+  return [...m.values()];
+}
+
+/** Cách xem "Theo món" trong một cột: gộp cùng món ở mọi bàn (để nấu một lần cho nhiều bàn). */
+function DishLane({ lane, items, now, thresholds, busy, onMain }: { lane: Lane; items: KitchenItem[]; now: number; thresholds: KdsThreshold[]; busy: boolean; onMain: (ids: string[]) => void }) {
   const groups = [...items.reduce((m, i) => m.set(i.dishId, [...(m.get(i.dishId) ?? []), i]), new Map<string, KitchenItem[]>()).values()]
     .sort((a, b) => a[0].createdAt.localeCompare(b[0].createdAt));
+  const isNew = lane === 'pending';
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <div className="grid items-start gap-3" style={style}>
-        {groups.map((g) => {
-          const p = g.filter((i) => i.status === 'pending');
-          const c = g.filter((i) => i.status === 'cooking');
-          return (
-            <article key={g[0].dishId} className="overflow-hidden rounded-xl border-2 border-[var(--k-line)] bg-[var(--k-surface)] shadow-[var(--k-shadow)]">
-              <div className="h-1.5" style={{ background: p.length ? 'var(--k-new)' : 'var(--k-cook)' }} />
-              <div className="p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-[20px] font-bold leading-snug">{g[0].dishName}</p>
-                  <span className="font-mono text-[26px] font-extrabold text-[var(--k-brand)]">×{g.reduce((s, i) => s + i.qty, 0)}</span>
-                </div>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--k-muted)]">Chờ lâu nhất <Clock minutes={minutesSince(g[0].createdAt, now)} thresholds={thresholds} size="sm" /></p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {g.map((i) => (
-                    <span key={i.id} className={cn('rounded-md px-2 py-1 text-[14px]', i.status === 'cooking' ? 'bg-[var(--k-cook-soft)]' : 'bg-[var(--k-fill)]')}>
-                      <b>{i.tableCode}</b> ×{i.qty}{i.note ? <b className="ml-1 rounded bg-[var(--k-note-bg)] px-1 text-[var(--k-note-text)]">{i.note}</b> : null}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-3 flex gap-2">
-                  {p.length ? <button type="button" onClick={() => onStart(p.map((i) => i.id))} className="flex-1 rounded-lg bg-[var(--k-new)] py-2.5 text-[16px] font-bold text-[var(--k-on-new)]">Bắt đầu ({p.length})</button> : null}
-                  {c.length ? <button type="button" onClick={() => onComplete(c.map((i) => i.id))} className="flex-1 rounded-lg bg-[var(--k-brand-strong)] py-2.5 text-[16px] font-bold text-[var(--k-on-brand)]">Xong ({c.length})</button> : null}
-                </div>
+    <div className="grid items-start gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(290px,1fr))]">
+      {groups.map((g) => {
+        const mins = minutesSince(g[0].createdAt, now);
+        const late = thresholdFor(mins, thresholds);
+        return (
+          <article key={g[0].dishId} className={cn('overflow-hidden rounded-lg bg-[var(--k-surface)] shadow-[var(--k-shadow)]', late ? 'border-2' : 'border border-[var(--k-line-strong)]')} style={late ? { borderColor: KDS_COLORS[late.color].bg } : undefined}>
+            <div className="p-3">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[20px] font-bold leading-snug">{g[0].dishName}</p>
+                <span className="text-[26px] font-extrabold tabular-nums">×{g.reduce((s, i) => s + i.qty, 0)}</span>
               </div>
-            </article>
-          );
-        })}
-      </div>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-[var(--k-muted)]">Chờ lâu nhất <Clock minutes={mins} thresholds={thresholds} size="sm" /></p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {byTable(g).map((c) => (
+                  <span key={c.key} className="rounded-md bg-[var(--k-surface-2)] px-2 py-1 text-[15px]">
+                    <b>{c.tableCode}</b> ×{c.qty}{c.note ? <b className="ml-1 inline-block rounded border border-[var(--k-text)] px-1">{c.note}</b> : null}
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onMain(g.map((i) => i.id))}
+                className={cn('mt-3 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg text-[17px] font-extrabold disabled:opacity-60', isNew ? 'bg-[var(--k-new)] text-[var(--k-on-new)]' : 'bg-[var(--k-done)] text-[var(--k-on-done)]')}
+              >
+                {isNew ? <><Play size={17} fill="currentColor" aria-hidden />Bắt đầu ({g.reduce((n, i) => n + i.qty, 0)})</> : <><Check size={19} strokeWidth={3} aria-hidden />Xong ({g.reduce((n, i) => n + i.qty, 0)})</>}
+              </button>
+            </div>
+          </article>
+        );
+      })}
     </div>
+  );
+}
+
+/** Dải dưới đáy: "Đang chờ làm" gộp số lượng từng món (mới + đang làm), bấm để mở bảng đầy đủ. */
+function SummaryStrip({ items, onOpen }: { items: KitchenItem[]; onOpen: () => void }) {
+  const rows = useMemo(() => {
+    const m = new Map<string, { name: string; qty: number }>();
+    items.forEach((i) => {
+      const r = m.get(i.dishId) ?? { name: i.dishName, qty: 0 };
+      r.qty += i.qty;
+      m.set(i.dishId, r);
+    });
+    return [...m.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'vi'));
+  }, [items]);
+  return (
+    <button type="button" onClick={onOpen} className="flex min-h-12 shrink-0 items-center gap-4 border-t border-[var(--k-line-strong)] bg-[var(--k-surface)] px-4 py-2 text-left hover:bg-[var(--k-surface-2)]" aria-label="Mở tổng hợp món">
+      <span className="shrink-0 text-[14px] font-bold text-[var(--k-muted)]">Đang chờ làm</span>
+      <span className="flex min-w-0 flex-1 gap-5 overflow-hidden">
+        {rows.length ? rows.slice(0, 14).map((r) => (
+          <span key={r.name} className="whitespace-nowrap text-[15px]"><b className="mr-1 text-[17px] font-extrabold tabular-nums">{r.qty}</b>{r.name}</span>
+        )) : <span className="text-[15px] text-[var(--k-muted)]">Chưa có món nào</span>}
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-[14px] font-bold text-[var(--k-brand)]"><ListChecks size={17} aria-hidden />Xem hết</span>
+    </button>
   );
 }
 
 function Panel({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // audit 11/12: mở bảng → con trỏ vào bảng, Tab chỉ đi vòng trong bảng, đóng thì trả con trỏ về chỗ cũ.
+    const back = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab' || !box.current) return;
+      const list = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')];
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); back?.focus?.(); };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-label={title}>
-      <button type="button" aria-label="Đóng" className="absolute inset-0 bg-[var(--k-overlay)]" onClick={onClose} />
-      <div className={cn('relative flex h-full w-full flex-col bg-[var(--k-surface)] shadow-2xl', wide ? 'max-w-[520px]' : 'max-w-[460px]')}>
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 cursor-default bg-[var(--k-overlay)]" onClick={onClose} />
+      <div ref={box} className={cn('relative flex h-full w-full flex-col bg-[var(--k-surface)] shadow-2xl', wide ? 'max-w-[520px]' : 'max-w-[460px]')}>
         <div className="flex items-center justify-between border-b border-[var(--k-line)] px-4 py-3">
           <p className="text-[18px] font-bold">{title}</p>
-          <button type="button" aria-label="Đóng" onClick={onClose} className={kIconBtn}><X size={18} /></button>
+          <button type="button" aria-label="Đóng" data-autofocus onClick={onClose} className={kIconBtn}><X size={20} aria-hidden /></button>
         </div>
         {children}
       </div>
-    </div>
-  );
-}
-
-function ColumnHead({ title, onClose, closeLabel }: { title: string; onClose?: () => void; closeLabel?: string }) {
-  return (
-    <div className="flex items-center gap-2 border-b border-[var(--k-line)] px-3 py-2.5">
-      <p className="flex-1 text-[17px] font-bold">{title}</p>
-      {onClose ? <button type="button" onClick={onClose} className={kBtnGhost}><X size={15} />{closeLabel}</button> : null}
     </div>
   );
 }
@@ -662,8 +787,21 @@ function ReadyList({ recent, now, onDone, onError }: { recent: KitchenItem[]; no
   const serve = async (list: KitchenItem[]) => {
     setBusy(true);
     try {
-      onDone(await kitchenServeItems(list.map((i) => i.id)));
-      toast.success(list.length > 1 ? `${list[0].tableCode}: đã mang đi ${list.length} món` : `${list[0].tableCode}: đã mang đi ${list[0].dishName}`);
+      const ids = list.map((i) => i.id);
+      onDone(await kitchenServeItems(ids));
+      // Bấm nhầm: 10 giây để Hoàn tác — món quay lại cột Chờ mang ra.
+      toast.success(list.length > 1 ? `${list[0].tableCode}: đã mang đi ${list.length} món` : `${list[0].tableCode}: đã mang đi ${list[0].dishName}`, {
+        duration: 10_000,
+        action: {
+          label: 'Hoàn tác',
+          onClick: () => {
+            kitchenUnserveItems(ids).then((q) => {
+              onDone(q);
+              toast.success(`${list[0].tableCode}: đã đưa ${list.length > 1 ? `${list.length} món` : list[0].dishName} về Chờ mang ra`);
+            }, onError);
+          },
+        },
+      });
     } catch (e) {
       onError(e);
     } finally {
@@ -673,42 +811,49 @@ function ReadyList({ recent, now, onDone, onError }: { recent: KitchenItem[]; no
   const canRecall = (i: KitchenItem) => !i.completedAt || now - new Date(i.completedAt).getTime() < 30 * 60_000;
   if (groups.length === 0) {
     return (
-      <div className="grid flex-1 place-items-center p-6 text-center text-[var(--k-muted)]">
-        <div><CircleCheckBig size={40} strokeWidth={1.4} className="mx-auto" /><p className="mt-2 text-[15px]">Chưa có món nào chờ mang đi</p></div>
+      <div className="grid place-items-center py-12 text-center text-[var(--k-muted)]">
+        <div><CircleCheckBig size={40} strokeWidth={1.4} className="mx-auto" aria-hidden /><p className="mt-2 text-[15px]">Chưa có món nào chờ mang đi</p></div>
       </div>
     );
   }
   return (
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+    <div className="space-y-2.5">
       {groups.map((list) => {
         const oldest = list.reduce((x, i) => ((i.completedAt ?? '') < x ? i.completedAt ?? '' : x), list[0].completedAt ?? '');
         const wait = oldest ? minutesSince(oldest, now) : 0;
         return (
-          <section key={list[0].orderId} data-ready={list[0].tableCode} className="overflow-hidden rounded-xl border-2 border-[var(--k-brand)] bg-[var(--k-surface)]">
-            <header className="flex items-center gap-2 bg-[var(--k-brand-soft)] px-3 py-2">
-              <p className="min-w-0 flex-1 truncate"><b className="text-[22px] leading-none">{list[0].tableCode}</b> <span className="text-[12.5px] text-[var(--k-muted)]">· {list[0].areaName}</span></p>
-              <span className={cn('rounded-md px-1.5 font-mono text-[14px] font-bold', wait >= 5 ? 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]' : 'bg-[var(--k-fill-2)]')} title={`Đã xong ${wait} phút`}>{wait}′</span>
+          <section key={list[0].orderId} data-ready={list[0].tableCode} className="overflow-hidden rounded-lg border border-[var(--k-line-strong)] bg-[var(--k-surface)] shadow-[var(--k-shadow)]">
+            <header className="flex items-center gap-2 px-3 pb-1 pt-2.5">
+              <p className="min-w-0 flex-1 truncate"><b className="text-[24px] font-extrabold leading-none">{list[0].tableCode}</b> <span className="text-[13px] text-[var(--k-muted)]">· {list[0].areaName}</span></p>
+              <span className={cn('rounded-md px-1.5 text-[14px] font-bold tabular-nums', wait >= PASS_LATE_MIN ? 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]' : 'bg-[var(--k-surface-2)] text-[var(--k-muted)]')} title={wait >= PASS_LATE_MIN ? `Xong ${wait} phút chưa mang đi — món đang nguội` : `Đã xong ${wait} phút`}>{wait >= PASS_LATE_MIN ? '⚠ ' : ''}xong {waitLabel(wait)}</span>
             </header>
             <ul className="divide-y divide-[var(--k-line)]">
               {list.map((i) => (
-                <li key={i.id} className="flex items-center gap-2 px-3 py-1.5">
-                  <span className="min-w-[24px] font-mono text-[17px] font-extrabold text-[var(--k-brand)]">{i.qty}</span>
-                  <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">
-                    {i.dishName}
-                    {i.note ? <span className="ml-1 rounded bg-[var(--k-note-bg)] px-1 text-[12.5px] font-bold text-[var(--k-note-text)]">{i.note}</span> : null}
-                  </span>
-                  {canRecall(i) ? (
-                    <button type="button" disabled={busy} aria-label={`Trả lại ${i.dishName}`} title="Bấm xong nhầm — trả lại hàng chờ" onClick={() => void recall(i)} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--k-fill)] text-[var(--k-muted)] disabled:opacity-50"><RotateCcw size={15} /></button>
-                  ) : null}
-                  {list.length > 1 ? (
-                    <button type="button" disabled={busy} aria-label={`Đã mang đi ${i.dishName}`} title="Món này đã mang đi" onClick={() => void serve([i])} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--k-brand-soft)] text-[var(--k-brand)] disabled:opacity-50"><Check size={18} strokeWidth={3} /></button>
+                <li key={i.id} className="px-3 py-2">
+                  <div className="flex items-start gap-2">
+                    <span className="min-w-[24px] text-[18px] font-extrabold leading-snug tabular-nums">{i.qty}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[17px] font-bold leading-snug">{i.dishName}</p>
+                      {i.note ? <NoteBox text={i.note} /> : null}
+                    </div>
+                  </div>
+                  {/* Trả lại (bấm xong nhầm) để bên trái, mang riêng món này để bên phải — không nằm sát nhau. */}
+                  {canRecall(i) || list.length > 1 ? (
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      {canRecall(i) ? (
+                        <button type="button" disabled={busy} title="Bấm xong nhầm — trả về cột Đang làm" onClick={() => void recall(i)} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[14px] font-semibold text-[var(--k-muted)] hover:bg-[var(--k-fill)] disabled:opacity-50"><RotateCcw size={16} aria-hidden />Trả lại</button>
+                      ) : <span />}
+                      {list.length > 1 ? (
+                        <button type="button" disabled={busy} aria-label={`Mang riêng ${i.dishName}`} onClick={() => void serve([i])} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--k-done-soft)] px-3 text-[14px] font-bold text-[var(--k-done-text)] disabled:opacity-50"><Check size={17} strokeWidth={3} aria-hidden />Mang món này</button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </li>
               ))}
             </ul>
             <div className="p-2">
-              <button type="button" disabled={busy} onClick={() => void serve(list)} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--k-brand-strong)] py-3 text-[17px] font-extrabold text-[var(--k-on-brand)] disabled:opacity-60">
-                <HandPlatter size={19} />Đã mang đi{list.length > 1 ? ` (${list.length})` : ''}
+              <button type="button" disabled={busy} onClick={() => void serve(list)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--k-done)] text-[17px] font-extrabold text-[var(--k-on-done)] disabled:opacity-60">
+                <HandPlatter size={19} aria-hidden />{list.length > 1 ? `Mang đi cả bàn (${list.reduce((n, i) => n + i.qty, 0)})` : 'Đã mang đi'}
               </button>
             </div>
           </section>
@@ -732,20 +877,20 @@ function SummaryList({ active, ready }: { active: KitchenItem[]; ready: KitchenI
     return [...m.values()].sort((a, b) => b.pending + b.cooking - (a.pending + a.cooking) || a.name.localeCompare(b.name, 'vi'));
   }, [active, ready]);
   if (rows.length === 0) return <p className="p-6 text-center text-[var(--k-muted)]">Chưa có món nào</p>;
-  const cell = (n: number, color: string) => <td className="px-2 py-2 text-right last:pr-3 font-mono text-[17px] font-bold" style={n ? { color } : undefined}>{n || <span className="text-[var(--k-muted)]">·</span>}</td>;
+  const cell = (n: number, color: string) => <td className="px-2 py-2 text-right last:pr-3 text-[17px] font-bold tabular-nums" style={n ? { color } : undefined}>{n || <span className="text-[var(--k-muted)]">·</span>}</td>;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <table className="w-full table-fixed text-[15px]">
-        <thead className="sticky top-0 bg-[var(--k-surface-2)] text-[12px] text-[var(--k-muted)]">
-          <tr><th className="px-3 py-2 text-left">Món</th><th className="w-[48px] whitespace-nowrap px-2 py-2 text-right">Mới</th><th className="w-[74px] whitespace-nowrap px-2 py-2 text-right">Đang làm</th><th className="w-[66px] whitespace-nowrap px-2 py-2 pr-3 text-right">Chờ lấy</th></tr>
+        <thead className="sticky top-0 bg-[var(--k-surface-2)] text-[13px] text-[var(--k-muted)]">
+          <tr><th className="px-3 py-2 text-left">Món</th><th className="w-[48px] whitespace-nowrap px-2 py-2 text-right">Mới</th><th className="w-[78px] whitespace-nowrap px-2 py-2 text-right">Đang làm</th><th className="w-[96px] whitespace-nowrap px-2 py-2 pr-3 text-right">Chờ mang ra</th></tr>
         </thead>
         <tbody className="divide-y divide-[var(--k-line)]">
           {rows.map((r) => (
             <tr key={r.name}>
               <td className="px-3 py-2 font-semibold leading-snug">{r.name}</td>
-              {cell(r.pending, 'var(--k-new)')}
-              {cell(r.cooking, 'var(--k-cook)')}
-              {cell(r.done, 'var(--k-brand)')}
+              {cell(r.pending, 'var(--k-new-text)')}
+              {cell(r.cooking, 'var(--k-cook-text)')}
+              {cell(r.done, 'var(--k-done-text)')}
             </tr>
           ))}
         </tbody>
@@ -766,15 +911,11 @@ function useWide() {
   return wide;
 }
 
-const COLUMN_OPTIONS: { value: KdsColumns; label: string }[] = [
-  { value: 'auto', label: 'Tự động' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' }, { value: 5, label: '5' }, { value: 6, label: '6' },
-];
-
 function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div className="inline-flex flex-wrap rounded-lg bg-[var(--k-fill)] p-0.5 text-[14px] font-semibold" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={String(o.value)} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)} className={cn('rounded-md px-3 py-1.5', value === o.value ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'text-[var(--k-muted)]')}>
+        <button key={String(o.value)} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)} className={cn('min-h-11 rounded-md px-3.5', value === o.value ? 'bg-[var(--k-invert-bg)] text-[var(--k-invert-text)]' : 'text-[var(--k-muted)]')}>
           {o.label}
         </button>
       ))}
@@ -782,7 +923,7 @@ function Segmented<T extends string | number>({ value, options, onChange, label 
   );
 }
 
-/** Cài đặt riêng của màn hình này (lưu trong máy): nền, số cột, cỡ chữ, mốc màu cảnh báo, trạm (danh mục phụ trách). */
+/** Cài đặt riêng của màn hình này (lưu trong máy): nền, cỡ chữ, mốc màu cảnh báo, trạm (danh mục phụ trách). */
 function SettingsPanel({ settings, categories, onChange, onClose }: { settings: KdsSettings; categories: { id: string; name: string }[]; onChange: (p: Partial<KdsSettings>) => void; onClose: () => void }) {
   const th = settings.thresholds;
   const setTh = (next: KdsThreshold[]) => onChange({ thresholds: next });
@@ -800,9 +941,6 @@ function SettingsPanel({ settings, categories, onChange, onClose }: { settings: 
 
         <Field label="Nền">
           <Segmented label="Nền" value={settings.mode} options={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }]} onChange={(mode) => onChange({ mode })} />
-        </Field>
-        <Field label="Số cột thẻ">
-          <Segmented label="Số cột" value={settings.columns} options={COLUMN_OPTIONS} onChange={(columns) => onChange({ columns })} />
         </Field>
         <Field label="Cỡ chữ">
           <Segmented label="Cỡ chữ" value={settings.textSize} options={(Object.keys(TEXT_SIZES) as KdsTextSize[]).map((k) => ({ value: k, label: TEXT_SIZES[k].label }))} onChange={(textSize) => onChange({ textSize })} />
@@ -825,7 +963,7 @@ function SettingsPanel({ settings, categories, onChange, onClose }: { settings: 
                     if (v !== t.minutes) setTh(th.map((x, j) => (j === idx ? { ...x, minutes: v } : x)));
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                  className="w-20 rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] px-2 py-1.5 font-mono"
+                  className={cn(kInput, 'w-20 tabular-nums')}
                 />
                 <span className="text-[var(--k-muted)]">phút →</span>
                 <div className="flex gap-1">
@@ -837,17 +975,17 @@ function SettingsPanel({ settings, categories, onChange, onClose }: { settings: 
                       title={KDS_COLORS[c].label}
                       aria-pressed={t.color === c}
                       onClick={() => setTh(th.map((x, j) => (j === idx ? { ...x, color: c } : x)))}
-                      className={cn('h-7 w-7 rounded-full border-2', t.color === c ? 'border-[var(--k-text)]' : 'border-transparent')}
+                      className={cn('h-11 w-11 rounded-full border-[3px]', t.color === c ? 'border-[var(--k-text)]' : 'border-transparent')}
                       style={{ background: KDS_COLORS[c].bg }}
                     />
                   ))}
                 </div>
-                <button type="button" aria-label={`Xóa mốc ${idx + 1}`} onClick={() => setTh(th.filter((_, j) => j !== idx))} className="grid h-8 w-8 place-items-center rounded-lg text-[var(--k-muted)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)]"><Trash2 size={15} /></button>
+                <button type="button" aria-label={`Xóa mốc ${idx + 1}`} onClick={() => setTh(th.filter((_, j) => j !== idx))} className="grid h-11 w-11 place-items-center rounded-lg text-[var(--k-muted)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)]"><Trash2 size={17} aria-hidden /></button>
               </div>
             ))}
             <div className="flex flex-wrap gap-2 pt-1">
-              {th.length < MAX_THRESHOLDS ? <button type="button" onClick={addTh} className="inline-flex items-center gap-1 rounded-lg bg-[var(--k-fill)] px-3 py-1.5 font-semibold"><Plus size={15} />Thêm mốc</button> : null}
-              <button type="button" onClick={() => setTh(DEFAULT_KDS_SETTINGS.thresholds)} className="rounded-lg px-3 py-1.5 text-[var(--k-muted)] hover:bg-[var(--k-fill)]">Khôi phục mặc định (10 / 20 / 30 phút)</button>
+              {th.length < MAX_THRESHOLDS ? <button type="button" onClick={addTh} className={kBtnGhost}><Plus size={16} aria-hidden />Thêm mốc</button> : null}
+              <button type="button" onClick={() => setTh(DEFAULT_KDS_SETTINGS.thresholds)} className="min-h-11 rounded-lg px-3 text-[var(--k-muted)] hover:bg-[var(--k-fill)]">Khôi phục mặc định (10 / 20 / 30 phút)</button>
             </div>
           </div>
         </Field>
@@ -857,28 +995,28 @@ function SettingsPanel({ settings, categories, onChange, onClose }: { settings: 
             {categories.map((c) => {
               const on = settings.stationCategories.includes(c.id);
               return (
-                <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCat(c.id)} className={cn('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 font-semibold', on ? 'border-transparent bg-[var(--k-brand-strong)] text-[var(--k-on-brand)]' : 'border-[var(--k-line)]')}>
-                  {on ? <Check size={14} strokeWidth={3} /> : null}{c.name}
+                <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCat(c.id)} className={cn('inline-flex min-h-11 items-center gap-1 rounded-lg border px-3.5 font-semibold', on ? 'border-transparent bg-[var(--k-brand-strong)] text-[var(--k-on-brand)]' : 'border-[var(--k-line-strong)]')}>
+                  {on ? <Check size={15} strokeWidth={3} aria-hidden /> : null}{c.name}
                 </button>
               );
             })}
-            {settings.stationCategories.length ? <button type="button" onClick={() => onChange({ stationCategories: [] })} className="rounded-full px-3 py-1.5 text-[var(--k-muted)] hover:bg-[var(--k-fill)]">Bỏ chọn (tất cả)</button> : null}
+            {settings.stationCategories.length ? <button type="button" onClick={() => onChange({ stationCategories: [] })} className="min-h-11 rounded-lg px-3 text-[var(--k-muted)] hover:bg-[var(--k-fill)]">Bỏ chọn (tất cả)</button> : null}
           </div>
         </Field>
 
         <Field label="Phím tắt (bàn phím rời)">
           <ul className="space-y-1.5 text-[13.5px]">
             {[
-              ['1 … 9, 0', 'Chọn thẻ theo số ở góc thẻ (0 = thẻ thứ 10)'],
+              ['1 … 9, 0', 'Chọn thẻ theo số ở góc thẻ (số hiện khi bấm bàn phím; đếm cột Mới gọi trước rồi Đang làm; 0 = thẻ thứ 10)'],
               ['← →', 'Chuyển sang thẻ trước / sau'],
               ['Space', 'Bắt đầu các món mới của thẻ đang chọn'],
-              ['Enter', 'Xong các món đang làm của thẻ đang chọn (không có món đang làm thì xong cả bàn)'],
+              ['Enter', 'Làm nút lớn của thẻ đang chọn (Mới gọi: Bắt đầu · Đang làm: Xong)'],
               ['Esc', 'Bỏ chọn thẻ / đóng bảng'],
             ].map(([k, d]) => (
-              <li key={k} className="flex gap-3"><kbd className="min-w-[78px] rounded-md border border-[var(--k-line)] bg-[var(--k-surface-2)] px-2 py-0.5 text-center font-mono text-[12.5px]">{k}</kbd><span className="text-[var(--k-muted)]">{d}</span></li>
+              <li key={k} className="flex gap-3"><kbd className="min-w-[78px] rounded-md border border-[var(--k-line)] bg-[var(--k-surface-2)] px-2 py-0.5 text-center font-mono text-[13px]">{k}</kbd><span className="text-[var(--k-muted)]">{d}</span></li>
             ))}
           </ul>
-          <p className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-[var(--k-muted)]"><Keyboard size={14} />Chỉ dùng ở cách xem “Theo bàn”.</p>
+          <p className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-[var(--k-muted)]"><Keyboard size={14} aria-hidden />Chỉ dùng ở cách xem “Theo bàn”.</p>
         </Field>
       </div>
     </Panel>
@@ -889,7 +1027,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return (
     <div>
       <p className="mb-1 text-[14.5px] font-bold">{label}</p>
-      {hint ? <p className="mb-2 text-[12.5px] text-[var(--k-muted)]">{hint}</p> : null}
+      {hint ? <p className="mb-2 text-[13px] text-[var(--k-muted)]">{hint}</p> : null}
       {children}
     </div>
   );
@@ -914,25 +1052,24 @@ function SoldOutPanel({ onClose }: { onClose: () => void }) {
   return (
     <Panel title="Món tạm hết hôm nay" onClose={onClose}>
       <div className="px-4 py-3">
-        <label className="flex items-center gap-2 rounded-lg bg-[var(--k-fill)] px-3 py-2"><Search size={16} className="text-[var(--k-muted)]" /><input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món…" className="flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--k-muted)]" /></label>
-        <p className="mt-2 text-[12.5px] text-[var(--k-muted)]">Món tạm hết không gọi được trên trang đặt món. Tự bán lại vào đầu ngày hôm sau.</p>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--k-line-strong)] bg-[var(--k-surface)] px-3 focus-within:border-[var(--k-brand)] focus-within:ring-2 focus-within:ring-[var(--k-brand)]"><Search size={17} className="text-[var(--k-muted)]" aria-hidden /><input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm món…" aria-label="Tìm món" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-[var(--k-muted)]" /></label>
+        <p className="mt-2 text-[13px] text-[var(--k-muted)]">Món tạm hết không gọi được trên trang đặt món. Tự bán lại vào đầu ngày hôm sau.</p>
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-4">
         {rows.map((d) => (
           <div key={d.id} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-[var(--k-fill)]">
             <div className="min-w-0 flex-1">
-              <p className={cn('text-[16px] font-semibold', d.soldOut && 'text-[var(--k-danger)]')}>{d.name}</p>
-              <p className="text-[12.5px] text-[var(--k-muted)]">{d.categoryName}{d.soldOut && d.soldOutBy ? ` · ${d.soldOutBy} đánh dấu` : ''}{d.pendingCount ? ` · ${d.pendingCount} phần đang chờ` : ''}</p>
+              <p className={cn('text-[16px] font-semibold', d.soldOut && 'text-[var(--k-danger)]')}>{d.name}{d.soldOut ? <span className="ml-2 rounded bg-[var(--k-danger-soft)] px-1.5 text-[12.5px] font-bold text-[var(--k-danger)]">Tạm hết</span> : null}</p>
+              <p className="text-[13px] text-[var(--k-muted)]">{d.categoryName}{d.soldOut && d.soldOutBy ? ` · ${d.soldOutBy} đánh dấu` : ''}{d.pendingCount ? ` · ${d.pendingCount} phần đang chờ` : ''}</p>
             </div>
             <button
               type="button"
-              role="switch"
-              aria-checked={!d.soldOut}
-              aria-label={`${d.name}: ${d.soldOut ? 'Tạm hết' : 'Còn món'}`}
+              aria-label={`${d.soldOut ? 'Bán lại' : 'Báo tạm hết'} ${d.name}`}
+              disabled={toggle.isPending}
               onClick={() => toggle.mutate({ id: d.id, soldOut: !d.soldOut })}
-              className={cn('rounded-full px-3 py-1.5 text-[13px] font-bold', d.soldOut ? 'bg-[var(--k-danger)] text-[var(--k-danger-contrast)]' : 'bg-[var(--k-brand-soft)] text-[var(--k-brand)]')}
+              className={cn('inline-flex min-h-11 min-w-[124px] items-center justify-center rounded-lg border px-3 text-[14px] font-bold disabled:opacity-50', d.soldOut ? 'border-[var(--k-done)] text-[var(--k-done-text)] hover:bg-[var(--k-done-soft)]' : 'border-[var(--k-danger)] text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)]')}
             >
-              {d.soldOut ? 'Tạm hết' : 'Còn món'}
+              {d.soldOut ? 'Bán lại' : 'Báo tạm hết'}
             </button>
           </div>
         ))}
@@ -953,12 +1090,12 @@ function OrderPanel({ orderId, onClose }: { orderId: string; onClose: () => void
         {!o ? <p className="text-[var(--k-muted)]">Đang tải…</p> : o.status !== 'open' ? <p className="text-[var(--k-muted)]">Đơn đã đóng</p> : (
           [...new Set(o.items.map((i) => i.batchNo))].map((b) => (
             <div key={b} className="mb-4">
-              <p className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-[var(--k-muted)]">Đợt {b}</p>
+              <p className="mb-1 text-[14px] font-bold text-[var(--k-muted)]">Đợt {b}</p>
               {o.items.filter((i) => i.batchNo === b).map((i) => (
                 <div key={i.id} className="flex items-start justify-between gap-3 border-b border-[var(--k-line)] py-2">
                   <div>
                     <p className={cn('text-[16px] font-semibold', i.status === 'cancelled' && 'text-[var(--k-muted)] line-through')}>{i.qty}× {i.name}</p>
-                    {i.note ? <p className="mt-0.5 inline-block rounded bg-[var(--k-note-bg)] px-1.5 text-[13px] font-semibold text-[var(--k-note-text)]">{i.note}</p> : null}
+                    {i.note ? <NoteBox text={i.note} /> : null}
                   </div>
                   <span className="shrink-0 text-[13px] text-[var(--k-muted)]">{STATUS_TEXT[i.status]}</span>
                 </div>
@@ -994,23 +1131,23 @@ function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: (
   });
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--k-overlay)] p-4" role="dialog" aria-label="Hủy món">
-      <div className="w-full max-w-[440px] rounded-2xl bg-[var(--k-surface)] p-5 shadow-2xl">
+      <div className="w-full max-w-[440px] rounded-lg bg-[var(--k-surface)] p-5 shadow-2xl">
         <p className="text-[20px] font-bold">Hủy món?</p>
         <p className="mt-1 text-[15px] text-[var(--k-muted)]">{item.qty}× {item.dishName} – bàn {item.tableCode}. Thu ngân và khách sẽ được báo.</p>
         <div className="mt-4 space-y-2">
           {REASONS.map((r) => (
-            <label key={r.key} className={cn('flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-[16px]', reason === r.key ? 'border-[var(--k-brand)] bg-[var(--k-brand-soft)]' : 'border-[var(--k-line)]')}>
+            <label key={r.key} className={cn('flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 text-[16px]', reason === r.key ? 'border-[var(--k-brand)] bg-[var(--k-brand-soft)]' : 'border-[var(--k-line-strong)]')}>
               <input type="radio" name="reason" checked={reason === r.key} onChange={() => { setReason(r.key); setMarkSoldOut(r.key === 'out_of_stock'); setError(''); }} />
               {r.label}
             </label>
           ))}
-          {reason === 'other' ? <input value={note} maxLength={200} onChange={(e) => { setNote(e.target.value); setError(''); }} placeholder="Nhập lý do" className="w-full rounded-lg border border-[var(--k-line)] bg-transparent px-3 py-2 text-[15px]" /> : null}
-          <label className="flex items-center gap-2 pt-1 text-[15px]"><input type="checkbox" checked={markSoldOut} onChange={(e) => setMarkSoldOut(e.target.checked)} />Đánh dấu món tạm hết hôm nay</label>
+          {reason === 'other' ? <input value={note} maxLength={200} onChange={(e) => { setNote(e.target.value); setError(''); }} placeholder="Nhập lý do" aria-label="Lý do khác" className={cn(kInput, 'w-full')} /> : null}
+          <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" checked={markSoldOut} onChange={(e) => setMarkSoldOut(e.target.checked)} />Đánh dấu món tạm hết hôm nay</label>
           {error ? <p className="text-[14px] text-[var(--k-danger)]">{error}</p> : null}
         </div>
         <div className="mt-5 flex gap-2">
-          <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-[var(--k-fill-2)] py-3 text-[16px] font-semibold">Đóng</button>
-          <button type="button" disabled={m.isPending} onClick={() => (reason === 'other' && !note.trim() ? setError('Vui lòng nhập lý do') : m.mutate())} className="flex-1 rounded-lg bg-[var(--k-danger)] py-3 text-[16px] font-bold text-[var(--k-danger-contrast)] disabled:opacity-60">Hủy món</button>
+          <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-lg bg-[var(--k-fill-2)] text-[16px] font-semibold">Đóng</button>
+          <button type="button" disabled={m.isPending} onClick={() => (reason === 'other' && !note.trim() ? setError('Vui lòng nhập lý do') : m.mutate())} className="min-h-12 flex-1 rounded-lg bg-[var(--k-danger)] text-[16px] font-bold text-[var(--k-danger-contrast)] disabled:opacity-60">Hủy món</button>
         </div>
       </div>
     </div>

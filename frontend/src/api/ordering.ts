@@ -2,6 +2,7 @@ import { api } from '@/lib/http';
 import type {
   BankAccount,
   CashierCancelReason,
+  ChatThread,
   CashierFloor,
   CashierOrderDetail,
   Invoice,
@@ -22,6 +23,7 @@ import type {
   RequestList,
   ServiceRequest,
   SoldOutDish,
+  StaffChat,
 } from '@/types';
 
 /* ---------------------------------------------------------------- Trang đặt món (công khai, nhận diện bàn bằng mã QR) */
@@ -55,9 +57,14 @@ export function cancelQrItem(token: string, itemId: string): Promise<OrderView> 
   return api.post<OrderView>(`${qr(token)}/items/${encodeURIComponent(itemId)}/cancel`);
 }
 
-/** UC-KH-05: gọi nhân viên. */
-export function callStaff(token: string, type: 'support' | 'consult' | 'other', content: string): Promise<QrTableInfo> {
-  return api.post<QrTableInfo>(`${qr(token)}/requests`, { type, content });
+/** Nhắn nhà hàng (V37). Bàn chưa mở: openTable = true gửi dòng "Bàn nhờ mở bàn". */
+export function sendQrMessage(token: string, body: { text?: string; openTable?: boolean }): Promise<QrTableInfo> {
+  return api.post<QrTableInfo>(`${qr(token)}/messages`, body);
+}
+
+/** Khách mở khung tin nhắn → tin của nhà hàng "đã xem". */
+export function readQrMessages(token: string): Promise<QrTableInfo> {
+  return api.post<QrTableInfo>(`${qr(token)}/messages/read`);
 }
 
 /** UC-KH-06: yêu cầu thanh toán. */
@@ -91,6 +98,11 @@ export function completeItems(ids: string[]): Promise<KitchenQueue> {
 /** Nhân viên phục vụ đã lấy món ở quầy bếp: Đã xong → Đã mang ra. */
 export function kitchenServeItems(ids: string[]): Promise<KitchenQueue> {
   return api.post<KitchenQueue>('/api/bep/items/serve', { ids });
+}
+
+/** Hoàn tác "Đã mang đi" vừa bấm (màn bếp cho 10 giây) — món quay lại cột Chờ mang ra. */
+export function kitchenUnserveItems(ids: string[]): Promise<KitchenQueue> {
+  return api.post<KitchenQueue>('/api/bep/items/unserve', { ids });
 }
 
 export function undoItem(id: string): Promise<KitchenQueue> {
@@ -227,13 +239,33 @@ export function cancelInvoice(id: string, reason: string): Promise<Invoice> {
   return api.post<Invoice>(tn(`invoices/${enc(id)}/cancel`), { reason });
 }
 
-/** UC-TN-06: yêu cầu thanh toán (từ V20 yêu cầu hỗ trợ do Nhân viên phục vụ xử lý — api/waiter.ts). */
+/** UC-TN-06: yêu cầu thanh toán (từ V37 "Gọi nhân viên" thành "Nhắn nhà hàng" — xem các hàm tin nhắn bên dưới). */
 export function getRequests(status: 'waiting' | 'done' | 'cancelled'): Promise<RequestList> {
   return api.get<RequestList>(tn('requests'), { status });
 }
 
 export function cancelRequest(id: string): Promise<ServiceRequest> {
   return api.post<ServiceRequest>(tn(`requests/${enc(id)}/cancel`));
+}
+
+/* ---------------------------------------------------------------- Nhắn nhà hàng (V37) */
+
+/** Bàn có khung tin nhắn đang mở, bàn có tin chưa đọc trước. */
+export function getChatThreads(): Promise<ChatThread[]> {
+  return api.get<ChatThread[]>(tn('messages'));
+}
+
+export function getTableChat(tableId: string): Promise<StaffChat> {
+  return api.get<StaffChat>(tn(`tables/${enc(tableId)}/messages`));
+}
+
+/** Thu ngân đã xem → khách thấy "Đã xem". */
+export function readTableChat(tableId: string): Promise<StaffChat> {
+  return api.post<StaffChat>(tn(`tables/${enc(tableId)}/messages/read`));
+}
+
+export function sendTableChat(tableId: string, text: string): Promise<StaffChat> {
+  return api.post<StaffChat>(tn(`tables/${enc(tableId)}/messages`), { text });
 }
 
 /* ---------------------------------------------------------------- Quản lý: tài khoản nhận tiền */

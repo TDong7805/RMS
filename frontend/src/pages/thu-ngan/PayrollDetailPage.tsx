@@ -55,7 +55,7 @@ export default function PayrollDetailPage() {
   const draft = p?.status === 'draft';
   const { data: me } = useAuth();
   return (
-    <StaffPortalShell wide>
+    <StaffPortalShell wide crumb="Bảng lương">
       <div className="min-w-0 space-y-4">
         {q.isError ? (
           <BlockError message="Không tìm thấy kỳ lương" onRetry={() => navigate(PORTAL_PATHS.payroll)} />
@@ -68,7 +68,7 @@ export default function PayrollDetailPage() {
               description={`${dmy(p.startDate)} – ${dmy(p.endDate)} · ${p.status === 'closed' ? `đã chốt bởi ${p.closedBy ?? ''} lúc ${p.closedAt ? formatDateTime(p.closedAt) : ''}` : 'nháp — chưa chốt'}`}
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate(PORTAL_PATHS.payroll)}>Danh sách kỳ</Button>
+                  <Button variant="outline" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={() => navigate(PORTAL_PATHS.payroll)}>Danh sách kỳ</Button>
                   <Button variant="outline" size="sm" leadingIcon={<Printer size={15} />} onClick={() => printPayroll(d)}>In bảng lương</Button>
                   {draft ? (
                     <Button variant="outline" size="sm" leadingIcon={<RefreshCw size={15} />} loading={recalc.isPending} onClick={() => recalc.mutate()}>Tính lại</Button>

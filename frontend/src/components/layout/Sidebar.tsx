@@ -18,6 +18,8 @@ export interface SidebarProps {
   allowMultiple?: boolean;
   /** Gọi sau khi người dùng chọn một trang (dùng để đóng drawer trên mobile). */
   onNavigate?: () => void;
+  /** Đường dẫn dùng để chọn mục sáng thay cho đường dẫn thật (PageMeta.navPath). */
+  activePath?: string;
   /** Ẩn ô lọc khi sidebar ở chế độ drawer hẹp. */
   showFilter?: boolean;
 }
@@ -63,10 +65,15 @@ export function Sidebar({
   allowMultiple = true,
   onNavigate,
   showFilter = true,
+  activePath,
 }: SidebarProps) {
   const location = useLocation();
+  const pathname = activePath ?? location.pathname;
   /** Trang Dashboard của khu đang xem (/quan-ly hoặc /kho): chỉ tô khi đúng đường dẫn đó. */
   const home = AREA_HOME[areaFromPath(location.pathname)];
+  // Trang tự chỉ định mục sáng (activePath) thì không theo NavLink nữa: NavLink chỉ so đường dẫn thật.
+  const navActive = (to: string, routerActive: boolean) =>
+    activePath === undefined ? routerActive : to === home ? activePath === home : activePath === to || activePath.startsWith(to + '/');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const navRef = useRef<HTMLElement>(null);
@@ -74,11 +81,11 @@ export function Sidebar({
   const activeParentId = useMemo(() => {
     for (const group of groups) {
       for (const item of group.items) {
-        if (findActiveChild(item.children, location.pathname)) return item.id;
+        if (findActiveChild(item.children, pathname)) return item.id;
       }
     }
     return null;
-  }, [groups, location.pathname]);
+  }, [groups, pathname]);
 
   // Mục con đang active thì cha tự mở.
   useEffect(() => {
@@ -134,11 +141,12 @@ export function Sidebar({
     );
   };
 
-  const badgeFor = (item: MenuItem): { count: number; variant: 'accent' | 'danger' } | null => {
+  const badgeFor = (item: MenuItem): { count: number; variant: 'neutral' | 'danger' } | null => {
     if (!item.badge) return null;
     const count = item.badge.source === 'notifications' ? unreadCount : item.badge.count ?? 0;
     if (count <= 0) return null;
-    return { count, variant: item.badge.variant ?? 'accent' };
+    // Menu Gọn: số đếm thường để xám, chỉ việc gấp mới đỏ.
+    return { count, variant: item.badge.variant === 'danger' ? 'danger' : 'neutral' };
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
@@ -159,7 +167,7 @@ export function Sidebar({
   // Dùng Link + tự tính trạng thái chọn (findActiveChild) thay cho NavLink: NavLink coi /mon-an là đang chọn
   // cả khi ở /mon-an/them nên tô xanh cả hai mục con.
   const renderSubItem = (sub: MenuSubItem, parentId: string, siblings: MenuSubItem[]): ReactNode => {
-    const isActive = findActiveChild(siblings, location.pathname)?.id === sub.id;
+    const isActive = findActiveChild(siblings, pathname)?.id === sub.id;
     return (
       <li key={sub.id}>
         <Link
@@ -167,11 +175,11 @@ export function Sidebar({
           onClick={onNavigate}
           aria-current={isActive ? 'page' : undefined}
           className={cn(
-            'group relative flex min-h-[36px] items-center rounded-[10px] px-3 py-2 text-[14px] leading-5 transition-colors duration-150',
+            'group relative flex min-h-[36px] items-center rounded-control px-3 py-2 text-[14px] leading-5 transition-colors duration-150',
             'before:absolute before:-left-[13px] before:top-1/2 before:h-[calc(100%-10px)] before:w-[3px] before:-translate-y-1/2 before:rounded-full before:transition-colors',
             isActive
               ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:bg-[var(--accent)]'
-              : 'text-[var(--text-secondary)] before:bg-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--accent)]',
+              : 'text-[var(--text-secondary)] before:bg-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
           )}
           aria-label={sub.label}
           data-parent={parentId}
@@ -186,7 +194,7 @@ export function Sidebar({
     const Icon = getMenuIcon(item.icon);
     const hasChildren = Boolean(item.children?.length);
     const open = hasChildren && isOpen(item.id);
-    const containsActive = Boolean(findActiveChild(item.children, location.pathname));
+    const containsActive = Boolean(findActiveChild(item.children, pathname));
     const badge = badgeFor(item);
 
     if (collapsed) {
@@ -202,7 +210,7 @@ export function Sidebar({
                     'relative flex h-11 w-full items-center justify-center rounded-control transition-colors duration-150',
                     containsActive || activeParentId === item.id
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                   )}
                 >
                   <Icon size={20} strokeWidth={1.75} aria-hidden />
@@ -235,12 +243,13 @@ export function Sidebar({
                 end={item.path === home}
                 onClick={onNavigate}
                 aria-label={item.label}
+                aria-current={navActive(item.path ?? home, true) ? 'page' : 'false'}
                 className={({ isActive }) =>
                   cn(
                     'relative flex h-11 w-full items-center justify-center rounded-control transition-colors duration-150',
-                    isActive
+                    navActive(item.path ?? home, isActive)
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                   )
                 }
               >
@@ -275,16 +284,17 @@ export function Sidebar({
             to={item.path ?? home}
             end={item.path === home}
             onClick={onNavigate}
+            aria-current={navActive(item.path ?? home, true) ? 'page' : 'false'}
             className={({ isActive }) =>
               cn(
-                'flex min-h-[44px] items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium transition-colors duration-150',
-                isActive
+                'flex min-h-[40px] items-center gap-3 rounded-control px-3 py-2 text-[14.5px] font-medium transition-colors duration-150',
+                navActive(item.path ?? home, isActive)
                   ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
               )
             }
           >
-            <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               <Highlight text={item.label} keyword={query} />
             </span>
@@ -306,14 +316,14 @@ export function Sidebar({
           aria-expanded={open}
           aria-controls={`menu-${item.id}`}
           className={cn(
-            'flex min-h-[44px] w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-[15px] font-medium transition-colors duration-150',
+            'flex min-h-[40px] w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[14.5px] font-medium transition-colors duration-150',
             activeParentId === item.id && !open
               ? 'text-[var(--accent)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
             activeParentId === item.id && open && 'text-[var(--accent)]',
           )}
         >
-          <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
+          <Icon size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             <Highlight text={item.label} keyword={query} />
           </span>

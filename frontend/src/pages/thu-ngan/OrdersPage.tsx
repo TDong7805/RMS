@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardList } from 'lucide-react';
 import { CashierShell } from '@/features/ordering/CashierShell';
@@ -7,7 +7,7 @@ import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { SearchInput, SelectInput, TextInput } from '@/components/common/Form';
-import { DataTable, PageHeader, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, rowLink, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
 import { CASHIER_STREAM, getCashierOrders } from '@/api/ordering';
 import { useLiveEvents } from '@/features/ordering/live';
 import { ORDER_ROW_STATUS, rangeError, todayKey } from '@/features/ordering/cashierParts';
@@ -16,7 +16,10 @@ import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import type { OrderListStatus } from '@/types';
 
-const STATUS_OPTIONS: { value: Exclude<OrderListStatus, ''>; label: string }[] = [
+/** 'active' = mọi trạng thái trừ đơn hủy (mặc định — đơn hủy 0đ không phủ kín danh sách, critique 10/12). */
+type StatusPick = OrderListStatus | 'active';
+const STATUS_OPTIONS: { value: Exclude<StatusPick, ''>; label: string }[] = [
+  { value: 'active', label: 'Trừ đơn đã hủy' },
   { value: 'open', label: 'Đang mở' },
   { value: 'awaiting_payment', label: 'Chờ thanh toán' },
   { value: 'completed', label: 'Hoàn tất' },
@@ -25,15 +28,21 @@ const STATUS_OPTIONS: { value: Exclude<OrderListStatus, ''>; label: string }[] =
 
 /** UC-TN-02: tra cứu đơn hàng theo mã đơn / bàn / hóa đơn, trạng thái và khoảng ngày (tối đa 31 ngày). */
 export default function OrdersPage() {
+  const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
-  const [status, setStatus] = useState<OrderListStatus>('');
+  const [status, setStatus] = useState<StatusPick>('active');
   const [from, setFrom] = useState(todayKey());
   const [to, setTo] = useState(todayKey());
   const debounced = useDebounced(keyword);
   const err = rangeError(from, to);
   const list = useQuery({
     queryKey: ['thu-ngan', 'orders', debounced, status, from, to],
-    queryFn: () => getCashierOrders({ keyword: debounced, status, from, to }),
+    queryFn: async () => {
+      const r = await getCashierOrders({ keyword: debounced, status: status === 'active' ? '' : status, from, to });
+      if (status !== 'active') return r;
+      const items = r.items.filter((o) => o.status !== 'cancelled');
+      return { ...r, items, count: items.length };
+    },
     enabled: !err,
     placeholderData: (prev) => prev,
   });
@@ -49,7 +58,7 @@ export default function OrdersPage() {
             <SelectInput
               aria-label="Lọc theo trạng thái"
               value={status}
-              onChange={(e) => setStatus(e.target.value as OrderListStatus)}
+              onChange={(e) => setStatus(e.target.value as StatusPick)}
               placeholder="Tất cả trạng thái"
               options={STATUS_OPTIONS}
               className="w-full sm:w-[190px]"
@@ -66,7 +75,7 @@ export default function OrdersPage() {
           ) : err ? null : !list.data ? (
             <TableSkeleton cols={8} />
           ) : list.data.items.length === 0 ? (
-            <div className="p-5"><EmptyState icon={ClipboardList} title={keyword || status ? 'Không tìm thấy đơn phù hợp' : 'Chưa có đơn nào trong khoảng ngày này'} /></div>
+            <div className="p-5"><EmptyState icon={ClipboardList} title={keyword || (status && status !== 'active') ? 'Không tìm thấy đơn phù hợp' : 'Chưa có đơn nào trong khoảng ngày này'} /></div>
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
               <DataTable minWidth={960}>
@@ -75,7 +84,7 @@ export default function OrdersPage() {
                 </thead>
                 <tbody>
                   {list.data.items.map((o) => (
-                    <tr key={o.id} className="hover:bg-[var(--bg-subtle)]">
+                    <tr key={o.id} {...rowLink(() => navigate(`/thu-ngan/don/${o.id}`))}>
                       <Td><Link to={`/thu-ngan/don/${o.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{o.code}</Link></Td>
                       <Td className="text-[13.5px]"><b>{o.tableCode}</b> <span className="text-[var(--text-muted)]">· {o.areaName}</span></Td>
                       <Td className="whitespace-nowrap text-[13px]">{formatDateTime(o.openedAt)}</Td>

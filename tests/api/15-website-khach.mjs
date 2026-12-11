@@ -45,9 +45,9 @@ const site = r.data;
 ok('Thương hiệu lấy từ Cấu hình: tên Royal Beef, slogan + danh hiệu mẫu', site.brand.name === 'Royal Beef' && site.brand.award === 'Michelin Selected 2026' && site.brand.slogan.length > 0, JSON.stringify(site.brand));
 ok('Banner chưa có ảnh riêng → dùng ảnh bìa nhà hàng (hoặc null)', site.brand.heroImage === null || site.brand.heroImage.startsWith('/uploads/'), site.brand.heroImage);
 ok('Giới thiệu: 2 đoạn, 4 điểm nhấn', site.about.paragraphs.length === 2 && site.about.highlights.length === 4, JSON.stringify(site.about).slice(0, 200));
-ok('Liên hệ: SĐT, email, địa chỉ, mạng xã hội', site.contact.phone && site.contact.email && site.contact.address && site.contact.facebookUrl.startsWith('https://'));
+ok('Liên hệ: SĐT, email, địa chỉ (V36 bỏ mạng xã hội, bản đồ)', site.contact.phone && site.contact.email && site.contact.address && !('facebookUrl' in site.contact) && !('mapUrl' in site.contact), JSON.stringify(site.contact));
 ok('Giờ mở cửa đủ 7 ngày', site.openingHours.length === 7);
-ok('Cấu hình form đặt bàn + 4 khu vực cho chọn', site.reservation.maxGuests === 20 && site.reservation.slotMinutes === 30 && site.areas.length === 4, JSON.stringify(site.reservation));
+ok('Cấu hình form đặt bàn + 4 khu vực cho chọn', site.reservation.maxGuests === 12 && site.reservation.slotMinutes === 30 && site.areas.length === 4, JSON.stringify(site.reservation));
 const raw = JSON.stringify(site);
 ok('Không lộ thông tin nội bộ (mã số thuế, tên pháp nhân)', !raw.includes('taxCode') && !raw.includes('legalName') && !raw.includes('0123456789'));
 
@@ -87,8 +87,9 @@ ok('Ẩn / hiện có ghi nhật ký', Number(sql("SELECT COUNT(*) FROM audit_lo
 r = await m('GET', '/api/website/content');
 const content = r.data;
 ok('Quản lý đọc nội dung website', r.status === 200 && content.award === 'Michelin Selected 2026');
-r = await m('PUT', '/api/website/content', { ...content, facebookUrl: 'facebook.com/abc', zaloPhone: '123', mapUrl: 'ban do', aboutHighlights: 'a\nb\nc\nd\ne\nf\ng', award: 'x'.repeat(101) });
-ok('Dữ liệu sai → 422 đủ các ô', r.status === 422 && ['facebookUrl', 'zaloPhone', 'mapUrl', 'aboutHighlights', 'award'].every((k) => r.data.fields[k]), JSON.stringify(r.data?.fields));
+ok('V36: nội dung website không còn ô mạng xã hội, bếp trưởng, ảnh đặt bàn', ['facebookUrl', 'zaloPhone', 'mapUrl', 'chefName', 'chefLetter', 'chefImage', 'reserveImage'].every((k) => !(k in content)), Object.keys(content));
+r = await m('PUT', '/api/website/content', { ...content, aboutHighlights: 'a\nb\nc\nd\ne\nf\ng', award: 'x'.repeat(101) });
+ok('Dữ liệu sai → 422 đủ các ô', r.status === 422 && ['aboutHighlights', 'award'].every((k) => r.data.fields[k]), JSON.stringify(r.data?.fields));
 r = await m('PUT', '/api/website/content', { ...content, slogan: '  Bò Úc   ngon nhất phố  ', heroImage: dataUrl(png(800, 450)), aboutContent: 'Đoạn một.\n\n\nĐoạn hai.' });
 ok('Lưu nội dung + ảnh banner', r.status === 200 && r.data.slogan === 'Bò Úc ngon nhất phố' && r.data.heroImage?.startsWith('/uploads/website/'), JSON.stringify(r.data).slice(0, 200));
 const heroFile = fileOf(r.data.heroImage);
@@ -101,76 +102,13 @@ ok('Bỏ ảnh banner → xóa file', r.status === 200 && r.data.heroImage === n
 // Gửi lại URL cũ đó thì backend trả 422 "Ảnh không hợp lệ" (đúng) → các bước sau phải dùng banner hiện tại (null).
 content.heroImage = null;
 
-// ---------------------------------------------------------------- Album ảnh
-r = await guest('GET', '/api/public/site/gallery');
-// Album mẫu có thể có sẵn ảnh không gian (seed-images/website) — so sánh theo số ảnh ban đầu.
-const g0 = r.data.length;
-ok('Đọc album công khai', r.status === 200 && Array.isArray(r.data));
-r = await m('POST', '/api/website/gallery', { image: null, caption: 'x' });
-ok('Thêm ảnh thiếu ảnh → 422', r.status === 422 && r.data.fields.image);
-r = await m('POST', '/api/website/gallery', { image: dataUrl(png(600, 400)), caption: 'Phòng VIP', visible: true });
-const p1 = r.data;
-ok('Thêm ảnh 1', r.status === 200 && p1.image.startsWith('/uploads/gallery/') && p1.sortOrder === 1, JSON.stringify(r.data));
-r = await m('POST', '/api/website/gallery', { image: dataUrl(png(600, 400)), caption: 'Quầy bar', visible: true });
-const p2 = r.data;
-r = await guest('GET', '/api/public/site/gallery');
-ok('Website thấy 2 ảnh mới ở cuối, đúng thứ tự', r.data.length === g0 + 2 && r.data[g0].id === p1.id && r.data[g0 + 1].caption === 'Quầy bar');
-r = await m('PATCH', `/api/website/gallery/${p2.id}/move`, { direction: 'up' });
-ok('Đưa ảnh 2 lên trước', r.status === 200 && r.data[g0].id === p2.id && r.data[g0 + 1].id === p1.id);
-r = await m('PUT', `/api/website/gallery/${p1.id}`, { image: p1.image, caption: 'Phòng VIP tầng 2', visible: false });
-ok('Ẩn ảnh, giữ nguyên file ảnh', r.status === 200 && !r.data.visible && r.data.image === p1.image && existsSync(fileOf(p1.image)));
-r = await guest('GET', '/api/public/site/gallery');
-ok('Ảnh ẩn không hiện trên website', r.data.length === g0 + 1 && r.data.every((x) => x.id !== p1.id));
-r = await m('DELETE', `/api/website/gallery/${p2.id}`);
-ok('Xóa ảnh → 204, xóa file', r.status === 204 && !existsSync(fileOf(p2.image)), r.status);
-r = await m('DELETE', `/api/website/gallery/${p2.id}`);
-ok('Xóa lần nữa → 404', r.status === 404);
-await m('DELETE', `/api/website/gallery/${p1.id}`);
-
-// ---------------------------------------------------------------- Trang chủ dài một trang (E1): bếp trưởng, món đặc trưng, trải nghiệm, không gian
+// ---------------------------------------------------------------- V36: bỏ album, món đặc trưng, trải nghiệm, bếp trưởng
 r = await guest('GET', '/api/public/site');
-ok('Website có lời bếp trưởng mẫu (tên + các đoạn thư)', r.data.chef?.name === 'Trần Minh Khôi' && r.data.chef.paragraphs.length >= 2, JSON.stringify(r.data.chef)?.slice(0, 120));
-ok('Website có 4 món đặc trưng + 4 trải nghiệm mẫu', r.data.signatures.length === 4 && r.data.experiences.length === 4);
+ok('Website không còn trả lời bếp trưởng, món đặc trưng, trải nghiệm, ảnh đặt bàn', !('chef' in r.data) && !('signatures' in r.data) && !('experiences' in r.data) && !('reserveImage' in r.data), Object.keys(r.data));
+ok('Bảng album ảnh + món đặc trưng đã dọn', sql("SHOW TABLES LIKE 'gallery_photos'") === '' && sql("SHOW TABLES LIKE 'website_features'") === '');
 const tablesNow = Number(sql("SELECT COUNT(*) FROM dining_tables t JOIN areas a ON a.id = t.area_id WHERE t.status <> 'inactive' AND a.is_active = 1"));
 ok('Số liệu Không gian lấy từ sơ đồ bàn (bàn đang dùng)', r.data.space.tables === tablesNow && r.data.space.seats > 0 && r.data.space.floors >= 1, JSON.stringify(r.data.space));
-r = await m('PUT', '/api/website/content', { ...content, chefLetter: 'x'.repeat(2001), chefName: '' });
-ok('Lá thư quá 2000 ký tự → 422', r.status === 422 && r.data.fields.chefLetter, JSON.stringify(r.data?.fields));
-r = await m('PUT', '/api/website/content', { ...content, chefLetter: 'Xin chào', chefName: '' });
-ok('Có lá thư mà thiếu tên người viết → 422 tại ô tên', r.status === 422 && r.data.fields.chefName);
-r = await m('PUT', '/api/website/content', { ...content, chefLetter: '', chefImage: dataUrl(png(300, 400)), reserveImage: dataUrl(png(300, 400)) });
-ok('Xóa lá thư, lưu ảnh chân dung + ảnh cạnh form', r.status === 200 && r.data.chefImage?.startsWith('/uploads/website/') && r.data.reserveImage?.startsWith('/uploads/website/'));
-const chefFile = fileOf(r.data.chefImage), reserveFile = fileOf(r.data.reserveImage);
-r = await guest('GET', '/api/public/site');
-ok('Lá thư trống → website ẩn mục bếp trưởng (chef = null), vẫn có ảnh cạnh form', r.data.chef === null && r.data.reserveImage?.startsWith('/uploads/website/'));
-r = await m('PUT', '/api/website/content', { ...content });
-ok('Khôi phục nội dung → bỏ ảnh thì xóa file', r.status === 200 && !existsSync(chefFile) && !existsSync(reserveFile));
-
-r = await m('GET', '/api/website/features?kind=experience');
-const exp0 = r.data.length;
-r = await m('POST', '/api/website/features', { kind: 'abc', title: 'x' });
-ok('Loại mục sai → 422', r.status === 422 && r.data.fields.kind);
-r = await m('POST', '/api/website/features', { kind: 'experience', title: ' ', description: 'x'.repeat(501) });
-ok('Thiếu tên, mô tả quá dài → 422', r.status === 422 && r.data.fields.title && r.data.fields.description, JSON.stringify(r.data?.fields));
-r = await m('POST', '/api/website/features', { kind: 'experience', title: '  Tiệc   cưới nhỏ ', description: 'Dưới 30 khách', image: dataUrl(png(1600, 2000)), visible: true });
-const f1 = r.data;
-ok('Thêm trải nghiệm (gộp khoảng trắng, ảnh lưu ở website/)', r.status === 200 && f1.title === 'Tiệc cưới nhỏ' && f1.sortOrder === exp0 + 1 && f1.image?.startsWith('/uploads/website/'), JSON.stringify(r.data));
-r = await guest('GET', '/api/public/site');
-ok('Website thấy trải nghiệm mới ở cuối', r.data.experiences.at(-1)?.id === f1.id);
-r = await m('PATCH', `/api/website/features/${f1.id}/move`, { direction: 'up' });
-ok('Đưa lên trước một bậc (chỉ trong cùng loại)', r.status === 200 && r.data.every((x) => x.kind === 'experience') && r.data[exp0 - 1].id === f1.id);
-r = await m('PUT', `/api/website/features/${f1.id}`, { ...f1, visible: false });
-ok('Ẩn trải nghiệm, giữ file ảnh', r.status === 200 && !r.data.visible && existsSync(fileOf(f1.image)));
-r = await guest('GET', '/api/public/site');
-ok('Mục ẩn không hiện trên website', r.data.experiences.every((x) => x.id !== f1.id));
-for (let i = exp0 + 1; i < 8; i++) await m('POST', '/api/website/features', { kind: 'experience', title: 'KT đầy ' + i });
-r = await m('POST', '/api/website/features', { kind: 'experience', title: 'KT thứ 9' });
-ok('Tối đa 8 mục mỗi loại → báo lỗi', r.status >= 400 && /Tối đa 8/.test(r.data?.message ?? ''), JSON.stringify(r.data));
-r = await m('DELETE', `/api/website/features/${f1.id}`);
-ok('Xóa trải nghiệm → 204, xóa file ảnh', r.status === 204 && !existsSync(fileOf(f1.image)));
-sql("DELETE FROM website_features WHERE title LIKE 'KT %'");
-ok('Thêm / sửa / xóa mục có ghi nhật ký', Number(sql("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'Website: %'")) >= 3);
-r = await guest('GET', '/api/website/features?kind=signature');
-ok('Khách không gọi được API cấu hình mục', r.status === 401 || r.status === 403, r.status);
+ok('Điểm nhấn VIP đã sửa theo giới hạn 12 khách', r.data.about.highlights.every((h) => !/8–20 khách/.test(h)), r.data.about.highlights);
 
 // ---------------------------------------------------------------- Đặt bàn: kiểm tra dữ liệu
 const today = site.today;
@@ -178,8 +116,8 @@ const tomorrow = addDays(today, 1);
 const base = { customerName: 'Khách Website', phone: '0901112233', email: '', guests: 4, date: tomorrow, time: '19:00', areaId: '', note: 'Sinh nhật' };
 r = await guest('POST', '/api/public/reservations', { customerName: ' ', phone: '12345', email: 'abc', guests: 0, date: '', time: '', areaId: '', note: 'x'.repeat(301) });
 ok('Dữ liệu sai → 422 (họ tên, SĐT, email, số khách, ngày, giờ, ghi chú)', r.status === 422 && ['customerName', 'phone', 'email', 'guests', 'date', 'time', 'note'].every((k) => r.data.fields[k]), JSON.stringify(r.data?.fields));
-r = await guest('POST', '/api/public/reservations', { ...base, guests: 21 });
-ok('Quá số khách tối đa của cấu hình → 422 guests', r.status === 422 && /tối đa 20/.test(r.data.fields.guests));
+r = await guest('POST', '/api/public/reservations', { ...base, guests: 13 });
+ok('Quá số khách tối đa của cấu hình (12) → 422 guests, nhắc gọi hotline', r.status === 422 && /tối đa 12/.test(r.data.fields.guests) && /hotline/.test(r.data.fields.guests), r.data?.fields);
 r = await guest('POST', '/api/public/reservations', { ...base, date: addDays(today, -1) });
 ok('Ngày quá khứ → 422', r.status === 422 && (r.data.fields.time || r.data.fields.date));
 r = await guest('POST', '/api/public/reservations', { ...base, date: addDays(today, 31) });

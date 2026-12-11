@@ -3,12 +3,9 @@ package com.rms.reservation;
 import com.rms.common.Paged;
 import com.rms.reservation.ReservationFormConfigService.FormConfig;
 import com.rms.reservation.ReservationFormConfigService.FormConfigInput;
-import com.rms.reservation.ReservationRules.Candidate;
 import com.rms.reservation.ReservationService.Reservation;
 import com.rms.reservation.ReservationService.Summary;
-import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,8 +30,9 @@ public class ReservationController {
         @RequestParam(defaultValue = "") String date,
         @RequestParam(defaultValue = "") String areaId,
         @RequestParam(defaultValue = "all") String status,
+        @RequestParam(defaultValue = "all") String scope,
         @RequestParam(defaultValue = "1") int page) {
-        return service.list(keyword, date, areaId, status, page);
+        return service.list(keyword, date, areaId, status, scope, page);
     }
 
     @GetMapping("/summary")
@@ -57,13 +55,5 @@ public class ReservationController {
         return service.get(id);
     }
 
-    @PutMapping("/{id}")
-    public Reservation update(@PathVariable String id, @RequestBody Candidate in) {
-        return service.update(id, in);
-    }
-
-    @PatchMapping("/{id}/status")
-    public Reservation status(@PathVariable String id, @RequestBody Map<String, String> body) {
-        return service.setStatus(id, body.get("status"));
-    }
+    // Quản lý chỉ xem lịch đặt bàn (chốt 09/12): sửa lịch và đổi trạng thái chỉ còn ở /api/thu-ngan/reservations.
 }

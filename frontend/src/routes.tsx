@@ -65,12 +65,10 @@ import InvoicesPage from '@/pages/thu-ngan/InvoicesPage';
 import AttendancePage from '@/pages/thu-ngan/AttendancePage';
 import PayrollPage from '@/pages/thu-ngan/PayrollPage';
 import PayrollDetailPage from '@/pages/thu-ngan/PayrollDetailPage';
+import WaiterJobsPage from '@/pages/phuc-vu/WaiterJobsPage';
 import WaiterFloorPage from '@/pages/phuc-vu/WaiterFloorPage';
-import WaiterRequestsPage from '@/pages/phuc-vu/WaiterRequestsPage';
-import WaiterServePage from '@/pages/phuc-vu/WaiterServePage';
 import WaiterMenuPage from '@/pages/phuc-vu/WaiterMenuPage';
 import WaiterNotificationsPage from '@/pages/phuc-vu/WaiterNotificationsPage';
-import WaiterSelfPage from '@/pages/phuc-vu/WaiterSelfPage';
 import CashierNotificationsPage from '@/pages/thu-ngan/CashierNotificationsPage';
 import { PortalHomePage, PortalNotificationsPage } from '@/pages/nhan-vien/PortalPages';
 import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
@@ -94,6 +92,12 @@ import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
 function LegacyManagerRedirect() {
   const location = useLocation();
   return <Navigate to={MANAGER_HOME + location.pathname + location.search + location.hash} replace />;
+}
+
+/** Đường cũ → đường mới, giữ ?query (vd. thông báo cũ /phuc-vu/yeu-cau?order=5 → /phuc-vu?order=5). */
+function KeepQuery({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={to + location.search} replace />;
 }
 
 /**
@@ -135,22 +139,24 @@ export function AppRoutes() {
         <Route path="/nhan-vien/van-phong/bang-luong" element={<PayrollPage />} />
         <Route path="/nhan-vien/van-phong/bang-luong/:id" element={<PayrollDetailPage />} />
       </Route>
-      {/* Cổng nhân viên — tài khoản RIÊNG của thu ngân / bếp: chấm công, ca, lịch sử, phiếu lương, hồ sơ */}
-      <Route element={<RequireAuth roles={['cashier', 'kitchen']} kind="self" />}>
+      {/* Cổng nhân viên — tài khoản RIÊNG của thu ngân / bếp, và kho (10/12/2026): chấm công, ca, lịch sử, phiếu lương, hồ sơ */}
+      <Route element={<RequireAuth roles={['cashier', 'kitchen', 'warehouse', 'waiter']} kind="self" />}>
         <Route path="/nhan-vien" element={<PortalHomePage />} />
         <Route path="/nhan-vien/thong-bao" element={<PortalNotificationsPage />} />
         <Route path="/nhan-vien/*" element={<Navigate to="/nhan-vien" replace />} />
       </Route>
       <Route element={<RequireAuth roles={['waiter']} />}>
         {/* Nhân viên phục vụ — giao diện điện thoại, thanh tab dưới đáy (features/waiter/WaiterShell) */}
-        <Route path="/phuc-vu" element={<WaiterFloorPage />} />
-        <Route path="/phuc-vu/yeu-cau" element={<WaiterRequestsPage />} />
-        <Route path="/phuc-vu/mon-xong" element={<WaiterServePage />} />
-        <Route path="/phuc-vu/mang-mon" element={<Navigate to="/phuc-vu/mon-xong" replace />} />
+        {/* 11/12/2026 (lần 3): trang đầu = "Việc" (gộp Xác nhận + Món xong); "Của tôi" chuyển sang Cổng nhân viên. */}
+        <Route path="/phuc-vu" element={<WaiterJobsPage />} />
+        <Route path="/phuc-vu/so-do" element={<WaiterFloorPage />} />
+        <Route path="/phuc-vu/yeu-cau" element={<KeepQuery to="/phuc-vu" />} />
+        <Route path="/phuc-vu/mon-xong" element={<Navigate to="/phuc-vu" replace />} />
+        <Route path="/phuc-vu/mang-mon" element={<Navigate to="/phuc-vu" replace />} />
         <Route path="/phuc-vu/thuc-don" element={<WaiterMenuPage />} />
         <Route path="/phuc-vu/goi-mon/:tableId" element={<WaiterMenuPage />} />
         <Route path="/phuc-vu/thong-bao" element={<WaiterNotificationsPage />} />
-        <Route path="/phuc-vu/toi" element={<WaiterSelfPage />} />
+        <Route path="/phuc-vu/toi" element={<Navigate to="/nhan-vien" replace />} />
         <Route path="/phuc-vu/*" element={<Navigate to="/phuc-vu" replace />} />
       </Route>
       <Route element={<RequireAuth roles={['kitchen']} kind="screen" />}>

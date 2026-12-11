@@ -24,5 +24,8 @@ vào CSDL khi khởi động (`SeedImageLoader`). Chạy thật (`prod`) không 
 
 - Lần chạy backend đầu tiên sau khi CSDL được tạo (hoặc khi thêm ảnh mới cho món chưa có ảnh): gắn ngay.
 - Quản lý đổi / xóa ảnh món (hoặc ảnh danh mục) trên trang Món ăn: **không** bị gắn đè lại.
-- Muốn gắn lại toàn bộ (vd. đã thay ảnh khác cùng tên): xóa `rms_db` rồi chạy backend, hoặc xóa dòng
-  `dev.seed_images` trong bảng `system_settings` và xóa ảnh của món trên trang Món ăn.
+- **Thay bộ ảnh mẫu (giữ nguyên tên file):** chỉ cần kéo code về rồi chạy backend. Ảnh món, danh mục, nhóm, set
+  đang dùng đúng ảnh mẫu cũ sẽ tự đổi sang ảnh mới (ảnh cũ bị xóa khỏi `uploads`). Ảnh Quản lý đã tự đổi thì giữ nguyên.
+  Backend ghi nhớ dấu vân tay từng ảnh mẫu đã chép ở dòng `dev.seed_image_versions` trong bảng `system_settings`.
+- CSDL đã gắn ảnh từ trước khi có cơ chế trên (trước 08/12/2026): lần chạy đầu tiên chép lại một lần mọi ảnh do
+  backend gắn, trừ mục đã được sửa trên giao diện (có nhật ký "Cập nhật món ăn / danh mục / nhóm món / set").

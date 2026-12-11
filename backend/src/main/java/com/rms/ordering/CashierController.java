@@ -37,10 +37,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * GET  /api/thu-ngan/invoices/{id}              chi tiết hóa đơn (kèm mã QR chuyển khoản nếu chưa thanh toán)
  * POST /api/thu-ngan/invoices/{id}/pay          {payments: [{method, amount, cashGiven, transactionRef}]}
  * POST /api/thu-ngan/invoices/{id}/cancel       {reason} hủy hóa đơn chưa thanh toán
- * GET  /api/thu-ngan/requests?status            yêu cầu của khách (waiting | done | cancelled)
- * POST /api/thu-ngan/requests/{id}/forward      Đã báo nhân viên (bộ đàm)
+ * GET  /api/thu-ngan/requests?status            yêu cầu thanh toán của khách (waiting | done | cancelled)
  * POST /api/thu-ngan/requests/{id}/done
  * POST /api/thu-ngan/requests/{id}/cancel
+ * GET  /api/thu-ngan/messages                   Nhắn nhà hàng (V37): bàn có khung tin nhắn đang mở, chưa đọc trước
+ * GET  /api/thu-ngan/tables/{id}/messages       khung tin nhắn của bàn
+ * POST /api/thu-ngan/tables/{id}/messages/read  thu ngân đã xem (khách thấy "Đã xem")
+ * POST /api/thu-ngan/tables/{id}/messages       {text} trả lời khách
  * GET  /api/thu-ngan/stream                     SSE: báo khi có thay đổi
  */
 @RestController
@@ -49,8 +52,11 @@ public class CashierController {
     private final InvoiceService invoices;
     private final ServiceRequestService requests;
     private final LiveEvents live;
+    private final TableMessageService messages;
 
-    public CashierController(CashierService service, InvoiceService invoices, ServiceRequestService requests, LiveEvents live) {
+    public CashierController(CashierService service, InvoiceService invoices, ServiceRequestService requests, LiveEvents live,
+                             TableMessageService messages) {
+        this.messages = messages;
         this.service = service;
         this.invoices = invoices;
         this.requests = requests;
@@ -159,9 +165,24 @@ public class CashierController {
         return requests.list(status);
     }
 
-    @PostMapping("/api/thu-ngan/requests/{id}/forward")
-    public Request forward(@PathVariable String id) {
-        return requests.forward(id);
+    @GetMapping("/api/thu-ngan/messages")
+    public List<TableMessageService.Thread> threads() {
+        return messages.threads();
+    }
+
+    @GetMapping("/api/thu-ngan/tables/{id}/messages")
+    public TableMessageService.StaffChat chat(@PathVariable String id) {
+        return messages.forStaff(id);
+    }
+
+    @PostMapping("/api/thu-ngan/tables/{id}/messages/read")
+    public TableMessageService.StaffChat readChat(@PathVariable String id) {
+        return messages.readByStaff(id);
+    }
+
+    @PostMapping("/api/thu-ngan/tables/{id}/messages")
+    public TableMessageService.StaffChat sendChat(@PathVariable String id, @RequestBody TableMessageService.SendInput in) {
+        return messages.sendByStaff(id, in);
     }
 
     @PostMapping("/api/thu-ngan/requests/{id}/done")

@@ -16,7 +16,8 @@ for (const f of files) {
   const lines = out.split(/\r?\n/);
   const pass = lines.filter((l) => /^PASS\b/.test(l)).length;
   const failed = lines.filter((l) => /^FAIL\b/.test(l));
-  const crashed = r.status !== 0 && failed.length === 0 && pass === 0 ? 1 : 0;
+  // Bộ dừng giữa chừng (lỗi chương trình, mã thoát ≠ 0) mà chưa in FAIL nào → tính 1 bước không đạt, kể cả khi đã có bước đạt.
+  const crashed = r.status !== 0 && failed.length === 0 ? 1 : 0;
   rows.push({ f, pass, fail: failed.length + crashed, sec: ((Date.now() - started) / 1000).toFixed(1) });
   console.log(`\n=== ${f}: ${pass} đạt, ${failed.length} không đạt${r.status !== 0 ? ` (mã thoát ${r.status})` : ''} — ${rows.at(-1).sec}s`);
   failed.forEach((l) => console.log('  ' + l.slice(0, 300)));

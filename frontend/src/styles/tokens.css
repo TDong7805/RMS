@@ -159,3 +159,160 @@
   --input: 156 16% 16%;
   --ring: 158 64% 52%;
 }
+/* =====================================================================
+   Khu Quản lý + Kho (AppShell gắn html[data-shell='noi-bo']), chốt 08/12/2026:
+   bộ màu xanh chàm "Tờ lịch" + bo góc nhỏ. Bếp, Phục vụ, trang khách giữ bộ xanh lá ở trên.
+   10/12/2026: Thu ngân + Cổng nhân viên cũng dùng bộ này (khung của hai khu luôn sáng: data-theme="light"
+   trên khung, nên thêm bộ chọn con để khung sáng vẫn nhận màu chàm).
+   Kế hoạch: docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md
+   ===================================================================== */
+html[data-shell='noi-bo'],
+html[data-shell='noi-bo'] [data-theme='light'] {
+  --bg-page: #eef1f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f5f9;
+  --bg-hover: #e9ecf3;
+
+  --text-primary: #1c2233;
+  --text-secondary: #4a5165;
+  --text-muted: #5f667a;
+
+  --border: #e0e4ec;
+  --border-strong: #c9cfdb;
+
+  --accent: #24347a;
+  --accent-hover: #1e2b66;
+  --accent-soft: #e4e7f4;
+  --accent-contrast: #ffffff;
+
+  /* Cam nghệ là nhấn phụ; chữ cảnh báo dùng tông đậm hơn để đủ tương phản trên nền trắng
+     và trên nền --warning-soft (4,95:1, audit 09/12; #a95c0f cũ chỉ 4,28:1). */
+  --warning: #9a5410;
+  --warning-soft: #fbecd6;
+  /* Đỏ chỉ cho lỗi / việc gấp. */
+  --danger: #b33526;
+  --danger-soft: #f8e1dd;
+  --info: #3d4f9e;
+  --info-soft: #e4e7f4;
+  --success: #1f6b4c;
+  --success-soft: #dff0e7;
+
+  /* Khu nhân viên (Thu ngân, Cổng): cam nghệ = khách gọi tính tiền; tím mận = bàn đặt trước; đỏ nhạt = viền việc gấp. */
+  --marigold: #d9821f;
+  --marigold-text: #8a4a0c;
+  --marigold-tint: #fffaf2;
+  --plum: #a98bb8;
+  --plum-border: #cdb6d9;
+  --plum-soft: #f0e8f4;
+  --plum-text: #6e4581;
+  --danger-text: #a12f22;
+  --danger-border: #e3b3ab;
+  /* Khu Phục vụ (11/12/2026): hồng = đơn khách gửi chờ phục vụ xác nhận. */
+  --pink: #be185d;
+  --pink-soft: #fce7f3;
+  --pink-text: #9d174d;
+  /* Chữ nhạt trên thanh chàm. */
+  --on-accent-muted: #d5daf3;
+  --on-accent-now: #f08070; /* vạch "bây giờ" trên thanh chàm */
+  --on-accent-live: #5fd39a; /* chấm "đã vào ca" trên thanh chàm */
+  --on-accent-alert: #ffb4a8; /* chấm báo trên tab chàm đang chọn */
+  --shadow-sheet: 0 -12px 32px -12px rgba(28, 34, 51, 0.35); /* khung trượt lên từ đáy */
+  --accent-tint: #f6f7fc;   /* nền cột hôm nay (bảng tuần) */
+  --accent-border: #b8c0e4; /* viền ô ca trên nền accent-soft */
+
+  --chart-line: #24347a;
+  --chart-line-previous: #b4bbcd;
+  --chart-grid: #e8ebf2;
+  --chart-bar: #858fc0; /* 3,1:1 so với nền thẻ trắng (cột nhỏ ngày cũ không chìm — trước 1,39:1) */
+  --chart-1: #24347a;
+  --chart-2: #d9821f;
+  --chart-3: #1f6b4c;
+  --chart-4: #6f7bbb;
+  --chart-5: #b7792f;
+
+  --radius-card: 8px;
+  --radius-item: 6px;
+  --radius-control: 6px;
+  --radius-icon: 6px;
+  --radius-menu: 8px;
+
+  --shadow-overlay: 0 12px 32px rgba(28, 34, 51, 0.14);
+  --shadow-soft: 0 1px 2px rgba(28, 34, 51, 0.05);
+  --shadow-card: 0 1px 2px rgba(28, 34, 51, 0.05);
+
+  --background: 218 33% 95%;
+  --foreground: 224 29% 15%;
+  --card-foreground: 224 29% 15%;
+  --popover-foreground: 224 29% 15%;
+  --primary: 229 54% 31%;
+  --secondary: 220 30% 96%;
+  --secondary-foreground: 224 29% 15%;
+  --muted: 220 30% 96%;
+  --muted-foreground: 225 12% 43%;
+  --accent-hsl: 229 41% 93%;
+  --accent-foreground: 229 54% 25%;
+  --destructive: 6 63% 46%;
+  --input: 222 22% 90%;
+  --ring: 229 54% 31%;
+  --radius: 6px;
+}
+
+html[data-shell='noi-bo'][data-theme='dark'] {
+  --bg-page: #0e1220;
+  --bg-surface: #151a2a;
+  --bg-subtle: #1a2032;
+  --bg-hover: #20273b;
+
+  --text-primary: #e6e9f2;
+  --text-secondary: #aab1c5;
+  --text-muted: #8f97ad;
+
+  --border: #242b40;
+  --border-strong: #323b54;
+
+  --accent: #9aa7f2;
+  --accent-hover: #b3bdf6;
+  --accent-soft: #1f2647;
+  --accent-contrast: #10163a;
+
+  --warning: #f0a54a;
+  --warning-soft: #33240f;
+  --danger: #f08070;
+  --danger-soft: #3a1c1a;
+  --info: #9aa7f2;
+  --info-soft: #1f2647;
+  --success: #6fcf9f;
+  --success-soft: #142c22;
+
+  --chart-line: #9aa7f2;
+  --chart-line-previous: #4b5470;
+  --chart-grid: #242b40;
+  --chart-bar: #56639a; /* 3:1 so với nền thẻ tối #151a2a (cột nhỏ không còn chìm) */
+  --chart-1: #9aa7f2;
+  --chart-2: #f0a54a;
+  --chart-3: #6fcf9f;
+  --chart-4: #c5ccf5;
+  --chart-5: #d9a35f;
+
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --background: 228 39% 9%;
+  --foreground: 225 27% 93%;
+  --card: 228 33% 12%;
+  --card-foreground: 225 27% 93%;
+  --popover: 228 33% 12%;
+  --popover-foreground: 225 27% 93%;
+  --primary: 231 77% 78%;
+  --primary-foreground: 232 57% 15%;
+  --secondary: 226 31% 15%;
+  --secondary-foreground: 225 27% 93%;
+  --muted: 226 31% 15%;
+  --muted-foreground: 224 14% 62%;
+  --accent-hsl: 230 39% 20%;
+  --accent-foreground: 231 77% 82%;
+  --destructive: 7 80% 69%;
+  --input: 226 31% 17%;
+  --ring: 231 77% 78%;
+}

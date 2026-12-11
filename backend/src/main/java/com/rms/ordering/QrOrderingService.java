@@ -30,7 +30,7 @@ public class QrOrderingService {
     static final int NOTE_MAX = 200;
 
     public record TableInfo(String tableId, String tableCode, String areaName, String restaurantName, String restaurantPhone,
-                            String coverImage, boolean openNow, String reopenAt, OrderView order, CustomerRequest support, CustomerRequest payment,
+                            String coverImage, boolean openNow, String reopenAt, OrderView order, TableMessageService.CustomerChat chat, CustomerRequest payment,
                             CustomerInvoice invoice, PaidInfo paid) {}
 
     /** Yêu cầu đang chờ của bàn (không lộ thông tin nội bộ ngoài tên nhân viên đang đến). */
@@ -93,6 +93,8 @@ public class QrOrderingService {
     private final com.rms.shift.DutyService duty;
     private final com.rms.notification.NotificationService notifications;
     private final com.rms.common.CurrentUserService currentUser;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
+    private final TableMessageService messages;
 
     /** Cấu hình (V22): món khách gửi qua QR phải được phục vụ xác nhận rồi mới xuống bếp. */
     public static final String REQUIRE_CONFIRM_KEY = "order.require_confirm";
@@ -100,7 +102,10 @@ public class QrOrderingService {
     public QrOrderingService(JdbcClient jdbc, OrderCore core, LiveEvents live, WarehouseCodes codes, ImageStore images,
                              ServiceRequestService requests, InvoiceService invoices, com.rms.common.SystemSettings settings,
                              com.rms.shift.DutyService duty, com.rms.notification.NotificationService notifications,
-                             com.rms.common.CurrentUserService currentUser) {
+                             com.rms.common.CurrentUserService currentUser, com.rms.warehouse.KitchenStock kitchenStock,
+                             TableMessageService messages) {
+        this.messages = messages;
+        this.kitchenStock = kitchenStock;
         this.settings = settings;
         this.duty = duty;
         this.notifications = notifications;
@@ -130,7 +135,7 @@ public class QrOrderingService {
             .query((rs, n) -> new String[] {rs.getString("name"), rs.getString("phone"), images.url(rs.getString("cover_image_url"))}).optional()
             .orElse(new String[] {"Nhà hàng", "", null});
         OrderView order = core.openOrderId(t.id()).map(core::order).orElse(null);
-        CustomerRequest support = requests.waitingSupport(t.id()).map(QrOrderingService::slim).orElse(null);
+        TableMessageService.CustomerChat chat = messages.forCustomer(t.id());
         CustomerRequest payment = requests.waitingPayment(t.id()).map(QrOrderingService::slim).orElse(null);
         CustomerInvoice invoice = null;
         PaidInfo paid = null;
@@ -151,16 +156,22 @@ public class QrOrderingService {
         boolean open = core.isOpenNow();
         LocalDateTime reopen = open ? null : core.nextOpenAt();
         return new TableInfo(Ids.str(t.id()), t.code(), t.areaName(), r[0], r[1], r[2], open, reopen == null ? null : Times.iso(reopen),
-            order, support, payment, invoice, paid);
+            order, chat, payment, invoice, paid);
     }
 
     private static CustomerRequest slim(ServiceRequestService.Request r) {
         return new CustomerRequest(r.id(), r.type(), r.content(), r.status(), r.assignedName(), r.createdAt(), r.paymentMethod());
     }
 
-    /** UC-KH-05: gọi nhân viên. */
-    public TableInfo callStaff(String token, ServiceRequestService.SupportInput in) {
-        requests.createSupport(table(token), in);
+    /** Nhắn nhà hàng (V37, thay Gọi nhân viên). */
+    public TableInfo sendMessage(String token, TableMessageService.SendInput in) {
+        messages.sendByCustomer(table(token), in);
+        return info(token);
+    }
+
+    /** Khách mở khung tin nhắn: tin của nhà hàng → đã xem. */
+    public TableInfo readMessages(String token) {
+        messages.readByCustomer(table(token));
         return info(token);
     }
 
@@ -196,6 +207,8 @@ public class QrOrderingService {
         Map<Long, List<String>> tags = new HashMap<>();
         jdbc.sql("SELECT dt.dish_id, t.name FROM dish_ai_tags dt JOIN ai_tags t ON t.id = dt.tag_id ORDER BY t.id")
             .query((rs, n) -> tags.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2))).list();
+        // V35: món có công thức mà Bếp & quầy không đủ làm 1 phần (sau phần giữ chỗ) tự hiện "Hết"; bếp vẫn bấm Hết tay được.
+        Map<Long, Integer> portions = kitchenStock.portions();
         List<MenuDish> dishes = jdbc.sql("""
                 SELECT d.id, d.name, d.category_id, d.price, d.description, d.image_url, d.ingredients_text, d.spicy_level,
                        (d.sold_out_date = ?) AS sold_out, d.group_id, d.variant_label
@@ -206,7 +219,8 @@ public class QrOrderingService {
             .query((rs, n) -> new MenuDish(Ids.str(rs.getLong("id")), rs.getString("name"), Ids.str(rs.getLong("category_id")),
                 rs.getBigDecimal("price").longValue(), Vi.trim(rs.getString("description")), images.url(rs.getString("image_url")),
                 Vi.trim(rs.getString("ingredients_text")), allergens.getOrDefault(rs.getLong("id"), List.of()),
-                rs.getInt("spicy_level"), tags.getOrDefault(rs.getLong("id"), List.of()), rs.getBoolean("sold_out"),
+                rs.getInt("spicy_level"), tags.getOrDefault(rs.getLong("id"), List.of()),
+                rs.getBoolean("sold_out") || Integer.valueOf(0).equals(portions.get(rs.getLong("id"))),
                 rs.getObject("group_id") == null ? null : Ids.str(rs.getLong("group_id")), Vi.trim(rs.getString("variant_label"))))
             .list();
         return new Menu(cats, dishes, groups(dishes), sets(dishes), bestSellers(dishes));
@@ -345,7 +359,7 @@ public class QrOrderingService {
     private record Piece(DishRow dish, int qty, String note) {}
 
     /** Một dòng giỏ đã kiểm tra: món lẻ (set == null) hoặc set (pieces = món con của MỘT set, qty = số set). */
-    private record Planned(SetHead set, List<Piece> pieces, int qty) {}
+    private record Planned(SetHead set, List<Piece> pieces, int qty, int line) {}
 
     /** UC-KH-03: gửi giỏ món → cộng vào đơn đang mở của bàn. Tất cả hoặc không gì. */
     @Transactional
@@ -398,7 +412,7 @@ public class QrOrderingService {
             }
             String note = Vi.collapse(l.note());
             if (note.length() > NOTE_MAX) fields.put("items." + i + ".note", "Ghi chú tối đa " + NOTE_MAX + " ký tự");
-            plan.add(new Planned(null, List.of(new Piece(d, qty, note)), 1));
+            plan.add(new Planned(null, List.of(new Piece(d, qty, note)), 1, i));
         }
         if (!soldOut.isEmpty()) {
             throw new ValidationException(fields,
@@ -416,16 +430,27 @@ public class QrOrderingService {
             throw new BusinessException(staff ? "Bàn " + t.code() + " chưa được mở. Hãy mở bàn trước khi gọi món."
                 : "Bàn chưa được mở. Vui lòng gọi nhân viên để mở bàn trước khi gọi món.");
         }
+        // V35: chặn gọi quá số phần Bếp & quầy còn làm được (tính cả món bàn khác đang chờ xác nhận).
+        List<com.rms.warehouse.KitchenStock.Want> wants = new ArrayList<>();
+        for (int i = 0; i < plan.size(); i++) {
+            Planned p = plan.get(i);
+            for (Piece c : p.pieces()) {
+                wants.add(new com.rms.warehouse.KitchenStock.Want(p.set() == null ? "items." + p.line() + ".qty" : "items." + p.line() + ".setId",
+                    c.dish().id(), c.dish().name(), c.qty() * p.qty()));
+            }
+        }
+        kitchenStock.check(wants);
         String via = staff ? "staff" : "customer";
         // V22: món khách gửi chờ phục vụ xác nhận (trừ khi quản lý tắt); món nhân viên gọi hộ xuống bếp ngay.
         String status = !staff && requireConfirm() ? "unconfirmed" : "pending";
         Long confirmer = staff ? currentUser.get().id() : null;
+        List<Long> inserted = new ArrayList<>();
         int batch = jdbc.sql("SELECT COALESCE(MAX(batch_no), 0) + 1 FROM order_items WHERE order_id = ?").param(orderId)
             .query(Integer.class).single();
         for (Planned p : plan) {
             if (p.set() == null) {
                 Piece c = p.pieces().get(0);
-                insertItem(orderId, batch, null, c.dish(), c.dish().price(), c.qty(), c.note(), via, status, confirmer);
+                inserted.add(insertItem(orderId, batch, null, c.dish(), c.dish().price(), c.qty(), c.note(), via, status, confirmer));
                 continue;
             }
             for (int k = 0; k < p.qty(); k++) {
@@ -434,10 +459,12 @@ public class QrOrderingService {
                 long setId = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
                 for (Object[] row : allocate(p.pieces(), p.set().price())) {
                     Piece c = (Piece) row[0];
-                    insertItem(orderId, batch, setId, c.dish(), (long) row[1], (int) row[2], c.note(), via, status, confirmer);
+                    inserted.add(insertItem(orderId, batch, setId, c.dish(), (long) row[1], (int) row[2], c.note(), via, status, confirmer));
                 }
             }
         }
+        // Món xuống bếp ngay (nhân viên gọi hộ / tắt bước xác nhận) → trừ kho luôn; món chờ xác nhận trừ lúc phục vụ xác nhận.
+        if ("pending".equals(status)) kitchenStock.deduct(inserted, confirmer);
         jdbc.sql("UPDATE dining_tables SET status = 'occupied' WHERE id = ? AND status IN ('available','reserved')").param(t.id()).update();
         if ("unconfirmed".equals(status)) {
             int n = plan.stream().mapToInt(p -> p.set() == null ? p.pieces().get(0).qty() : p.qty()).sum();
@@ -456,7 +483,7 @@ public class QrOrderingService {
         return core.order(orderId);
     }
 
-    private void insertItem(long orderId, int batch, Long setId, DishRow d, long unitPrice, int qty, String note, String via,
+    private long insertItem(long orderId, int batch, Long setId, DishRow d, long unitPrice, int qty, String note, String via,
                             String status, Long confirmer) {
         jdbc.sql("""
                 INSERT INTO order_items (order_id, order_set_id, batch_no, dish_id, dish_name, unit_price, quantity, note, status,
@@ -465,6 +492,7 @@ public class QrOrderingService {
                 """)
             .params(orderId, setId, batch, d.id(), d.name(), unitPrice, qty, note == null || note.isEmpty() ? null : note, status, via,
                 confirmer, confirmer == null ? null : Times.now()).update();
+        return jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
     }
 
     /**
@@ -518,7 +546,7 @@ public class QrOrderingService {
             fields.put("items." + i + ".parts", "Món trong " + h.name() + " chưa đủ, vui lòng chọn lại");
             return null;
         }
-        return new Planned(h, pieces, qty);
+        return new Planned(h, pieces, qty, i);
     }
 
     /**
@@ -581,6 +609,7 @@ public class QrOrderingService {
             jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'customer', cancel_reason = 'Khách hủy', cancelled_at = ? WHERE id = ?")
                 .params(Times.now(), itemId).update();
         }
+        kitchenStock.restoreCancelled(it.orderId(), null);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(t.id()));
         return core.order(it.orderId());
     }

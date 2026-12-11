@@ -42,6 +42,11 @@ r = await tn.post('/api/thu-ngan/reservations', { ...base, customerName: ' ', ph
 ok('thêm lịch thiếu tên, SĐT sai, số khách 0 → lỗi tại ô', r.status === 422 && r.body.fields?.customerName && r.body.fields?.phone && r.body.fields?.guests, r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, time: '23:30' });
 ok('giờ ngoài giờ mở cửa → lỗi tại ô giờ', r.status === 422 && r.body.fields?.time, r.body);
+// V36: website tối đa 12 khách, nhân viên nhập đoàn gọi hotline tối đa 50 (giờ sai để không tạo lịch thật).
+r = await tn.post('/api/thu-ngan/reservations', { ...base, guests: 15, time: '23:30' });
+ok('nhân viên nhập đoàn 15 khách → không báo lỗi số khách', r.status === 422 && !r.body.fields?.guests && r.body.fields?.time, r.body);
+r = await tn.post('/api/thu-ngan/reservations', { ...base, guests: 51, time: '23:30' });
+ok('nhân viên nhập 51 khách → lỗi tại ô số khách (tối đa 50)', r.status === 422 && /tối đa 50/.test(r.body.fields?.guests ?? ''), r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, tableId: small });
 ok('bàn ít ghế hơn số khách → lỗi tại ô bàn', r.status === 422 && /ghế/.test(r.body.fields?.tableId ?? ''), r.body);
 r = await tn.post('/api/thu-ngan/reservations', { ...base, tableId: big });
@@ -57,6 +62,10 @@ r = await tn.get(`/api/thu-ngan/reservations?date=${tomorrow}`);
 const listA = r.body.find((x) => x.id === A.id);
 ok('lịch trong ngày có tên khu + mã bàn, xếp theo giờ', listA?.areaName === 'Sảnh chính' && listA.tableCode && r.body.findIndex((x) => x.id === A.id) < r.body.findIndex((x) => x.id === B.id), r.body.map((x) => x.code));
 ok('Quản lý thấy lịch thu ngân tạo trong lịch sử', (await ql.get(`/api/reservations?keyword=KT Đặt bàn A`)).body.items?.some((x) => x.id === A.id));
+r = await ql.put(`/api/reservations/${A.id}`, { ...base, customerName: 'QL sửa', phone: '0901234567', guests: 2, time: '12:00', tableId: '', note: '' });
+ok('Quản lý chỉ xem: không còn API sửa lịch', r.status >= 400 && sql(`SELECT customer_name FROM reservations WHERE id = ${A.id}`) === 'KT Đặt bàn A', r.status);
+r = await ql.patch(`/api/reservations/${A.id}/status`, { status: 'cancelled' });
+ok('Quản lý chỉ xem: không còn API đổi trạng thái', r.status >= 400 && sql(`SELECT status FROM reservations WHERE id = ${A.id}`) !== 'cancelled', r.status);
 
 /* ------------------------------------------------------------------ Sửa, trạng thái */
 r = await tn.put(`/api/thu-ngan/reservations/${B.id}`, { ...base, customerName: 'KT Đặt bàn B', phone: '0907654321', guests: 3, time: '19:30', tableId: big, note: '' });
@@ -89,6 +98,18 @@ r = await fetch(BASE + '/api/public/reservations', { method: 'POST', headers: { 
   body: JSON.stringify({ customerName: 'KT Đặt bàn Web', phone: '0933' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), guests: 2, date: tomorrow, time: '13:00', areaId: webArea, note: '', email: '' }) }).then(j);
 const n1 = Number(sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id = nr.notification_id WHERE n.type_code = 'reservation' AND nr.user_id = (SELECT id FROM users WHERE username = 'khu.thu.ngan')`));
 ok('khách đặt qua website → thu ngân nhận thông báo', r.status === 201 && n1 === n0 + 1, [r.status, r.body?.message, n1 - n0]);
+
+/* ------------------------------------------------------------------ Lỗi #1: lịch chưa xếp bàn tính vào sức chứa khu */
+{
+  const slot = { ...base, customerName: 'KT Đặt bàn Sức chứa', phone: '0909111222', guests: 2, time: '17:00', tableId: '' };
+  r = await tn.post('/api/thu-ngan/reservations', slot);
+  ok('lỗi #1: khu còn chỗ → nhận lịch không chọn bàn', r.status === 200 || r.status === 201, r);
+  const n = Number(sql(`SELECT COUNT(*) FROM dining_tables WHERE area_id = ${area} AND status <> 'inactive'`));
+  const rows = Array.from({ length: n }, (_, i) => `('KT1-${i}', 'KT Đặt bàn Giữ ${i}', '0909000${String(i).padStart(3, '0')}', 2, TIMESTAMP('${tomorrow}', '17:00'), ${area}, 'confirmed', 'website')`);
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, area_id, status, source) VALUES ${rows.join(',')}; SELECT 1`);
+  r = await tn.post('/api/thu-ngan/reservations', { ...slot, customerName: 'KT Đặt bàn Sức chứa 2', phone: '0909111333' });
+  ok(`lỗi #1: ${n} lịch chưa xếp bàn cùng giờ đã giữ hết bàn → báo khu hết chỗ`, r.status === 422 && /không còn bàn trống/.test(r.body?.fields?.areaId ?? ''), r);
+}
 
 clean();
 sql(`UPDATE opening_hours SET is_open = ${hoursBefore.split(',')[0]}, open_time = '${hoursBefore.split(',')[1]}', close_time = '${hoursBefore.split(',')[2]}' WHERE day_of_week = ${dow}; SELECT 1`);

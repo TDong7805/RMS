@@ -74,9 +74,10 @@ public class ClockService {
     /**
      * Trạng thái màn hình chấm công. networkChecked = quán có cấu hình WiFi; face: none | pending | approved | rejected.
      * current: ca đang cho vào (chưa chấm); open: lần vào ca chưa tan.
+     * earlyMinutes: được vào ca sớm bao nhiêu phút trước giờ bắt đầu (Cổng nhân viên ghi "Mở chấm công lúc …").
      */
     public record ClockStatus(String ip, boolean networkChecked, boolean networkOk, FaceService.FaceStatus face, double threshold,
-                              DutyBrief current, DutyBrief next, OpenRecord open, List<TodayRow> recent) {}
+                              DutyBrief current, DutyBrief next, OpenRecord open, List<TodayRow> recent, int earlyMinutes) {}
 
     private final JdbcClient jdbc;
     private final DutyService duty;
@@ -178,7 +179,7 @@ public class ClockService {
                 rs.getString("source")))
             .list();
         return new ClockStatus(ip, networkChecked(), networkOk(ip), faces.status(me), thresholdFor(currentUser.get().role()),
-            open == null ? brief(currentDuty(me, now)) : null, brief(duty.next(me, now)), openOut, recent);
+            open == null ? brief(currentDuty(me, now)) : null, brief(duty.next(me, now)), openOut, recent, duty.earlyMinutes());
     }
 
     /** Các bước kiểm tra chung của vào ca / tan ca; trả độ lệch khuôn mặt. */

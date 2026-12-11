@@ -3,7 +3,7 @@ import { Field, SelectInput, TextArea } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { cancelPurchaseOrder, closePurchaseOrder, deletePurchaseDraft } from '@/api/warehouse-purchases';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { PURCHASE_CANCEL_REASON, PURCHASE_CLOSE_REASON } from './labels';
 import { wk } from './queries';
 
@@ -101,7 +101,7 @@ function ReasonDialog<R extends string>({
             options={(Object.keys(reasons) as R[]).map((r) => ({ value: r, label: reasons[r] }))}
           />
         </Field>
-        <Field label="Ghi chú" htmlFor="po-note" required={reason === 'other'} error={errors.note} hint={`${note.length}/255 ký tự`}>
+        <Field label="Ghi chú" htmlFor="po-note" required={reason === 'other'} error={errors.note} hint={charHint(note.length, 255)}>
           <TextArea id="po-note" rows={2} maxLength={255} value={note} invalid={Boolean(errors.note)} onChange={(e) => { setNote(e.target.value); setErrors((p) => ({ ...p, note: '' })); }} />
         </Field>
       </div>

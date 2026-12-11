@@ -1,4 +1,4 @@
-import { Construction } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -11,9 +11,11 @@ export interface PlaceholderPageProps {
   description?: string;
 }
 
+/** Trang báo "không tìm thấy" trong khu Quản lý / Kho / Thu ngân (đường dẫn gõ sai hoặc đã đổi). */
 export function PlaceholderPage({ title, parent, description }: PlaceholderPageProps) {
   const navigate = useNavigate();
-  const home = AREA_HOME[areaFromPath(useLocation().pathname)];
+  const area = areaFromPath(useLocation().pathname);
+  const home = AREA_HOME[area];
 
   return (
     <AppShell meta={{ label: title, parent }}>
@@ -22,9 +24,7 @@ export function PlaceholderPage({ title, parent, description }: PlaceholderPageP
           <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
             {title}
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
-            {description ?? 'Trang này đang được hoàn thiện trong phiên bản tiếp theo.'}
-          </p>
+          {description && <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{description}</p>}
         </div>
 
         <Card padded>
@@ -33,19 +33,18 @@ export function PlaceholderPage({ title, parent, description }: PlaceholderPageP
               className="grid h-12 w-12 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"
               aria-hidden
             >
-              <Construction size={22} strokeWidth={1.75} />
+              <SearchX size={22} strokeWidth={1.75} />
             </span>
             <div className="max-w-[440px]">
               <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                Chức năng đang được xây dựng
+                Đường dẫn có thể đã đổi hoặc bị gõ sai
               </p>
               <p className="mt-1 text-[13px] leading-5 text-[var(--text-muted)]">
-                Điều hướng và breadcrumb đã hoạt động. Nội dung chi tiết của mục “{title}” sẽ được
-                bổ sung khi hoàn thiện phần nghiệp vụ.
+                Chọn mục cần mở ở menu bên trái, hoặc quay về trang chính của khu.
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={() => navigate(home)}>
-              Về Dashboard
+              {area === 'cashier' ? 'Về sơ đồ bàn' : 'Về Tổng quan'}
             </Button>
           </div>
         </Card>

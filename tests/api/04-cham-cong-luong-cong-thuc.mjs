@@ -172,8 +172,10 @@ r = await bep.put(`/api/bep/recipes/${without.id}`, { lines: [{ ingredientId: op
 ok('lưu công thức: 2 nguyên liệu, có giá vốn', r.status === 200 && r.body.lines.length === 2 && r.body.cost >= 0, r.body);
 let st = await bep.get('/api/bep/stock-check');
 const ds = st.body.dishes.find((d) => d.id === without.id);
-const expected = Math.min(Math.floor(opts[0].stock / 0.15), Math.floor(opts[1].stock / 0.05));
-ok('kiểm tra nguyên liệu: số phần = min(tồn ÷ định lượng)', ds.hasRecipe && ds.portions === Math.min(expected, 99999), { ds, expected });
+// V35: số phần tính theo tồn ở Bếp & quầy (không phải tồn tổng của kho).
+const kq = (id) => Number(sql(`SELECT kitchen_qty FROM ingredients WHERE id = ${id}`));
+const expected = Math.min(Math.floor(kq(opts[0].id) / 0.15), Math.floor(kq(opts[1].id) / 0.05));
+ok('kiểm tra nguyên liệu: số phần = min(tồn tại bếp ÷ định lượng)', ds.hasRecipe && ds.portions === Math.min(expected, 99999), { ds, expected });
 ok('theo nguyên liệu: có mức tồn và món dùng', st.body.ingredients.some((i) => i.dishes.includes(without.name)), '');
 r = await bep.put(`/api/bep/recipes/${without.id}`, { lines: [] });
 ok('xóa hết dòng → Chưa có công thức', r.body.lines.length === 0 && !(await bep.get('/api/bep/stock-check')).body.dishes.find((d) => d.id === without.id).hasRecipe, r.body);

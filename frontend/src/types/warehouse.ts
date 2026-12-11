@@ -17,7 +17,14 @@ export interface Ingredient {
   /** Đơn vị kho (đơn vị tính): dùng cho tồn, xuất, kiểm kê. */
   unit: string;
   minLevel: number;
+  /** Tổng tồn của cả 2 nơi (Kho chính + Bếp & quầy). */
   onHand: number;
+  /** Phần tồn đang ở Bếp & quầy (V35); Kho chính = onHand − kitchenQty. */
+  kitchenQty: number;
+  /** Tối thiểu tại bếp; null = không báo sắp hết tại bếp. */
+  kitchenMin: number | null;
+  /** Tình trạng tồn tại bếp; null khi ngừng sử dụng hoặc chưa đặt tối thiểu tại bếp. */
+  kitchenLevel: StockLevel | null;
   /** Giá vốn bình quân cho 1 đơn vị kho; null = chưa có giá vốn (chưa từng nhập). */
   avgCost: number | null;
   status: IngredientStatus;
@@ -42,6 +49,7 @@ export interface IngredientInput {
   group: IngredientGroup | '';
   unit: string;
   minLevel: number;
+  kitchenMin: number | null;
   note: string;
   /** Chỉ khi thêm mới. */
   openingQty?: number;
@@ -86,6 +94,7 @@ export interface IngredientOption {
   active: boolean;
   avgCost: number | null;
   onHand: number;
+  kitchenQty: number;
 }
 
 /* ---------------------------------------------------------------- Sổ kho */
@@ -99,7 +108,11 @@ export type StockMoveType =
   | 'issue_waste'
   | 'issue_other'
   | 'issue_cancel'
-  | 'stocktake';
+  | 'stocktake'
+  | 'transfer_in'
+  | 'transfer_out'
+  | 'sale'
+  | 'sale_cancel';
 
 export interface StockMove {
   id: string;
@@ -110,6 +123,9 @@ export interface StockMove {
   /** Dương = tăng tồn, âm = giảm tồn (đơn vị kho). */
   qtyChange: number;
   balanceAfter: number;
+  /** Phần thay đổi và tồn sau ở Bếp & quầy (balanceAfter là tổng 2 nơi). */
+  kitchenChange: number;
+  kitchenAfter: number;
   /** Đơn giá cho 1 đơn vị kho: nhập = giá nhập đã quy đổi, xuất / điều chỉnh = giá vốn. */
   unitCost: number;
   by: string;
@@ -118,7 +134,7 @@ export interface StockMove {
 export interface StockCardFilter {
   from: string;
   to: string;
-  type: 'all' | 'in' | 'out' | 'adjust';
+  type: 'all' | 'in' | 'out' | 'transfer' | 'adjust';
   page: number;
 }
 
@@ -284,8 +300,8 @@ export interface StocktakeSummary {
 
 /* ---------------------------------------------------------------- Phiếu mua (API thật, UC-KHO-12..16) */
 
-/** Bộ lọc trạng thái danh sách: waiting = Chưa nhận + Nhận một phần. */
-export type PurchaseListStatus = 'all' | 'draft' | 'waiting' | 'received' | 'closed' | 'cancelled';
+/** Bộ lọc trạng thái danh sách: waiting = Chưa nhận + Nhận một phần; due_today / late = đang chờ và dự kiến về hôm nay / đã quá hạn. */
+export type PurchaseListStatus = 'all' | 'draft' | 'waiting' | 'due_today' | 'late' | 'received' | 'closed' | 'cancelled';
 
 export interface PurchaseOrderRow {
   id: string;
@@ -474,13 +490,18 @@ export interface DirectReceiptInput {
 
 /* ---------------------------------------------------------------- Xuất kho (UC-KHO-20, 21) */
 
-export type IssueReason = 'kitchen' | 'damaged' | 'expired' | 'other';
+/** 'kitchen' (xuất cho bếp) chỉ còn ở phiếu cũ; lập mới dùng 'transfer' / 'return' (V35). */
+export type IssueReason = 'kitchen' | 'damaged' | 'expired' | 'other' | 'transfer' | 'return';
+/** Nơi giữ hàng: Kho chính / Bếp & quầy. */
+export type StockLocation = 'main' | 'kitchen';
 
 export interface IssueRow {
   id: string;
   code: string;
   at: string;
   reason: IssueReason;
+  /** Nơi trừ hàng của phiếu hủy; null với phiếu chuyển / phiếu cũ. */
+  location: StockLocation | null;
   receiver: string;
   itemCount: number;
   value: number;
@@ -507,6 +528,7 @@ export interface IssueDetail {
   code: string;
   at: string;
   reason: IssueReason;
+  location: StockLocation | null;
   receiver: string;
   note: string;
   value: number;
@@ -522,6 +544,8 @@ export interface IssueDetail {
 
 export interface IssueInput {
   reason: IssueReason;
+  /** Bắt buộc với phiếu hủy (hư hỏng / hết hạn / khác). */
+  location: StockLocation | null;
   receiverId: string;
   note: string;
   lines: { ingredientId: string; qty: number | null }[];
@@ -542,6 +566,7 @@ export type StocktakeEventType = 'create' | 'submit' | 'matched' | 'approve' | '
 export interface StocktakeRow {
   id: string;
   code: string;
+  location: StockLocation;
   createdAt: string;
   scope: StocktakeScope;
   itemCount: number;
@@ -590,6 +615,7 @@ export interface StocktakeLine {
 export interface StocktakeDetail {
   id: string;
   code: string;
+  location: StockLocation;
   scope: StocktakeScope;
   groups: IngredientGroup[];
   note: string;
@@ -614,6 +640,7 @@ export interface StocktakeDetail {
 }
 
 export interface StocktakeCreateInput {
+  location: StockLocation;
   scope: StocktakeScope;
   groups: IngredientGroup[];
   ingredientIds: string[];

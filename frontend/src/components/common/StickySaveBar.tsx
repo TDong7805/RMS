@@ -31,18 +31,22 @@ export interface StickySaveBarProps {
 export function StickySaveBar({ dirty, saving, errorCount = 0, summary, idleText, saveLabel = 'Lưu', saveIcon, canSave, blockedText, extraActions, onSave, onDiscard, className }: StickySaveBarProps) {
   if (!dirty && !summary && !idleText) return null;
   const blocked = !(canSave ?? dirty);
-  const why = blocked ? blockedText ?? (dirty ? undefined : 'Chưa có thay đổi để lưu') : undefined;
+  // Bên trái đã có idleText ("Chưa có thay đổi"…) thì không lặp lại câu tương tự cạnh nút.
+  const why = blocked ? blockedText ?? (dirty || idleText ? undefined : 'Chưa có thay đổi để lưu') : undefined;
   return (
     <div className={cn('sticky bottom-0 z-20 -mx-4 mt-6 border-t border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(15,26,20,0.18)] sm:-mx-6 sm:px-6', className)}>
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 text-[13.5px]">
-          {errorCount > 0 ? (
-            <span className="font-semibold text-[var(--danger)]">Còn {errorCount} chỗ chưa đúng</span>
-          ) : dirty ? (
-            <span className="font-medium text-[var(--warning)]">Có thay đổi chưa lưu</span>
-          ) : idleText ? (
-            <span className="text-[var(--text-muted)]">{idleText}</span>
-          ) : null}
+          {/* Vùng đọc to cho trình đọc màn hình: báo "Còn n chỗ chưa đúng" ngay khi bấm Lưu mà form còn lỗi. */}
+          <span role="status" aria-live="polite">
+            {errorCount > 0 ? (
+              <span className="font-semibold text-[var(--danger)]">Còn {errorCount} chỗ chưa đúng</span>
+            ) : dirty ? (
+              <span className="font-medium text-[var(--warning)]">Có thay đổi chưa lưu</span>
+            ) : idleText ? (
+              <span className="text-[var(--text-muted)]">{idleText}</span>
+            ) : null}
+          </span>
           {summary ? <span className={cn('text-[var(--text-secondary)]', (dirty || errorCount > 0 || idleText) && 'ml-3')}>{summary}</span> : null}
         </div>
         {dirty && onDiscard ? <Button variant="ghost" onClick={onDiscard} disabled={saving}>Hủy thay đổi</Button> : null}

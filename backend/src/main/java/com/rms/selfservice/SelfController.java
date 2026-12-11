@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * "Thông tin của tôi" — Nhân viên phục vụ, Thu ngân, Nhân viên bếp (SecurityConfig: /api/toi/**):
+ * "Thông tin của tôi" — Nhân viên phục vụ, Thu ngân, Nhân viên bếp, Kho (SecurityConfig: /api/toi/**):
  * GET  /api/toi/profile                       hồ sơ
  * PUT  /api/toi/profile                       {email, phone}  (đổi mật khẩu: POST /api/auth/change-password)
  * GET  /api/toi/shifts?from&to                ca được phân (mặc định tháng này, tối đa 62 ngày)

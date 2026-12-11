@@ -4,7 +4,7 @@ import { Bot } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { BlockError } from '@/components/common/EmptyState';
-import { ChipSelect, Field, ImageUpload, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { ChipSelect, Field, ImageUpload, SelectInput, TextArea, TextInput, ToggleRow } from '@/components/common/Form';
 import { StickySaveBar } from '@/components/common/StickySaveBar';
 import { MENU_HOME, MenuFormHeader } from '@/features/dishes/MenuLayout';
 import { Segmented } from '@/components/common/Segmented';
@@ -13,9 +13,9 @@ import { DESCRIPTION_MAX, createDish, updateDish } from '@/api/dishes';
 import { qk, useAllergens, useCategories, useDish, useDishGroups } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatMoneyInput } from '@/lib/format';
 import { SPICY_LEVELS, formatDateTime } from '@/lib/labels';
-import type { DishInput, DishStatus } from '@/types';
+import type { DishInput } from '@/types';
 
 const EMPTY: DishInput = {
   name: '',
@@ -76,8 +76,8 @@ export function DishFormPage() {
         variantLabel: d.variantLabel ?? '',
       };
       setForm(next);
-      setPriceText(String(d.price));
-      setInitial(JSON.stringify({ form: next, priceText: String(d.price) }));
+      setPriceText(formatMoneyInput(String(d.price)));
+      setInitial(JSON.stringify({ form: next, priceText: formatMoneyInput(String(d.price)) }));
       setLoaded(true);
     }
   }, [dishQuery.data, isEdit, loaded, id]);
@@ -143,13 +143,13 @@ export function DishFormPage() {
         ) : !loaded ? (
           <Card padded><div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div></Card>
         ) : (
-          <form id="dish-form" onSubmit={submit} noValidate className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <form id="dish-form" onSubmit={submit} noValidate className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               <Card padded>
                 <CardHeader title="Thông tin cơ bản" />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Tên món" htmlFor="d-name" required error={errors.name} className="sm:col-span-2">
-                    <TextInput id="d-name" value={form.name} maxLength={120} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="VD: Gỏi cuốn tôm thịt" />
+                    <TextInput id="d-name" value={form.name} maxLength={120} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="VD: Ribeye bò Úc 300g" />
                   </Field>
                   <Field label="Danh mục món" htmlFor="d-cat" required error={errors.categoryId}>
                     <SelectInput
@@ -161,14 +161,14 @@ export function DishFormPage() {
                       options={categories.map((c) => ({ value: c.id, label: c.active ? c.name : `${c.name} (ngừng hoạt động)`, disabled: !c.active }))}
                     />
                   </Field>
-                  <Field label="Đơn giá (VND)" htmlFor="d-price" required error={errors.price} hint={Number.isFinite(priceNumber) && priceText ? formatCurrency(priceNumber) : 'Số không âm'}>
+                  <Field label="Đơn giá (VND)" htmlFor="d-price" required error={errors.price} hint={Number.isFinite(priceNumber) && priceText ? formatCurrency(priceNumber) : 'Nhập số, dấu chấm tự thêm'}>
                     <TextInput
                       id="d-price"
                       inputMode="numeric"
                       value={priceText}
                       invalid={Boolean(errors.price)}
-                      onChange={(e) => { setPriceText(e.target.value); setErrors((p) => ({ ...p, price: '' })); }}
-                      placeholder="35000"
+                      onChange={(e) => { setPriceText(formatMoneyInput(e.target.value)); setErrors((p) => ({ ...p, price: '' })); }}
+                      placeholder="VD: 395.000"
                     />
                   </Field>
                   <Field label="Nhóm hiển thị" htmlFor="d-group" error={errors.groupId} hint="Gộp nhiều món cùng loại thành một thẻ trên trang gọi món (vd. Nước ngọt có ga)">
@@ -185,22 +185,22 @@ export function DishFormPage() {
                     <TextInput id="d-variant" value={form.variantLabel ?? ''} maxLength={40} disabled={!form.groupId} invalid={Boolean(errors.variantLabel)} onChange={(e) => set('variantLabel', e.target.value)} placeholder="Bỏ trống = dùng tên món" />
                   </Field>
                   <Field label="Mô tả" htmlFor="d-desc" error={errors.description} hint={`${form.description.length}/${DESCRIPTION_MAX} ký tự`} className="sm:col-span-2">
-                    <TextArea id="d-desc" rows={3} maxLength={DESCRIPTION_MAX} value={form.description} invalid={Boolean(errors.description)} onChange={(e) => set('description', e.target.value)} placeholder="Hương vị, cách chế biến, khẩu phần…" />
+                    <TextArea id="d-desc" rows={3} maxLength={DESCRIPTION_MAX} value={form.description} invalid={Boolean(errors.description)} onChange={(e) => set('description', e.target.value)} placeholder="VD: Ribeye nướng than, mềm và nhiều vân mỡ, kèm khoai nghiền." />
                   </Field>
                 </div>
               </Card>
 
               <Card padded>
                 <CardHeader
-                  title="Dữ liệu cho AI tư vấn"
+                  title="Thành phần và dị ứng"
                   icon={<Bot size={17} />}
-                  description="AI chỉ trả lời dựa trên dữ liệu được khai báo tại đây; thiếu dữ liệu thì AI không khẳng định."
+                  description="Phục vụ và trợ lý dùng phần này để trả lời khách. Chưa khai báo thì trợ lý không khẳng định."
                 />
                 <div className="mt-4 space-y-4">
                   <Field label="Thành phần chính" htmlFor="d-ing" error={errors.ingredients} hint="Liệt kê nguyên liệu, cách nhau bởi dấu phẩy">
-                    <TextArea id="d-ing" rows={2} maxLength={500} value={form.ingredients} invalid={Boolean(errors.ingredients)} onChange={(e) => set('ingredients', e.target.value)} placeholder="Tôm, thịt ba chỉ, bún, rau sống…" />
+                    <TextArea id="d-ing" rows={2} maxLength={500} value={form.ingredients} invalid={Boolean(errors.ingredients)} onChange={(e) => set('ingredients', e.target.value)} placeholder="VD: Thăn lưng bò Úc, bơ tỏi, khoai tây, măng tây" />
                   </Field>
-                  <Field label="Chất gây dị ứng" hint="AI luôn kèm cảnh báo nguy cơ nhiễm chéo khi khách hỏi về dị ứng">
+                  <Field label="Chất gây dị ứng" hint="Khi khách hỏi về dị ứng, trợ lý luôn nhắc thêm nguy cơ lẫn từ món khác trong bếp">
                     <ChipSelect ariaLabel="Chọn chất gây dị ứng" options={allergenOptions} value={form.allergens} onChange={(v) => set('allergens', v)} />
                   </Field>
                   <Field label="Mức cay">
@@ -215,7 +215,8 @@ export function DishFormPage() {
               </Card>
             </div>
 
-            <div className="min-w-0 space-y-4">
+            {/* Dưới 1280: Ảnh + Đang bán nằm dưới form, 2 ô cạnh nhau (từ 640px); từ 1280 thành cột phải 300px. */}
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:flex xl:flex-col">
               <Card padded>
                 <CardHeader title="Ảnh món ăn" />
                 <div className="mt-3">
@@ -223,23 +224,22 @@ export function DishFormPage() {
                 </div>
               </Card>
               <Card padded>
-                <CardHeader title="Trạng thái bán" />
-                <div className="mt-3">
-                  <Segmented<DishStatus>
-                    ariaLabel="Trạng thái bán"
-                    value={form.status}
-                    onChange={(v) => set('status', v)}
-                    options={[{ value: 'selling', label: 'Đang bán' }, { value: 'stopped', label: 'Ngừng bán' }]}
-                  />
-                  <p className="mt-2 text-[12px] leading-5 text-[var(--text-muted)]">Món ngừng bán vẫn được giữ trong lịch sử, chỉ không được chọn cho đơn hàng mới.</p>
-                </div>
+                <ToggleRow
+                  title="Đang bán"
+                  description="Tắt: món ẩn khỏi thực đơn, khách không gọi được. Hóa đơn cũ vẫn giữ nguyên."
+                  checked={form.status === 'selling'}
+                  onChange={(v) => set('status', v ? 'selling' : 'stopped')}
+                />
+                {isEdit && dishQuery.data?.soldOutToday ? (
+                  <p className="mt-2 text-[12.5px] leading-5 text-[var(--warning)]">Bếp đã báo món hết hôm nay. Qua ngày mới món tự bán lại, không cần tắt.</p>
+                ) : null}
               </Card>
             </div>
           </form>
         )}
         {guard.dialog}
         {loaded ? (
-          <StickySaveBar dirty={dirty} saving={mutation.isPending} errorCount={errorCount} idleText={isEdit ? 'Chưa có thay đổi' : 'Điền thông tin món rồi bấm Thêm món'} saveLabel={isEdit ? 'Lưu' : 'Thêm món'} onSave={() => submit()} onDiscard={discard} />
+          <StickySaveBar dirty={dirty} saving={mutation.isPending} errorCount={errorCount} idleText={isEdit ? 'Chưa có thay đổi' : 'Điền tên, danh mục và giá rồi bấm Thêm món'} saveLabel={isEdit ? 'Lưu' : 'Thêm món'} onSave={() => submit()} onDiscard={discard} />
         ) : null}
       </div>
     </AppShell>

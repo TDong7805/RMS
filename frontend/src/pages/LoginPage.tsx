@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, Info, LockKeyhole, LogIn, UserRound } from 'lucide-react';
+import { CircleAlert, Info, LockKeyhole, UserRound } from 'lucide-react';
 import { login } from '@/api/auth';
 import { AuthField } from '@/components/auth/AuthField';
 import { AuthLayout } from '@/components/auth/AuthLayout';
@@ -71,11 +71,11 @@ export default function LoginPage() {
       <div className="rm-animate-in">
         <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Đăng nhập</h1>
         <p className="mt-1.5 text-[14.5px] text-[var(--text-secondary)]">
-          Dành cho nhân viên nhà hàng. Dùng tài khoản do quản lý cấp.
+          Dùng tài khoản do quản lý cấp cho bạn.
         </p>
 
         {sessionExpired ? (
-          <div className="mt-6 flex gap-2.5 rounded-item border border-[var(--info)]/25 bg-[var(--info-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
+          <div className="mt-6 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--info)_25%,transparent)] bg-[var(--info-soft)] px-3.5 py-3 text-[13.5px] text-[var(--text-primary)]">
             <Info size={17} className="mt-0.5 shrink-0 text-[var(--info)]" aria-hidden />
             <span>Vui lòng đăng nhập để tiếp tục. Sau khi đăng nhập bạn sẽ quay lại trang đang mở.</span>
           </div>
@@ -84,7 +84,7 @@ export default function LoginPage() {
         {formError ? (
           <div
             role="alert"
-            className="mt-6 flex gap-2.5 rounded-item border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
+            className="mt-6 flex gap-2.5 rounded-item border border-[color-mix(in_srgb,var(--danger)_25%,transparent)] bg-[var(--danger-soft)] px-3.5 py-3 text-[13.5px] font-medium text-[var(--danger)]"
           >
             <CircleAlert size={17} className="mt-0.5 shrink-0" aria-hidden />
             <span>{formError}</span>
@@ -99,7 +99,7 @@ export default function LoginPage() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             error={fieldErrors.username}
-            placeholder="vd. linh.tran"
+            placeholder="Ví dụ: linh.tran"
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
@@ -114,49 +114,53 @@ export default function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={fieldErrors.password}
-            placeholder="Nhập mật khẩu"
             autoComplete="current-password"
           />
 
-          <div className="flex items-center justify-between gap-3">
-            <label className="flex cursor-pointer select-none items-center gap-2 text-[13.5px] text-[var(--text-secondary)]">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="h-4 w-4 cursor-pointer rounded accent-[var(--accent)]"
-              />
-              Ghi nhớ đăng nhập
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowForgot((v) => !v)}
-              aria-expanded={showForgot}
-              className="text-[13.5px] font-semibold text-[var(--accent)] hover:underline"
-            >
-              Quên mật khẩu?
-            </button>
+          <div className="!mt-2">
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex min-h-11 cursor-pointer select-none items-center gap-2 text-[13.5px] font-medium text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  aria-describedby="remember-hint"
+                  className="h-4 w-4 cursor-pointer rounded accent-[var(--accent)]"
+                />
+                Giữ đăng nhập trên máy này
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowForgot((v) => !v)}
+                aria-expanded={showForgot}
+                aria-controls="forgot-note"
+                className="min-h-11 whitespace-nowrap rounded-[4px] px-0.5 text-[13.5px] font-semibold text-[var(--accent)] underline-offset-[3px] hover:underline"
+              >
+                Quên mật khẩu?
+              </button>
+            </div>
+            <p id="remember-hint" className="-mt-2 pl-6 text-[12.5px] text-[var(--text-muted)]">
+              Không chọn nếu máy dùng chung.
+            </p>
           </div>
 
           {showForgot ? (
-            <div className="rm-animate-in rounded-item border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-3 text-[13px] leading-6 text-[var(--text-secondary)]">
-              Hệ thống không tự đặt lại mật khẩu. Hãy liên hệ <b className="text-[var(--text-primary)]">Quản lý nhà hàng</b>{' '}
-              để được cấp mật khẩu mới — bạn sẽ đổi lại mật khẩu của riêng mình ở lần đăng nhập kế tiếp.
+            <div
+              id="forgot-note"
+              className="rm-animate-in flex gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-3 text-[13.5px] leading-[1.5] text-[var(--text-secondary)]"
+            >
+              <Info size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden />
+              <span>Nhờ quản lý đặt lại mật khẩu cho bạn. Lần đăng nhập sau, bạn sẽ tự đặt mật khẩu mới.</span>
             </div>
           ) : null}
 
-          <Button
-            type="submit"
-            loading={mutation.isPending}
-            leadingIcon={<LogIn size={17} strokeWidth={2} aria-hidden />}
-            className="h-11 w-full text-[15px]"
-          >
+          <Button type="submit" loading={mutation.isPending} className="h-[46px] w-full text-[15px]">
             {mutation.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">
-          Chưa có tài khoản? Liên hệ quản lý nhà hàng để được cấp.
+          Chưa có tài khoản? Nhờ quản lý cấp cho bạn.
         </p>
       </div>
     </AuthLayout>

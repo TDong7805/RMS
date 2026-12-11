@@ -319,7 +319,7 @@ Theo mục B5 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md`. Đọc từ trên xu�
 - **Dòng phiếu test cần test lại:** cả trang 5 (5.1–5.11, đã viết lại trong `KICH_BAN_TEST.md` và `phieu-test.html`).
 - **Kết quả test trang 5 (26/11/2026):** 11/11 đạt — ghi vào `docs/kiem-thu/ket-qua/ket-qua-test-rms-20261126-trang5.json` (gộp kết quả đợt 1, thay phần trang 5).
 - **Chỉnh sau test:** biểu đồ Doanh thu và Giờ đông khách giãn vừa chiều cao khung bên cạnh (hết khoảng trắng, cả khi menu ghim / thu gọn); danh sách Đang lên / đang xuống giãn đều theo khung Kho; ghi chú "Chỉ đếm bàn có ghi số khách" chuyển thành biểu tượng ⓘ để 4 thẻ số cao bằng nhau; ô chọn thời gian tự đóng sau khi chọn. Thêm vào quy tắc 2 của `QUY_TAC_GIAO_DIEN.md`.
-- **Chưa xong:** dữ liệu mẫu (cả `rms_db`: 694 đơn) chưa đơn nào ghi số khách → thẻ Số khách và chế độ "Số khách" ở Giờ đông khách gần như toàn 0. **Đã chốt 26/11/2026:** tạm để nguyên; sau này làm bộ dữ liệu kinh doanh 2 năm (phục vụ dự báo) thì ghi số khách cho đơn luôn một lượt.
+- **Chưa xong:** dữ liệu mẫu (cả `rms_db`: 694 đơn) chưa đơn nào ghi số khách → thẻ Số khách và chế độ "Số khách" ở Giờ đông khách gần như toàn 0. **Đã chốt 26/11/2026:** tạm để nguyên, ghi số khách khi làm bộ dữ liệu bán hàng mới. **Đã xong 11/12/2026:** bộ dữ liệu mẫu 2 tháng ghi số khách cho mọi đơn (xem Phiên 23 ở cuối file).
 
 ## Sửa giao diện theo quy tắc – nhóm 3: Thực đơn (26/11/2026)
 
@@ -448,7 +448,7 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - **Chatbot AI:** để sau (hướng dự kiến: mô hình ngôn ngữ qua API + công cụ chỉ đọc thực đơn, không cho AI đọc thẳng CSDL).
 - **Mở bàn** (18/11/2026, người dùng chốt A1–A8): mã QR chỉ gửi được món khi thu ngân đã mở bàn. Mở bàn = tạo đơn rỗng (người mở, số khách, phiếu đặt) — `POST /api/thu-ngan/tables/{id}/open`; đóng bàn chưa gọi món `POST /api/thu-ngan/orders/{id}/close` (có món thì dùng Hủy đơn); tự đóng bàn mở quá N phút chưa gọi món (tác vụ mỗi phút; Cấu hình hệ thống → Gọi món tại bàn, `GET/PUT /api/settings/ordering`, mặc định 30, 0 = tắt; migration V18); bàn đặt trước có nút "Khách đã đến – Mở bàn" (phiếu đặt → seated). Trang khách: bàn chưa mở thì viên "Bàn chưa mở" trên ảnh bìa, giỏ báo và khóa nút Gửi, gợi ý gọi nhân viên "Mở bàn giúp tôi"; bàn đóng / lượt khách mới thì xóa giỏ chưa gửi. Kiểm thử API 19/19 (`api-open.mjs`) + giao diện 9/9; các bộ cũ cập nhật thêm bước mở bàn: 25/25, 70/70, 55/55, kho 46/46. Đặc tả thêm UC-TN-14, UC-KH-03 ngoại lệ 7e; kịch bản test thêm A2b, B22–B25.
 - **Kiểm thử tự động mức API – đưa vào repo** (18/11/2026): 11 bộ trong `tests/api/`, chạy `node tests/run-all.mjs` (hướng dẫn: `tests/README.md`). Cấu hình chung `tests/lib/env.mjs` (mặc định backend 8080 + CSDL `rms_test`, từ chối `rms_db`), file mẫu chấm công ở `tests/fixtures/`. Đã viết lại các bộ còn dữ liệu Green Lotus (tài khoản, món ăn, chatbot) theo dữ liệu Royal Beef. Kết quả trên CSDL sạch: **437/437 bước đạt**.
-- **Khi nào làm kiểm thử đơn vị JUnit (mức c):** chưa làm. Bắt đầu khi **làm chức năng Đề xuất nhập hàng / dự báo** (sau buổi họp 21/11/2026 chốt phương pháp) — viết JUnit cho công thức dự báo ngay lúc viết công thức, vì sai số khó thấy bằng mắt. Sau đó bổ sung dần cho: tính tiền hóa đơn (giảm giá, VAT, làm tròn), giá vốn bình quân khi nhập kho, tính lương từ chấm công. Cũng viết JUnit **trước khi sửa lớn** (tách / gộp service) các phần trên để biết có làm hỏng không. Các phần còn lại (CRUD, phân quyền) đã có kiểm thử API phủ, không cần JUnit.
+- **Khi nào làm kiểm thử đơn vị JUnit (mức c):** chưa làm. Ưu tiên các phép tính khó thấy sai bằng mắt: tính tiền hóa đơn (giảm giá, VAT, làm tròn), giá vốn bình quân khi nhập kho, tính lương từ chấm công. Cũng viết JUnit **trước khi sửa lớn** (tách / gộp service) các phần trên để biết có làm hỏng không. Các phần còn lại (CRUD, phân quyền) đã có kiểm thử API phủ, không cần JUnit.
 
 
 ## Làm lại giao diện trang gọi món QR theo "Bếp than đêm" (02–03/12/2026)
@@ -521,3 +521,64 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
   - cối tiêu, thớt, chậu hương thảo trên quầy (nét vẽ cùng kiểu hoạ tiết nền).
 - Người dùng bật "giảm chuyển động" thì hơi nóng / Zzz đứng yên, dụng cụ không lắc.
 - **Bản mẫu:** `docs/ke-hoach/mau-noi-bo/qr-dau-trang/chu-nghe-thuat.html`.
+
+## Khu nhân viên lần 1: giao diện Thu ngân + Cổng nhân viên (10/12/2026, nhánh `ui/quan-ly-mau-cham`, chưa commit)
+- **Màu và kiểu chung:** Thu ngân và Cổng nhân viên dùng bộ màu chàm, bo góc nhỏ giống khu Quản lý / Kho.
+- **Màn quầy Thu ngân** (hướng "Dải việc trên, sơ đồ rộng"):
+  - Thanh trên có tab Sơ đồ bàn / Đơn hàng / Yêu cầu / Hóa đơn, ô tìm bàn, tiền đã thu hôm nay, giờ, chuông, nút tài khoản (Thông báo, Đổi mật khẩu, Đăng xuất).
+  - Dải "Cần làm ngay": 2 việc gấp nhất (khách gọi tính tiền / chờ thu tiền, rồi bàn chờ món lâu), còn lại gom "Xem thêm".
+  - Dải giờ lịch đặt hôm nay (6 tiếng quanh giờ hiện tại, vạch đỏ = bây giờ, luôn 2 hàng, hết chỗ gom "+N"). Bấm một lịch → thẻ nhỏ: khách đã đến (mở bàn), mở lịch, xem bàn. Có lịch trễ từ trước, lịch đã xử lý, nút Thêm lịch.
+  - Sơ đồ rộng hết màn, bàn tô nhạt + viền + chữ trạng thái. Đổi chữ "Quá giờ" thành "Chờ món lâu" (món chờ bếp quá số phút cấu hình). Bỏ cột trái "Bàn đang có khách".
+  - Đơn hàng, Hóa đơn: bấm cả dòng để mở chi tiết. "SL" → "Số lượng".
+  - Sửa lỗi: nút "Xác nhận thanh toán" khóa khi tiền mặt khách đưa chưa đủ.
+- **Cổng nhân viên:**
+  - Điện thoại: đầu trang có dải tuần + dải giờ ca, thẻ vào / tan ca, nhắc đăng ký khuôn mặt, ô chức năng, thanh dưới Hôm nay / Ca làm / Phiếu lương / Hồ sơ.
+  - Máy tính: hồ sơ, ca tiếp theo, lịch ca tháng (bấm ngày → bảng tuần), 4 thẻ số (ca tuần này, giờ công tháng, phiếu lương mới nhất, thông báo), chấm công gần đây. Trang Ca làm là bảng tuần ngày × ca, ghi đã chấm / chấm lệch ca / không chấm công.
+  - **Nhân viên kho** được dùng Cổng nhân viên (tự chấm công khuôn mặt, xem ca, phiếu lương); lối vào trong menu tài khoản khu Kho. Quản lý vẫn không có.
+- **Chủ dự án chốt (làm ở bước sau):**
+  - "Gọi nhân viên" đổi thành **"Nhắn nhà hàng"** (khung tin nhắn bàn ↔ thu ngân, thu ngân điều phục vụ bằng bộ đàm, app Phục vụ không nhận yêu cầu nữa).
+  - Lịch đặt website chưa xếp bàn tính vào sức chứa khu.
+  - Bỏ các chức năng chỉ có trên nhánh develop (kết ca kiểm két, duyệt giảm giá > 10%, chia hóa đơn, hủy món đã làm, mã PIN).
+- **Kiểm thử:** API trên rms_test sạch 960/961. Bước hỏng của bộ 05 cần lịch đặt trong 2 giờ tới, chạy sau 20:00 thì không còn; không do sửa đổi.
+
+### Lần 1 — phần làm tiếp 11/12/2026 (Phiên 15–16)
+- **Test chạy được cả khuya:** test tự mở giờ phục vụ cả ngày (trả lại khi xong), dùng ngày theo giờ máy, tự tạo / tự dọn lịch đặt và chấm công cần cho bước test. Bộ test dừng giữa chừng giờ tính là không đạt.
+- **Cổng nhân viên:** khung riêng có đường dẫn "Tổng quan › …" và nút quay lại; Ca làm ghi Đã chấm / Đang trong ca / Chấm lệch ca / Thiếu giờ ra; thẻ Vào / tan ca ghi "Mở chấm công lúc …" khi chưa tới giờ; Hồ sơ có khối khuôn mặt + nút Đăng ký; máy tính có bảng Lịch sử chấm công (tổng giờ) và Phiếu lương; thẻ số "Trễ / về sớm tháng N" thay thẻ thông báo. Kho: bỏ "Thông báo" trùng ở menu trái; Quản lý: bỏ "Cài đặt" trùng ở menu tài khoản. Cột nhỏ ở tổng quan có ô số liệu khi rê / chạm / dùng phím mũi tên.
+- **Thu ngân:** chú thích "Đang giữ bàn"; chân khung bàn báo "Còn N món bếp chưa làm xong"; tab "Tất cả tầng" chỉ hiện khi mọi tầng vừa khung; dải lịch báo lịch tiếp theo khi mấy giờ tới chưa có lịch; nút quay lại có viền.
+- **"Nhắn nhà hàng" thay "Gọi nhân viên" (V37):** khung tin nhắn bàn (QR) ↔ thu ngân, tự trả lời, "Đã xem", 200 ký tự / tin, 30 tin / lượt, cách nhau 3 giây; bàn chưa mở chỉ có "Nhờ mở bàn"; thanh toán / hủy đơn / đóng bàn thì đóng khung, chuyển bàn thì đi theo. Thu ngân: bàn "Khách nhắn" trên sơ đồ, đầu "Cần làm ngay", phần tin nhắn trong khung bàn và tab Yêu cầu. Phục vụ không nhận yêu cầu của khách nữa (tab đổi thành "Xác nhận" — chỉ còn xác nhận đơn QR). Nút trên trang QR vẫn là biểu tượng chuông.
+- **Lỗi #1:** lịch đặt chưa xếp bàn cùng khu, chồng giờ được tính giữ chỗ khi kiểm tra sức chứa khu.
+- **Đặc tả Word:** `DacTa_UC_DatMon_Bep_ThuNgan.docx` (UC-KH-05 Nhắn nhà hàng, UC-TN-01 giao diện mới, UC-TN-06, mục 6.4, tác nhân, mục mới 14 Cổng nhân viên UC-NV-01…04); `CodeUC_QLNH.docx` (quy tắc sức chứa khu).
+- **Kiểm thử:** `-ResetTest` rồi chạy toàn bộ: 979/979 (bộ mới `23-nhan-nha-hang`, thêm bước lỗi #1 ở bộ 17).
+- **Để sau:** dọn phần sót của "Gọi nhân viên" ở đợt rà cắt gọn code; X6 phân trang Chấm công nhân viên; X12 Kho tràn ngang ở 390px; X13 cột nhỏ nhạt; sơ đồ một tầng cuộn dọc nhẹ ở 1366×650; tự đăng xuất máy dùng chung.
+
+
+### Lần 2 — khu Bếp và trang đăng nhập 11/12/2026 (Phiên 18–19)
+- **Trang đăng nhập / Đổi mật khẩu:** mảng phải nền sáng vệt màu chàm, danh sách 5 khu (việc chính + nơi vào); "Giữ đăng nhập trên máy này" + dòng nhắc "Không chọn nếu máy dùng chung."; câu "Quên mật khẩu?" mới; bỏ nút sáng / tối (trang luôn sáng); nút con mắt 44px.
+- **Màn hình bếp chia 3 cột:** Mới gọi (nút lớn "Bắt đầu" cuối thẻ) · Đang làm (ô ✓ từng món, nút "Xong cả bàn") · Chờ mang ra ("Mang món này", "Mang đi cả bàn", "Trả lại"). Nút "…" trên thẻ mở bảng từng món ghi đợt / giờ, có Hủy món / Bắt đầu / Xong và xem chi tiết đơn. Một bàn gọi thêm khi đợt trước đang làm thì có ở cả hai cột, có nhãn "Gọi thêm" / "Có món đang làm".
+- **Dải "Đang chờ làm"** luôn hiện dưới đáy (gộp số phần từng món), bấm để mở bảng Tổng hợp món. Cách xem Theo món cũng chia theo cột, gộp "T01 ×3". Màn hẹp dưới 1024px chọn cột bằng tab.
+- **Màu:** khung chàm như khu nhân viên; giữ màu trạng thái quen thuộc (xanh dương Mới, cam Đang làm, xanh lá Xong); món trễ chỉ hiện ở ô phút + viền thẻ theo mốc trong Cài đặt; ghi chú khung viền có biểu tượng; nền tối trung tính. Bo góc 8px.
+- **Đọc từ xa / bấm bằng tay:** tên món 20px, ghi chú 16px đậm, bỏ mã đơn trên thẻ, giờ chờ "65′" (dưới 100 phút); mọi nút ≥ 44px ở cả 3 trang. Số đếm trên nút, đầu cột và dải dưới đều tính theo phần.
+- **Cài đặt màn hình:** bỏ mục "Số cột thẻ". Phím tắt giữ nguyên, đánh số nối cột Mới gọi rồi Đang làm, số chỉ hiện khi có bấm bàn phím; Enter làm nút lớn của thẻ. Món tạm hết: nút ghi việc ("Báo tạm hết" / "Bán lại").
+- **Kiểm tra nguyên liệu:** sửa câu sai "Bán món không tự trừ kho" thành "Món xuống bếp đã tự trừ nguyên liệu trong kho, hủy món thì cộng lại…"; "Giới hạn bởi" → "Hết trước vì"; "Nhập công thức →".
+- **Công thức món:** bếp không xem giá vốn / % giá bán nữa; cột "Lượng cho 1 phần"; một nút "Thêm nguyên liệu".
+- **Kiểm tra:** Impeccable chấm khu Bếp 27/40 → 31/40, kỹ thuật 13/20 → 16/20, sau đó sửa tiếp toàn bộ lỗi còn lại; không tràn ngang 820–1440; tsc + eslint sạch. Không đổi backend.
+- **Để sau:** nút Hoàn tác cho "Đã mang đi" (cần thêm API).
+
+### Lần 3 — khu Phục vụ (điện thoại) 11/12/2026 (Phiên 20–21)
+- **Màu và khung:** khu Phục vụ dùng bộ màu chàm, bo góc nhỏ như các khu nhân viên. Thanh trên ghi tên trang + dòng ca ("Đã vào ca · Ca … · khu"), nút quay lại khi gọi món; tên tab trình duyệt theo trang ("Việc · Phục vụ — Royal Beef").
+- **Trang "Việc" (trang đầu, `/phuc-vu`):** gộp 3 loại việc — Cần xác nhận (đơn khách gửi qua QR), Mang món ra (món bếp nấu xong, theo bàn, ghi "chờ lâu n′" từ 5 phút), Khách đặt sắp đến ("Hẹn 13:30 — còn n phút"). Nút "Khu của tôi / Tất cả khu". Đơn quá giờ có dải đỏ "Khách chờ n phút" trên đầu thẻ. Số trên tab Việc = số trên nút "Khu của tôi" (chỉ việc phải làm ngay; khách đặt có số riêng). Thanh dưới còn 3 tab: Việc / Sơ đồ bàn / Thực đơn. Đường dẫn cũ `/phuc-vu/yeu-cau`, `/mon-xong` chuyển về trang Việc.
+- **Sơ đồ bàn (`/phuc-vu/so-do`):** thẻ bàn tô nhạt + viền + chữ trạng thái giống Thu ngân, màu hồng riêng cho "Chờ xác nhận"; "Quá giờ" → "Bếp làm lâu"; thêm "n món xong"; bỏ trạng thái sót "Khách đang gọi". Bảng bàn là hộp thoại đúng chuẩn (Esc đóng, giữ con trỏ bàn phím, trả về thẻ bàn); từ 768px là khung bên phải, lưới còn 2 cột. Số khách gọn 1 dòng + nút "Đổi", đặt dưới danh sách món. Chú thích màu ở kiểu xem sơ đồ. Bấm việc ở trang Việc mở sẵn đúng bàn.
+- **Gọi món hộ khách:** tiêu đề "Gọi món · Bàn X", ẩn thanh tab khi đang gọi, giỏ giữ theo từng bàn khi tải lại trang, rời trang thì hỏi lại; giỏ là hộp thoại chuẩn, ghi chú món dòng riêng; ô tìm món có nhãn, cao 48px.
+- **"Của tôi" chuyển sang Cổng nhân viên:** phục vụ chấm công, xem ca, phiếu lương, hồ sơ ở `/nhan-vien` (có "Về khu Phục vụ"); dải "Chưa vào ca — chỉ xem" trong khu Phục vụ có nút Chấm công mở Cổng; không tự nhảy sang trang chấm công nữa. Thông báo phục vụ: đơn → `/phuc-vu?order=…`, chấm công → `/nhan-vien`.
+- **Kiểm tra:** Impeccable chấm khu Phục vụ 25/40 → 28/40, kỹ thuật 12/20 → 15/20, rồi sửa tiếp các lỗi chủ dự án chọn (đơn quá giờ, số đếm, nhãn đọc màn hình, tên tab, ô tìm, màu viết cứng); không tràn ngang 390 / 768; tsc + eslint sạch. Test API `-ResetTest` rồi chạy toàn bộ: 979/979.
+- **Để sau:** trang gọi món dạng danh sách gọn 1 dòng (tên · giá · nút cộng trừ, dấu dị ứng); xác nhận / bỏ món ngay trong bảng bàn thay vì chuyển sang trang Việc; bàn "Ngưng dùng" trên sơ đồ chữ hơi nhạt (4,49:1, bàn đã tắt nên không bắt buộc).
+
+### Việc nhỏ còn sót — Thu ngân, Bếp (11/12/2026, Phiên 22, rms_test)
+- **Chấm công nhân viên** (Cổng nhân viên): thêm ô "Tìm theo tên nhân viên" (gõ không dấu cũng được, lọc cả bảng lẫn khung Tổng giờ) và chia trang 20 lượt; đổi bộ lọc thì về trang 1.
+- **Hóa đơn đã hủy:** bỏ nút In hóa đơn trong hộp xem hóa đơn (chỉ để xem lại, tránh đưa nhầm cho khách).
+- **Tự đăng xuất máy dùng chung** (`components/auth/IdleLogout.tsx`, gắn ở gốc app): Thu ngân, Quản lý, Kho để yên 15 phút → hộp "Sắp tự đăng xuất" đếm 60 giây (Vẫn làm tiếp / Đăng xuất ngay), hết giờ thì đăng xuất. Nhiều thẻ cùng tài khoản dùng chung mốc thao tác (không đăng xuất nhau sai lúc). Bếp và Phục vụ không áp dụng.
+- **Bếp — Hoàn tác "Đã mang đi":** bấm Đã mang đi / Mang đi cả bàn xong, thông báo có nút Hoàn tác trong 10 giây → món quay lại cột Chờ mang ra. API mới `POST /api/bep/items/unserve` {ids} (máy chủ nhận trong 60 giây, bàn đã lập hóa đơn thì từ chối). "Trả lại" (món đã xong, 30 phút) giữ nguyên.
+- Test API: `02-dat-mon-bep.mjs` thêm 6 bước Hoàn tác mang đi. Toàn bộ 985/985 trên rms_test sạch (22 bộ), sau đó thêm 1 bước ở `06-kho.mjs` chạy riêng đạt → tổng 986 bước.
+- **Chấm lại Chấm công nhân viên** (critique A+B, `.impeccable/critique/2026-12-11T09-30-00Z__nguyen-lieu-cham-cong.md`): 28/40. Đã sửa P1 + P2: 3 ô số tính theo ô tìm (ghi "theo ô tìm"); ô chọn nhân viên và ô tìm loại trừ nhau (dùng ô này thì xóa ô kia); danh sách ngắn lại thì lùi về trang cuối còn dòng; tìm không thấy có nút "Xóa lọc"; bảng vừa khung ở 1280 (minWidth 900 → 860); cột thao tác có chữ ẩn. Để sau (P3): sắp xếp / lọc "Chỉ thiếu giờ ra", thùng rác đỏ mọi dòng, thứ tự danh sách Tổng giờ, vùng bấm 32px.
+- Sơ đồ một tầng ở 1366×650 cuộn dọc: **giữ nguyên, đóng mục** (chủ dự án chốt — khung còn ~365px, ở mức 60% sơ đồ cần ~530px; màn quầy thường cao 768 trở lên).
+- Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: UC-BEP-03 thêm luồng 5a Hoàn tác; Thu ngân thêm 4d tự đăng xuất; UC-TN-09 nút In không có ở hóa đơn đã hủy; UC-TN-11 thêm ô tìm tên + 20 lượt mỗi trang.

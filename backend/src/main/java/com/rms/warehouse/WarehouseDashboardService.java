@@ -213,8 +213,8 @@ public class WarehouseDashboardService {
                 SELECT ingredient_id,
                        SUM(CASE WHEN created_at < ? THEN quantity_change ELSE 0 END) AS opening,
                        SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('opening','po_receipt','direct_receipt') THEN quantity_change ELSE 0 END) AS in_qty,
-                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('issue_kitchen','issue_waste','issue_other') THEN -quantity_change ELSE 0 END) AS out_qty,
-                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('stocktake','receipt_cancel','issue_cancel') THEN quantity_change ELSE 0 END) AS adj_qty
+                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('issue_kitchen','issue_waste','issue_other','sale') THEN -quantity_change ELSE 0 END) AS out_qty,
+                       SUM(CASE WHEN created_at >= ? AND created_at < ? AND move_type IN ('stocktake','receipt_cancel','issue_cancel','sale_cancel') THEN quantity_change ELSE 0 END) AS adj_qty
                 FROM stock_transactions WHERE created_at < ? GROUP BY ingredient_id
                 """)
             .params(r.start(), r.start(), r.end(), r.start(), r.end(), r.start(), r.end(), r.end())

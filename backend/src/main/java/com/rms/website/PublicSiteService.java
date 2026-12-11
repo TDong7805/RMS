@@ -39,8 +39,7 @@ public class PublicSiteService {
 
     public record About(String title, List<String> paragraphs, List<String> highlights, String image) {}
 
-    public record Contact(String phone, String email, String address, String website, String facebookUrl,
-                          String instagramUrl, String tiktokUrl, String youtubeUrl, String zaloPhone, String mapUrl) {}
+    public record Contact(String phone, String email, String address, String website) {}
 
     /** Phần cấu hình form đặt bàn khách cần biết (đặt trước tối thiểu leadTimeMinutes phút, tối đa maxDaysAhead ngày). */
     public record ReservationSettings(int slotMinutes, int durationMinutes, int minGuests, int maxGuests,
@@ -51,14 +50,7 @@ public class PublicSiteService {
 
     /** today: ngày hiện tại theo giờ nhà hàng (yyyy-MM-dd); serverTime: ISO UTC — để form tính giờ đặt sớm nhất. */
     public record Site(Brand brand, About about, Contact contact, List<OpeningDay> openingHours,
-                       ReservationSettings reservation, List<AreaOption> areas, String today, String serverTime,
-                       Chef chef, String reserveImage, List<Highlight> signatures, List<Highlight> experiences, Space space) {}
-
-    /** Lời từ bếp trưởng; null khi chưa nhập lá thư (website ẩn mục). */
-    public record Chef(String name, String title, List<String> paragraphs, String image) {}
-
-    /** Một mục Món đặc trưng / Trải nghiệm đang hiện. */
-    public record Highlight(String id, String title, String subtitle, String description, String image) {}
+                       ReservationSettings reservation, List<AreaOption> areas, String today, String serverTime, Space space) {}
 
     /** Số liệu khối "Không gian", lấy từ sơ đồ bàn: chỉ tính khu đang phục vụ và bàn đang dùng. */
     public record Space(int floors, int areas, int tables, int seats) {}
@@ -75,8 +67,6 @@ public class PublicSiteService {
     /** categories: mọi danh mục có món hiện trên website (không phụ thuộc bộ lọc) — để vẽ thanh lọc ổn định. */
     public record PublicMenu(List<Category> categories, List<Item> items, List<SetMenu> sets, List<String> featured,
                              int totalItems) {}
-
-    public record GalleryPhoto(String id, String image, String caption) {}
 
     private final JdbcClient jdbc;
     private final SettingsService settings;
@@ -106,24 +96,13 @@ public class PublicSiteService {
         Brand brand = new Brand(info.name(), info.logo(), c.slogan(), c.award(), hero);
         About about = new About(c.aboutTitle(), WebsiteContentService.lines(c.aboutContent()),
             WebsiteContentService.lines(c.highlights()), c.aboutKey() != null ? images.url(c.aboutKey()) : info.coverImage());
-        Contact contact = new Contact(info.phone(), info.email(), info.address(), info.website(), c.facebook(), c.instagram(),
-            c.tiktok(), c.youtube(), c.zalo(), c.map());
+        Contact contact = new Contact(info.phone(), info.email(), info.address(), info.website());
         FormConfig cfg = formConfig.get();
         ReservationSettings reservation = new ReservationSettings(cfg.slotMinutes(), cfg.durationMinutes(), cfg.minGuests(),
             cfg.maxGuests(), cfg.leadTimeMinutes(), cfg.maxDaysAhead(), cfg.requireEmail(), cfg.allowAreaChoice(), cfg.allowNote(),
             Vi.trim(cfg.notice()));
-        Chef chef = Vi.blank(c.chefLetter()) ? null
-            : new Chef(c.chefName(), c.chefTitle(), WebsiteContentService.lines(c.chefLetter()), images.url(c.chefKey()));
         return new Site(brand, about, contact, settings.getOpeningHours(), reservation,
-            cfg.allowAreaChoice() ? bookableAreas() : List.of(), Times.today().toString(), Times.iso(Times.now()),
-            chef, images.url(c.reserveKey()), highlights("signature"), highlights("experience"), space());
-    }
-
-    private List<Highlight> highlights(String kind) {
-        return jdbc.sql("SELECT * FROM website_features WHERE kind = ? AND is_visible = 1 ORDER BY sort_order, id").param(kind)
-            .query((rs, n) -> new Highlight(Ids.str(rs.getLong("id")), rs.getString("title"), Vi.trim(rs.getString("subtitle")),
-                Vi.trim(rs.getString("description")), images.url(rs.getString("image_url"))))
-            .list();
+            cfg.allowAreaChoice() ? bookableAreas() : List.of(), Times.today().toString(), Times.iso(Times.now()), space());
     }
 
     /** Bàn đang dùng (không tính bàn ngừng dùng) thuộc khu đang phục vụ; tầng = số tầng có ít nhất một bàn như vậy. */
@@ -237,12 +216,4 @@ public class PublicSiteService {
         return new PublicMenu(categories, items, matchedSets, featured, all.size());
     }
 
-    /* ------------------------------------------------------------ Album */
-
-    public List<GalleryPhoto> gallery() {
-        return jdbc.sql("SELECT id, image_url, caption FROM gallery_photos WHERE is_visible = 1 ORDER BY sort_order, id")
-            .query((rs, n) -> new GalleryPhoto(Ids.str(rs.getLong("id")), images.url(rs.getString("image_url")),
-                Vi.trim(rs.getString("caption"))))
-            .list();
-    }
 }

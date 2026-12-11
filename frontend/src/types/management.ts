@@ -126,6 +126,8 @@ export interface ReservationFilter {
   date: string;
   areaId: string;
   status: ReservationStatus | 'all';
+  /** all: mới nhất trước · upcoming: từ hôm nay, sớm nhất trước · past: trước hôm nay. Bỏ qua khi có lọc ngày. */
+  scope?: 'all' | 'upcoming' | 'past';
   page: number;
 }
 
@@ -194,6 +196,8 @@ export interface Dish {
   groupId: string | null;
   /** Tên loại ở khung chọn của nhóm (vd. "Coca-Cola"); null = dùng tên món. */
   variantLabel: string | null;
+  /** Bếp đã báo hết món trong hôm nay (chỉ khi món đang bán); qua ngày mới tự hết. */
+  soldOutToday: boolean;
   createdAt: string;
   updatedAt: string;
   statusUpdatedAt: string;

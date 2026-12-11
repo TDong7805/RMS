@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import * as Tooltip from '@radix-ui/react-tooltip';
@@ -24,6 +24,8 @@ export interface PageMeta {
   parentTo?: string;
   /** Các cấp giữa mục cha và trang hiện tại. */
   trail?: { label: string; to: string }[];
+  /** Mục menu trái cần sáng khi đường dẫn trang không nằm dưới mục đó (vd. /kho/phieu-mua/:id/nhan-hang thuộc "Nhập kho"). */
+  navPath?: string;
 }
 
 export interface AppShellProps {
@@ -114,6 +116,13 @@ export function AppShell({ meta, children }: AppShellProps) {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [mobileNavOpen, setMobileNavOpen]);
 
+  // Bộ màu chàm + bo góc nhỏ chỉ cho khu Quản lý / Kho (biến ghi đè trong styles/tokens.css theo html[data-shell]).
+  // Gắn lên <html> chứ không lên khung này để hộp thoại, menu thả xuống (gắn vào body) cũng đổi màu theo.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-shell', 'noi-bo');
+    return () => document.documentElement.removeAttribute('data-shell');
+  }, []);
+
   // Chuyển trang thì đóng menu đang mở nổi.
   useEffect(() => { setPeek(false); }, [location.pathname]);
 
@@ -134,7 +143,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       <span className="min-w-0">
         <span className="block truncate text-[14.5px] font-bold leading-5 text-[var(--text-primary)]">Royal Beef</span>
         <span className="block truncate text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          {area === 'manager' ? 'Restaurant Manager' : AREA_LABEL[area]}
+          {AREA_LABEL[area]}
         </span>
       </span>
     </div>
@@ -157,7 +166,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       >
         <PanelLeft size={18} strokeWidth={1.8} />
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--danger)] px-1 font-mono text-[12px] font-bold text-[var(--danger-contrast)] ring-2 ring-[var(--bg-page)]">
+          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--accent)] px-1 font-mono text-[12px] font-bold text-[var(--accent-contrast)] ring-2 ring-[var(--bg-page)]">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
@@ -166,7 +175,7 @@ export function AppShell({ meta, children }: AppShellProps) {
 
   const sidebarBody = (onNavigate?: () => void) => (
     <div className="flex min-h-0 flex-1 flex-col pt-3">
-      <Sidebar groups={groups} unreadCount={unreadCount} collapsed={false} onNavigate={onNavigate} />
+      <Sidebar groups={groups} unreadCount={unreadCount} collapsed={false} onNavigate={onNavigate} activePath={meta.navPath} />
     </div>
   );
 
@@ -204,7 +213,7 @@ export function AppShell({ meta, children }: AppShellProps) {
               onMouseLeave={isTablet ? undefined : closePeekSoon}
               style={{ width: 'var(--sidebar-w)' }}
               className={cn(
-                'fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
+                'fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-card border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
                 peek ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-[calc(100%+16px)] opacity-0',
               )}
             >
@@ -262,7 +271,7 @@ export function AppShell({ meta, children }: AppShellProps) {
         ) : null}
 
         <div className={cn('flex min-h-screen min-w-0 flex-col', pinned && 'pl-[var(--sidebar-w)]')}>
-          <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg-page)]/92 backdrop-blur supports-[backdrop-filter]:bg-[var(--bg-page)]/78">
+          <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-page)_92%,transparent)] backdrop-blur supports-[backdrop-filter]:bg-[color-mix(in_srgb,var(--bg-page)_78%,transparent)]">
             <div className="flex h-[68px] items-center gap-2 px-4 sm:px-6">
               {isMobile ? (
                 <button
@@ -272,7 +281,7 @@ export function AppShell({ meta, children }: AppShellProps) {
                   className="relative grid h-10 w-10 shrink-0 place-items-center rounded-control border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Menu size={19} strokeWidth={1.9} />
-                  {unreadCount > 0 ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg-page)]" aria-hidden /> : null}
+                  {unreadCount > 0 ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-page)]" aria-hidden /> : null}
                 </button>
               ) : null}
               {menuToggle}

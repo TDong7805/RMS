@@ -50,10 +50,16 @@ public class SalesDashboardService {
     public record DishStat(String id, String name, String category, String kind, String imageUrl, boolean selling,
                            int quantity, long revenue, int prevQuantity) {}
 
-    /** guestsMissing: số đơn đã thanh toán trong kỳ chưa ghi số khách (bàn mở qua QR không hỏi số khách). */
+    /** Số của một ngày cho cột nhỏ trong ô số liệu đầu trang. label: "T2".."CN"; date: yyyy-MM-dd. */
+    public record Day(String label, String date, long revenue, int orders, long avgOrder, long guests, int cancelled) {}
+
+    /**
+     * guestsMissing: số đơn đã thanh toán trong kỳ chưa ghi số khách (bàn mở qua QR không hỏi số khách).
+     * days: 7 ngày liền kết thúc ở ngày cuối của kỳ (Hôm nay → 6 ngày trước + hôm nay), dùng vẽ cột nhỏ trong 5 ô số liệu.
+     */
     public record Overview(String period, Kpi revenue, Kpi orders, Kpi avgOrder, Kpi guests, int guestsMissing, List<Point> series,
                            List<Slice> byCategory, List<Slice> byPayment, List<HourLoad> peakHours, List<DishStat> dishes,
-                           boolean hasData) {}
+                           List<Day> days, boolean hasData) {}
 
     private enum Grain { HOUR, DAY, WEEK }
 
@@ -96,6 +102,53 @@ public class SalesDashboardService {
         return jdbc.sql("SELECT paid_at, total_amount FROM invoices WHERE status = 'paid' AND paid_at >= ? AND paid_at < ?")
             .params(from.atStartOfDay(), to.atStartOfDay())
             .query((rs, n) -> new Paid(Db.dateTime(rs, "paid_at"), rs.getBigDecimal("total_amount").longValue())).list();
+    }
+
+    private static String dow(LocalDate d) {
+        return d.getDayOfWeek() == DayOfWeek.SUNDAY ? "CN" : "T" + (d.getDayOfWeek().getValue() + 1);
+    }
+
+    /** 7 ngày liền [last - 6, last]: doanh thu, số hóa đơn, bình quân, số khách (hóa đơn đã thanh toán) và số món bị hủy. */
+    private List<Day> days(LocalDate last) {
+        LocalDate first = last.minusDays(6);
+        LocalDateTime from = first.atStartOfDay();
+        LocalDateTime to = last.plusDays(1).atStartOfDay();
+        long[] revenue = new long[7];
+        int[] orders = new int[7];
+        long[] guests = new long[7];
+        int[] cancelled = new int[7];
+        jdbc.sql("""
+                SELECT DATE(i.paid_at) AS d, COUNT(*) AS n, SUM(i.total_amount) AS amount, COALESCE(SUM(COALESCE(o.guests, 0)), 0) AS g
+                FROM invoices i JOIN orders o ON o.id = i.order_id
+                WHERE i.status = 'paid' AND i.paid_at >= ? AND i.paid_at < ?
+                GROUP BY DATE(i.paid_at)
+                """).params(from, to)
+            .query((rs, n) -> {
+                int k = (int) (rs.getDate("d").toLocalDate().toEpochDay() - first.toEpochDay());
+                if (k >= 0 && k < 7) {
+                    orders[k] = rs.getInt("n");
+                    revenue[k] = rs.getBigDecimal("amount").longValue();
+                    guests[k] = rs.getLong("g");
+                }
+                return 0;
+            }).list();
+        jdbc.sql("""
+                SELECT DATE(cancelled_at) AS d, COUNT(*) AS n FROM order_items
+                WHERE status = 'cancelled' AND cancelled_at >= ? AND cancelled_at < ?
+                GROUP BY DATE(cancelled_at)
+                """).params(from, to)
+            .query((rs, n) -> {
+                int k = (int) (rs.getDate("d").toLocalDate().toEpochDay() - first.toEpochDay());
+                if (k >= 0 && k < 7) cancelled[k] = rs.getInt("n");
+                return 0;
+            }).list();
+        List<Day> list = new ArrayList<>();
+        for (int k = 0; k < 7; k++) {
+            LocalDate d = first.plusDays(k);
+            long avg = orders[k] == 0 ? 0 : Math.round((double) revenue[k] / orders[k]);
+            list.add(new Day(dow(d), d.toString(), revenue[k], orders[k], avg, guests[k], cancelled[k]));
+        }
+        return list;
     }
 
     private static String dayLabel(LocalDate d) {
@@ -303,6 +356,6 @@ public class SalesDashboardService {
         long avg = orders == 0 ? 0 : Math.round((double) total / orders);
         long prevAvg = prevOrders == 0 ? 0 : Math.round((double) prevTotal / prevOrders);
         return new Overview(r.key(), kpi(total, prevTotal), kpi(orders, prevOrders), kpi(avg, prevAvg), kpi(guests, prevGuests), guestsMissing,
-            series(r, cur, prev), byCategory, byPayment, peakHours, dishes, total > 0);
+            series(r, cur, prev), byCategory, byPayment, peakHours, dishes, days(r.to().minusDays(1)), total > 0);
     }
 }

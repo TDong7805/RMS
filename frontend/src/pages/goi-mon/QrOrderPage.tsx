@@ -9,7 +9,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { BellRinging, CaretRight, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react';
-import { callStaff, cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, requestPayment, sendQrOrder } from '@/api/ordering';
+import { cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, readQrMessages, requestPayment, sendQrMessage, sendQrOrder } from '@/api/ordering';
 import {
   CategoryArc,
   DishRow,
@@ -32,7 +32,7 @@ import { CartScreen, DishDetailScreen, MyOrderScreen, SentScreen } from '@/featu
 import { AddonStrip, GroupPickSheet, QuickPickSheet, SetDetailScreen, SetSection, needsQuickPick } from '@/features/ordering/QrMenuExtras';
 import { qrToast as toast } from '@/features/ordering/qrToast';
 import { addonKeywords, defaultNote, dishOptions, pickAddons } from '@/features/ordering/dishOptions';
-import { CallStaffSheet, InvoiceScreen, PaymentScreen, ThanksScreen } from '@/features/ordering/QrService';
+import { ChatSheet, InvoiceScreen, PaymentScreen, ThanksScreen } from '@/features/ordering/QrService';
 import { QrAssistant } from '@/features/ordering/QrAssistant';
 import { useLiveEvents } from '@/features/ordering/live';
 import { BusinessError, ValidationError } from '@/lib/mock';
@@ -332,21 +332,21 @@ function QrOrderView() {
     },
   });
 
-  /* ---------------- Gọi nhân viên, yêu cầu thanh toán (UC-KH-05, UC-KH-06) */
+  /* ---------------- Nhắn nhà hàng (V37, thay Gọi nhân viên), yêu cầu thanh toán (UC-KH-06) */
   const putInfo = (next: QrTableInfo) => qc.setQueryData(keys.info, next);
-  const staffCall = useMutation({
-    mutationFn: (v: { type: 'support' | 'consult' | 'other'; content: string }) => callStaff(token, v.type, v.content),
+  const chatSend = useMutation({
+    mutationFn: (v: { text?: string; openTable?: boolean }) => sendQrMessage(token, v),
     onSuccess: (next) => {
       putInfo(next);
       setStaffError('');
-      toast.success('Đã gửi yêu cầu, nhân viên sẽ đến ngay');
     },
     onError: (e) => {
-      if (e instanceof ValidationError) setStaffError(Object.values(e.fields)[0] ?? e.message);
-      else toast.error(e instanceof Error ? e.message : 'Chưa gửi được yêu cầu');
+      setStaffError(e instanceof ValidationError ? Object.values(e.fields)[0] ?? e.message : e instanceof Error ? e.message : 'Chưa gửi được tin nhắn');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
   });
+  const { mutate: readChat } = useMutation({ mutationFn: () => readQrMessages(token), onSuccess: putInfo });
+  const markRead = useCallback(() => readChat(), [readChat]);
   const payRequest = useMutation({
     mutationFn: (body: { method: 'cash' | 'card' | 'transfer'; vatCompany: string; vatTaxCode: string }) => requestPayment(token, body),
     onSuccess: (next) => {
@@ -603,7 +603,7 @@ function QrOrderView() {
   if (t.invoice) pills.push({ key: 'invoice', text: `Hóa đơn ${t.invoice.code} · ${vnd(t.invoice.total)} — chờ thanh toán`, onClick: () => openScreen('hd') });
   else if (order?.locked) pills.push({ key: 'locked', text: 'Bàn đang chờ thanh toán' });
   // Mã QR chỉ gửi được món khi thu ngân đã mở bàn.
-  if (t.openNow && !order) pills.push({ key: 'not-open', text: 'Bàn chưa mở · bấm để gọi nhân viên mở bàn', onClick: () => setStaffOpen(true) });
+  if (t.openNow && !order) pills.push({ key: 'not-open', text: 'Bàn chưa mở · bấm để nhờ nhân viên mở bàn', onClick: () => setStaffOpen(true) });
   /** Bấm viên danh mục: đang tìm / lọc thì bỏ tìm / lọc trước, rồi cuộn nhanh tới mục (không ẩn món khác). */
   const pickCategory = (id: string) => {
     setActiveCat(id);
@@ -622,9 +622,9 @@ function QrOrderView() {
           <h1 className="qr-display text-[30px] leading-none">Royal Beef</h1>
           <p className="mt-1.5 text-[13px] text-[var(--qr-muted)]">Bàn {t.tableCode} · {t.areaName}</p>
         </div>
-        <motion.button whileTap={{ scale: 0.92 }} type="button" aria-label={t.support ? 'Đang chờ nhân viên' : 'Gọi nhân viên'} onClick={() => setStaffOpen(true)} className={cn(Q.iconBtn, 'relative shrink-0', t.support && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
-          <span className={cn('inline-flex', t.support && 'qr-wiggle')}><BellRinging size={22} /></span>
-          {t.support ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--qr-fire)]" /> : null}
+        <motion.button whileTap={{ scale: 0.92 }} type="button" aria-label={t.chat.unread ? `Nhắn nhà hàng, ${t.chat.unread} tin mới` : 'Nhắn nhà hàng'} onClick={() => setStaffOpen(true)} className={cn(Q.iconBtn, 'relative shrink-0', t.chat.unread > 0 && 'text-[var(--qr-fire)] shadow-[inset_0_0_0_1.5px_var(--qr-fire)]')}>
+          <span className={cn('inline-flex', t.chat.unread > 0 && 'qr-wiggle')}><BellRinging size={22} /></span>
+          {t.chat.unread ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--qr-fire)]" /> : null}
         </motion.button>
         <motion.button whileTap={{ scale: 0.96 }} type="button" onClick={() => openScreen('don')} className={cn(Q.btnGhost, 'shrink-0 px-3.5 text-[14px]')}>
           Món của tôi
@@ -867,7 +867,7 @@ function QrOrderView() {
           key="don"
           table={t.tableCode}
           order={order}
-          support={t.support}
+          unreadChat={t.chat.unread}
           payment={t.payment}
           hasInvoice={Boolean(t.invoice)}
           onBack={closeScreen}
@@ -936,15 +936,15 @@ function QrOrderView() {
           </div>
         </div>
       </Sheet>
-      <CallStaffSheet
-        tableOpen={Boolean(order)}
+      <ChatSheet
         open={staffOpen}
-        onClose={() => setStaffOpen(false)}
-        waiting={t.support}
-        sending={staffCall.isPending || cancelReq.isPending}
+        onClose={() => { setStaffOpen(false); setStaffError(''); }}
+        chat={t.chat}
+        sending={chatSend.isPending}
         error={staffError}
-        onSend={(type, content) => staffCall.mutate({ type, content })}
-        onCancel={(id) => cancelReq.mutate(id)}
+        onSend={(text) => chatSend.mutate({ text })}
+        onOpenTable={() => chatSend.mutate({ openTable: true })}
+        onRead={markRead}
       />
       <AnimatePresence>
       {t.paid && !order && thanksSeen !== t.paid.code ? (

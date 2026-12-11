@@ -19,6 +19,7 @@ import { formatQty, formatSpec, PAYMENT_METHOD, SUPPLIER_STOP_REASON } from '@/f
 import { ActiveBadge, InfoItem } from '@/features/warehouse/parts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
+import { BusinessError } from '@/lib/mock';
 import { matchesKeyword } from '@/lib/normalize';
 import type { LinkStatus, Supplier, SupplierLink } from '@/types';
 
@@ -47,6 +48,7 @@ export function SupplierDetailPage() {
   );
   const linkedIds = useMemo(() => (s?.links ?? []).map((l) => l.ingredientId), [s]);
   const active = s?.status === 'active';
+  const notFound = detail.error instanceof BusinessError && detail.error.status === 404;
 
   return (
     <AppShell meta={{ label: s ? s.name : 'Chi tiết nhà cung cấp', parent: 'Nhà cung cấp', parentTo: '/kho/nha-cung-cap' }}>
@@ -54,7 +56,15 @@ export function SupplierDetailPage() {
         {detail.isError ? (
           <>
             <SubPageHeader title="Chi tiết nhà cung cấp" backTo="/kho/nha-cung-cap" />
-            <BlockError message="Không tìm thấy nhà cung cấp" onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+            {notFound ? (
+              <EmptyState
+                title="Không tìm thấy nhà cung cấp"
+                description="Nhà cung cấp này không còn trong danh sách."
+                action={<Button variant="outline" onClick={() => navigate('/kho/nha-cung-cap')}>Về danh sách nhà cung cấp</Button>}
+              />
+            ) : (
+              <BlockError onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+            )}
           </>
         ) : !s ? (
           <div className="space-y-4">
@@ -78,19 +88,17 @@ export function SupplierDetailPage() {
                     name={s.name}
                     items={[
                       ...(active ? [{ label: 'Ngừng hoạt động', icon: <PowerOff size={15} />, onSelect: () => setStopTarget(s) }] : []),
-                      ...(!s.hasPurchases ? [{ label: 'Xóa nhà cung cấp', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleteTarget(s) }] : []),
+                      s.hasPurchases
+                        ? { label: 'Xóa nhà cung cấp (đã có phiếu mua)', icon: <Trash2 size={15} />, disabled: true, onSelect: () => {} }
+                        : { label: 'Xóa nhà cung cấp', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleteTarget(s) },
                     ]}
                   />
                 </>
               }
             />
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <StatTile label="Nguyên liệu đang cung cấp" value={s.activeLinkCount} hint={`${s.links.length} liên kết (kể cả đã ngừng)`} tone="accent" />
-              <StatTile label="Phiếu mua chờ nhận" value={s.openPurchaseCount} hint={s.hasPurchases ? 'Đã có phiếu mua nên không xóa được' : 'Chưa có phiếu mua nào'} />
-            </div>
-
-            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            {/* Hai ô số đứng trên khung Lịch sử trạng thái ở cột phải để cột này cao bằng khung Thông tin liên hệ (không thừa trắng). */}
+            <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
               <Card padded>
                 <CardHeader title="Thông tin liên hệ" />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -113,7 +121,12 @@ export function SupplierDetailPage() {
                 </div>
               </Card>
 
-              <Card padded>
+              <div className="flex min-w-0 flex-col gap-4">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                <StatTile label="Nguyên liệu đang cung cấp" value={s.activeLinkCount} hint={`Tổng ${s.links.length} nguyên liệu, kể cả đã ngừng`} tone="accent" />
+                <StatTile label="Phiếu mua chờ nhận" value={s.openPurchaseCount} hint={s.openPurchaseCount > 0 ? 'Đang chờ hàng về' : 'Không có phiếu nào đang chờ'} />
+              </div>
+              <Card padded className="flex-1">
                 <CardHeader title="Lịch sử trạng thái" />
                 <ol className="mt-3 space-y-3">
                   {s.history.map((e) => (
@@ -131,11 +144,12 @@ export function SupplierDetailPage() {
                   ))}
                 </ol>
               </Card>
+              </div>
             </div>
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Nguyên liệu cung cấp" description="Giá nhập tính cho 1 đơn vị mua; cột “Giá / đơn vị kho” để so sánh giữa các nhà cung cấp" />
+                <CardHeader title="Nguyên liệu cung cấp" description="Giá nhập tính cho 1 đơn vị mua. Cột “Giá 1 đơn vị kho” dùng để so giá giữa các nhà cung cấp." />
                 <Button size="sm" leadingIcon={<Plus size={15} />} disabled={!active} title={active ? undefined : 'Nhà cung cấp đang ngừng hoạt động'} onClick={() => setLinkDialog({ mode: 'add', link: null })}>
                   Thêm nguyên liệu
                 </Button>
@@ -143,7 +157,7 @@ export function SupplierDetailPage() {
               <Toolbar>
                 <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm nguyên liệu…" className="w-full sm:w-[240px]" />
                 <Segmented<LinkStatus | 'all'>
-                  ariaLabel="Lọc liên kết theo trạng thái"
+                  ariaLabel="Lọc nguyên liệu theo trạng thái"
                   value={linkStatus}
                   onChange={setLinkStatus}
                   options={[
@@ -157,42 +171,51 @@ export function SupplierDetailPage() {
                 <div className="p-5">
                   <EmptyState
                     icon={Tag}
-                    title={s.links.length === 0 ? 'Chưa có nguyên liệu nào.' : 'Không tìm thấy nguyên liệu'}
+                    title={s.links.length === 0 ? 'Chưa có nguyên liệu nào' : 'Không tìm thấy nguyên liệu'}
                     description={s.links.length === 0 ? 'Thêm nguyên liệu nhà cung cấp này bán để dùng khi lập phiếu mua.' : 'Thử từ khóa hoặc bộ lọc khác.'}
                   />
                 </div>
               ) : (
-                <DataTable minWidth={1080}>
+                // Bảng gọn cho vừa khung 1024px (~700px): bỏ cột Trạng thái và Quy cách (chỉ gắn nhãn khi đã ngừng,
+                // quy cách thành dòng phụ dưới giá nhập khi khác đơn vị kho); cột Áp dụng từ chỉ hiện từ 1280px.
+                <DataTable minWidth={680}>
                   <thead>
                     <tr>
                       <Th>Nguyên liệu</Th>
-                      <Th>Quy cách</Th>
                       <Th className="text-right">Giá nhập</Th>
-                      <Th className="text-right">Giá / đơn vị kho</Th>
-                      <Th className="text-right">Số lượng tối thiểu</Th>
-                      <Th>Áp dụng từ</Th>
-                      <Th>Trạng thái</Th>
-                      <Th className="text-right">Thao tác</Th>
+                      <Th className="text-right">Giá 1 đơn vị kho</Th>
+                      <Th className="text-right">Đặt tối thiểu</Th>
+                      <Th className="hidden xl:table-cell">Áp dụng từ</Th>
+                      <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
                     </tr>
                   </thead>
                   <tbody>
-                    {links.map((l) => (
-                      <tr key={l.id} className="hover:bg-[var(--bg-subtle)]">
-                        <Td>
-                          <Link to={`/kho/nguyen-lieu/${l.ingredientId}`} className="font-semibold hover:text-[var(--accent)]">{l.ingredientName}</Link>
+                    {links.map((l) => {
+                      const sameUnit = l.factor === 1 && l.purchaseUnit === l.stockUnit;
+                      return (
+                      <tr key={l.id} className="group">
+                        <Td className="min-w-[176px]">
+                          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <Link to={`/kho/nguyen-lieu/${l.ingredientId}`} className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]">{l.ingredientName}</Link>
+                            {l.status === 'active' ? null : <Badge variant="neutral">Đã ngừng</Badge>}
+                            {!l.ingredientActive ? <Badge variant="neutral">Nguyên liệu đã ngừng</Badge> : null}
+                          </span>
                           <p className="text-[12px] text-[var(--text-muted)]">
                             <span className="font-mono">{l.ingredientCode}</span> · đơn vị kho {l.stockUnit}
-                            {!l.ingredientActive ? <> · <Badge variant="neutral">NL ngừng sử dụng</Badge></> : null}
                           </p>
                         </Td>
-                        <Td className="text-[13px]">{formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</Td>
-                        <Td className="text-right font-mono font-semibold">{formatCurrency(l.price)} / {l.purchaseUnit}</Td>
-                        <Td className="text-right font-mono text-[var(--text-secondary)]">{formatCurrency(l.price / l.factor)} / {l.stockUnit}</Td>
-                        <Td className="text-right font-mono">{l.minOrder === null ? '—' : formatQty(l.minOrder, l.purchaseUnit)}</Td>
-                        <Td className="whitespace-nowrap text-[13px]">{formatDateOnly(l.effectiveFrom)}</Td>
-                        <Td><ActiveBadge active={l.status === 'active'} activeLabel="Đang cung cấp" inactiveLabel="Đã ngừng" /></Td>
+                        <Td className="whitespace-nowrap text-right">
+                          <span className="block font-mono font-semibold">{formatCurrency(l.price)} / {l.purchaseUnit}</span>
+                          {sameUnit ? null : <span className="block text-[12px] text-[var(--text-muted)]">1 {formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</span>}
+                        </Td>
+                        <Td className="whitespace-nowrap text-right font-mono text-[var(--text-secondary)]">
+                          {sameUnit ? <span className="font-sans text-[13px] text-[var(--text-muted)]">như giá nhập</span> : `${formatCurrency(l.price / l.factor)} / ${l.stockUnit}`}
+                        </Td>
+                        <Td className="whitespace-nowrap text-right font-mono">{l.minOrder === null ? '—' : formatQty(l.minOrder, l.purchaseUnit)}</Td>
+                        <Td className="hidden whitespace-nowrap text-[13px] xl:table-cell">{formatDateOnly(l.effectiveFrom)}</Td>
                         <Td className="text-right">
                           <RowActions
+                            quiet
                             name={l.ingredientName}
                             primaryLabel="Sửa giá"
                             onPrimary={l.status === 'active' && l.ingredientActive ? () => setLinkDialog({ mode: 'edit', link: l }) : undefined}
@@ -210,7 +233,8 @@ export function SupplierDetailPage() {
                           />
                         </Td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </DataTable>
               )}

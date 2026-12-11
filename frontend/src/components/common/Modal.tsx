@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -30,11 +30,33 @@ export function Modal({
   footer,
   size = 'md',
 }: ModalProps) {
+  // Hộp mở bằng code (menu "⋯", nút trong bảng…) không có Dialog.Trigger nên Radix không biết trả con trỏ về đâu:
+  // nhớ chỗ con trỏ đứng lúc mở và trả về đó khi đóng.
+  const returnTo = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(15,26,20,0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
+          onOpenAutoFocus={(e) => {
+            returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            // Hộp có ô nhập: con trỏ vào ô đầu tiên thay vì nút đóng.
+            const field = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+              '[data-modal-body] :is(input, select, textarea):not([disabled]):not([type=hidden])',
+            );
+            if (field) {
+              e.preventDefault();
+              field.focus();
+            }
+          }}
+          onCloseAutoFocus={(e) => {
+            const el = returnTo.current;
+            returnTo.current = null;
+            if (el && el.isConnected && el !== document.body) {
+              e.preventDefault();
+              el.focus();
+            }
+          }}
           className={cn(
             'fixed left-1/2 top-1/2 z-[95] flex max-h-[min(92vh,900px)] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             SIZES[size],
@@ -61,7 +83,7 @@ export function Modal({
             </Dialog.Close>
           </div>
           {children ? (
-            <div className="ghost-scroll min-h-0 flex-1 px-5 py-4 sm:px-6">{children}</div>
+            <div data-modal-body className="ghost-scroll min-h-0 flex-1 px-5 py-4 sm:px-6">{children}</div>
           ) : null}
           {footer ? (
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3 sm:px-6">

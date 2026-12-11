@@ -117,3 +117,23 @@ export function formatQuantity(value: number, unit: string): string {
     : value.toFixed(1).replace('.', ',');
   return `${formatted} ${unit}`;
 }
+
+/** Ô nhập tiền: "1.250.000" / "1250000" → 1250000; rỗng hoặc sai → NaN. */
+export function parseMoney(text: string): number {
+  const raw = text.replace(/[.\s₫đ]/g, '').trim();
+  if (!raw) return NaN;
+  return /^\d+$/.test(raw) ? Number(raw) : NaN;
+}
+
+/** Ô nhập tiền: giữ chữ số, thêm dấu chấm hàng nghìn khi gõ ("260000" → "260.000"). Gõ ký tự khác thì giữ nguyên để báo lỗi. */
+export function formatMoneyInput(text: string): string {
+  const raw = text.replace(/[.\s]/g, '');
+  if (!/^\d+$/.test(raw)) return text;
+  return Number(raw).toLocaleString('vi-VN');
+}
+
+/** Gợi ý dưới ô ghi chú: chỉ hiện "n/max ký tự" khi đã gõ từ 80% giới hạn; extra (gợi ý nội dung) luôn hiện. */
+export function charHint(length: number, max: number, extra?: string): string | undefined {
+  const count = length >= max * 0.8 ? `${length}/${max} ký tự` : '';
+  return [count, extra].filter(Boolean).join(' · ') || undefined;
+}

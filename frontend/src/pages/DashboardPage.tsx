@@ -7,9 +7,8 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { BlockError } from '@/components/common/EmptyState';
 import { cn } from '@/lib/cn';
 import { useInventoryOverviewQuery, useOverviewQuery } from '@/features/dashboard/hooks';
-import {
-  DishesBlock, KpiRow, NoSalesState, PeakHoursBlock, RevenueBlock, RevenueMixBlock, StockWatchBlock, TrendingBlock,
-} from '@/features/dashboard/OverviewBlocks';
+import { CategoryBlock, DishTable, KpiStrip, NoSalesState, RevenueBlock, StockBlock } from '@/features/dashboard/OverviewBlocks';
+import { NeedsAttention } from '@/features/dashboard/NeedsAttention';
 import type { PeriodKey } from '@/types';
 
 /**
@@ -32,7 +31,7 @@ export function DashboardPage() {
             <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[32px]">
               Tổng quan nhà hàng
             </h1>
-            <p className="mt-1 text-[14px] text-[var(--text-secondary)]">Tình hình bán hàng và kho trong một màn hình.</p>
+            <p className="mt-1 text-[14px] text-[var(--text-secondary)]">Bán hàng, việc cần xem và kho trong một trang.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant={comparing ? 'secondary' : 'outline'} size="sm" aria-pressed={comparing} onClick={() => setComparing((v) => !v)}>
@@ -50,31 +49,30 @@ export function DashboardPage() {
           <DashboardSkeleton />
         ) : (
           <div className={cn('min-w-0 space-y-4 transition-opacity duration-200 sm:space-y-5', switching && 'opacity-60')} aria-busy={switching}>
-            <KpiRow data={data} period={period} />
+            <KpiStrip data={data} period={period} />
 
-            {!data.hasData ? (
-              <Card padded>
-                <NoSalesState />
-              </Card>
-            ) : (
-              <>
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                  <RevenueBlock data={data} comparing={comparing} />
-                  <RevenueMixBlock data={data} />
-                </div>
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
-                  <PeakHoursBlock hours={data.peakHours} />
-                  <DishesBlock dishes={data.dishes} />
-                </div>
-              </>
-            )}
-
-            <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {data.hasData ? <TrendingBlock dishes={data.dishes} period={period} /> : null}
-              <div className={cn(!data.hasData && 'xl:col-span-2')}>
-                <StockWatchBlock data={inventory.data} />
+            {/* Màn đầu: doanh thu (kèm dải giờ đông khách) bên trái; cột phải chồng Cần xem + Kho sắp hết.
+                Biểu đồ giãn theo chiều cao cột phải nên hai bên luôn bằng nhau, không hở khoảng trắng. */}
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              {data.hasData ? (
+                <RevenueBlock data={data} period={period} comparing={comparing} />
+              ) : (
+                <Card padded className="grid place-items-center">
+                  <NoSalesState />
+                </Card>
+              )}
+              <div className="flex min-w-0 flex-col gap-4 sm:gap-5 [&>*:last-child]:flex-1">
+                <NeedsAttention />
+                <StockBlock data={inventory.data} />
               </div>
             </div>
+
+            {data.hasData ? (
+              <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <DishTable dishes={data.dishes} />
+                <CategoryBlock data={data} />
+              </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -86,7 +84,7 @@ function DashboardSkeleton() {
   return (
     <div className="space-y-4 sm:space-y-5" aria-busy>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[132px] rounded-card" />)}
+        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[96px] rounded-card" />)}
       </div>
       <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Skeleton className="h-[380px] rounded-card" />

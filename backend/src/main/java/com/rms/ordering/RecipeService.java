@@ -21,8 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Bếp: khai báo công thức định lượng (UC-BEP-07) và kiểm tra nguyên liệu (UC-BEP-06).
  *
- * Định lượng tính cho MỘT phần món, theo đơn vị kho của nguyên liệu. Tồn kho đọc từ phân hệ Kho (chỉ đọc),
- * bán món không tự trừ kho. Số phần còn làm được = min(tồn ÷ định lượng), làm tròn xuống.
+ * Định lượng tính cho MỘT phần món, theo đơn vị kho của nguyên liệu. Tồn kho đọc từ phân hệ Kho (chỉ đọc).
+ * V35 (bán món tự trừ kho): trang kiểm tra nguyên liệu tính theo tồn ở Bếp & quầy; số phần còn làm được
+ * = min((tồn tại bếp − phần giữ cho món chờ xác nhận) ÷ định lượng), làm tròn xuống — đúng bằng số QR cho gọi.
  */
 @Service
 public class RecipeService {
@@ -58,8 +59,10 @@ public class RecipeService {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final LiveEvents live;
+    private final com.rms.warehouse.KitchenStock kitchenStock;
 
-    public RecipeService(JdbcClient jdbc, AuditService audit, LiveEvents live) {
+    public RecipeService(JdbcClient jdbc, AuditService audit, LiveEvents live, com.rms.warehouse.KitchenStock kitchenStock) {
+        this.kitchenStock = kitchenStock;
         this.jdbc = jdbc;
         this.audit = audit;
         this.live = live;
@@ -169,10 +172,11 @@ public class RecipeService {
     public StockCheck stock() {
         record Ing(long id, String code, String name, String unit, BigDecimal stock, BigDecimal min, boolean active) {}
         Map<Long, Ing> ings = new LinkedHashMap<>();
-        jdbc.sql("SELECT id, code, name, unit, stock_qty, min_level, is_active FROM ingredients ORDER BY name")
+        jdbc.sql("SELECT id, code, name, unit, kitchen_qty, COALESCE(kitchen_min, 0) AS kmin, is_active FROM ingredients ORDER BY name")
             .query((rs, n) -> ings.put(rs.getLong("id"), new Ing(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
-                rs.getString("unit"), rs.getBigDecimal("stock_qty"), rs.getBigDecimal("min_level"), rs.getBoolean("is_active"))))
+                rs.getString("unit"), rs.getBigDecimal("kitchen_qty"), rs.getBigDecimal("kmin"), rs.getBoolean("is_active"))))
             .list();
+        Map<Long, Integer> portionsByDish = kitchenStock.portions();
         record Use(long dishId, long ingId, BigDecimal qty) {}
         List<Use> uses = jdbc.sql("SELECT dish_id, ingredient_id, quantity FROM dish_ingredients")
             .query((rs, n) -> new Use(rs.getLong(1), rs.getLong(2), rs.getBigDecimal(3))).list();
@@ -191,6 +195,7 @@ public class RecipeService {
                 Integer portions = null;
                 List<String> limiting = new ArrayList<>();
                 if (!recipe.isEmpty()) {
+                    portions = portionsByDish.get(id);
                     long min = Long.MAX_VALUE;
                     for (Use u : recipe) {
                         Ing ing = ings.get(u.ingId());
@@ -202,7 +207,6 @@ public class RecipeService {
                         }
                         if (p == min) limiting.add(ing.name());
                     }
-                    portions = (int) Math.min(min, 99_999);
                 }
                 return new DishStock(Ids.str(id), rs.getString("name"), Ids.str(rs.getLong("category_id")), rs.getString("category_name"),
                     "selling".equals(rs.getString("status")), rs.getBoolean("sold_out"), !recipe.isEmpty(), portions, limiting);

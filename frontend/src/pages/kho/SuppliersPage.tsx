@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, Plus, Power, PowerOff, Tag, Trash2, Truck } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Power, PowerOff, Tag, Trash2, Truck } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
@@ -13,7 +14,6 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { SupplierActivateDialog, SupplierDeleteDialog, SupplierStopDialog } from '@/features/warehouse/SupplierDialogs';
 import { useSuppliers } from '@/features/warehouse/queries';
 import { SUPPLIER_STOP_REASON } from '@/features/warehouse/labels';
-import { ActiveBadge } from '@/features/warehouse/parts';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { Supplier, SupplierStatus } from '@/types';
 
@@ -30,8 +30,14 @@ export function SuppliersPage() {
   const [activateTarget, setActivateTarget] = useState<Supplier | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
 
-  const list = useSuppliers({ keyword: debounced, status, page });
-  useEffect(() => setPage(1), [debounced, status]);
+  // Đổi bộ lọc thì về trang 1 ngay trong lần vẽ này (không tải thêm 1 lần với số trang cũ).
+  const filterKey = `${debounced}|${status}`;
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (filterKey !== prevKey) {
+    setPrevKey(filterKey);
+    setPage(1);
+  }
+  const list = useSuppliers({ keyword: debounced, status, page: filterKey !== prevKey ? 1 : page });
   const hasFilter = Boolean(keyword || status !== 'all');
   const clearFilters = () => {
     setKeyword('');
@@ -75,7 +81,7 @@ export function SuppliersPage() {
           {list.isError ? (
             <div className="p-5"><BlockError onRetry={() => void list.refetch()} retrying={list.isFetching} /></div>
           ) : list.isLoading || !list.data ? (
-            <TableSkeleton cols={7} />
+            <TableSkeleton cols={6} />
           ) : list.data.items.length === 0 ? (
             hasFilter ? (
               <FilteredEmpty title="Không có nhà cung cấp phù hợp" unit="nhà cung cấp" onClear={clearFilters} />
@@ -86,15 +92,16 @@ export function SuppliersPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={960}>
+              {/* Bảng gọn cho vừa khung 1024px (~700px): bỏ cột Trạng thái, chỉ gắn nhãn cho nhà cung cấp đang ngừng;
+                  cột Người liên hệ chỉ hiện từ 1280px. */}
+              <DataTable minWidth={680}>
                 <thead>
                   <tr>
                     <Th>Mã</Th>
                     <Th>Nhà cung cấp</Th>
                     <Th>Số điện thoại</Th>
-                    <Th>Người liên hệ</Th>
-                    <Th className="text-right">NL đang cung cấp</Th>
-                    <Th>Trạng thái</Th>
+                    <Th className="hidden xl:table-cell">Người liên hệ</Th>
+                    <Th className="text-right">Số nguyên liệu</Th>
                     <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
                   </tr>
                 </thead>
@@ -103,23 +110,23 @@ export function SuppliersPage() {
                     <tr key={s.id} {...rowLink(() => navigate(`/kho/nha-cung-cap/${s.id}`))}>
                       <Td className="font-mono text-[12.5px] font-semibold">{s.code}</Td>
                       <Td>
-                        <button type="button" className="text-left font-semibold hover:text-[var(--accent)]" onClick={() => navigate(`/kho/nha-cung-cap/${s.id}`)}>
-                          {s.name}
-                        </button>
+                        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Link to={`/kho/nha-cung-cap/${s.id}`} className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]">{s.name}</Link>
+                          {s.status === 'active' ? null : <Badge variant="neutral">Ngừng hoạt động</Badge>}
+                        </span>
                         {s.status === 'inactive' && s.stopReason ? (
                           <p className="text-[12px] text-[var(--text-muted)]">Lý do ngừng: {SUPPLIER_STOP_REASON[s.stopReason]}</p>
                         ) : null}
                       </Td>
-                      <Td className="font-mono text-[13px]">{s.phone}</Td>
-                      <Td>{s.contact || <span className="text-[var(--text-muted)]">—</span>}</Td>
+                      <Td className="whitespace-nowrap font-mono text-[13px]">{s.phone}</Td>
+                      <Td className="hidden xl:table-cell">{s.contact || <span className="text-[var(--text-muted)]">—</span>}</Td>
                       <Td className="text-right font-mono font-semibold">{s.activeLinkCount}</Td>
-                      <Td><ActiveBadge active={s.status === 'active'} activeLabel="Đang hoạt động" inactiveLabel="Ngừng hoạt động" /></Td>
                       <Td className="text-right">
                         <RowActions
+                          quiet
                           name={s.name}
                           onPrimary={() => navigate(`/kho/nha-cung-cap/${s.id}/sua`)}
                           items={[
-                            { label: 'Xem chi tiết', icon: <Eye size={15} />, onSelect: () => navigate(`/kho/nha-cung-cap/${s.id}`) },
                             s.status === 'active'
                               ? { label: 'Ngừng hoạt động', icon: <PowerOff size={15} />, onSelect: () => setStopTarget(s) }
                               : { label: 'Kích hoạt lại', icon: <Power size={15} />, onSelect: () => setActivateTarget(s) },

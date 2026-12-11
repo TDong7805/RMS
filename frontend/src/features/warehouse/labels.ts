@@ -16,6 +16,7 @@ import type {
   PurchaseOrderStatus,
   ReceiveStatus,
   StockLevel,
+  StockLocation,
   StockMoveType,
   StocktakeStatus,
   SupplierStopReason,
@@ -80,6 +81,10 @@ export const STOCK_MOVE: Record<StockMoveType, { label: string; variant: BadgeVa
   issue_other: { label: 'Xuất khác', variant: 'info' },
   issue_cancel: { label: 'Hủy phiếu xuất', variant: 'warning' },
   stocktake: { label: 'Điều chỉnh kiểm kê', variant: 'warning' },
+  transfer_in: { label: 'Chuyển vào bếp', variant: 'neutral' },
+  transfer_out: { label: 'Bếp trả về kho', variant: 'neutral' },
+  sale: { label: 'Bán món', variant: 'info' },
+  sale_cancel: { label: 'Hủy món đã bán', variant: 'warning' },
 };
 
 export const PURCHASE_STATUS: Record<PurchaseOrderStatus, string> = {
@@ -90,7 +95,7 @@ export const PURCHASE_STATUS: Record<PurchaseOrderStatus, string> = {
 
 export const RECEIVE_STATUS: Record<ReceiveStatus, { label: string; variant: BadgeVariant }> = {
   not_received: { label: 'Chưa nhận', variant: 'info' },
-  partial: { label: 'Nhận một phần', variant: 'warning' },
+  partial: { label: 'Nhận một phần', variant: 'info' },
   received: { label: 'Đã nhận đủ', variant: 'accent' },
   closed: { label: 'Đã kết thúc', variant: 'neutral' },
 };
@@ -112,6 +117,8 @@ export const PURCHASE_LIST_STATUS: Record<PurchaseListStatus, string> = {
   all: 'Tất cả trạng thái',
   draft: 'Nháp',
   waiting: 'Đang chờ nhận',
+  due_today: 'Dự kiến về hôm nay',
+  late: 'Trễ hạn',
   received: 'Đã nhận đủ',
   closed: 'Đã kết thúc',
   cancelled: 'Đã hủy',
@@ -150,6 +157,18 @@ export const ISSUE_REASON: Record<IssueReason, { label: string; variant: BadgeVa
   damaged: { label: 'Hủy – hư hỏng', variant: 'danger' },
   expired: { label: 'Hủy – hết hạn', variant: 'danger' },
   other: { label: 'Khác', variant: 'neutral' },
+  transfer: { label: 'Chuyển vào bếp', variant: 'accent' },
+  return: { label: 'Bếp trả về kho', variant: 'neutral' },
+};
+
+/** Lý do được lập mới (thứ tự trong form); "Xuất cho bếp" chỉ còn ở phiếu cũ. */
+export const ISSUE_REASON_NEW: IssueReason[] = ['transfer', 'return', 'damaged', 'expired', 'other'];
+/** Phiếu hủy hàng: phải chọn nơi trừ hàng. */
+export const ISSUE_WASTE: IssueReason[] = ['damaged', 'expired', 'other'];
+
+export const STOCK_LOCATION: Record<StockLocation, string> = {
+  main: 'Kho chính',
+  kitchen: 'Bếp & quầy',
 };
 
 export const STOCKTAKE_SCOPE: Record<StocktakeScope, string> = {

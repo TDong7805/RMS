@@ -1,6 +1,5 @@
 package com.rms.warehouse;
 
-import com.rms.common.Paged;
 import com.rms.warehouse.PurchaseOrderService.PurchaseOrderDetail;
 import com.rms.warehouse.PurchaseOrderService.PurchaseOrderInput;
 import com.rms.warehouse.PurchaseOrderService.PurchaseOrderRow;
@@ -38,7 +37,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/api/kho/purchase-orders")
-    public Paged<PurchaseOrderRow> list(@RequestParam(defaultValue = "") String keyword,
+    public PurchaseOrderService.PurchaseOrderPage list(@RequestParam(defaultValue = "") String keyword,
                                         @RequestParam(defaultValue = "") String supplierId,
                                         @RequestParam(defaultValue = "all") String status,
                                         @RequestParam(defaultValue = "all") String payment,

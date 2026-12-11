@@ -6,6 +6,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { SUPPLIER_STOP_REASON } from './labels';
 import { wk } from './queries';
 import type { Supplier, SupplierStopReason } from '@/types';
+import { charHint } from '@/lib/format';
 
 interface DialogProps {
   target: Supplier | null;
@@ -85,7 +86,7 @@ export function SupplierStopDialog({ target, onClose, onDone }: DialogProps) {
             options={REASONS.map((r) => ({ value: r, label: SUPPLIER_STOP_REASON[r] }))}
           />
         </Field>
-        <Field label="Ghi chú" htmlFor="stop-note" required={reason === 'other'} error={errors.note} hint={`${note.length}/255 ký tự`}>
+        <Field label="Ghi chú" htmlFor="stop-note" required={reason === 'other'} error={errors.note} hint={charHint(note.length, 255)}>
           <TextArea id="stop-note" rows={2} maxLength={255} value={note} invalid={Boolean(errors.note)} onChange={(e) => { setNote(e.target.value); setErrors((p) => ({ ...p, note: '' })); }} />
         </Field>
       </div>

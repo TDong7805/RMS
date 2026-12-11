@@ -24,12 +24,6 @@ export interface SiteContact {
   email: string;
   address: string;
   website: string;
-  facebookUrl: string;
-  instagramUrl: string;
-  tiktokUrl: string;
-  youtubeUrl: string;
-  zaloPhone: string;
-  mapUrl: string;
 }
 
 export interface SiteReservationSettings {
@@ -63,31 +57,8 @@ export interface PublicSite {
   today: string;
   /** Giờ máy chủ (ISO UTC) — tính giờ đặt sớm nhất không phụ thuộc đồng hồ máy khách. */
   serverTime: string;
-  /** Lời từ bếp trưởng; null = chưa nhập lá thư (ẩn mục). */
-  chef: SiteChef | null;
-  /** Ảnh cạnh form đặt bàn ở trang chủ. */
-  reserveImage: string | null;
-  /** Món đặc trưng (ảnh lớn tự trượt); rỗng = dùng món bán chạy. */
-  signatures: SiteHighlight[];
-  /** Trải nghiệm (tiệc, hẹn hò…); set menu do website tự lấy từ thực đơn. */
-  experiences: SiteHighlight[];
   /** Số liệu khối Không gian, lấy từ sơ đồ bàn. */
   space: SiteSpace;
-}
-
-export interface SiteChef {
-  name: string;
-  title: string;
-  paragraphs: string[];
-  image: string | null;
-}
-
-export interface SiteHighlight {
-  id: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  image: string | null;
 }
 
 export interface SiteSpace {
@@ -147,12 +118,6 @@ export interface PublicMenuFilter {
   categoryId: string;
 }
 
-export interface GalleryPhoto {
-  id: string;
-  image: string;
-  caption: string;
-}
-
 export interface PublicReservationInput {
   customerName: string;
   phone: string;
@@ -185,59 +150,10 @@ export interface WebsiteContent {
   /** Mỗi dòng một điểm nhấn. */
   aboutHighlights: string;
   aboutImage: string | null;
-  facebookUrl: string;
-  instagramUrl: string;
-  tiktokUrl: string;
-  youtubeUrl: string;
-  zaloPhone: string;
-  mapUrl: string;
-  chefName: string;
-  chefTitle: string;
-  /** Xuống dòng = sang đoạn mới. Để trống thì website ẩn mục Lời từ bếp trưởng. */
-  chefLetter: string;
-  chefImage: string | null;
-  reserveImage: string | null;
   updatedAt: string;
 }
 
-export type WebsiteFeatureKind = 'signature' | 'experience';
-
-export interface WebsiteFeature {
-  id: string;
-  kind: WebsiteFeatureKind;
-  title: string;
-  subtitle: string;
-  description: string;
-  image: string | null;
-  visible: boolean;
-  sortOrder: number;
-}
-
-export interface WebsiteFeatureInput {
-  kind: WebsiteFeatureKind;
-  title: string;
-  subtitle: string;
-  description: string;
-  image: string | null;
-  visible: boolean;
-}
-
 export type WebsiteContentInput = Omit<WebsiteContent, 'updatedAt'>;
-
-export interface WebsitePhoto {
-  id: string;
-  image: string;
-  caption: string;
-  visible: boolean;
-  sortOrder: number;
-  createdAt: string;
-}
-
-export interface WebsitePhotoInput {
-  image: string | null;
-  caption: string;
-  visible: boolean;
-}
 
 export interface WebsiteMenuDish {
   id: string;

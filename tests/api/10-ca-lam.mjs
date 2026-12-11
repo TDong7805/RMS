@@ -123,6 +123,35 @@ ok('Không phân công được cho người đã nghỉ', r.status === 422 && r
 r = await m('GET', '/api/audit-logs?module=account');
 ok('Nhật ký xóa tài khoản ghi số ca đã hủy', r.data.items.some((x) => /hủy 3 ca làm việc từ hôm nay/.test(x.detail ?? '')), r.data.items[0]?.detail);
 
+// ---------------------------------------------------------------- Chép phân công tuần trước (08/12/2026)
+// Tuần nguồn = thứ Hai +21 ngày, tuần nhận = +28 (xa hẳn dữ liệu mẫu).
+{
+  const src = (n) => mondayKey(21 + n), dst = (n) => mondayKey(28 + n);
+  await m('POST', '/api/shift-assignments', { employeeId: linh, shiftId: shiftId('Ca sáng'), dates: [src(0), src(2)] });
+  await m('POST', '/api/shift-assignments', { employeeId: tuan, shiftId: shiftId('Ca chiều'), dates: [src(1)] });
+  // Tuần nhận đã có Ca gãy của Linh thứ Tư → Ca sáng thứ Tư chép sang sẽ trùng giờ.
+  await m('POST', '/api/shift-assignments', { employeeId: linh, shiftId: shiftId('Ca gãy'), dates: [dst(2)] });
+  // Người đã khóa có ca ở tuần nguồn → bỏ qua.
+  sql(`INSERT INTO shift_assignments (shift_id, user_id, work_date) VALUES (${shiftId('Ca tối')}, ${trang}, '${src(3)}')`);
+
+  r = await m('POST', '/api/shift-assignments/copy-week', { weekStart: dst(0) });
+  const has = async (u, s, d) => (await m('GET', `/api/shift-assignments?from=${d}&to=${d}`)).data.some((a) => a.employeeId === u && a.shiftId === shiftId(s));
+  ok('Chép tuần trước → 200, chép đúng ca + đúng thứ', r.status === 200 && r.data.copied >= 2 && await has(linh, 'Ca sáng', dst(0)) && await has(tuan, 'Ca chiều', dst(1)), JSON.stringify(r.data));
+  ok('Lượt trùng giờ bị bỏ qua, ghi lý do', !(await has(linh, 'Ca sáng', dst(2))) && r.data.skipped.some((x) => /Trần Thùy Linh – Ca sáng/.test(x) && /trùng giờ Ca gãy/.test(x)), r.data.skipped.join(' | '));
+  ok('Người đã khóa bị bỏ qua', !(await has(trang, 'Ca tối', dst(3))) && r.data.skipped.some((x) => /Phan Thu Trang/.test(x) && /khóa hoặc đã nghỉ/.test(x)), r.data.skipped.join(' | '));
+
+  r = await m('POST', '/api/shift-assignments/copy-week', { weekStart: dst(0) });
+  ok('Chép lần hai: không nhân đôi, báo "đã có sẵn"', r.status === 200 && r.data.copied === 0 && r.data.skipped.some((x) => /Nguyễn Anh Tuấn – Ca chiều/.test(x) && /đã có sẵn/.test(x)), JSON.stringify(r.data));
+  r = await m('POST', '/api/shift-assignments/copy-week', { weekStart: mondayKey(-7) });
+  ok('Chép vào tuần đã qua → 409', r.status === 409 && /đã qua/.test(r.data.message), JSON.stringify(r.data));
+  r = await m('POST', '/api/shift-assignments/copy-week', { weekStart: 'abc' });
+  ok('Tuần không hợp lệ → 422', r.status === 422 && r.data.fields.weekStart);
+  r = await m('GET', '/api/audit-logs?module=shift');
+  ok('Nhật ký ghi "Chép phân công tuần trước"', r.data.items.some((x) => x.action === 'Chép phân công tuần trước' && /bỏ qua/.test(x.detail)), r.data.items[0]?.action);
+  ok('Thu ngân không gọi được chép tuần → 403', (await (async () => { const c = client(); await c('POST', '/api/auth/login', { username: 'linh.tran', password: 'Rms@2026' }); return (await c('POST', '/api/shift-assignments/copy-week', { weekStart: dst(0) })).status; })()) === 403);
+  sql(`DELETE FROM shift_assignments WHERE work_date BETWEEN '${src(0)}' AND '${dst(6)}' AND user_id IN (${linh}, ${tuan}, ${trang})`);
+}
+
 // ---------------------------------------------------------------- Phân quyền, nhật ký
 const cashier = client();
 await cashier('POST', '/api/auth/login', { username: 'linh.tran', password: 'Rms@2026' });

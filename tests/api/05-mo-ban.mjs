@@ -1,5 +1,6 @@
 // [05-mo-ban.mjs] A2b, B22–B25: mở bàn, đóng bàn, tự đóng, khách đặt trước đến
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+openAllDay('05'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -29,8 +30,10 @@ let info = (await pub(T.token)).body;
 ok(`bàn ${free.code} chưa mở: QR xem được thực đơn, chưa có đơn`, info.order === null && menu.dishes.length > 10, info.order);
 let r = await pub(T.token + '/orders', { items: [{ dishId: dish.id, qty: 1, note: '' }] });
 ok('bàn chưa mở → gửi món bị chặn', r.status === 409 && /chưa được mở/.test(r.body?.message), r);
-r = await pub(T.token + '/requests', { type: 'support', content: 'Mở bàn giúp tôi' });
-ok('bàn chưa mở vẫn gọi nhân viên được (nhờ mở bàn)', r.status === 200 && r.body.support?.status === 'new', r);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${T.id}; SELECT 1`);
+r = await pub(T.token + '/messages', { openTable: true });
+ok('bàn chưa mở vẫn nhắn được "Nhờ mở bàn" (V37)', r.status === 200 && r.body.chat?.messages[0]?.body === 'Bàn nhờ mở bàn' && r.body.chat.canType === false, r);
+ok('sơ đồ thu ngân: bàn chưa mở mà có tin → "Khách nhắn"', (await tn.get('/api/thu-ngan/floor')).body.tables.find((t) => t.id === T.id)?.unreadMessages === 1);
 
 r = await tn.post(`/api/thu-ngan/tables/${T.id}/open`, { guests: 120 });
 ok('số khách > 99 → 422', r.status === 422, r);
@@ -41,7 +44,7 @@ ok('mở lần 2 → 409 "đã được mở"', (await tn.post(`/api/thu-ngan/ta
 ok('sơ đồ: bàn Có khách', sql(`SELECT status FROM dining_tables WHERE id=${T.id}`) === 'occupied');
 r = await tn.post(`/api/thu-ngan/orders/${orderId}/close`);
 ok('đóng bàn chưa gọi món', r.status === 200 && r.body.order.status === 'cancelled', r);
-ok('bàn về Trống, yêu cầu của bàn hủy theo', sql(`SELECT status FROM dining_tables WHERE id=${T.id}`) === 'available' && sql(`SELECT COUNT(*) FROM service_requests WHERE table_id=${T.id} AND status IN ('new','forwarded')`) === '0');
+ok('bàn về Trống, khung tin nhắn của bàn đóng theo', sql(`SELECT status FROM dining_tables WHERE id=${T.id}`) === 'available' && sql(`SELECT COUNT(*) FROM table_messages WHERE table_id=${T.id} AND closed=0`) === '0');
 
 // Mở lại → khách gửi món được → đóng bàn bị chặn
 r = await tn.post(`/api/thu-ngan/tables/${T.id}/open`, {});
@@ -71,14 +74,26 @@ for (let i = 0; i < 16 && !closed; i++) {
 ok('bàn mở quá giờ chưa gọi món → tự đóng', closed && /Tự đóng/.test(sql(`SELECT note FROM orders WHERE id=${order3}`)));
 await ql.put('/api/settings/ordering', { openTableTimeoutMinutes: 30 });
 
-// Khách đặt trước đến
-const resTable = (await tn.get('/api/thu-ngan/floor')).body.tables.find((t) => !t.order && t.reservation && t.status !== 'inactive');
+// Khách đặt trước đến. Không có lịch trong 2 giờ tới (chạy khuya, ngoài giờ) thì test tự thêm
+// một lịch "đã xác nhận" vào bàn trống, giờ = bây giờ + 30 phút, và xóa ở cuối bước.
+const findRes = async () => (await tn.get('/api/thu-ngan/floor')).body.tables.find((t) => !t.order && t.reservation && t.status !== 'inactive');
+let resTable = await findRes();
+let ownRes = null;
+if (!resTable) {
+  const freeT = sql(`SELECT t.id FROM dining_tables t WHERE t.status = 'available' AND t.seats >= 2 AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.table_id = t.id AND o.status = 'open') AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.table_id = t.id AND r.status IN ('pending','confirmed') AND DATE(r.reserved_at) = CURDATE()) LIMIT 1`);
+  sql(`DELETE FROM reservations WHERE code = 'DB-KT05'; SELECT 1`); // sót từ lần chạy bị ngắt
+  sql(`INSERT INTO reservations (code, customer_name, phone, guests, reserved_at, duration_minutes, area_id, table_id, status, source)
+       SELECT 'DB-KT05', 'Khách thử tự tạo', '0905050505', 2, NOW() + INTERVAL 30 MINUTE, 90, area_id, id, 'confirmed', 'phone' FROM dining_tables WHERE id = ${freeT}; SELECT 1`);
+  ownRes = sql(`SELECT id FROM reservations WHERE code = 'DB-KT05'`);
+  resTable = await findRes();
+}
 if (resTable) {
   r = await tn.post(`/api/thu-ngan/tables/${resTable.id}/open`, { guests: null, reservationId: resTable.reservation.id });
   ok(`khách đặt trước đến (${resTable.code}): mở bàn, số khách lấy từ phiếu đặt`, r.status === 200 && r.body.guests === resTable.reservation.guests, r);
   ok('phiếu đặt chuyển Đã đến', sql(`SELECT status FROM reservations WHERE id=${resTable.reservation.id}`) === 'seated');
   await tn.post(`/api/thu-ngan/orders/${r.body.order.id}/close`);
 } else ok('có bàn đặt trước trong 2 giờ tới để thử', false, 'không có');
+if (ownRes) sql(`DELETE FROM reservations WHERE id = ${ownRes}; SELECT 1`);
 
 fakeClockOut();
 console.log(`\n${pass} PASS, ${fail} FAIL`);

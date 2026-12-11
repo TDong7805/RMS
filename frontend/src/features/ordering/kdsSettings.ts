@@ -2,11 +2,10 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Cài đặt hiển thị của màn hình bếp — lưu trong máy (localStorage), mỗi màn hình bếp một cài đặt riêng:
- * nền sáng / tối, số cột, cỡ chữ, các mốc màu cảnh báo theo thời gian chờ, danh mục món màn này phụ trách (trạm).
+ * nền sáng / tối, cỡ chữ, các mốc màu cảnh báo theo thời gian chờ, danh mục món màn này phụ trách (trạm).
  */
 
 export type KdsMode = 'light' | 'dark';
-export type KdsColumns = 'auto' | 2 | 3 | 4 | 5 | 6;
 export type KdsTextSize = 'sm' | 'md' | 'lg' | 'xl';
 export type KdsColor = 'yellow' | 'orange' | 'red' | 'purple';
 
@@ -17,7 +16,6 @@ export interface KdsThreshold {
 
 export interface KdsSettings {
   mode: KdsMode;
-  columns: KdsColumns;
   textSize: KdsTextSize;
   /** Tối đa 4 mốc, sắp tăng dần theo phút. */
   thresholds: KdsThreshold[];
@@ -27,7 +25,7 @@ export interface KdsSettings {
 
 export const KDS_COLORS: Record<KdsColor, { label: string; bg: string; text: string }> = {
   yellow: { label: 'Vàng', bg: '#eab308', text: '#1a1400' },
-  orange: { label: 'Cam', bg: '#f97316', text: '#ffffff' },
+  orange: { label: 'Cam', bg: '#f97316', text: '#1a0d00' }, // audit 11/12: chữ trắng trên cam chỉ 2,8:1
   red: { label: 'Đỏ', bg: '#dc2626', text: '#ffffff' },
   purple: { label: 'Tím', bg: '#9333ea', text: '#ffffff' },
 };
@@ -43,7 +41,6 @@ export const MAX_THRESHOLDS = 4;
 
 export const DEFAULT_KDS_SETTINGS: KdsSettings = {
   mode: 'light',
-  columns: 'auto',
   textSize: 'md',
   thresholds: [
     { minutes: 10, color: 'yellow' },
@@ -69,7 +66,6 @@ function sanitize(raw: unknown): KdsSettings {
     : d.thresholds;
   return {
     mode: r.mode === 'dark' ? 'dark' : 'light',
-    columns: r.columns === 'auto' || [2, 3, 4, 5, 6].includes(r.columns as number) ? (r.columns as KdsColumns) : d.columns,
     textSize: r.textSize && r.textSize in TEXT_SIZES ? r.textSize : d.textSize,
     thresholds,
     stationCategories: Array.isArray(r.stationCategories) ? r.stationCategories.filter((x) => typeof x === 'string') : [],
@@ -125,9 +121,9 @@ export function isOverdue(minutes: number, thresholds: KdsThreshold[]): boolean 
   return last > 0 && minutes >= last * 2;
 }
 
-/** Phút chờ dạng ngắn: 45′, 2g30′. */
+/** Phút chờ dạng ngắn, đọc được từ xa: 45′, 65′ (dưới 100 phút); từ 100 phút: 1g40′. */
 export function waitLabel(minutes: number): string {
-  return minutes < 60 ? `${minutes}′` : `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}′`;
+  return minutes < 100 ? `${minutes}′` : `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}′`;
 }
 
 export function thresholdFor(minutes: number, thresholds: KdsThreshold[]): KdsThreshold | null {

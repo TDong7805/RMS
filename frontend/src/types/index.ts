@@ -129,7 +129,20 @@ export interface OverviewResponse {
   byPayment: Slice[];
   peakHours: HourLoad[];
   dishes: DishStat[];
+  /** 7 ngày liền kết thúc ở ngày cuối của kỳ: cột nhỏ trong 5 ô số liệu đầu trang. */
+  days: DayStat[];
   hasData: boolean;
+}
+
+/** Số của một ngày (label "T2".."CN", date yyyy-MM-dd). */
+export interface DayStat {
+  label: string;
+  date: string;
+  revenue: number;
+  orders: number;
+  avgOrder: number;
+  guests: number;
+  cancelled: number;
 }
 
 export type NotificationType = 'reservation' | 'inventory' | 'purchase' | 'stocktake' | 'service_request' | 'kitchen' | 'system' | 'attendance' | 'review';

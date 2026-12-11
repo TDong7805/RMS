@@ -32,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
  *    cùng điều kiện đó thì không xóa được (chỉ ngừng sử dụng).
  *  - Tồn kho và giá vốn không sửa tay: chỉ đổi qua nhập, xuất, kiểm kê (StockLedger). Khi thêm mới có thể khai
  *    tồn ban đầu → hệ thống lập phiếu nhập "Tồn đầu kỳ" (PN…).
+ *  - V35: onHand = tổng 2 nơi; kitchenQty = phần ở Bếp & quầy (Kho chính = onHand − kitchenQty);
+ *    kitchenMin = tối thiểu tại bếp (để trống = không báo sắp hết tại bếp).
  */
 @Service
 public class IngredientService {
@@ -44,6 +46,7 @@ public class IngredientService {
     private static final Collator VI = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
 
     public record Ingredient(String id, String code, String name, String group, String unit, double minLevel, double onHand,
+                             double kitchenQty, Double kitchenMin, String kitchenLevel,
                              Double avgCost, String status, String note, String stockLevel, boolean deletable,
                              boolean unitLocked, int openPurchaseCount, List<String> dishNames, String createdAt,
                              String createdBy, String updatedAt) {}
@@ -54,28 +57,39 @@ public class IngredientService {
     public record Dish(String code, String name, double qty) {}
 
     public record IngredientDetail(String id, String code, String name, String group, String unit, double minLevel,
-                                   double onHand, Double avgCost, String status, String note, String stockLevel,
+                                   double onHand, double kitchenQty, Double kitchenMin, String kitchenLevel, Double avgCost, String status, String note, String stockLevel,
                                    boolean deletable, boolean unitLocked, int openPurchaseCount, List<String> dishNames,
                                    String createdAt, String createdBy, String updatedAt, double pendingQty,
                                    List<SupplierRow> suppliers, List<Dish> dishes) {}
 
-    public record Option(String id, String code, String name, String unit, boolean active, Double avgCost, double onHand) {}
+    public record Option(String id, String code, String name, String unit, boolean active, Double avgCost, double onHand,
+                         double kitchenQty) {}
 
+    /** kitchenChange / kitchenAfter: phần thay đổi và tồn sau ở Bếp & quầy (balanceAfter là tổng 2 nơi). */
     public record Move(String id, String ingredientId, String at, String type, String docCode, double qtyChange,
-                       double balanceAfter, double unitCost, String by) {}
+                       double balanceAfter, double kitchenChange, double kitchenAfter, double unitCost, String by) {}
 
-    public record IngredientInput(String name, String group, String unit, BigDecimal minLevel, String note,
+    public record IngredientInput(String name, String group, String unit, BigDecimal minLevel, BigDecimal kitchenMin, String note,
                                   BigDecimal openingQty, BigDecimal openingCost) {}
 
     public record StatusInput(String status) {}
 
     private record Row(long id, String code, String name, String group, String unit, BigDecimal min, BigDecimal qty,
+                       BigDecimal kitchenQty, BigDecimal kitchenMin,
                        BigDecimal avgCost, boolean active, String note, boolean used, int openPo, String createdAt,
                        String createdBy, String updatedAt) {
         String level() {
             if (!active) return null;
             if (qty.signum() <= 0) return "out";
             if (qty.compareTo(min) <= 0) return "low";
+            return "ok";
+        }
+
+        /** Mức tồn tại bếp; null khi ngừng sử dụng hoặc chưa đặt tối thiểu tại bếp. */
+        String kitchenLevel() {
+            if (!active || kitchenMin == null) return null;
+            if (kitchenQty.signum() <= 0) return "out";
+            if (kitchenQty.compareTo(kitchenMin) <= 0) return "low";
             return "ok";
         }
     }
@@ -101,7 +115,8 @@ public class IngredientService {
 
     private List<Row> rows(String where, Object... params) {
         return jdbc.sql("""
-                SELECT i.id, i.code, i.name, i.group_key, i.unit, i.min_level, i.stock_qty, i.avg_cost, i.is_active, i.note,
+                SELECT i.id, i.code, i.name, i.group_key, i.unit, i.min_level, i.stock_qty, i.kitchen_qty, i.kitchen_min,
+                       i.avg_cost, i.is_active, i.note,
                        i.created_at, i.updated_at, u.full_name AS created_by_name,
                        (EXISTS (SELECT 1 FROM stock_transactions t WHERE t.ingredient_id = i.id)
                         OR EXISTS (SELECT 1 FROM purchase_order_items p WHERE p.ingredient_id = i.id)
@@ -117,7 +132,8 @@ public class IngredientService {
                 """.formatted(where))
             .params(params)
             .query((rs, n) -> new Row(rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getString("group_key"),
-                rs.getString("unit"), rs.getBigDecimal("min_level"), rs.getBigDecimal("stock_qty"), rs.getBigDecimal("avg_cost"),
+                rs.getString("unit"), rs.getBigDecimal("min_level"), rs.getBigDecimal("stock_qty"), rs.getBigDecimal("kitchen_qty"),
+                rs.getBigDecimal("kitchen_min"), rs.getBigDecimal("avg_cost"),
                 rs.getBoolean("is_active"), Vi.trim(rs.getString("note")), rs.getBoolean("used"), rs.getInt("open_po"),
                 Times.iso(Db.dateTime(rs, "created_at")), Vi.trim(rs.getString("created_by_name")),
                 Times.iso(Db.dateTime(rs, "updated_at"))))
@@ -135,7 +151,8 @@ public class IngredientService {
 
     private static Ingredient toDto(Row r, List<String> dishes) {
         return new Ingredient(Ids.str(r.id()), r.code(), r.name(), r.group(), r.unit(), r.min().doubleValue(),
-            r.qty().doubleValue(), r.avgCost() == null ? null : r.avgCost().doubleValue(), r.active() ? "active" : "inactive",
+            r.qty().doubleValue(), r.kitchenQty().doubleValue(), r.kitchenMin() == null ? null : r.kitchenMin().doubleValue(),
+            r.kitchenLevel(), r.avgCost() == null ? null : r.avgCost().doubleValue(), r.active() ? "active" : "inactive",
             r.note(), r.level(), !r.used(), r.used(), r.openPo(), dishes == null ? List.of() : dishes, r.createdAt(),
             r.createdBy(), r.updatedAt());
     }
@@ -149,7 +166,10 @@ public class IngredientService {
         return list(keyword, group, status, stock, "", page);
     }
 
-    /** #38: sort = code | name | onHand | stockValue, thêm "-" ở đầu để giảm dần (vd. "-onHand"). Mặc định theo mã. */
+    /**
+     * #38: sort = code | name | onHand | stockValue | level, thêm "-" ở đầu để giảm dần (vd. "-onHand"). Mặc định theo mã.
+     * level = mức gấp: hết hàng → sắp hết → đủ (đang dùng trước, ngừng sử dụng cuối); cùng mức thì tồn / tối thiểu thấp hơn lên trước.
+     */
     public Paged<Ingredient> list(String keyword, String group, String status, String stock, String sort, int page) {
         Map<Long, List<String>> dishes = dishNames();
         List<Ingredient> all = rows("").stream()
@@ -171,10 +191,22 @@ public class IngredientService {
             case "name" -> java.util.Comparator.comparing(Ingredient::name, String.CASE_INSENSITIVE_ORDER);
             case "onHand" -> java.util.Comparator.comparingDouble(Ingredient::onHand);
             case "stockValue" -> java.util.Comparator.comparingDouble(i -> i.avgCost() == null ? 0 : i.onHand() * i.avgCost());
+            case "level" -> java.util.Comparator.<Ingredient>comparingInt(IngredientService::urgency)
+                .thenComparingDouble(i -> i.minLevel() > 0 ? i.onHand() / i.minLevel() : Double.MAX_VALUE);
             default -> java.util.Comparator.comparing(Ingredient::code);
         };
         c = c.thenComparing(Ingredient::code);
         return desc ? c.reversed() : c;
+    }
+
+    /** 0 hết hàng · 1 sắp hết · 2 đủ; nguyên liệu ngừng sử dụng xếp sau tất cả (+3). */
+    private static int urgency(Ingredient i) {
+        int r = switch (i.stockLevel() == null ? "" : i.stockLevel()) {
+            case "out" -> 0;
+            case "low" -> 1;
+            default -> 2;
+        };
+        return "active".equals(i.status()) ? r : r + 3;
     }
 
     public Ingredient one(String idText) {
@@ -210,18 +242,19 @@ public class IngredientService {
                 """).param(id)
             .query((rs, n) -> new Dish(rs.getString("code"), rs.getString("name"), rs.getBigDecimal("quantity").doubleValue()))
             .list();
-        return new IngredientDetail(i.id(), i.code(), i.name(), i.group(), i.unit(), i.minLevel(), i.onHand(), i.avgCost(),
+        return new IngredientDetail(i.id(), i.code(), i.name(), i.group(), i.unit(), i.minLevel(), i.onHand(), i.kitchenQty(),
+            i.kitchenMin(), i.kitchenLevel(), i.avgCost(),
             i.status(), i.note(), i.stockLevel(), i.deletable(), i.unitLocked(), i.openPurchaseCount(), i.dishNames(),
             i.createdAt(), i.createdBy(), i.updatedAt(), pending.doubleValue(), suppliers, dishes);
     }
 
     /** Ô chọn nguyên liệu trong các form (liên kết nhà cung cấp, phiếu mua, xuất kho…): sắp theo tên tiếng Việt. */
     public List<Option> options() {
-        return jdbc.sql("SELECT id, code, name, unit, is_active, avg_cost, stock_qty FROM ingredients")
+        return jdbc.sql("SELECT id, code, name, unit, is_active, avg_cost, stock_qty, kitchen_qty FROM ingredients")
             .query((rs, n) -> new Option(Ids.str(rs.getLong("id")), rs.getString("code"), rs.getString("name"),
                 rs.getString("unit"), rs.getBoolean("is_active"),
                 rs.getBigDecimal("avg_cost") == null ? null : rs.getBigDecimal("avg_cost").doubleValue(),
-                rs.getBigDecimal("stock_qty").doubleValue()))
+                rs.getBigDecimal("stock_qty").doubleValue(), rs.getBigDecimal("kitchen_qty").doubleValue()))
             .list().stream()
             .sorted(Comparator.comparing(Option::name, VI))
             .toList();
@@ -229,7 +262,7 @@ public class IngredientService {
 
     /**
      * Thẻ kho: mới nhất trước; "Tồn sau" tính theo thứ tự ghi sổ.
-     * type: all | in (nhập) | out (xuất) | adjust (kiểm kê, hủy phiếu nhập).
+     * type: all | in (nhập) | out (xuất, bán món) | transfer (chuyển giữa Kho chính và Bếp & quầy) | adjust (kiểm kê, hủy phiếu).
      */
     public Paged<Move> stockCard(String idText, String from, String to, String type, int page) {
         long id = Ids.parse(idText, "Không tìm thấy nguyên liệu");
@@ -240,8 +273,9 @@ public class IngredientService {
             throw new ValidationException("to", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu");
         }
         List<Move> all = jdbc.sql("""
-                SELECT t.id, t.created_at, t.txn_type, t.move_type, t.doc_code, t.quantity_change, t.unit_cost,
-                       u.full_name, SUM(t.quantity_change) OVER (ORDER BY t.created_at, t.id) AS balance
+                SELECT t.id, t.created_at, t.txn_type, t.move_type, t.doc_code, t.quantity_change, t.kitchen_change, t.unit_cost,
+                       u.full_name, SUM(t.quantity_change) OVER (ORDER BY t.created_at, t.id) AS balance,
+                       SUM(t.kitchen_change) OVER (ORDER BY t.created_at, t.id) AS kitchen_balance
                 FROM stock_transactions t LEFT JOIN users u ON u.id = t.created_by
                 WHERE t.ingredient_id = ?
                 ORDER BY t.created_at DESC, t.id DESC
@@ -259,7 +293,8 @@ public class IngredientService {
                 BigDecimal cost = rs.getBigDecimal("unit_cost");
                 return Map.entry(at.toLocalDate(), new Move(Ids.str(rs.getLong("id")), Ids.str(id), Times.iso(at), moveType,
                     Vi.trim(rs.getString("doc_code")), rs.getBigDecimal("quantity_change").doubleValue(),
-                    rs.getBigDecimal("balance").doubleValue(), cost == null ? 0 : cost.doubleValue(),
+                    rs.getBigDecimal("balance").doubleValue(), rs.getBigDecimal("kitchen_change").doubleValue(),
+                    rs.getBigDecimal("kitchen_balance").doubleValue(), cost == null ? 0 : cost.doubleValue(),
                     Vi.trim(rs.getString("full_name"))));
             })
             .list().stream()
@@ -276,15 +311,17 @@ public class IngredientService {
         return switch (filter) {
             case "in" -> StockLedger.RECEIPT_TYPES.contains(moveType);
             case "out" -> StockLedger.ISSUE_TYPES.contains(moveType);
-            case "adjust" -> "stocktake".equals(moveType) || "receipt_cancel".equals(moveType) || "issue_cancel".equals(moveType);
+            case "transfer" -> "transfer_in".equals(moveType) || "transfer_out".equals(moveType);
+            case "adjust" -> "stocktake".equals(moveType) || "receipt_cancel".equals(moveType) || "issue_cancel".equals(moveType)
+                || "sale_cancel".equals(moveType);
             default -> true;
         };
     }
 
     /* ------------------------------------------------------------------ Ghi */
 
-    private record Clean(String name, String group, String unit, BigDecimal min, String note, BigDecimal openingQty,
-                         BigDecimal openingCost) {}
+    private record Clean(String name, String group, String unit, BigDecimal min, BigDecimal kitchenMin, String note,
+                         BigDecimal openingQty, BigDecimal openingCost) {}
 
     private Clean validate(IngredientInput in, Row current) {
         var v = new ValidationException.Collector();
@@ -310,6 +347,10 @@ public class IngredientService {
         }
         BigDecimal min = in.minLevel() == null ? BigDecimal.ZERO : in.minLevel();
         if (!WarehouseFormat.validQty(min)) v.add("minLevel", "Số lượng phải là số không âm, tối đa 3 chữ số thập phân");
+        BigDecimal kitchenMin = in.kitchenMin();
+        if (kitchenMin != null && !WarehouseFormat.validQty(kitchenMin)) {
+            v.add("kitchenMin", "Số lượng phải là số không âm, tối đa 3 chữ số thập phân");
+        }
         BigDecimal openingQty = BigDecimal.ZERO;
         BigDecimal openingCost = null;
         if (current == null) {
@@ -323,7 +364,7 @@ public class IngredientService {
         String note = Vi.trim(in.note());
         if (note.length() > NOTE_MAX) v.add("note", "Ghi chú tối đa 300 ký tự");
         v.throwIfAny();
-        return new Clean(name, group, unit, min, note, openingQty, openingCost);
+        return new Clean(name, group, unit, min, kitchenMin, note, openingQty, openingCost);
     }
 
     @Transactional
@@ -334,11 +375,12 @@ public class IngredientService {
         // "sắp hết / hết hàng" — thông báo chỉ gửi khi tồn giảm xuống qua các mức (UC-KHO-27).
         String level = c.openingQty().signum() <= 0 ? "out" : c.openingQty().compareTo(c.min()) <= 0 ? "low" : "ok";
         jdbc.sql("""
-                INSERT INTO ingredients (code, name, group_key, unit, min_level, avg_cost, note, alert_level, created_by)
-                VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)
+                INSERT INTO ingredients (code, name, group_key, unit, min_level, kitchen_min, avg_cost, note, alert_level,
+                                         kitchen_alert, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
                 """)
-            .params(code, c.name(), c.group(), c.unit(), c.min(), c.note().isEmpty() ? null : c.note(), level,
-                currentUser.get().id())
+            .params(code, c.name(), c.group(), c.unit(), c.min(), c.kitchenMin(), c.note().isEmpty() ? null : c.note(), level,
+                c.kitchenMin() == null ? "ok" : "out", currentUser.get().id())
             .update();
         long id = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         if (c.openingQty().signum() > 0) receipts.createOpening(id, c.unit(), c.openingQty(), c.openingCost());
@@ -351,11 +393,12 @@ public class IngredientService {
         long id = Ids.parse(idText, "Không tìm thấy nguyên liệu");
         Row current = row(id);
         Clean c = validate(in, current);
-        jdbc.sql("UPDATE ingredients SET name = ?, group_key = ?, unit = ?, min_level = ?, note = ? WHERE id = ?")
-            .params(c.name(), c.group(), c.unit(), c.min(), c.note().isEmpty() ? null : c.note(), id)
+        jdbc.sql("UPDATE ingredients SET name = ?, group_key = ?, unit = ?, min_level = ?, kitchen_min = ?, note = ? WHERE id = ?")
+            .params(c.name(), c.group(), c.unit(), c.min(), c.kitchenMin(), c.note().isEmpty() ? null : c.note(), id)
             .update();
         // Tồn tối thiểu mới có thể làm nguyên liệu chuyển sang "Sắp hết" → thông báo (UC-KHO-04, 6a).
         ledger.checkAlert(id);
+        ledger.checkKitchenAlert(id);
         audit.log("warehouse", "Sửa nguyên liệu", "Cập nhật " + c.name() + " (" + current.code() + ")", "ingredients", id);
         return one(Ids.str(id));
     }

@@ -67,6 +67,8 @@ export interface ClockStatus {
   next: DutyBrief | null;
   open: { id: string; checkIn: string; shiftName: string | null; lateMinutes: number | null } | null;
   recent: { id: string; date: string; checkIn: string; checkOut: string | null; lateMinutes: number | null; earlyMinutes: number | null; source: string }[];
+  /** Được vào ca sớm bao nhiêu phút trước giờ bắt đầu. */
+  earlyMinutes: number;
 }
 
 /** Kết quả camera: mã khuôn mặt 128 số (face-api) + ảnh JPEG (data URL) + đã qua bước người thật. */

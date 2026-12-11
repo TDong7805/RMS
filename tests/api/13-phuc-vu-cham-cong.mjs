@@ -1,7 +1,8 @@
-// [13-phuc-vu-cham-cong.mjs] V20: Nhân viên phục vụ (khu vực, yêu cầu hỗ trợ, bàn, gọi món hộ, bưng món, ghép bàn,
+// [13-phuc-vu-cham-cong.mjs] V20: Nhân viên phục vụ (khu vực, bàn (V37: không còn yêu cầu hỗ trợ — khách nhắn thu ngân), gọi món hộ, bưng món, ghép bàn,
 // sơ đồ cập nhật tức thời) và chấm công bằng khuôn mặt (đăng ký, duyệt, WiFi quán, vào ca / tan ca, ảnh không công khai).
 import { deflateSync } from 'node:zlib';
-import { BASE, sql } from '../lib/env.mjs';
+import { BASE, sql, openAllDay } from '../lib/env.mjs';
+openAllDay('13'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : ' — ' + JSON.stringify(x).slice(0, 300)}`); };
@@ -50,7 +51,8 @@ ok('phục vụ đăng nhập được → home /phuc-vu', pv.data.role === 'wai
 ok('phục vụ không vào được khu thu ngân', (await pv.get('/api/thu-ngan/floor')).status === 403);
 ok('thu ngân không vào được khu phục vụ', (await tn.get('/api/phuc-vu/floor')).status === 403);
 ok('phục vụ xem được thông báo của mình', (await pv.get('/api/notifications')).status === 200);
-ok('kho / quản lý không có trang "Thông tin của tôi"', (await kho.get('/api/toi/clock')).status === 403 && (await ql.get('/api/toi/clock')).status === 403);
+// 10/12/2026: kho có Cổng nhân viên (tự chấm công, ca, phiếu lương); quản lý vẫn không.
+ok('kho có trang "Thông tin của tôi", quản lý thì không', (await kho.get('/api/toi/clock')).status === 200 && (await ql.get('/api/toi/clock')).status === 403);
 ok('bếp (tài khoản riêng) có trang "Thông tin của tôi"', (await bepSelf.get('/api/toi/profile')).status === 200);
 ok('màn hình chung bếp không có trang "Thông tin của tôi"', (await bep.get('/api/toi/profile')).status === 403);
 
@@ -62,7 +64,6 @@ const uid = (u) => sql(`SELECT id FROM users WHERE username='${u}'`);
 // Dọn dữ liệu của lần chạy trước (chạy lại được mà không cần tạo lại CSDL).
 sql(`UPDATE system_settings SET setting_value='true' WHERE setting_key='order.require_confirm';
      DELETE FROM attendances WHERE source='camera' OR note='Vào ca (kiểm thử)'; DELETE FROM face_profiles;
-     UPDATE service_requests SET status='cancelled', cancelled_at=NOW() WHERE status IN ('new','forwarded') AND request_type <> 'payment';
      DELETE sa FROM shift_assignments sa JOIN shifts s ON s.id=sa.shift_id WHERE s.name='Ca kiểm thử';
      DELETE FROM shifts WHERE name='Ca kiểm thử'; SELECT 1`);
 {
@@ -78,11 +79,21 @@ sql(`UPDATE system_settings SET setting_value='true' WHERE setting_key='order.re
 // Thu ngân / bếp không còn phải vào ca (D13–D16); phục vụ thì phải — thử riêng bên dưới.
 sql(`DELETE FROM shift_assignments WHERE user_id IN (SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.code='waiter')
      AND work_date BETWEEN CURDATE() - INTERVAL 1 DAY AND CURDATE() + INTERVAL 1 DAY; SELECT 1`);
-sql(`INSERT INTO shifts (name, start_time, end_time) VALUES ('Ca kiểm thử', TIME(DATE_FORMAT(NOW() - INTERVAL 1 HOUR, '%H:%i:00')),
+// Lượt "Quên chấm ra" của dữ liệu mẫu (vào ca chiều hôm qua) vẫn được tính là đang làm thêm 16 giờ → chạy khuya sẽ có phục vụ
+// "đang trong ca". Tạm đóng các lượt chấm công còn mở của phục vụ trong bộ này, trả lại (check_out = NULL) khi bộ kết thúc.
+const openAtt = sql(`SELECT IFNULL(GROUP_CONCAT(a.id), '') FROM attendances a JOIN users u ON u.id = a.user_id JOIN roles r ON r.id = u.role_id
+     WHERE r.code = 'waiter' AND a.check_out IS NULL`);
+if (openAtt) {
+  sql(`UPDATE attendances SET check_out = check_in + INTERVAL 1 MINUTE WHERE id IN (${openAtt}); SELECT 1`);
+  process.on('exit', () => sql(`UPDATE attendances SET check_out = NULL WHERE id IN (${openAtt}); SELECT 1`));
+}
+// Ca kiểm thử bắt đầu 1 giờ trước, nhưng không sớm hơn 0 giờ hôm nay (chạy lúc 0–1 giờ sáng thì ca không thuộc "ngày đã qua").
+const START = `GREATEST(NOW() - INTERVAL 1 HOUR, CURDATE())`;
+sql(`INSERT INTO shifts (name, start_time, end_time) VALUES ('Ca kiểm thử', TIME(DATE_FORMAT(${START}, '%H:%i:00')),
      TIME(DATE_FORMAT(NOW() + INTERVAL 3 HOUR, '%H:%i:00'))); SELECT 1`);
 const SHIFT = sql(`SELECT id FROM shifts WHERE name='Ca kiểm thử'`);
 const assign = (u, areaId) => sql(`INSERT INTO shift_assignments (shift_id, user_id, work_date, area_id) VALUES (${SHIFT}, ${uid(u)},
-     DATE(NOW() - INTERVAL 1 HOUR), ${areaId ?? 'NULL'}); SELECT LAST_INSERT_ID()`);
+     DATE(${START}), ${areaId ?? 'NULL'}); SELECT LAST_INSERT_ID()`);
 /* ------------------------------------------------------------------ Chưa vào ca: chỉ xem, không nhận thông báo (27/11/2026) */
 let fl = (await pv.get('/api/phuc-vu/floor')).body;
 ok('chưa có ca, chưa chấm công: sơ đồ ghi ngoài ca, clockedIn = false', fl.onShift === false && fl.clockedIn === false && fl.myAreaIds.length === 0, fl);
@@ -90,14 +101,13 @@ const anyFree = fl.floor.tables.find((t) => t.status === 'available' && !t.order
 const tokenOf = (id) => sql(`SELECT qr_token FROM dining_tables WHERE id=${id}`);
 const notifCount = (u) => Number(sql(`SELECT COUNT(*) FROM notification_recipients WHERE user_id=${uid(u)}`));
 const n0 = notifCount('nam.hoang'), n0b = notifCount('phuc.do'), n0q = notifCount('khu.thu.ngan'), n0l = notifCount('linh.tran');
-let r = await pub(tokenOf(anyFree.id) + '/requests', { type: 'support', content: 'Thử khi chưa ai vào ca' });
-const earlyReq = r.body.support?.id;
-ok('chưa ai vào ca: khách gọi nhân viên → KHÔNG báo phục vụ nào', notifCount('nam.hoang') === n0 && notifCount('phuc.do') === n0b, [notifCount('nam.hoang') - n0, notifCount('phuc.do') - n0b]);
-ok('chưa ai vào ca: báo màn hình chung thu ngân (không báo tài khoản riêng)', notifCount('khu.thu.ngan') === n0q + 1 && notifCount('linh.tran') === n0l, [notifCount('khu.thu.ngan') - n0q, notifCount('linh.tran') - n0l]);
-r = await pv.post(`/api/phuc-vu/requests/${earlyReq}/accept`);
-ok('chưa vào ca: nhận yêu cầu → 409 (phải chấm công)', r.status === 409 && /chấm công/.test(r.body?.message), r);
-ok('chưa vào ca: vẫn xem được yêu cầu', (await pv.get('/api/phuc-vu/requests')).status === 200);
-sql(`UPDATE service_requests SET status='cancelled', cancelled_at=NOW() WHERE id=${earlyReq}; SELECT 1`);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${anyFree.id}; SELECT 1`);
+let r = await pub(tokenOf(anyFree.id) + '/messages', { openTable: true });
+ok('chưa ai vào ca: khách nhắn "Nhờ mở bàn" → không đẩy chuông ai cả (thu ngân thấy trên sơ đồ)', r.status === 200
+  && notifCount('nam.hoang') === n0 && notifCount('phuc.do') === n0b && notifCount('khu.thu.ngan') === n0q && notifCount('linh.tran') === n0l,
+  [r.status, notifCount('nam.hoang') - n0, notifCount('phuc.do') - n0b, notifCount('khu.thu.ngan') - n0q, notifCount('linh.tran') - n0l]);
+ok('phục vụ không còn trang yêu cầu hỗ trợ (V37)', (await pv.get('/api/phuc-vu/requests')).status >= 400);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${anyFree.id}; SELECT 1`);
 ok('API bưng món của phục vụ đã bỏ (bếp bấm Đã mang đi)', [404, 405, 409].includes((await pv.post('/api/phuc-vu/serve', { ids: ['1'] })).status));
 
 // Xếp ca nhưng chưa chấm công: vẫn bị khóa.
@@ -110,46 +120,25 @@ r = await pv.post(`/api/phuc-vu/tables/${anyFree.id}/open`, { guests: 2 });
 ok('có ca nhưng chưa chấm công: mở bàn → 409', r.status === 409 && /chấm công/.test(r.body?.message), r);
 // Giả lập đã chấm công vào ca (gắn ca để có khu); phần chấm công thật bằng khuôn mặt thử ở dưới.
 const fakeIn = (u, asg) => sql(`INSERT INTO attendances (assignment_id, user_id, work_date, check_in, source, note)
-     VALUES (${asg}, ${uid(u)}, DATE(NOW() - INTERVAL 1 HOUR), NOW() - INTERVAL 1 MINUTE, 'manual', 'Vào ca (kiểm thử)'); SELECT 1`);
+     VALUES (${asg}, ${uid(u)}, DATE(${START}), NOW() - INTERVAL 1 MINUTE, 'manual', 'Vào ca (kiểm thử)'); SELECT 1`);
 fakeIn('nam.hoang', asgNam);
 fakeIn('vy.ngo', asgVy);
 fl = (await pv.get('/api/phuc-vu/floor')).body;
 ok('đã chấm công vào ca: clockedIn = true, khu Sảnh chính', fl.clockedIn === true && fl.myAreaIds?.[0] === A1, fl);
 ok('sơ đồ phục vụ không có doanh thu / hóa đơn chưa thu', fl.floor.revenueToday === 0 && fl.floor.unpaidCount === 0);
 
-/* ------------------------------------------------------------------ Yêu cầu hỗ trợ theo khu vực */
+/* ------------------------------------------------------------------ Nhắn nhà hàng (V37): phục vụ không nhận, thu ngân trả lời */
 const freeIn = (areaId, skip = []) => fl.floor.tables.find((t) => t.areaId === areaId && t.status === 'available' && !t.order && !t.reservation && !skip.includes(t.id));
 const T1 = freeIn(A1);
-const TV = fl.floor.tables.find((t) => t.areaId === AV && t.status !== 'inactive' && !t.supportRequest);
 const token = tokenOf;
-r = await pub(token(T1.id) + '/requests', { type: 'support', content: 'Cho thêm đá' });
-ok(`khách bàn ${T1.code} (Sảnh chính) gọi nhân viên`, r.status === 200 && r.body.support?.status === 'new', r);
-await pub(token(TV.id) + '/requests', { type: 'consult', content: '' });
-let list = (await pv.get('/api/phuc-vu/requests')).body;
-const reqT1 = list.items.find((x) => x.tableId === T1.id);
-ok('phục vụ Sảnh chính thấy yêu cầu Sảnh chính + Sân vườn (khu không ai gán)', reqT1 && list.items.some((x) => x.tableId === TV.id), list.items.map((x) => x.tableCode));
-let list2 = (await pv2.get('/api/phuc-vu/requests')).body;
-ok('phục vụ Khu gia đình KHÔNG thấy yêu cầu Sảnh chính, vẫn thấy Sân vườn', !list2.items.some((x) => x.tableId === T1.id) && list2.items.some((x) => x.tableId === TV.id), list2.items.map((x) => x.tableCode));
-ok('thông báo yêu cầu Sảnh chính chỉ gửi phục vụ Sảnh chính', sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id=nr.notification_id
-     WHERE n.ref_id=${reqT1.id} AND n.ref_table='service_requests' AND nr.user_id=${uid('nam.hoang')}`) === '1'
-  && sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id=nr.notification_id
-     WHERE n.ref_id=${reqT1.id} AND n.ref_table='service_requests' AND nr.user_id=${uid('vy.ngo')}`) === '0');
-r = await pv2.post(`/api/phuc-vu/requests/${reqT1.id}/accept`);
-ok('phục vụ khu khác nhận yêu cầu Sảnh chính → 409', r.status === 409 && /khu vực/.test(r.body?.message), r);
-r = await pv.post(`/api/phuc-vu/requests/${reqT1.id}/accept`);
-ok('phục vụ Sảnh chính bấm "Tôi đến"', r.status === 200 && r.body.status === 'forwarded' && r.body.assignedName === 'Hoàng Gia Nam', r);
-r = await pub(token(T1.id));
-ok('khách thấy "Nhân viên đang đến" kèm tên', r.body.support?.status === 'forwarded' && r.body.support?.assignedName === 'Hoàng Gia Nam', r.body.support);
-r = await pv.post(`/api/phuc-vu/requests/${reqT1.id}/done`);
-ok('phục vụ hoàn thành yêu cầu', r.status === 200 && r.body.status === 'done', r);
-const tnReq = (await tn.get('/api/thu-ngan/requests')).body;
-ok('thu ngân không còn thấy yêu cầu hỗ trợ', tnReq.items.every((x) => x.type === 'payment'), tnReq.items.map((x) => x.type));
-const reqTV = list.items.find((x) => x.tableId === TV.id);
-r = await tn.post(`/api/thu-ngan/requests/${reqTV.id}/forward`);
-ok('thu ngân bấm "Báo nhân viên" yêu cầu hỗ trợ → 409', r.status === 409 && /phục vụ/.test(r.body?.message), r);
-ok('sơ đồ thu ngân không hiện cờ hỗ trợ', !(await tn.get('/api/thu-ngan/floor')).body.tables.find((t) => t.id === TV.id).supportRequest);
-ok('sơ đồ phục vụ hiện cờ hỗ trợ', (await pv.get('/api/phuc-vu/floor')).body.floor.tables.find((t) => t.id === TV.id).supportRequest);
-await pv.post(`/api/phuc-vu/requests/${reqTV.id}/cancel`);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${T1.id}; SELECT 1`);
+const nNam = notifCount('nam.hoang');
+r = await pub(token(T1.id) + '/messages', { openTable: true });
+ok(`khách bàn ${T1.code} (Sảnh chính) nhắn nhờ mở bàn`, r.status === 200, r);
+ok('phục vụ đang trong ca khu Sảnh chính không nhận thông báo', notifCount('nam.hoang') === nNam, notifCount('nam.hoang') - nNam);
+ok('sơ đồ phục vụ không hiện tin nhắn của khách', (await pv.get('/api/phuc-vu/floor')).body.floor.tables.find((t) => t.id === T1.id).unreadMessages === 0);
+ok('sơ đồ thu ngân hiện "Khách nhắn"', (await tn.get('/api/thu-ngan/floor')).body.tables.find((t) => t.id === T1.id).unreadMessages === 1);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${T1.id}; SELECT 1`);
 
 /* ------------------------------------------------------------------ Mở bàn, gọi món hộ, bưng món, ghép / chuyển bàn */
 r = await pv.post(`/api/phuc-vu/tables/${T1.id}/open`, { guests: 2 });

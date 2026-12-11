@@ -16,11 +16,12 @@ import { WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { cancelReceipt } from '@/api/warehouse-receipts';
 import { useReceipt, useReceipts, wk } from '@/features/warehouse/queries';
 import { formatQty, RECEIPT_KIND } from '@/features/warehouse/labels';
-import { dateKeyOffset, InfoItem } from '@/features/warehouse/parts';
+import { CancelledNote, dateKeyOffset, InfoItem } from '@/features/warehouse/parts';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
+import { BusinessError } from '@/lib/mock';
 import type { ReceiptDetail, ReceiptKind } from '@/types';
 
 const KINDS = Object.keys(RECEIPT_KIND) as ReceiptKind[];
@@ -36,17 +37,27 @@ export function ReceiptsPage() {
   const [keyword, setKeyword] = useState('');
   const [filters, setFilters] = useState<Record<string, string | undefined>>({});
   const kind = (filters.kind ?? 'all') as ReceiptKind | 'all';
-  const [from, setFrom] = useState(dateKeyOffset(-29));
-  const [to, setTo] = useState(dateKeyOffset(0));
+  const DEFAULT_FROM = dateKeyOffset(-29);
+  const DEFAULT_TO = dateKeyOffset(0);
+  const [from, setFrom] = useState(DEFAULT_FROM);
+  const [to, setTo] = useState(DEFAULT_TO);
   const [page, setPage] = useState(1);
   const debounced = useDebounced(keyword);
   const rangeError = !from || !to ? 'Vui lòng chọn khoảng thời gian' : from > to ? 'Khoảng thời gian không hợp lệ' : dayDiff(from, to) >= 366 ? 'Khoảng thời gian tối đa 366 ngày' : '';
-  const list = useReceipts({ keyword: debounced, kind, from, to, page }, !rangeError);
-  useEffect(() => setPage(1), [debounced, kind, from, to]);
-  const hasFilter = Boolean(keyword || kind !== 'all');
+  // Đổi bộ lọc → về trang 1 ngay trong lúc vẽ (không chờ useEffect, tránh gọi trang cũ với bộ lọc mới).
+  const filterKey = `${debounced}|${kind}|${from}|${to}`;
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (filterKey !== prevKey) {
+    setPrevKey(filterKey);
+    setPage(1);
+  }
+  const list = useReceipts({ keyword: debounced, kind, from, to, page: filterKey !== prevKey ? 1 : page }, !rangeError);
+  const hasFilter = Boolean(keyword || kind !== 'all' || from !== DEFAULT_FROM || to !== DEFAULT_TO);
   const clearFilters = () => {
     setKeyword('');
     setFilters({});
+    setFrom(DEFAULT_FROM);
+    setTo(DEFAULT_TO);
   };
 
   return (
@@ -54,7 +65,7 @@ export function ReceiptsPage() {
       <div className="min-w-0 space-y-4">
         <PageHeader
           title="Nhập kho"
-          description="Lịch sử phiếu nhập: theo phiếu mua, nhập không phiếu, tồn đầu kỳ. Phiếu nhập không sửa, không xóa; chỉ hủy được phiếu vừa lập."
+          description="Lịch sử phiếu nhập: theo phiếu mua, nhập không phiếu, tồn ban đầu. Phiếu nhập không sửa, không xóa; chỉ hủy được phiếu vừa lập."
           actions={
             <>
               <Button variant="outline" leadingIcon={<PackagePlus size={15} />} onClick={() => navigate('/kho/nhap-kho/khong-phieu')}>Nhập không phiếu</Button>
@@ -80,7 +91,7 @@ export function ReceiptsPage() {
           {list.isError ? (
             <div className="p-5"><BlockError onRetry={() => void list.refetch()} retrying={list.isFetching} /></div>
           ) : rangeError ? null : list.isLoading || !list.data ? (
-            <TableSkeleton cols={9} />
+            <TableSkeleton cols={6} />
           ) : list.data.items.length === 0 ? (
             hasFilter ? (
               <FilteredEmpty title="Không có phiếu nhập phù hợp" unit="phiếu nhập" onClear={clearFilters} />
@@ -91,30 +102,42 @@ export function ReceiptsPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={1100}>
+              {/* 1024: 5 cột (loại + phiếu mua dưới mã, người nhập dưới thời điểm); từ 1280 thêm Số nguyên liệu. */}
+              <DataTable minWidth={640}>
                 <thead>
-                  <tr><Th>Mã phiếu nhập</Th><Th>Thời điểm</Th><Th>Loại</Th><Th>Phiếu mua</Th><Th>Nhà cung cấp / nơi mua</Th><Th className="text-right">Số nguyên liệu</Th><Th className="text-right">Giá trị</Th><Th>Người nhập</Th><Th>Trạng thái</Th></tr>
+                  <tr>
+                    <Th>Phiếu nhập</Th>
+                    <Th>Nơi mua</Th>
+                    <Th>Thời điểm</Th>
+                    <Th className="hidden text-right xl:table-cell">Số nguyên liệu</Th>
+                    <Th className="text-right">Giá trị</Th>
+                    <Th>Trạng thái</Th>
+                  </tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((r) => (
                     <tr key={r.id} {...rowLink(() => navigate(`/kho/nhap-kho/${r.id}`))}>
-                      <Td><Link to={`/kho/nhap-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link></Td>
-                      <Td className="whitespace-nowrap text-[13px]">{formatDateTime(r.at)}</Td>
-                      <Td className="whitespace-nowrap">{RECEIPT_KIND[r.kind]}</Td>
-                      <Td>{r.purchaseOrderId ? <Link to={`/kho/phieu-mua/${r.purchaseOrderId}`} className="font-mono text-[12.5px] hover:text-[var(--accent)]">{r.purchaseOrderCode}</Link> : '—'}</Td>
-                      <Td className="min-w-[150px]">{r.source || '—'}</Td>
-                      <Td className="text-right font-mono">{r.itemCount}</Td>
-                      <Td className={`text-right font-mono font-semibold ${r.status === 'cancelled' ? 'text-[var(--text-muted)] line-through' : ''}`}>{formatCurrency(r.value)}</Td>
-                      <Td className="whitespace-nowrap text-[13px]">{r.by}</Td>
-                      <Td><StatusBadge status={r.status} /></Td>
+                      <Td className="max-w-[170px]">
+                        <Link to={`/kho/nhap-kho/${r.id}`} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
+                        <p className="text-[12.5px] text-[var(--text-muted)]">
+                          {RECEIPT_KIND[r.kind]}
+                          {r.purchaseOrderId ? <> · <Link to={`/kho/phieu-mua/${r.purchaseOrderId}`} className="font-mono hover:text-[var(--accent)]">{r.purchaseOrderCode}</Link></> : null}
+                        </p>
+                      </Td>
+                      <Td className="min-w-[120px]">{r.source || '—'}</Td>
+                      <Td className="whitespace-nowrap text-[13px]">
+                        {formatDateTime(r.at)}
+                        <p className="text-[12.5px] text-[var(--text-muted)]">{r.by}</p>
+                      </Td>
+                      <Td className="hidden text-right font-mono xl:table-cell">{r.itemCount}</Td>
+                      <Td className={`whitespace-nowrap text-right font-mono font-semibold ${r.status === 'cancelled' ? 'text-[var(--text-muted)] line-through' : ''}`}>{formatCurrency(r.value)}</Td>
+                      <Td className="whitespace-nowrap"><StatusBadge status={r.status} /></Td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-5 py-2 text-[13px]">
-                <span>Tổng giá trị (không tính phiếu đã hủy): <b className="font-mono">{formatCurrency(list.data.totalValue)}</b></span>
-              </div>
-              <Pagination page={list.data.page} pageCount={list.data.pageCount} total={list.data.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu nhập" />
+              <Pagination page={list.data.page} pageCount={list.data.pageCount} total={list.data.total} pageSize={WAREHOUSE_PAGE_SIZE} onChange={setPage} unit="phiếu nhập"
+                summary={<>Tổng giá trị (không tính phiếu đã hủy): <b className="font-mono text-[var(--text-primary)]">{formatCurrency(list.data.totalValue)}</b></>} />
             </div>
           )}
         </Card>
@@ -130,6 +153,7 @@ export function ReceiptDetailPage() {
   const detail = useReceipt(id);
   const r = detail.data;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const notFound = detail.error instanceof BusinessError && detail.error.status === 404;
 
   return (
     <AppShell meta={{ label: r ? r.code : 'Chi tiết phiếu nhập', parent: 'Nhập kho', parentTo: '/kho/nhap-kho' }}>
@@ -137,10 +161,23 @@ export function ReceiptDetailPage() {
         {detail.isError ? (
           <>
             <SubPageHeader title="Chi tiết phiếu nhập" backTo="/kho/nhap-kho" />
-            <BlockError message="Không tìm thấy phiếu nhập" onRetry={() => navigate('/kho/nhap-kho')} />
+            {notFound ? (
+              <EmptyState
+                icon={PackageSearch}
+                title="Không tìm thấy phiếu nhập"
+                description="Phiếu này không có trong lịch sử nhập kho. Kiểm tra lại mã phiếu."
+                action={<Button variant="outline" onClick={() => navigate('/kho/nhap-kho')}>Về danh sách nhập kho</Button>}
+              />
+            ) : (
+              <BlockError onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+            )}
           </>
         ) : !r ? (
-          <Skeleton className="h-64" />
+          <div className="space-y-4">
+            <Skeleton className="h-16" />
+            <div className="grid gap-3 sm:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
+            <Skeleton className="h-64" />
+          </div>
         ) : (
           <>
             <SubPageHeader
@@ -156,35 +193,56 @@ export function ReceiptDetailPage() {
             />
             <div className="grid gap-3 sm:grid-cols-3">
               <StatTile label="Người nhập" value={<span className="font-sans text-[18px]">{r.by}</span>} hint={formatDateTime(r.at)} />
-              <StatTile label="Giá trị" value={formatCurrency(r.value)} hint={`${r.lines.length} nguyên liệu`} />
+              <StatTile
+                label="Giá trị"
+                value={r.status === 'cancelled' ? <span className="text-[var(--text-muted)] line-through">{formatCurrency(r.value)}</span> : formatCurrency(r.value)}
+                hint={r.status === 'cancelled' ? `${r.lines.length} nguyên liệu · đã trừ lại khỏi kho` : `${r.lines.length} nguyên liệu`}
+              />
               <StatTile label={r.kind === 'po' ? 'Phiếu mua' : 'Nhà cung cấp / nơi mua'} value={<span className="font-sans text-[16px]">{r.kind === 'po' && r.purchaseOrderId ? <Link to={`/kho/phieu-mua/${r.purchaseOrderId}`} className="hover:text-[var(--accent)]">{r.purchaseOrderCode}</Link> : r.source || '—'}</span>} hint={r.kind === 'po' ? r.source : undefined} />
             </div>
             {r.status === 'cancelled' ? (
-              <Card padded className="border-[var(--danger)]">
-                <InfoItem label="Đã hủy">{r.cancelReason} — {r.cancelledBy} · {r.cancelledAt ? formatDateTime(r.cancelledAt) : ''}</InfoItem>
-              </Card>
+              <CancelledNote title="Phiếu nhập đã hủy · tồn kho và giá vốn đã trở về như trước khi nhập" reason={r.cancelReason} by={r.cancelledBy} at={r.cancelledAt} />
             ) : !r.canCancel && r.cannotCancelReason ? (
-              <p className="text-[12.5px] text-[var(--text-muted)]">Không hủy được phiếu nhập này: {r.cannotCancelReason}</p>
+              <p className="text-[12.5px] text-[var(--text-muted)]">Không hủy được phiếu nhập này: {r.cannotCancelReason.replace(/^Không thể hủy:\s*/i, '')}</p>
             ) : null}
             {r.note ? <Card padded><InfoItem label="Ghi chú">{r.note}</InfoItem></Card> : null}
             <Card className="overflow-hidden">
               <div className="p-5 pb-3"><CardHeader title="Nguyên liệu đã nhập" /></div>
-              <DataTable minWidth={900}>
-                <thead><tr><Th>Nguyên liệu</Th><Th className="text-right">Số lượng nhập</Th><Th className="text-right">Quy ra đơn vị kho</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Đơn giá nhập kho</Th><Th className="text-right">Thành tiền</Th></tr></thead>
+              {/* 1024: 4 cột, số lượng và giá theo đơn vị kho thành dòng nhỏ bên dưới; từ 1280 tách cột riêng. */}
+              <DataTable minWidth={600}>
+                <thead>
+                  <tr>
+                    <Th>Nguyên liệu</Th>
+                    <Th className="text-right">Số lượng nhập</Th>
+                    <Th className="hidden text-right xl:table-cell">Tính theo đơn vị kho</Th>
+                    <Th className="text-right">Đơn giá</Th>
+                    <Th className="hidden text-right xl:table-cell">Giá theo đơn vị kho</Th>
+                    <Th className="text-right">Thành tiền</Th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {r.lines.map((l) => (
-                    <tr key={l.id}>
-                      <Td>
-                        <Link to={`/kho/nguyen-lieu/${l.ingredientId}`} className="font-semibold hover:text-[var(--accent)]">{l.ingredientName}</Link>
-                        <p className="font-mono text-[12px] text-[var(--text-muted)]">{l.ingredientCode}{l.note ? ` · ${l.note}` : ''}</p>
-                      </Td>
-                      <Td className="text-right font-mono">{formatQty(l.qty, l.unit)}</Td>
-                      <Td className="text-right font-mono">{formatQty(l.stockQty, l.stockUnit)}</Td>
-                      <Td className="text-right font-mono">{formatCurrency(l.unitPrice)} / {l.unit}</Td>
-                      <Td className="text-right font-mono text-[var(--text-secondary)]">{formatCurrency(l.stockUnitCost)} / {l.stockUnit}</Td>
-                      <Td className="text-right font-mono font-semibold">{formatCurrency(l.amount)}</Td>
-                    </tr>
-                  ))}
+                  {r.lines.map((l) => {
+                    const converted = l.unit !== l.stockUnit;
+                    return (
+                      <tr key={l.id}>
+                        <Td>
+                          <Link to={`/kho/nguyen-lieu/${l.ingredientId}`} className="font-semibold hover:text-[var(--accent)]">{l.ingredientName}</Link>
+                          <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.ingredientCode}</span>{l.note ? ` · ${l.note}` : ''}</p>
+                        </Td>
+                        <Td className="whitespace-nowrap text-right font-mono">
+                          {formatQty(l.qty, l.unit)}
+                          {converted ? <p className="text-[12px] text-[var(--text-muted)] xl:hidden">= {formatQty(l.stockQty, l.stockUnit)}</p> : null}
+                        </Td>
+                        <Td className="hidden whitespace-nowrap text-right font-mono xl:table-cell">{formatQty(l.stockQty, l.stockUnit)}</Td>
+                        <Td className="whitespace-nowrap text-right font-mono">
+                          {formatCurrency(l.unitPrice)} / {l.unit}
+                          {converted ? <p className="text-[12px] text-[var(--text-muted)] xl:hidden">{formatCurrency(l.stockUnitCost)} / {l.stockUnit}</p> : null}
+                        </Td>
+                        <Td className="hidden whitespace-nowrap text-right font-mono text-[var(--text-secondary)] xl:table-cell">{formatCurrency(l.stockUnitCost)} / {l.stockUnit}</Td>
+                        <Td className="whitespace-nowrap text-right font-mono font-semibold">{formatCurrency(l.amount)}</Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </DataTable>
             </Card>
@@ -228,8 +286,8 @@ function CancelReceiptDialog({ receipt, open, onClose }: { receipt: ReceiptDetai
         mutation.mutate(undefined);
       }}
     >
-      <Field label="Lý do hủy" htmlFor="rc-cancel" required error={error} hint={`${reason.length}/300 ký tự`}>
-        <TextArea id="rc-cancel" rows={2} maxLength={300} value={reason} invalid={Boolean(error)} onChange={(e) => { setReason(e.target.value); setError(''); }} placeholder="VD: Nhập sai số lượng nghêu" />
+      <Field label="Lý do hủy" htmlFor="rc-cancel" required error={error} hint={charHint(reason.length, 300)}>
+        <TextArea id="rc-cancel" rows={2} maxLength={300} value={reason} invalid={Boolean(error)} onChange={(e) => { setReason(e.target.value); setError(''); }} placeholder="VD: Nhập sai số lượng bắp bò" />
       </Field>
     </ConfirmDialog>
   );

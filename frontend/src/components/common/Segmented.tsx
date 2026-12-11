@@ -4,6 +4,8 @@ export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   count?: number;
+  /** Đơn vị sau số đếm, VD "bàn" → "8 bàn". */
+  countUnit?: string;
 }
 
 export interface SegmentedProps<T extends string> {
@@ -23,7 +25,7 @@ export function Segmented<T extends string>({
 }: SegmentedProps<T>) {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label={ariaLabel}
       className={cn(
         'inline-flex max-w-full items-center gap-0.5 rounded-control bg-[var(--bg-subtle)] p-0.5',
@@ -36,11 +38,10 @@ export function Segmented<T extends string>({
           <button
             key={option.value}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-pressed={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex h-8 min-w-0 items-center gap-1.5 rounded-[9px] px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-150',
+              'inline-flex h-8 min-w-0 items-center gap-1.5 rounded-[4px] px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-150',
               selected
                 ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-soft'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
@@ -55,6 +56,7 @@ export function Segmented<T extends string>({
                 )}
               >
                 {option.count}
+                {option.countUnit ? <span className="font-sans"> {option.countUnit}</span> : null}
               </span>
             ) : null}
           </button>

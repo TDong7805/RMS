@@ -4,7 +4,7 @@ import { PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, RowError, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, Td, Th } from '@/components/common/PageParts';
 import { StickySaveBar } from '@/components/common/StickySaveBar';
@@ -12,12 +12,13 @@ import { SubPageHeader } from '@/components/common/SubPageHeader';
 import { createDirectReceipt } from '@/api/warehouse-receipts';
 import { useIngredientOptions, useSupplier, useSupplierOptions, wk } from '@/features/warehouse/queries';
 import { formatQty } from '@/features/warehouse/labels';
-import { parseMoney, parseQty } from '@/features/warehouse/parts';
+import { formatMoneyInput, parseMoney, parseQty, ReceiptSummary } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { enterNext } from '@/lib/enterNext';
 import type { DirectReceiptInput } from '@/types';
+import { focusFirstError } from '@/lib/focusFirstError';
 
 const RETAIL = '__retail__';
 
@@ -43,6 +44,8 @@ export function DirectReceiptPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   const [priceWarnings, setPriceWarnings] = useState<string[] | null>(null);
+  // Đổi nơi mua khi đã có dòng → hỏi lại trước khi xóa các dòng.
+  const [pendingSource, setPendingSource] = useState<string | null>(null);
 
   const supplierId = source && source !== RETAIL ? source : undefined;
   const supplier = useSupplier(supplierId);
@@ -52,7 +55,6 @@ export function DirectReceiptPage() {
 
   const dirty = Boolean(source || sourceName || note || rows.length);
   const leave = useUnsavedGuard(dirty);
-  const back = () => navigate('/kho/nhap-kho');
   const discard = () => {
     setSource('');
     setSourceName('');
@@ -69,6 +71,26 @@ export function DirectReceiptPage() {
     return link && r.unit === link.purchaseUnit ? link.factor : 1;
   };
 
+  const changeSource = (value: string) => {
+    setSource(value);
+    setRows([]);
+    setErrors({});
+  };
+  // Xóa dòng: lỗi đang gắn theo số thứ tự dòng → dời lỗi các dòng phía sau lên một bậc để không nhảy sang dòng khác.
+  const removeRow = (index: number) => {
+    setRows((p) => p.filter((_, j) => j !== index));
+    setErrors((prev) => {
+      const next: Record<string, string> = {};
+      Object.entries(prev).forEach(([k, v]) => {
+        const m = /^lines\.(\d+)\.(\w+)$/.exec(k);
+        if (!m) next[k] = v;
+        else if (Number(m[1]) < index) next[k] = v;
+        else if (Number(m[1]) > index) next[`lines.${Number(m[1]) - 1}.${m[2]}`] = v;
+      });
+      return next;
+    });
+  };
+
   const setRow = (index: number, patch: Partial<Row>) => {
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
     setErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(`lines.${index}.`) && k !== 'lines')));
@@ -80,7 +102,7 @@ export function DirectReceiptPage() {
     setRow(index, {
       ingredientId,
       unit: link ? link.purchaseUnit : o?.unit ?? '',
-      price: link ? String(link.price) : o?.avgCost ? String(Math.round(o.avgCost)) : '',
+      price: formatMoneyInput(link ? String(link.price) : o?.avgCost ? String(Math.round(o.avgCost)) : ''),
     });
   };
 
@@ -93,10 +115,11 @@ export function DirectReceiptPage() {
     onFieldErrors: (f) => {
       setErrors(f);
       setConfirming(false);
+      focusFirstError();
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       leave.allowLeave();
-      back();
+      navigate(`/kho/nhap-kho/${r.id}`);
     },
   });
 
@@ -111,6 +134,7 @@ export function DirectReceiptPage() {
       if (!(price > 0)) local[`lines.${i}.unitPrice`] = 'Đơn giá phải lớn hơn 0';
     });
     setErrors(local);
+    if (Object.keys(local).length) focusFirstError();
     return Object.keys(local).length === 0;
   };
 
@@ -155,9 +179,8 @@ export function DirectReceiptPage() {
                 value={source}
                 invalid={Boolean(errors.source || errors.supplierId)}
                 onChange={(e) => {
-                  setSource(e.target.value);
-                  setRows([]);
-                  setErrors({});
+                  if (rows.length && e.target.value !== source) setPendingSource(e.target.value);
+                  else changeSource(e.target.value);
                 }}
                 placeholder="— Chọn nơi mua —"
                 options={[
@@ -171,7 +194,7 @@ export function DirectReceiptPage() {
                 <TextInput id="dr-name" maxLength={150} value={sourceName} invalid={Boolean(errors.sourceName)} onChange={(e) => { setSourceName(e.target.value); setErrors((p) => ({ ...p, sourceName: '' })); }} placeholder="VD: Chợ Bến Thành" />
               </Field>
             ) : null}
-            <Field label="Ghi chú" htmlFor="dr-note" hint={`${note.length}/500 ký tự · lý do mua lẻ, số hóa đơn…`} className="sm:col-span-2">
+            <Field label="Ghi chú" htmlFor="dr-note" hint={charHint(note.length, 500, 'Lý do mua lẻ, số hóa đơn…')} className="sm:col-span-2">
               <TextArea id="dr-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>
@@ -190,44 +213,49 @@ export function DirectReceiptPage() {
           ) : rows.length === 0 ? (
             <p className="px-5 pb-5 text-[13px] text-[var(--text-muted)]">Chưa có dòng nào.</p>
           ) : (
-            <DataTable minWidth={960}>
+            // 1024: thành tiền nằm dưới ô đơn giá; từ 1280 tách cột riêng.
+            <DataTable minWidth={600}>
               <thead>
-                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Số lượng nhập</Th><Th>Đơn giá (đ)</Th><Th className="text-right">Thành tiền</Th><Th><span className="sr-only">Xóa</span></Th></tr>
+                <tr><Th>Nguyên liệu</Th><Th>Đơn vị</Th><Th>Số lượng nhập</Th><Th>Đơn giá (đ)</Th><Th className="hidden text-right xl:table-cell">Thành tiền</Th><Th className="w-12"><span className="sr-only">Xóa</span></Th></tr>
               </thead>
               <tbody>
                 {parsed.map(({ row: r, qty, price, factor }, i) => {
                   const o = option(r.ingredientId);
                   const link = activeLink(r.ingredientId);
                   const units = o ? [o.unit, ...(link && link.purchaseUnit !== o.unit ? [link.purchaseUnit] : [])] : [];
+                  const errId = (key: string) => (errors[`lines.${i}.${key}`] ? `dr-line-${i}-${key}-err` : undefined);
+                  const amount = qty > 0 && price > 0 ? formatCurrency(Math.round(qty * price)) : '—';
                   return (
                     <tr key={r.key} className="align-top">
-                      <Td className="min-w-[240px]">
+                      <Td className="min-w-[200px]">
                         <SelectInput
                           aria-label={`Nguyên liệu dòng ${i + 1}`}
+                          aria-describedby={errId('ingredientId')}
                           value={r.ingredientId}
                           invalid={Boolean(errors[`lines.${i}.ingredientId`])}
                           onChange={(e) => chooseIngredient(i, e.target.value)}
                           placeholder="— Chọn nguyên liệu —"
                           options={activeOptions.filter((x) => x.id === r.ingredientId || !chosen.has(x.id)).map((x) => ({ value: x.id, label: `${x.name} (${x.code})` }))}
                         />
-                        <RowError text={errors[`lines.${i}.ingredientId`]} />
+                        <RowError id={errId('ingredientId')} text={errors[`lines.${i}.ingredientId`]} />
                       </Td>
-                      <Td className="w-[130px]">
-                        <SelectInput aria-label={`Đơn vị dòng ${i + 1}`} value={r.unit} disabled={units.length <= 1} onChange={(e) => setRow(i, { unit: e.target.value, price: link && e.target.value === link.purchaseUnit ? String(link.price) : o?.avgCost ? String(Math.round(o.avgCost)) : r.price })} options={units.map((u) => ({ value: u, label: u }))} />
+                      <Td className="w-[120px]">
+                        <SelectInput aria-label={`Đơn vị dòng ${i + 1}`} aria-describedby={errId('unit')} value={r.unit} disabled={units.length <= 1} onChange={(e) => setRow(i, { unit: e.target.value, price: link && e.target.value === link.purchaseUnit ? formatMoneyInput(String(link.price)) : o?.avgCost ? formatMoneyInput(String(Math.round(o.avgCost))) : r.price })} options={units.map((u) => ({ value: u, label: u }))} />
                         {factor !== 1 && o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">1 {r.unit} = {formatQty(factor)} {o.unit}</p> : null}
-                        <RowError text={errors[`lines.${i}.unit`]} />
+                        <RowError id={errId('unit')} text={errors[`lines.${i}.unit`]} />
                       </Td>
-                      <Td className="w-[130px]">
-                        <TextInput aria-label={`Số lượng nhập dòng ${i + 1}`} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
+                      <Td className="w-[120px]">
+                        <TextInput aria-label={`Số lượng nhập dòng ${i + 1}`} aria-describedby={errId('qty')} data-nav="qty" onKeyDown={enterNext} inputMode="decimal" value={r.qty} invalid={Boolean(errors[`lines.${i}.qty`])} onChange={(e) => setRow(i, { qty: e.target.value })} />
                         {qty > 0 && factor !== 1 && o ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(Math.round(qty * factor * 1000) / 1000, o.unit)}</p> : null}
-                        <RowError text={errors[`lines.${i}.qty`]} />
+                        <RowError id={errId('qty')} text={errors[`lines.${i}.qty`]} />
                       </Td>
-                      <Td className="w-[150px]">
-                        <TextInput aria-label={`Đơn giá dòng ${i + 1}`} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={r.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setRow(i, { price: e.target.value })} />
-                        <RowError text={errors[`lines.${i}.unitPrice`]} />
+                      <Td className="w-[140px]">
+                        <TextInput aria-label={`Đơn giá dòng ${i + 1}`} aria-describedby={errId('unitPrice')} data-nav="price" onKeyDown={enterNext} inputMode="numeric" value={r.price} invalid={Boolean(errors[`lines.${i}.unitPrice`])} onChange={(e) => setRow(i, { price: formatMoneyInput(e.target.value) })} />
+                        <p className="mt-1 text-[12px] text-[var(--text-muted)] xl:hidden">Thành tiền <b className="font-mono text-[var(--text-primary)]">{amount}</b></p>
+                        <RowError id={errId('unitPrice')} text={errors[`lines.${i}.unitPrice`]} />
                       </Td>
-                      <Td className="text-right font-mono font-semibold">{qty > 0 && price > 0 ? formatCurrency(Math.round(qty * price)) : '—'}</Td>
-                      <Td className="text-right"><Button size="sm" variant="ghost" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setRows((p) => p.filter((_, j) => j !== i))}><Trash2 size={14} /></Button></Td>
+                      <Td className="hidden whitespace-nowrap pt-[22px] text-right font-mono font-semibold xl:table-cell">{amount}</Td>
+                      <Td className="text-right"><Button size="sm" variant="ghost" aria-label={`Xóa dòng ${i + 1}`} onClick={() => removeRow(i)}><Trash2 size={14} /></Button></Td>
                     </tr>
                   );
                 })}
@@ -251,6 +279,18 @@ export function DirectReceiptPage() {
       </div>
       {leave.dialog}
       <ConfirmDialog
+        open={pendingSource !== null}
+        onOpenChange={(o) => !o && setPendingSource(null)}
+        title="Đổi nơi mua?"
+        description={`${rows.length} dòng nguyên liệu đã nhập sẽ bị xóa, vì đơn vị và giá mặc định theo nơi mua.`}
+        cancelLabel="Giữ nơi mua cũ"
+        confirmLabel="Đổi và xóa dòng"
+        onConfirm={() => {
+          if (pendingSource !== null) changeSource(pendingSource);
+          setPendingSource(null);
+        }}
+      />
+      <ConfirmDialog
         open={Boolean(priceWarnings)}
         onOpenChange={(o) => !o && setPriceWarnings(null)}
         tone="primary"
@@ -267,7 +307,18 @@ export function DirectReceiptPage() {
         onOpenChange={(o) => !o && setConfirming(false)}
         tone="primary"
         title="Xác nhận nhập kho?"
-        description={`${rows.length} nguyên liệu · tổng giá trị ${formatCurrency(total)}. Sau khi nhập kho, phiếu nhập không sửa hay xóa được.`}
+        description={
+          <ReceiptSummary
+            source={source === RETAIL ? <>Mua lẻ · {sourceName.trim()}</> : <>Nhà cung cấp {supplier.data?.name ?? suppliers.find((s) => s.id === source)?.name ?? ''} · không theo phiếu mua</>}
+            total={total}
+            lines={parsed.map(({ row, qty, price }) => ({
+              key: String(row.key),
+              name: option(row.ingredientId)?.name ?? '',
+              qty: formatQty(qty, row.unit),
+              amount: Math.round(qty * price),
+            }))}
+          />
+        }
         confirmLabel="Nhập kho"
         loading={mutation.isPending}
         onConfirm={save}
@@ -276,8 +327,5 @@ export function DirectReceiptPage() {
   );
 }
 
-function RowError({ text }: { text?: string }) {
-  return text ? <p className="mt-1 text-[12px] text-[var(--danger)]">{text}</p> : null;
-}
 
 export default DirectReceiptPage;

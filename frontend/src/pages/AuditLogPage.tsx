@@ -86,29 +86,36 @@ export function AuditLogPage() {
             <div className="p-5"><EmptyState icon={ScrollText} title="Không có nhật ký phù hợp" description="Thử mở rộng khoảng thời gian hoặc bỏ bớt bộ lọc." /></div>
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
-              <DataTable minWidth={900}>
+              {/* 1024: khu nằm dưới hành động, địa chỉ máy nằm dưới thời gian; từ 1280 tách cột riêng. */}
+              <DataTable minWidth={640}>
                 <thead>
                   <tr>
                     <Th>Thời gian</Th>
                     <Th>Tài khoản</Th>
-                    <Th>Khu</Th>
+                    <Th className="hidden xl:table-cell">Khu</Th>
                     <Th>Hành động</Th>
                     <Th>Chi tiết</Th>
-                    <Th title="Địa chỉ IP của máy thao tác">Địa chỉ máy</Th>
+                    <Th className="hidden xl:table-cell" title="Địa chỉ IP của máy thao tác">Địa chỉ máy</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((l) => (
                     <tr key={l.id} className="hover:bg-[var(--bg-subtle)]">
-                      <Td className="whitespace-nowrap font-mono text-[12.5px]">{formatDateTime(l.at)}</Td>
+                      <Td className="whitespace-nowrap font-mono text-[12.5px]">
+                        {formatDateTime(l.at)}
+                        <span className="block text-[12px] text-[var(--text-muted)] xl:hidden">{l.ip}</span>
+                      </Td>
                       <Td>
-                        <p className="font-semibold">{l.actor}</p>
+                        <p className="whitespace-nowrap font-semibold">{l.actor}</p>
                         <p className="font-mono text-[12px] text-[var(--text-muted)]">@{l.actorUsername}</p>
                       </Td>
-                      <Td><Badge variant="neutral">{AUDIT_MODULE[l.module]}</Badge></Td>
-                      <Td className="whitespace-nowrap font-medium">{l.action}</Td>
+                      <Td className="hidden xl:table-cell"><Badge variant="neutral">{AUDIT_MODULE[l.module]}</Badge></Td>
+                      <Td className="whitespace-nowrap font-medium">
+                        {l.action}
+                        <span className="block text-[12px] font-normal text-[var(--text-muted)] xl:hidden">{AUDIT_MODULE[l.module]}</span>
+                      </Td>
                       <Td className="max-w-[360px] text-[var(--text-secondary)]">{l.detail}</Td>
-                      <Td className="font-mono text-[12px] text-[var(--text-muted)]">{l.ip}</Td>
+                      <Td className="hidden font-mono text-[12px] text-[var(--text-muted)] xl:table-cell">{l.ip}</Td>
                     </tr>
                   ))}
                 </tbody>

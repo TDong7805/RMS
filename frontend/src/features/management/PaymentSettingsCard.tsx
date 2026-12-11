@@ -74,7 +74,11 @@ export function PaymentSettingsCard() {
     <div className="space-y-6">
       <SettingsSection
         title="Tài khoản nhận tiền"
-        description="Dùng tạo mã QR chuyển khoản trên hóa đơn, có sẵn số tiền và nội dung là mã hóa đơn. Thu ngân kiểm tra tiền về rồi xác nhận."
+        description={
+          saved
+            ? 'Dùng tạo mã QR chuyển khoản trên hóa đơn, có sẵn số tiền và nội dung là mã hóa đơn. Thu ngân kiểm tra tiền về rồi xác nhận.'
+            : 'Chưa có tài khoản: hóa đơn chưa có mã QR chuyển khoản. Nhập ngân hàng, số tài khoản, tên chủ tài khoản rồi bấm Lưu.'
+        }
       >
         <SettingRow label="Ngân hàng" htmlFor="pay-bank" error={errors.bankBin}>
           <SelectInput
@@ -95,20 +99,13 @@ export function PaymentSettingsCard() {
         </SettingRow>
       </SettingsSection>
 
-      <SettingsSection title="Đang dùng trên hóa đơn" description={saved ? 'Thông tin hiện trên hóa đơn chờ thanh toán.' : 'Chưa có tài khoản: hóa đơn không có mã QR chuyển khoản.'}>
-        {saved ? (
-          <>
-            <SettingRow label="Ngân hàng"><span className="font-semibold">{saved.bankName}</span></SettingRow>
-            <SettingRow label="Số tài khoản"><span className="font-mono font-semibold">{saved.accountNo}</span></SettingRow>
-            <SettingRow label="Chủ tài khoản"><span className="font-semibold">{saved.accountName}</span></SettingRow>
-            <SettingRow label="Bỏ tài khoản nhận tiền" description="Hóa đơn sẽ không còn mã QR chuyển khoản; khách trả tiền mặt hoặc thẻ.">
-              <Button variant="outline" size="sm" className="border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger-soft)]" onClick={() => setAskClear(true)}>Bỏ tài khoản</Button>
-            </SettingRow>
-          </>
-        ) : (
-          <p className="px-5 py-4 text-[13px] text-[var(--text-muted)]">Nhập ngân hàng, số tài khoản và tên chủ tài khoản ở trên rồi bấm Lưu.</p>
-        )}
-      </SettingsSection>
+      {saved ? (
+        <SettingsSection title="Ngừng nhận chuyển khoản">
+          <SettingRow label="Bỏ tài khoản nhận tiền" description="Hóa đơn sẽ không còn mã QR chuyển khoản; khách trả tiền mặt hoặc thẻ.">
+            <Button variant="outline" size="sm" className="border-[color-mix(in_srgb,var(--danger)_40%,transparent)] text-[var(--danger)] hover:bg-[var(--danger-soft)]" onClick={() => setAskClear(true)}>Bỏ tài khoản</Button>
+          </SettingRow>
+        </SettingsSection>
+      ) : null}
 
       <SettingsSaveBar dirty={d.dirty} saving={save.isPending} errorCount={Object.values(errors).filter(Boolean).length} onSave={() => save.mutate(false)} onDiscard={() => { d.reset(); setErrors({}); }} />
       <ConfirmDialog

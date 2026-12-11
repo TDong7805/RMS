@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight, Building2, Clock, DatabaseBackup, Globe, HardDriveDownload, Landmark, QrCode, RotateCcw, ScanFace,
-  ScrollText, Search, Trash2,
+  ScrollText, Search, Trash2, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
@@ -46,6 +46,8 @@ type Tab = 'info' | 'hours' | 'payment' | 'ordering' | 'attendance' | 'website' 
 interface NavItem {
   tab: Tab | null;
   label: string;
+  /** Tên ngắn cho hàng tab ngang (màn dưới 1280px). */
+  short?: string;
   icon: ReactNode;
   /** Từ khóa để ô tìm khớp cả tên cài đặt bên trong (không chỉ tên mục). */
   keywords: string;
@@ -70,12 +72,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
   {
     group: 'Khách hàng',
-    items: [{ tab: 'website', label: 'Website', icon: <Globe size={15} />, keywords: 'banner giới thiệu bếp trưởng món đặc trưng trải nghiệm không gian mạng xã hội bản đồ album ảnh thực đơn' }],
+    items: [{ tab: 'website', label: 'Website', icon: <Globe size={15} />, keywords: 'khẩu hiệu danh hiệu bìa sách thực đơn ảnh bìa giới thiệu quán điểm nhấn thực đơn trên website' }],
   },
   {
     group: 'Hệ thống',
     items: [
-      { tab: 'backup', label: 'Sao lưu & phục hồi', icon: <DatabaseBackup size={15} />, keywords: 'sao lưu tự động phục hồi tải xuống' },
+      { tab: 'backup', label: 'Sao lưu & phục hồi', short: 'Sao lưu', icon: <DatabaseBackup size={15} />, keywords: 'sao lưu tự động phục hồi tải xuống' },
       { tab: null, label: 'Nhật ký', icon: <ScrollText size={15} />, keywords: 'nhật ký lịch sử thao tác', to: '/quan-ly/nhat-ky' },
     ],
   },
@@ -84,6 +86,7 @@ const TABS = NAV.flatMap((g) => g.items.map((i) => i.tab)).filter(Boolean) as Ta
 
 export function SettingsPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const raw = params.get('tab') as Tab | null;
   const tab: Tab = raw && TABS.includes(raw) ? raw : 'info';
   const [query, setQuery] = useState('');
@@ -94,41 +97,71 @@ export function SettingsPage() {
     return NAV.map((g) => ({ ...g, items: g.items.filter((i) => !q || matchesKeyword(`${i.label} ${i.keywords}`, q)) })).filter((g) => g.items.length);
   }, [query]);
 
+  const openFirst = () => {
+    const first = groups[0]?.items[0];
+    if (!first) return;
+    if (first.to) navigate(first.to);
+    else setParams({ tab: first.tab! });
+  };
+
   return (
     <AppShell meta={{ label: current.label, parent: 'Cấu hình hệ thống', parentTo: '/quan-ly/cai-dat' }}>
-      {/* Cả cụm (cột trái + nội dung) nằm giữa, bề ngang tối đa cố định: menu thu gọn hay ghim đều cân hai bên. */}
-      <div className={cn('mx-auto grid w-full min-w-0 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]', tab === 'website' ? 'max-w-[1320px]' : 'max-w-[1064px]')}>
-        <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-          <h1 className="mb-3 px-1 text-[22px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">Cấu hình</h1>
-          <div className="relative mb-3">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm cài đặt…"
-              aria-label="Tìm cài đặt"
-              className="h-9 w-full rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] pl-8 pr-3 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-            />
+      {/* Từ 1280px: cột trái chia nhóm (kiểu Linear). Hẹp hơn: hàng tab ngang ở trên để nội dung đủ chỗ (critique 09/12/2026).
+          Bề ngang cố định cho mọi mục để đổi mục không bị nhảy. */}
+      <div className="mx-auto grid w-full min-w-0 max-w-[1180px] gap-5 xl:grid-cols-[220px_minmax(0,1fr)] xl:gap-6">
+        <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 xl:block">
+            <h1 className="px-1 text-[22px] font-bold tracking-[-0.02em] text-[var(--text-primary)] xl:mb-3">Cấu hình</h1>
+            <div className="relative w-full max-w-[280px] xl:mb-3 xl:max-w-none">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); openFirst(); }
+                  if (e.key === 'Escape') setQuery('');
+                }}
+                placeholder="Tìm cài đặt…"
+                aria-label="Tìm cài đặt"
+                className="h-9 w-full rounded-[var(--radius-control,10px)] border border-[var(--border)] bg-[var(--bg-surface)] pl-8 pr-8 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_25%,transparent)]"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Xóa chữ tìm"
+                  onClick={() => setQuery('')}
+                  className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-[var(--radius-icon,6px)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
+            </div>
           </div>
-          <nav aria-label="Mục cấu hình" className="flex gap-4 overflow-x-auto pb-1 lg:block lg:space-y-4 lg:overflow-visible">
-            {groups.length === 0 ? <p className="px-1 text-[12.5px] text-[var(--text-muted)]">Không có cài đặt phù hợp.</p> : null}
-            {groups.map((g) => (
-              <div key={g.group} className="shrink-0">
-                <p className="mb-1 px-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{g.group}</p>
-                <ul className="flex gap-1 lg:block lg:space-y-0.5">
+          <nav aria-label="Mục cấu hình" className="flex items-stretch overflow-x-auto border-b border-[var(--border)] xl:block xl:space-y-4 xl:overflow-visible xl:border-b-0">
+            {groups.length === 0 ? <p className="px-1 py-2.5 text-[12.5px] text-[var(--text-muted)]">Không có cài đặt phù hợp.</p> : null}
+            {groups.map((g, gi) => (
+              <div key={g.group} className="flex shrink-0 items-stretch xl:block">
+                {gi > 0 ? <span aria-hidden className="mx-1 my-2.5 w-px shrink-0 bg-[var(--border-strong,var(--border))] xl:hidden" /> : null}
+                <p className="mb-1 hidden px-2 text-[12px] font-semibold text-[var(--text-muted)] xl:block">{g.group}</p>
+                <ul className="flex xl:block xl:space-y-0.5">
                   {g.items.map((i) => {
                     const active = i.tab === tab;
                     const cls = cn(
-                      'flex h-9 items-center gap-2.5 whitespace-nowrap rounded-[9px] px-2.5 text-[13.5px] transition-colors',
-                      active ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                      'flex shrink-0 items-center gap-2 whitespace-nowrap text-[13.5px] transition-colors',
+                      '-mb-px h-10 border-b-2 px-2.5 xl:mb-0 xl:h-9 xl:gap-2.5 xl:rounded-[var(--radius-icon,9px)] xl:border-b-0 xl:px-2.5',
+                      active
+                        ? 'border-[var(--accent)] font-semibold text-[var(--accent)] xl:bg-[var(--accent-soft)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] xl:hover:bg-[var(--bg-subtle)]',
                     );
                     return (
-                      <li key={i.label}>
+                      // Lối tắt sang trang khác (Nhật ký) chỉ hiện ở cột trái; hàng tab ngang đã chật và menu chính đã có.
+                      <li key={i.label} className={cn('xl:block', i.to ? 'hidden' : 'flex')}>
                         {i.to ? (
                           <Link to={i.to} className={cls}>{i.icon}<span className="flex-1">{i.label}</span><ArrowUpRight size={13} className="opacity-60" /></Link>
                         ) : (
-                          <button type="button" aria-current={active ? 'page' : undefined} onClick={() => setParams({ tab: i.tab! })} className={cn(cls, 'w-full text-left')}>
-                            {i.icon}{i.label}
+                          <button type="button" aria-current={active ? 'page' : undefined} onClick={() => setParams({ tab: i.tab! })} className={cn(cls, 'text-left xl:w-full')}>
+                            <span className="hidden xl:contents">{i.icon}</span>
+                            {i.short ? (<><span className="xl:hidden">{i.short}</span><span className="hidden xl:inline">{i.label}</span></>) : i.label}
                           </button>
                         )}
                       </li>
@@ -189,7 +222,7 @@ function RestaurantInfoSection() {
           d.set({ [key]: e.target.value } as Partial<InfoDraft>);
           setErrors((p) => ({ ...p, [key]: '' }));
         }}
-        className={opts.wide ? 'w-full sm:w-[340px]' : 'w-full sm:w-[260px]'}
+        className={opts.wide ? 'w-full @[600px]/settings:w-[340px]' : 'w-full @[600px]/settings:w-[260px]'}
       />
     </SettingRow>
   );
@@ -198,7 +231,7 @@ function RestaurantInfoSection() {
     <div className="space-y-6">
       <SettingsSection title="Nhận diện" description={query.data ? `Sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined}>
         <SettingRow label="Logo" description="Hiện trên hóa đơn, website và trang gọi món.">
-          <div className="w-[120px]"><ImageUpload value={form.logo} onChange={(v) => d.set({ logo: v })} label="Tải logo" /></div>
+          <div className="w-[140px]"><ImageUpload value={form.logo} onChange={(v) => d.set({ logo: v })} label="Tải logo" /></div>
         </SettingRow>
         {text('name', 'Tên nhà hàng')}
         {text('legalName', 'Tên pháp nhân', { description: 'Tên công ty ghi trên hóa đơn.', wide: true })}
@@ -214,7 +247,7 @@ function RestaurantInfoSection() {
 
       <SettingsSection title="Ảnh bìa">
         {/* #40: trang QR mới không còn dùng ảnh này — chỉ còn làm bìa sách thực đơn trên website khi Website chưa có ảnh riêng. */}
-        <SettingRow stacked label="Ảnh bìa" description="Dùng làm bìa sách thực đơn trên website khi Cấu hình → Website chưa có ảnh riêng. Ảnh mẫu (biển nhung đỏ, chữ vàng) là của giao diện cũ — nên thay bằng ảnh hợp tông website mới. Ảnh ngang 16:9.">
+        <SettingRow stacked label="Ảnh bìa" description="Dùng làm bìa sách thực đơn trên website khi mục Website chưa có ảnh bìa riêng. Ảnh ngang 16:9.">
           <div className="max-w-[420px]"><ImageUpload value={form.coverImage} onChange={(v) => d.set({ coverImage: v })} aspect="wide" label="Tải ảnh bìa" /></div>
         </SettingRow>
       </SettingsSection>
@@ -275,12 +308,16 @@ function OpeningHoursSection() {
 
 /* =========================================================== Sao lưu & phục hồi */
 
+/** Phục hồi thay toàn bộ dữ liệu → phải gõ chữ này mới bấm được (QUY_TAC_GIAO_DIEN quy tắc 5). */
+const RESTORE_WORD = 'PHỤC HỒI';
+
 function BackupSection() {
   const query = useBackups();
   const d = useDraft(query.data?.schedule, (s) => ({ ...s, keep: String(s.keep) }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<{ kind: 'restore' | 'delete'; file: BackupFile } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
 
   const scheduleMutation = useApiMutation(updateBackupSchedule, {
     invalidate: [[...qk.settings, 'backups']],
@@ -299,7 +336,7 @@ function BackupSection() {
       invalidate: [[]],
       success: (r, c) =>
         c.kind === 'restore' && r
-          ? `Đã phục hồi từ ${c.file.name}. Dữ liệu ngay trước đó được lưu ở ${r.safetyBackup.name}.`
+          ? `Đã phục hồi từ ${c.file.name}. Dữ liệu ngay trước đó nằm ở bản "Trước khi phục hồi" đầu bảng.`
           : `Đã xóa ${c.file.name}`,
       onSuccess: () => setConfirm(null),
     },
@@ -316,6 +353,8 @@ function BackupSection() {
       setDownloading(null);
     }
   };
+
+  const typedOk = typed.trim().toLocaleUpperCase('vi') === RESTORE_WORD;
 
   if (query.isError) return <BlockError onRetry={() => void query.refetch()} />;
   const s = d.draft;
@@ -351,6 +390,16 @@ function BackupSection() {
         </SettingsSection>
       )}
 
+      {s ? (
+        <SettingsSaveBar
+          dirty={d.dirty}
+          saving={scheduleMutation.isPending}
+          errorCount={Object.values(errors).filter(Boolean).length}
+          onSave={() => scheduleMutation.mutate({ ...s, keep: Number(s.keep) })}
+          onDiscard={() => { d.reset(); setErrors({}); }}
+        />
+      ) : null}
+
       <SettingsSection
         title="Bản sao lưu"
         description="Phục hồi sẽ đưa toàn bộ dữ liệu về thời điểm của bản sao lưu."
@@ -361,8 +410,8 @@ function BackupSection() {
         ) : query.data.files.length === 0 ? (
           <div className="p-5"><EmptyState icon={DatabaseBackup} title="Chưa có bản sao lưu" /></div>
         ) : (
-          <div className="overflow-hidden rounded-[14px]">
-            <DataTable minWidth={620}>
+          <div className="overflow-hidden rounded-[var(--radius-card,14px)]">
+            <DataTable minWidth={420}>
               <thead>
                 <tr>
                   <Th>Thời điểm</Th>
@@ -373,20 +422,26 @@ function BackupSection() {
               </thead>
               <tbody>
                 {query.data.files.map((f) => (
-                  <tr key={f.id} className="hover:bg-[var(--bg-subtle)]">
+                  <tr key={f.id} className="group hover:bg-[var(--bg-subtle)]">
                     <Td>
                       <span className="block whitespace-nowrap font-mono text-[12.5px] font-semibold">{formatDateTime(f.createdAt)}</span>
                       <span className="block truncate font-mono text-[12px] text-[var(--text-muted)]">{f.name}</span>
                     </Td>
-                    <Td><Badge variant={f.kind === 'auto' ? 'neutral' : 'info'}>{f.kind === 'auto' ? 'Tự động' : 'Thủ công'}</Badge></Td>
-                    <Td className="text-right font-mono">{formatNumber(f.sizeKb)} KB</Td>
+                    <Td className="whitespace-nowrap">
+                      {f.name.includes('truoc-phuc-hoi') ? (
+                        <Badge variant="warning">Trước khi phục hồi</Badge>
+                      ) : (
+                        <Badge variant={f.kind === 'auto' ? 'neutral' : 'info'}>{f.kind === 'auto' ? 'Tự động' : 'Thủ công'}</Badge>
+                      )}
+                    </Td>
+                    <Td className="whitespace-nowrap text-right font-mono">{formatNumber(f.sizeKb)} KB</Td>
                     <Td className="text-right">
-                      <RowActions
+                      <RowActions quiet
                         name={f.name}
                         primaryLabel={downloading === f.id ? 'Đang tải…' : 'Tải xuống'}
                         onPrimary={() => void download(f)}
                         items={[
-                          { label: 'Phục hồi từ bản này', icon: <RotateCcw size={15} />, onSelect: () => setConfirm({ kind: 'restore', file: f }) },
+                          { label: 'Phục hồi từ bản này', icon: <RotateCcw size={15} />, onSelect: () => { setTyped(''); setConfirm({ kind: 'restore', file: f }); } },
                           { label: 'Xóa bản sao lưu', icon: <Trash2 size={15} />, danger: true, onSelect: () => setConfirm({ kind: 'delete', file: f }) },
                         ]}
                       />
@@ -399,15 +454,6 @@ function BackupSection() {
         )}
       </SettingsSection>
 
-      {s ? (
-        <SettingsSaveBar
-          dirty={d.dirty}
-          saving={scheduleMutation.isPending}
-          errorCount={Object.values(errors).filter(Boolean).length}
-          onSave={() => scheduleMutation.mutate({ ...s, keep: Number(s.keep) })}
-          onDiscard={() => { d.reset(); setErrors({}); }}
-        />
-      ) : null}
 
       <ConfirmDialog
         open={Boolean(confirm)}
@@ -420,8 +466,25 @@ function BackupSection() {
         }
         confirmLabel={confirm?.kind === 'restore' ? 'Phục hồi' : 'Xóa'}
         loading={confirmMutation.isPending}
-        onConfirm={() => confirm && confirmMutation.mutate(confirm)}
-      />
+        confirmDisabled={confirm?.kind === 'restore' && !typedOk}
+        onConfirm={() => confirm && (confirm.kind !== 'restore' || typedOk) && confirmMutation.mutate(confirm)}
+      >
+        {confirm?.kind === 'restore' ? (
+          <div>
+            <label htmlFor="restore-typed" className="block text-[13px] font-semibold text-[var(--text-primary)]">
+              Gõ <span className="font-mono">{RESTORE_WORD}</span> để xác nhận
+            </label>
+            <TextInput
+              id="restore-typed"
+              value={typed}
+              autoComplete="off"
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && typedOk && !confirmMutation.isPending) confirmMutation.mutate(confirm); }}
+              className="mt-1.5"
+            />
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

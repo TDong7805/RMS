@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { CalendarRange, ChevronLeft, ChevronRight, Clock, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -8,17 +10,30 @@ import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, TableSkeleton, Td, Th } from '@/components/common/PageParts';
-import { assignShift, createShift, deleteShift, setAssignmentArea, shiftHours, unassignShift, updateShift } from '@/api/shifts';
+import { assignShift, copyWeek, createShift, deleteShift, setAssignmentArea, shiftHours, unassignShift, updateShift } from '@/api/shifts';
 import { qk, useAreas, useAssignments, useEmployees, useShifts } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { cn } from '@/lib/cn';
 import { ROLES, ROLE_KEYS, WEEKDAYS_SHORT } from '@/lib/labels';
 import { formatDayMonth } from '@/lib/format';
-import { fromDateKey, toDateKey } from '@/lib/mock';
+import { errorMessage, fromDateKey, toDateKey } from '@/lib/mock';
+import { roleGaps, shiftSpan, spansLabel, type RoleGap } from '@/features/management/shiftCoverage';
 import type { Employee, RoleKey, Shift, ShiftAssignment, ShiftInput } from '@/types';
 
 type Tab = 'shifts' | 'schedule';
-const COLORS = ['#0f7b5a', '#2563eb', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#64748b'];
+/** Màu chọn cho ca, cùng tông với màu chàm khu Quản lý. Ca cũ giữ màu đã lưu. */
+const COLORS: { value: string; name: string }[] = [
+  { value: '#24347a', name: 'Chàm' },
+  { value: '#d9821f', name: 'Cam nghệ' },
+  { value: '#1f6b4c', name: 'Xanh ngọc' },
+  { value: '#6f7bbb', name: 'Chàm nhạt' },
+  { value: '#8a5a9e', name: 'Tím mận' },
+  { value: '#4f74c4', name: 'Xanh lam' },
+  { value: '#a39e8f', name: 'Xám' },
+];
+/** Nền nhạt pha từ màu ca, chữ giữ màu thường để đủ tương phản. */
+const tint = (color: string, pct = 14) => `color-mix(in srgb, ${color} ${pct}%, var(--bg-surface))`;
+const DANGER_BG = 'color-mix(in srgb, var(--danger) 8%, var(--bg-surface))';
 
 /** "06:00"–"14:30" → "6–14:30" (ghi trong ô lịch theo nhân viên). */
 function shortHours(s: Shift): string {
@@ -36,12 +51,20 @@ function mondayOf(date: Date): Date {
   return d;
 }
 
+/** Tuần mở mặc định: Chủ nhật thì mở tuần sau (tuần này chỉ còn một ngày xếp được). */
+function startWeek(): Date {
+  const now = new Date();
+  const d = mondayOf(now);
+  if (now.getDay() === 0) d.setDate(d.getDate() + 7);
+  return d;
+}
+
 export function ShiftsPage() {
   const [tab, setTab] = useState<Tab>('schedule');
   return (
     <AppShell meta={{ label: 'Ca làm', parent: 'Nhân viên' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Ca làm" description="Thiết lập ca làm việc và phân công nhân viên theo tuần, hệ thống tự kiểm tra trùng lịch." />
+        <PageHeader title="Ca làm" />
         <PageTabs<Tab>
           ariaLabel="Chức năng ca làm việc"
           value={tab}
@@ -73,7 +96,7 @@ function ShiftList() {
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5">
-        <p className="text-[13px] text-[var(--text-muted)]">Ca qua đêm được hỗ trợ (giờ kết thúc nhỏ hơn giờ bắt đầu).</p>
+        <p className="text-[13px] text-[var(--text-muted)]">Ca qua đêm: nhập giờ kết thúc nhỏ hơn giờ bắt đầu, ví dụ 22:00 – 06:00.</p>
         <Button size="sm" leadingIcon={<Plus size={15} />} onClick={() => setModal({ open: true, shift: null })}>Thêm ca</Button>
       </div>
       {query.isError ? (
@@ -90,7 +113,7 @@ function ShiftList() {
               <Th>Khung giờ</Th>
               <Th className="text-right">Số giờ</Th>
               <Th>Ghi chú</Th>
-              <Th className="text-right">Lượt phân công</Th>
+              <Th className="text-right">Số lần đã xếp</Th>
               <Th className="text-right">Thao tác</Th>
             </tr>
           </thead>
@@ -121,30 +144,39 @@ function ShiftList() {
 
       <ShiftModal state={modal} onClose={() => setModal({ open: false, shift: null })} />
       <ConfirmDialog
-        open={Boolean(toDelete)}
+        open={Boolean(toDelete) && toDelete!.assignmentCount === 0}
         onOpenChange={(o) => !o && setToDelete(null)}
         title="Xóa ca làm việc?"
-        description={
-          toDelete && toDelete.assignmentCount > 0
-            ? `“${toDelete.name}” đang có lượt phân công nên hệ thống sẽ không cho xóa. Hãy hủy các phân công trước.`
-            : `Ca “${toDelete?.name}” sẽ bị xóa khỏi hệ thống.`
-        }
+        description={`Ca “${toDelete?.name}” sẽ bị xóa khỏi hệ thống.`}
         confirmLabel="Xóa"
         loading={deleteMutation.isPending}
         onConfirm={() => toDelete && deleteMutation.mutate(toDelete)}
       />
+      {/* Ca đã có người được xếp thì không xóa được: chỉ báo lý do, không hiện nút "Xóa". */}
+      <Modal
+        open={Boolean(toDelete) && toDelete!.assignmentCount > 0}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        size="sm"
+        title="Chưa xóa được ca này"
+        footer={<Button variant="outline" onClick={() => setToDelete(null)}>Đóng</Button>}
+      >
+        <p className="text-[14px] text-[var(--text-secondary)]">
+          Ca “{toDelete?.name}” đã có {toDelete?.assignmentCount} lượt phân công nên chưa xóa được. Hãy hủy các phân công trước; lượt của
+          những ngày đã qua được giữ lại để tính lương nên ca đó sẽ không xóa được nữa.
+        </p>
+      </Modal>
     </Card>
   );
 }
 
 function ShiftModal({ state, onClose }: { state: { open: boolean; shift: Shift | null }; onClose: () => void }) {
-  const [form, setForm] = useState<ShiftInput>({ name: '', startTime: '08:00', endTime: '16:00', color: COLORS[0], note: '' });
+  const [form, setForm] = useState<ShiftInput>({ name: '', startTime: '08:00', endTime: '16:00', color: COLORS[0].value, note: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!state.open) return;
     const s = state.shift;
-    setForm(s ? { name: s.name, startTime: s.startTime, endTime: s.endTime, color: s.color, note: s.note } : { name: '', startTime: '08:00', endTime: '16:00', color: COLORS[0], note: '' });
+    setForm(s ? { name: s.name, startTime: s.startTime, endTime: s.endTime, color: s.color, note: s.note } : { name: '', startTime: '08:00', endTime: '16:00', color: COLORS[0].value, note: '' });
     setErrors({});
   }, [state]);
 
@@ -195,7 +227,7 @@ function ShiftModal({ state, onClose }: { state: { open: boolean; shift: Shift |
         <Field label="Màu hiển thị" className="col-span-2">
           <div className="flex gap-2">
             {COLORS.map((c) => (
-              <button key={c} type="button" aria-label={`Chọn màu ${c}`} aria-pressed={form.color === c} onClick={() => set('color', c)} className={cn('h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--bg-surface)]', form.color === c && 'ring-2 ring-[var(--text-primary)]')} style={{ background: c }} />
+              <button key={c.value} type="button" aria-label={`Màu ${c.name}`} title={c.name} aria-pressed={form.color === c.value} onClick={() => set('color', c.value)} className={cn('h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--bg-surface)]', form.color === c.value && 'ring-2 ring-[var(--text-primary)]')} style={{ background: c.value }} />
             ))}
           </div>
         </Field>
@@ -209,10 +241,13 @@ function ShiftModal({ state, onClose }: { state: { open: boolean; shift: Shift |
 
 /* =========================================================== Phân công */
 
+type AssignState = { employeeId: string; date: string; shiftId?: string; role?: RoleKey };
+
 function ScheduleBoard() {
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
+  const qc = useQueryClient();
+  const [weekStart, setWeekStart] = useState(startWeek);
   const [role, setRole] = useState<RoleKey | ''>('');
-  const [assign, setAssign] = useState<{ employeeId: string; date: string; shiftId?: string } | null>(null);
+  const [assign, setAssign] = useState<AssignState | null>(null);
   // Mặc định xem theo ca (hàng = ca); "Theo nhân viên" là kiểu cũ (hàng = nhân viên). Nhớ lựa chọn trên máy.
   const [view, setView] = useState<'shift' | 'staff'>(() => (localStorage.getItem('rms-schedule-view') === 'staff' ? 'staff' : 'shift'));
   useEffect(() => localStorage.setItem('rms-schedule-view', view), [view]);
@@ -231,17 +266,98 @@ function ScheduleBoard() {
   );
   const from = toDateKey(days[0]);
   const to = toDateKey(days[6]);
+  // Lấy thêm ngày trước thứ Hai: ca qua đêm Chủ nhật tuần trước vẫn có mặt sáng thứ Hai.
+  const loadFrom = useMemo(() => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() - 1);
+    return toDateKey(d);
+  }, [weekStart]);
   const todayKey = toDateKey(new Date());
+  const tomorrowKey = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return toDateKey(d);
+  }, []);
 
   const employeesQuery = useEmployees(from, to);
   const shiftsQuery = useShifts();
-  const assignmentsQuery = useAssignments(from, to);
-  const shifts = shiftsQuery.data ?? [];
-  const employees = (employeesQuery.data ?? []).filter((e) => !role || e.role === role);
+  const assignmentsQuery = useAssignments(loadFrom, to);
+  // Tuần trước (để biết có bao nhiêu lượt chép được sang tuần đang xem).
+  const prevFrom = useMemo(() => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() - 7);
+    return toDateKey(d);
+  }, [weekStart]);
+  const prevQuery = useAssignments(prevFrom, loadFrom);
+  const [copyAsk, setCopyAsk] = useState(false);
+  const shifts = useMemo(() => shiftsQuery.data ?? [], [shiftsQuery.data]);
+  const assignments = useMemo(() => assignmentsQuery.data ?? [], [assignmentsQuery.data]);
+  const allEmployees = useMemo(() => employeesQuery.data ?? [], [employeesQuery.data]);
+  const employees = allEmployees.filter((e) => !role || e.role === role);
+  const empById = useMemo(() => new Map(allEmployees.map((e) => [e.id, e])), [allEmployees]);
 
-  const unassignMutation = useApiMutation((id: string) => unassignShift(id), {
+  /** Bộ phận hở giờ của từng ô "ca|ngày" (chỉ hôm nay và sau này). */
+  const gaps = useMemo(() => {
+    const m = new Map<string, RoleGap[]>();
+    for (const s of shifts) {
+      for (const d of days) {
+        const key = toDateKey(d);
+        if (key < todayKey) continue;
+        m.set(`${s.id}|${key}`, roleGaps(s, key, shifts, assignments, empById));
+      }
+    }
+    return m;
+  }, [shifts, days, assignments, empById, todayKey]);
+
+  const futureCells = [...gaps.keys()].length;
+  const short = [...gaps.entries()].filter(([, g]) => g.length);
+  const urgent = short.filter(([k]) => {
+    const day = k.split('|')[1];
+    return day === todayKey || day === tomorrowKey;
+  }).length;
+
+  const restore = (a: ShiftAssignment) =>
+    assignShift(a.employeeId, a.shiftId, [a.date], a.areaId)
+      .then(() => {
+        void qc.invalidateQueries({ queryKey: qk.assignments });
+        void qc.invalidateQueries({ queryKey: qk.shifts });
+        toast.success('Đã xếp lại như cũ');
+      })
+      .catch((e) => toast.error(errorMessage(e)));
+
+  const unassignMutation = useApiMutation((a: ShiftAssignment) => unassignShift(a.id), {
     invalidate: [qk.assignments, qk.shifts],
-    success: 'Đã hủy phân công',
+    onSuccess: (_r, a) => {
+      const e = empById.get(a.employeeId);
+      const s = shifts.find((x) => x.id === a.shiftId);
+      toast.success('Đã hủy phân công', {
+        description: e && s ? `${e.fullName} · ${s.name} ${formatDayMonth(fromDateKey(a.date))}` : undefined,
+        action: { label: 'Hoàn tác', onClick: () => void restore(a) },
+        duration: 8000,
+      });
+    },
+  });
+
+  const showStatus = !(employeesQuery.isLoading || shiftsQuery.isLoading || assignmentsQuery.isLoading) && shifts.length > 0 && futureCells > 0;
+
+  /** Lượt tuần trước rơi vào ngày từ hôm nay của tuần đang xem (số này là trước khi bỏ lượt trùng / đã có). */
+  const copyable = (prevQuery.data ?? []).filter((a) => addDays(a.date, 7) >= todayKey && addDays(a.date, 7) <= to).length;
+  const copyMutation = useApiMutation(() => copyWeek(from), {
+    invalidate: [qk.assignments, qk.shifts],
+    onSuccess: (r) => {
+      setCopyAsk(false);
+      const head = r.copied ? `Đã chép ${r.copied} lượt phân công` : 'Không có lượt nào được chép';
+      if (!r.skipped.length) return void toast.success(head);
+      toast[r.copied ? 'success' : 'warning'](`${head}, bỏ qua ${r.skipped.length} lượt`, {
+        description: (
+          <ul className="mt-1 space-y-0.5">
+            {r.skipped.slice(0, 4).map((s) => <li key={s}>{s}</li>)}
+            {r.skipped.length > 4 ? <li>… và {r.skipped.length - 4} lượt khác</li> : null}
+          </ul>
+        ),
+        duration: 12000,
+      });
+    },
   });
 
   const moveWeek = (delta: number) => {
@@ -255,32 +371,58 @@ function ScheduleBoard() {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button size="icon" variant="outline" aria-label="Tuần trước" onClick={() => moveWeek(-1)} className="h-9 w-9"><ChevronLeft size={16} /></Button>
           <Button size="sm" variant="outline" onClick={() => setWeekStart(mondayOf(new Date()))}>Tuần này</Button>
           <Button size="icon" variant="outline" aria-label="Tuần sau" onClick={() => moveWeek(1)} className="h-9 w-9"><ChevronRight size={16} /></Button>
           <span className="ml-2 font-mono text-[13px] font-semibold">{formatDayMonth(days[0])} – {formatDayMonth(days[6])}/{days[6].getFullYear()}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-[10px] bg-[var(--bg-subtle)] p-1" role="group" aria-label="Kiểu xem lịch">
+          <div className="flex rounded-control bg-[var(--bg-subtle)] p-1" role="group" aria-label="Kiểu xem lịch">
             {([['shift', 'Theo ca'], ['staff', 'Theo nhân viên']] as const).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn('h-8 rounded-[8px] px-3 text-[13px] font-semibold', view === v ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-secondary)]')}>{l}</button>
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn('h-8 rounded-item px-3 text-[13px] font-semibold', view === v ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-sm' : 'text-[var(--text-secondary)]')}>{l}</button>
             ))}
           </div>
           <SelectInput aria-label="Lọc theo vai trò" value={role} onChange={(e) => setRole(e.target.value as RoleKey | '')} placeholder="Tất cả bộ phận" options={ROLE_KEYS.map((r) => ({ value: r, label: ROLES[r].label }))} className="w-[190px]" />
-          <Button size="sm" leadingIcon={<UserPlus size={15} />} onClick={() => setAssign({ employeeId: '', date: from < todayKey ? todayKey : from })}>
+          <Button
+            size="sm"
+            variant="outline"
+            leadingIcon={<Copy size={15} />}
+            disabled={!copyable}
+            title={copyable ? undefined : 'Tuần trước không có lượt nào chép được vào các ngày còn lại của tuần này'}
+            onClick={() => setCopyAsk(true)}
+          >
+            Chép tuần trước
+          </Button>
+          <Button size="sm" leadingIcon={<UserPlus size={15} />} onClick={() => setAssign({ employeeId: '', date: from < todayKey ? todayKey : from, role: role || undefined })}>
             Phân công
           </Button>
         </div>
-        {view === 'staff' && shifts.length ? (
-          <div className="flex w-full flex-wrap items-center gap-1.5 pt-1" aria-label="Chú thích ca">
-            {[...shifts].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => (
-              <span key={s.id} className="inline-flex items-center gap-1.5 rounded-pill border border-[var(--border)] px-2.5 py-0.5 text-[12px] text-[var(--text-secondary)]">
-                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.color }} />
-                <span className="font-semibold text-[var(--text-primary)]">{s.name}</span>
-                <span className="font-mono">{s.startTime}–{s.endTime}</span>
+        {showStatus || (view === 'staff' && shifts.length > 0) ? (
+          <div className="flex w-full flex-wrap items-center gap-1.5">
+            {showStatus ? (
+              <span className="mr-2 text-[13px]" aria-live="polite">
+                {short.length === 0 ? (
+                  <span className="font-semibold text-[var(--success)]">Đã đủ người các ngày còn lại</span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-[var(--text-primary)]">Còn {short.length} ca thiếu người</span>
+                    {urgent ? <span className="font-semibold text-[var(--danger)]"> · {urgent} ca trong hôm nay và ngày mai</span> : null}
+                  </>
+                )}
               </span>
-            ))}
+            ) : null}
+            {view === 'staff' ? (
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Chú thích ca">
+                {[...shifts].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => (
+                  <span key={s.id} className="inline-flex items-center gap-1.5 rounded-pill border border-[var(--border)] px-2.5 py-0.5 text-[12px] text-[var(--text-secondary)]">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
+                    <span className="font-semibold text-[var(--text-primary)]">{s.name}</span>
+                    <span className="font-mono">{s.startTime}–{s.endTime}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -294,13 +436,15 @@ function ScheduleBoard() {
           <ShiftGrid
             days={days}
             shifts={shifts}
-            assignments={assignmentsQuery.data ?? []}
-            employees={employeesQuery.data ?? []}
+            assignments={assignments}
+            empById={empById}
+            gaps={gaps}
             roleFilter={role}
             areaName={areaName}
             todayKey={todayKey}
-            onAdd={(date, shiftId) => setAssign({ employeeId: '', date, shiftId })}
-            onUnassign={(id) => unassignMutation.mutate(id)}
+            tomorrowKey={tomorrowKey}
+            onAdd={(date, shiftId, r) => setAssign({ employeeId: '', date, shiftId, role: r })}
+            onUnassign={(a) => unassignMutation.mutate(a)}
             onArea={(a, label) => setAreaEdit({ id: a.id, label, areaId: a.areaId })}
           />
         </div>
@@ -309,7 +453,7 @@ function ScheduleBoard() {
           <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr>
-                <th className="sticky left-0 top-0 z-30 w-[200px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Nhân viên</th>
+                <th className="sticky left-0 top-0 z-30 w-[200px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-left text-[12.5px] font-semibold text-[var(--text-secondary)]">Nhân viên</th>
                 {days.map((d) => <DayHead key={toDateKey(d)} d={d} todayKey={todayKey} />)}
               </tr>
             </thead>
@@ -330,9 +474,9 @@ function ScheduleBoard() {
                   {days.map((d) => {
                     const key = toDateKey(d);
                     const past = key < todayKey;
-                    const items = (assignmentsQuery.data ?? []).filter((a) => a.employeeId === emp.id && a.date === key);
+                    const items = assignments.filter((a) => a.employeeId === emp.id && a.date === key);
                     return (
-                      <td key={key} className={cn('group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top', past && 'bg-[var(--bg-subtle)]/50', key === todayKey && 'bg-[var(--accent-soft)]/40')}>
+                      <td key={key} className={cn('group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top', past && 'bg-[color-mix(in_srgb,var(--bg-subtle)_50%,transparent)]', key === todayKey && 'bg-[color-mix(in_srgb,var(--accent-soft)_40%,transparent)]')}>
                         <div className="flex min-h-[44px] flex-col gap-1">
                           {items.map((a) => {
                             const s = shifts.find((x) => x.id === a.shiftId);
@@ -340,19 +484,21 @@ function ScheduleBoard() {
                             const area = areaName(a.areaId);
                             const waiter = emp.role === 'waiter';
                             return (
-                              <span key={a.id} className="group/chip flex items-center justify-between gap-1 rounded-[8px] px-2 py-1 text-[12px] font-semibold text-white" style={{ background: s.color, opacity: past ? 0.6 : 1 }} title={`${s.name} ${s.startTime}–${s.endTime}${area ? ' · ' + area : ''}`}>
+                              <span
+                                key={a.id}
+                                className={cn('group/chip flex items-center gap-1.5 rounded-item px-2 py-1 text-[12px] font-semibold', past ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]')}
+                                style={{ background: past ? 'var(--bg-subtle)' : tint(s.color) }}
+                                title={`${s.name} ${s.startTime}–${s.endTime}${area ? ' · ' + area : ''}`}
+                              >
+                                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
                                 {waiter && !past ? (
-                                  <button type="button" className="min-w-0 truncate text-left hover:underline" title="Đổi khu vực phụ trách" onClick={() => setAreaEdit({ id: a.id, label: `${emp.fullName} – ${s.name} ${formatDayMonth(d)}`, areaId: a.areaId })}>
-                                    {s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium opacity-90">{area}</span> : <span className="block text-[12px] font-medium opacity-75">+ gán khu</span>}
+                                  <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" title="Đổi khu vực phụ trách" onClick={() => setAreaEdit({ id: a.id, label: `${emp.fullName} – ${s.name} ${formatDayMonth(d)}`, areaId: a.areaId })}>
+                                    {s.name} <span className="font-medium text-[var(--text-secondary)]">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium text-[var(--accent)]">{area}</span> : <span className="block text-[12px] font-medium text-[var(--text-muted)]">+ gán khu</span>}
                                   </button>
                                 ) : (
-                                  <span className="truncate">{s.name} <span className="font-medium opacity-90">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium opacity-90">{area}</span> : null}</span>
+                                  <span className="min-w-0 flex-1 truncate">{s.name} <span className="font-medium">{shortHours(s)}</span>{area ? <span className="block truncate text-[12px] font-medium">{area}</span> : null}</span>
                                 )}
-                                {!past ? (
-                                  <button type="button" aria-label={`Hủy ${s.name} của ${emp.fullName}`} onClick={() => unassignMutation.mutate(a.id)} className="hidden rounded-full hover:bg-white/25 group-hover/chip:block">
-                                    <X size={12} />
-                                  </button>
-                                ) : null}
+                                {!past ? <UnassignButton label={`Hủy ${s.name} của ${emp.fullName}`} group="chip" onClick={() => unassignMutation.mutate(a)} /> : null}
                               </span>
                             );
                           })}
@@ -361,7 +507,7 @@ function ScheduleBoard() {
                               type="button"
                               aria-label={`Phân công ${emp.fullName} ngày ${formatDayMonth(d)}`}
                               onClick={() => setAssign({ employeeId: emp.id, date: key })}
-                              className="grid h-6 place-items-center rounded-[8px] border border-dashed border-[var(--border-strong)] text-[var(--text-muted)] opacity-0 transition-opacity hover:border-[var(--accent)] hover:text-[var(--accent)] focus:opacity-100 group-hover:opacity-100"
+                              className="grid h-6 place-items-center rounded-item border border-dashed border-[var(--border-strong)] text-[var(--text-muted)] opacity-0 transition-opacity hover:border-[var(--accent)] hover:text-[var(--accent)] focus:opacity-100 group-hover:opacity-100"
                             >
                               <Plus size={12} />
                             </button>
@@ -380,14 +526,67 @@ function ScheduleBoard() {
       <AssignModal
         state={assign}
         days={days}
-        employees={(employeesQuery.data ?? []).filter((e) => e.status === 'active')}
+        employees={allEmployees.filter((e) => e.status === 'active')}
         shifts={shifts}
+        assignments={assignments}
+        weekFrom={from}
         areas={areas}
         onClose={() => setAssign(null)}
       />
       <AreaModal state={areaEdit} areas={areas} onClose={() => setAreaEdit(null)} />
+      <ConfirmDialog
+        open={copyAsk}
+        onOpenChange={setCopyAsk}
+        tone="primary"
+        title="Chép phân công tuần trước?"
+        description={`Chép ${copyable} lượt của tuần ${formatDayMonth(fromDateKey(prevFrom))} – ${formatDayMonth(fromDateKey(addDays(prevFrom, 6)))} sang tuần ${formatDayMonth(days[0])} – ${formatDayMonth(days[6])}, chỉ các ngày từ hôm nay. Lượt trùng giờ, đã có sẵn hoặc của người đã nghỉ sẽ được bỏ qua.`}
+        confirmLabel="Chép"
+        cancelLabel="Đóng"
+        loading={copyMutation.isPending}
+        onConfirm={() => copyMutation.mutate(undefined)}
+      />
     </Card>
   );
+}
+
+/** Nút × hủy phân công: hiện khi rê chuột hoặc khi tới bằng phím Tab, vùng bấm 24px. */
+function UnassignButton({ label, group, onClick }: { label: string; group: 'chip' | 'name'; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title="Hủy phân công"
+      onClick={onClick}
+      className={cn(
+        '-my-1 -mr-1 ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-item text-[var(--text-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-hover)] hover:text-[var(--danger)] focus-visible:opacity-100',
+        group === 'chip' ? 'group-hover/chip:opacity-100' : 'group-hover/name:opacity-100',
+      )}
+    >
+      <X size={13} />
+    </button>
+  );
+}
+
+/** Hai lượt có trùng giờ không (tính cả ca qua đêm hôm trước). */
+function overlaps(shift: Shift, date: string, other: Shift, otherDate: string): boolean {
+  const [a0, a1] = shiftSpan(shift);
+  let [b0, b1] = shiftSpan(other);
+  if (otherDate !== date) {
+    if (otherDate > date) {
+      b0 += 1440;
+      b1 += 1440;
+    } else {
+      b0 -= 1440;
+      b1 -= 1440;
+    }
+  }
+  return a0 < b1 && b0 < a1;
+}
+
+function addDays(key: string, n: number): string {
+  const d = fromDateKey(key);
+  d.setDate(d.getDate() + n);
+  return toDateKey(d);
 }
 
 function AssignModal({
@@ -395,13 +594,17 @@ function AssignModal({
   days,
   employees,
   shifts,
+  assignments,
+  weekFrom,
   areas,
   onClose,
 }: {
-  state: { employeeId: string; date: string; shiftId?: string } | null;
+  state: AssignState | null;
   days: Date[];
   employees: Employee[];
   shifts: Shift[];
+  assignments: ShiftAssignment[];
+  weekFrom: string;
   areas: { id: string; name: string }[];
   onClose: () => void;
 }) {
@@ -434,13 +637,53 @@ function AssignModal({
     setDates((prev) => (prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]));
   };
 
+  /**
+   * Danh sách người: chia nhóm theo bộ phận, bộ phận đang thiếu lên đầu; cạnh tên ghi số ca trong tuần;
+   * người đã có ca trùng giờ vào ngày đã chọn thì làm mờ (không chọn được).
+   */
+  const employeeOptions = useMemo(() => {
+    const shiftById = new Map(shifts.map((s) => [s.id, s]));
+    const chosen = shiftById.get(shiftId);
+    const order = state?.role ? [state.role, ...ROLE_ORDER.filter((r) => r !== state.role)] : ROLE_ORDER;
+    return order.flatMap((r) =>
+      employees
+        .filter((e) => e.role === r)
+        .map((e) => {
+          const mine = assignments.filter((a) => a.employeeId === e.id);
+          const week = mine.filter((a) => a.date >= weekFrom).length;
+          let note = '';
+          let busy = false;
+          for (const day of [...dates].sort()) {
+            const near = mine.filter((a) => a.date === day || a.date === addDays(day, -1));
+            const sameDay = near.filter((a) => a.date === day);
+            const clash = chosen ? near.find((a) => {
+              const s = shiftById.get(a.shiftId);
+              return s ? overlaps(chosen, day, s, a.date) : false;
+            }) : undefined;
+            if (clash) {
+              busy = true;
+              note = `trùng giờ ${shiftById.get(clash.shiftId)?.name ?? ''} ${formatDayMonth(fromDateKey(clash.date))}`;
+              break;
+            }
+            if (!note && sameDay.length) note = `đã có ${shiftById.get(sameDay[0].shiftId)?.name ?? 'ca'} ${formatDayMonth(fromDateKey(day))}`;
+          }
+          return {
+            value: e.id,
+            label: `${e.fullName} · ${week} ca tuần này${note ? ` · ${note}` : ''}`,
+            disabled: busy && e.id !== employeeId,
+            group: `${ROLE_SHORT[r]}${state?.role === r ? ' (đang thiếu)' : ''}`,
+          };
+        }),
+    );
+  }, [employees, assignments, shifts, shiftId, dates, state, weekFrom, employeeId]);
+
   return (
     <Modal
       open={Boolean(state)}
       onOpenChange={(o) => !o && onClose()}
       size="md"
       title="Phân công ca làm việc"
-      description="Hệ thống chặn nếu nhân viên bị trùng giờ với ca khác (kể cả ca qua đêm của hôm trước)."
+      description="Không xếp được nếu người đó đã có ca trùng giờ, kể cả ca qua đêm hôm trước."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Hủy</Button>
@@ -449,11 +692,11 @@ function AssignModal({
       }
     >
       <div className="grid gap-4">
-        <Field label="Nhân viên" htmlFor="as-emp" required error={errors.employeeId}>
-          <SelectInput id="as-emp" value={employeeId} invalid={Boolean(errors.employeeId)} onChange={(e) => { setEmployeeId(e.target.value); setErrors({}); }} placeholder="— Chọn nhân viên —" options={employees.map((e) => ({ value: e.id, label: `${e.fullName} · ${ROLES[e.role].label}` }))} />
-        </Field>
         <Field label="Ca làm việc" htmlFor="as-shift" required error={errors.shiftId}>
           <SelectInput id="as-shift" value={shiftId} invalid={Boolean(errors.shiftId)} onChange={(e) => { setShiftId(e.target.value); setErrors({}); }} placeholder="— Chọn ca —" options={shifts.map((s) => ({ value: s.id, label: `${s.name} (${s.startTime} – ${s.endTime})` }))} />
+        </Field>
+        <Field label="Nhân viên" htmlFor="as-emp" required error={errors.employeeId} hint="Người đã có ca trùng giờ trong ngày đã chọn bị làm mờ.">
+          <SelectInput id="as-emp" value={employeeId} invalid={Boolean(errors.employeeId)} onChange={(e) => { setEmployeeId(e.target.value); setErrors({}); }} placeholder="— Chọn nhân viên —" options={employeeOptions} />
         </Field>
         {isWaiter ? (
           <Field label="Khu vực phụ trách" htmlFor="as-area" error={errors.areaId} hint="Yêu cầu hỗ trợ của khách ở khu này chỉ gửi cho phục vụ được gán; khu không ai gán thì mọi phục vụ trong ca đều thấy.">
@@ -474,7 +717,7 @@ function AssignModal({
                   aria-pressed={selected}
                   onClick={() => toggleDate(key)}
                   className={cn(
-                    'rounded-[10px] border px-1 py-2 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-35',
+                    'rounded-item border px-1 py-2 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-35',
                     selected ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)] hover:border-[var(--accent)]',
                   )}
                 >
@@ -526,10 +769,14 @@ function AreaModal({ state, areas, onClose }: { state: { id: string; label: stri
 
 const ROLE_ORDER: RoleKey[] = ['waiter', 'kitchen', 'cashier', 'warehouse', 'manager'];
 const ROLE_SHORT: Record<RoleKey, string> = { waiter: 'Phục vụ', kitchen: 'Bếp', cashier: 'Thu ngân', warehouse: 'Kho', manager: 'Quản lý' };
-/** Chữ viết tắt trên chip tóm tắt đầu ô. */
-const ROLE_DOT: Record<RoleKey, string> = { waiter: '#0f7b5a', kitchen: '#dc2626', cashier: '#2563eb', warehouse: '#a16207', manager: '#7c3aed' };
-/** Bộ phận ca nào cũng phải có người; 0 người thì chip tóm tắt tô đỏ (chốt 26/11/2026). */
-const MAIN_ROLES: RoleKey[] = ['waiter', 'kitchen', 'cashier'];
+/** Chấm màu đầu tên theo bộ phận (bảng màu biểu đồ của khu Quản lý; không bộ phận nào dùng màu đỏ). */
+const ROLE_TONE: Record<RoleKey, string> = {
+  waiter: 'var(--chart-1)',
+  kitchen: 'var(--chart-2)',
+  cashier: 'var(--chart-3)',
+  warehouse: 'var(--chart-4)',
+  manager: 'var(--text-muted)',
+};
 /** Ô có quá số người này thì hiện "+n", bấm mở danh sách đủ. */
 const CELL_LIMIT = 4;
 
@@ -545,36 +792,47 @@ function DayHead({ d, todayKey, corner }: { d: Date; todayKey: string; corner?: 
     <th
       className={cn(
         'sticky top-0 z-10 border-b border-l border-[var(--border)] px-2 py-2 text-center',
-        today ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
+        today ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
         corner && 'z-20',
       )}
     >
-      <span className="block text-[12px] font-semibold uppercase">{today ? 'Hôm nay' : WEEKDAYS_SHORT[d.getDay()]}</span>
+      <span className="block text-[12.5px] font-semibold">{today ? 'Hôm nay' : WEEKDAYS_SHORT[d.getDay()]}</span>
       <span className="block font-mono text-[12px]">{formatDayMonth(d)}</span>
     </th>
   );
 }
 
-/** Chip tóm tắt đầu ô: "Phục vụ 3 · Bếp 2 · Thu ngân 1"; bộ phận chính 0 người thì đỏ (chỉ với hôm nay / sau này). */
-function SummaryChips({ people, past }: { people: Person[]; past: boolean }) {
+/**
+ * Tình trạng đầu ô. Ngày đã qua: chỉ đếm người. Hôm nay / sau này:
+ * - ô có người: đếm theo bộ phận + bộ phận hở giờ tô đỏ;
+ * - ô trống còn hở giờ: hôm nay / ngày mai tô đỏ từng bộ phận, xa hơn chỉ một dòng xám "Chưa xếp người";
+ * - ô trống nhưng giờ đã có người ở ca khác phủ (ví dụ Ca gãy nằm trong Ca sáng): không ghi gì.
+ */
+function CellStatus({ people, gaps, past, urgent, roleFilter }: { people: Person[]; gaps: RoleGap[]; past: boolean; urgent: boolean; roleFilter: RoleKey | '' }) {
   const count = (r: RoleKey) => people.filter((p) => p.e.role === r).length;
-  const roles = ROLE_ORDER.filter((r) => MAIN_ROLES.includes(r) || count(r) > 0);
+  const counted = ROLE_ORDER.filter((r) => count(r) > 0 && (!roleFilter || r === roleFilter));
+  const shownGaps = past ? [] : gaps.filter((g) => !roleFilter || g.role === roleFilter);
+  if (!past && people.length === 0 && shownGaps.length && !urgent) {
+    return <p className="text-[12px] text-[var(--text-muted)]">Chưa xếp người</p>;
+  }
+  if (!counted.length && !shownGaps.length) return null;
   return (
     <div className="flex flex-wrap gap-1">
-      {roles.map((r) => {
-        const n = count(r);
-        const missing = n === 0 && !past;
+      {counted.map((r) => (
+        <span key={r} title={`${ROLE_SHORT[r]}: ${count(r)} người`} className="inline-flex items-center rounded-control bg-[var(--bg-subtle)] px-1.5 py-px text-[12px] font-semibold tabular-nums text-[var(--text-secondary)]">
+          {ROLE_SHORT[r]} {count(r)}
+        </span>
+      ))}
+      {shownGaps.map((g) => {
+        const hours = g.whole ? '' : ` ${spansLabel(g.spans)}`;
         return (
           <span
-            key={r}
-            title={missing ? `Chưa có ai ở bộ phận ${ROLE_SHORT[r]}` : `${ROLE_SHORT[r]}: ${n} người`}
-            className={cn(
-              'inline-flex items-center rounded-[6px] px-1.5 py-px text-[12px] font-semibold tabular-nums',
-              missing ? 'bg-[var(--danger-soft)] text-[var(--danger)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-            )}
+            key={g.role}
+            title={g.whole ? `Cả ca chưa có ai ở bộ phận ${ROLE_SHORT[g.role]}` : `Không có ai ở bộ phận ${ROLE_SHORT[g.role]} lúc ${spansLabel(g.spans)}`}
+            className="inline-flex items-center rounded-control px-1.5 py-px text-[12px] font-semibold text-[var(--danger)]"
+            style={{ background: DANGER_BG }}
           >
-            {/* #43: ghi đủ tên bộ phận (trước "PV1", "TN0" khó hiểu); thiếu người thì nói thẳng. */}
-            {missing ? `Thiếu ${ROLE_SHORT[r].toLowerCase()}` : `${ROLE_SHORT[r]} ${n}`}
+            Thiếu {ROLE_SHORT[g.role].toLowerCase()}{hours}
           </span>
         );
       })}
@@ -582,44 +840,39 @@ function SummaryChips({ people, past }: { people: Person[]; past: boolean }) {
   );
 }
 
-/** Người trong ô, chia theo bộ phận; mỗi bộ phận là một khung nhỏ có vạch màu bên trái. */
+/** Người trong ô, chia theo bộ phận; mỗi tên có chấm màu bộ phận ở đầu. */
 function PeopleGroups({ people, shift, d, past, areaName, onUnassign, onArea }: {
   people: Person[];
   shift: Shift;
   d: Date;
   past: boolean;
   areaName: (id: string | null) => string | null;
-  onUnassign: (id: string) => void;
+  onUnassign: (a: ShiftAssignment) => void;
   onArea: (a: ShiftAssignment, label: string) => void;
 }) {
   const groups = ROLE_ORDER.map((r) => ({ r, list: people.filter((x) => x.e.role === r) })).filter((g) => g.list.length);
   return (
     <div className="space-y-1">
       {groups.map(({ r, list }) => (
-        <div key={r} className="rounded-[7px] border-l-[3px] bg-[var(--bg-subtle)] px-1.5 py-1" style={{ borderLeftColor: ROLE_DOT[r] }}>
-          <ul className="space-y-0.5">
-            {list.map(({ a, e }) => {
-              const area = areaName(a.areaId);
-              const short = e.fullName.split(' ').slice(-2).join(' ');
-              return (
-                <li key={a.id} className="group/name flex items-center gap-1 leading-tight">
-                  {e.role === 'waiter' && !past ? (
-                    <button type="button" title="Đổi khu vực phụ trách" onClick={() => onArea(a, `${e.fullName} – ${shift.name} ${formatDayMonth(d)}`)} className="min-w-0 truncate text-left hover:text-[var(--accent)] hover:underline">
-                      {short}{area ? <span className="text-[12px] text-[var(--accent)]"> · {area}</span> : <span className="text-[12px] text-[var(--text-muted)]"> · chưa gán khu</span>}
-                    </button>
-                  ) : (
-                    <span className="min-w-0 truncate" title={e.fullName}>{short}{area ? <span className="text-[12px] text-[var(--accent)]"> · {area}</span> : null}</span>
-                  )}
-                  {!past ? (
-                    <button type="button" aria-label={`Hủy ${shift.name} của ${e.fullName}`} onClick={() => onUnassign(a.id)} className="ml-auto hidden shrink-0 rounded text-[var(--text-muted)] hover:text-[var(--danger)] group-hover/name:block">
-                      <X size={12} />
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <ul key={r} className={cn('space-y-0.5 rounded-item bg-[var(--bg-subtle)] px-1.5 py-1', past && 'text-[var(--text-muted)]')} aria-label={ROLE_SHORT[r]}>
+          {list.map(({ a, e }) => {
+            const area = areaName(a.areaId);
+            const short = e.fullName.split(' ').slice(-2).join(' ');
+            return (
+              <li key={a.id} className="group/name flex items-start gap-1.5 leading-tight">
+                <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: ROLE_TONE[r] }} title={ROLE_SHORT[r]} aria-hidden />
+                {e.role === 'waiter' && !past ? (
+                  <button type="button" title="Đổi khu vực phụ trách" onClick={() => onArea(a, `${e.fullName} – ${shift.name} ${formatDayMonth(d)}`)} className="min-w-0 text-left hover:text-[var(--accent)] hover:underline">
+                    <span className="block truncate">{short}</span>{area ? <span className="block truncate text-[12px] text-[var(--accent)]">{area}</span> : <span className="block text-[12px] text-[var(--text-muted)]">chưa gán khu</span>}
+                  </button>
+                ) : (
+                  <span className="min-w-0" title={e.fullName}><span className="block truncate">{short}</span>{area ? <span className={cn('block truncate text-[12px]', !past && 'text-[var(--accent)]')}>{area}</span> : null}</span>
+                )}
+                {!past ? <UnassignButton label={`Hủy ${shift.name} của ${e.fullName}`} group="name" onClick={() => onUnassign(a)} /> : null}
+              </li>
+            );
+          })}
+        </ul>
       ))}
     </div>
   );
@@ -627,17 +880,19 @@ function PeopleGroups({ people, shift, d, past, areaName, onUnassign, onArea }: 
 
 /**
  * Hàng = ca, cột = ngày (docs/thiet-ke/QUY_TAC_GIAO_DIEN.md, mục B9). Đường kẻ dọc giữa các ngày, cột hôm nay tô nền nhạt,
- * dòng ngày và cột tên ca dính khi cuộn. Mỗi ô: chip tóm tắt "Phục vụ 3 · Bếp 2 · Thu ngân 1" (thiếu bộ phận chính tô đỏ), người chia
- * theo bộ phận trong khung có vạch màu; quá 4 người thì "+n", bấm mở danh sách đủ.
+ * dòng ngày và cột tên ca dính khi cuộn. Mỗi ô: tình trạng (CellStatus), người chia theo bộ phận; quá 4 người thì "+n",
+ * bấm mở danh sách đủ.
  */
 function ShiftGrid({
   days,
   shifts,
   assignments,
-  employees,
+  empById,
+  gaps,
   roleFilter,
   areaName,
   todayKey,
+  tomorrowKey,
   onAdd,
   onUnassign,
   onArea,
@@ -645,15 +900,16 @@ function ShiftGrid({
   days: Date[];
   shifts: Shift[];
   assignments: ShiftAssignment[];
-  employees: Employee[];
+  empById: Map<string, Employee>;
+  gaps: Map<string, RoleGap[]>;
   roleFilter: RoleKey | '';
   areaName: (id: string | null) => string | null;
   todayKey: string;
-  onAdd: (date: string, shiftId: string) => void;
-  onUnassign: (id: string) => void;
+  tomorrowKey: string;
+  onAdd: (date: string, shiftId: string, role?: RoleKey) => void;
+  onUnassign: (a: ShiftAssignment) => void;
   onArea: (a: ShiftAssignment, label: string) => void;
 }) {
-  const empById = new Map(employees.map((e) => [e.id, e]));
   const ordered = [...shifts].sort((a, b) => a.startTime.localeCompare(b.startTime));
   if (!ordered.length) return <p className="p-6 text-center text-[13.5px] text-[var(--text-muted)]">Chưa có ca làm việc nào — thêm ở tab Danh sách ca.</p>;
   return (
@@ -661,7 +917,7 @@ function ShiftGrid({
       <table className="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-[13px]">
         <thead>
           <tr>
-            <th className="sticky left-0 top-0 z-30 w-[140px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">Ca</th>
+            <th className="sticky left-0 top-0 z-30 w-[140px] border-b border-r border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-left text-[12.5px] font-semibold text-[var(--text-secondary)]">Ca</th>
             {days.map((d) => <DayHead key={toDateKey(d)} d={d} todayKey={todayKey} />)}
           </tr>
         </thead>
@@ -680,32 +936,34 @@ function ShiftGrid({
                   .map((a) => ({ a, e: empById.get(a.employeeId) }))
                   .filter((x): x is Person => Boolean(x.e));
                 const people = all.filter((x) => !roleFilter || x.e.role === roleFilter);
+                const cellGaps = gaps.get(`${s.id}|${key}`) ?? [];
                 // Giữ thứ tự bộ phận khi cắt bớt để "+n" luôn là những người cuối danh sách.
                 const sorted = ROLE_ORDER.flatMap((r) => people.filter((x) => x.e.role === r));
                 const shown = sorted.length > CELL_LIMIT ? sorted.slice(0, CELL_LIMIT - 1) : sorted;
                 const hidden = sorted.length - shown.length;
                 const groupProps = { shift: s, d, past, areaName, onUnassign, onArea };
+                const missingRole = (roleFilter && cellGaps.some((g) => g.role === roleFilter) ? roleFilter : cellGaps[0]?.role) || roleFilter || undefined;
                 return (
                   <td
                     key={key}
                     className={cn(
                       'group border-b border-l border-[var(--border)] px-1.5 py-1.5 align-top',
-                      past && 'bg-[var(--bg-subtle)]/50',
-                      key === todayKey && 'bg-[var(--accent-soft)]/40',
+                      past && 'bg-[color-mix(in_srgb,var(--bg-subtle)_50%,transparent)]',
+                      key === todayKey && 'bg-[color-mix(in_srgb,var(--accent-soft)_40%,transparent)]',
                     )}
                   >
-                    <div className={cn('min-h-[64px] space-y-1.5', past && 'opacity-60')}>
-                      <SummaryChips people={all} past={past} />
+                    <div className="min-h-[64px] space-y-1.5">
+                      <CellStatus people={all} gaps={cellGaps} past={past} urgent={key === todayKey || key === tomorrowKey} roleFilter={roleFilter} />
                       <PeopleGroups people={shown} {...groupProps} />
                       {hidden > 0 ? (
                         <Popover.Root>
                           <Popover.Trigger asChild>
-                            <button type="button" className="w-full rounded-[7px] py-0.5 text-left text-[12px] font-semibold text-[var(--accent)] hover:bg-[var(--bg-subtle)]">
+                            <button type="button" className="w-full rounded-item py-0.5 text-left text-[12px] font-semibold text-[var(--accent)] hover:bg-[var(--bg-subtle)]">
                               +{hidden} người
                             </button>
                           </Popover.Trigger>
                           <Popover.Portal>
-                            <Popover.Content side="right" align="start" sideOffset={6} collisionPadding={12} className="z-[60] w-[240px] rounded-[12px] border border-[var(--border)] bg-[var(--bg-surface)] p-2.5 text-[13px] shadow-overlay">
+                            <Popover.Content side="right" align="start" sideOffset={6} collisionPadding={12} className="z-[60] w-[240px] rounded-card border border-[var(--border)] bg-[var(--bg-surface)] p-2.5 text-[13px] shadow-overlay">
                               <p className="mb-1.5 text-[12px] font-semibold text-[var(--text-secondary)]">{s.name} · {WEEKDAYS_SHORT[d.getDay()]} {formatDayMonth(d)} · {sorted.length} người</p>
                               <PeopleGroups people={sorted} {...groupProps} />
                             </Popover.Content>
@@ -716,8 +974,8 @@ function ShiftGrid({
                         <button
                           type="button"
                           aria-label={`Phân công ${s.name} ngày ${formatDayMonth(d)}`}
-                          onClick={() => onAdd(key, s.id)}
-                          className="grid h-6 w-full place-items-center rounded-[8px] border border-dashed border-[var(--border-strong)] text-[var(--text-muted)] opacity-0 transition-opacity hover:border-[var(--accent)] hover:text-[var(--accent)] focus:opacity-100 group-hover:opacity-100"
+                          onClick={() => onAdd(key, s.id, missingRole)}
+                          className="grid h-6 w-full place-items-center rounded-item border border-dashed border-[var(--border-strong)] text-[var(--text-muted)] opacity-0 transition-opacity hover:border-[var(--accent)] hover:text-[var(--accent)] focus:opacity-100 group-hover:opacity-100"
                         >
                           <Plus size={12} />
                         </button>

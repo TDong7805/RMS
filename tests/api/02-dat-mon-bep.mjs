@@ -1,5 +1,6 @@
 // [02-dat-mon-bep.mjs] B, C: khách gọi món qua QR, bếp bắt đầu / xong / Đã lấy / hủy món / món tạm hết
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+openAllDay('02'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
 sql("UPDATE system_settings SET setting_value='false' WHERE setting_key='order.require_confirm'; SELECT 1");
@@ -21,7 +22,8 @@ ok('mở trang bằng QR (T05, chưa có đơn)', info.status === 200 && info.bo
 ok('QR sai → 404', (await pub('khongtontai')).status === 404);
 const menu = await pub(token + '/menu');
 ok('thực đơn có món và danh mục', menu.body.dishes.length > 10 && menu.body.categories.length > 3, menu.status);
-const soldOut = menu.body.dishes.find((d) => d.soldOut);
+// V35: món có công thức mà bếp không đủ nguyên liệu cũng tự hiện Hết (vd. Bò cuốn lá lốt khi Lá lốt = 0) → tìm T-bone theo tên.
+const soldOut = menu.body.dishes.find((d) => d.soldOut && d.name.includes('T-bone'));
 ok('có món tạm hết (T-bone)', soldOut && soldOut.name.includes('T-bone'), soldOut);
 const d1 = menu.body.dishes.find((d) => !d.soldOut);
 const d2 = menu.body.dishes.filter((d) => !d.soldOut)[1];
@@ -94,6 +96,15 @@ const sv = await bep('/api/bep/items/serve', { method: 'POST', body: JSON.string
 ok('bếp bấm Đã lấy → món rời danh sách Chờ lấy', sv.status === 200 && !sv.body.recent.some((i) => readyIds.includes(i.id)), sv);
 const floor2 = await tn('/api/thu-ngan/floor');
 ok('sơ đồ thu ngân: VIP01 hết món chờ mang ra', !floor2.body.ready.some((r) => r.tableCode === 'VIP01'), floor2.body.ready);
+// Hoàn tác "Đã mang đi" (bấm nhầm, ngay sau khi bấm): món quay lại Chờ mang ra.
+ok('thu ngân không gọi được Hoàn tác mang đi', (await tn('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) })).status === 403);
+ok('Hoàn tác mang đi: thiếu danh sách món → lỗi', (await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: [] }) })).status >= 400);
+const us = await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) });
+ok('bếp Hoàn tác mang đi → món về lại Chờ mang ra', us.status === 200 && readyIds.every((id) => us.body.recent.some((i) => i.id === id)), us);
+ok('sơ đồ thu ngân: VIP01 lại có món chờ mang ra', (await tn('/api/thu-ngan/floor')).body.ready.some((r) => r.tableCode === 'VIP01'));
+ok('Hoàn tác lần 2 (món không còn ở Đã mang ra) → lỗi', (await bep('/api/bep/items/unserve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) })).status >= 400);
+const sv2 = await bep('/api/bep/items/serve', { method: 'POST', body: JSON.stringify({ ids: readyIds }) });
+ok('bấm Đã mang đi lại sau khi hoàn tác', sv2.status === 200 && !sv2.body.recent.some((i) => readyIds.includes(i.id)), sv2);
 const ntf = await tn('/api/notifications');
 ok('thu ngân nhận thông báo bếp hủy món', ntf.body.items.some((n) => /Bếp hủy món/.test(n.title) && n.href?.startsWith('/thu-ngan/don/')), ntf.body.items.slice(0, 2));
 ok('thu ngân không gọi được API bếp', (await tn('/api/bep/queue')).status === 403);

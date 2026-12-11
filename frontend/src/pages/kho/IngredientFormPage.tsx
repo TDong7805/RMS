@@ -11,10 +11,10 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { createIngredient, updateIngredient } from '@/api/warehouse-ingredients';
 import { useIngredient, wk } from '@/features/warehouse/queries';
 import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCK_UNITS } from '@/features/warehouse/labels';
-import { InfoItem, isQty, parseMoney, parseQty } from '@/features/warehouse/parts';
+import { formatMoneyInput, InfoItem, isQty, parseMoney, parseQty } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import type { IngredientGroup, IngredientInput } from '@/types';
 
@@ -23,12 +23,13 @@ interface FormState {
   group: IngredientGroup | '';
   unit: string;
   minLevel: string;
+  kitchenMin: string;
   openingQty: string;
   openingCost: string;
   note: string;
 }
 
-const EMPTY: FormState = { name: '', group: '', unit: '', minLevel: '', openingQty: '', openingCost: '', note: '' };
+const EMPTY: FormState = { name: '', group: '', unit: '', minLevel: '', kitchenMin: '', openingQty: '', openingCost: '', note: '' };
 
 export function IngredientFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -53,7 +54,7 @@ export function IngredientFormPage() {
   useEffect(() => {
     const d = detail.data;
     if (isEdit && d && d.id === id && !loaded) {
-      const state: FormState = { name: d.name, group: d.group, unit: d.unit, minLevel: String(d.minLevel), openingQty: '', openingCost: '', note: d.note };
+      const state: FormState = { name: d.name, group: d.group, unit: d.unit, minLevel: String(d.minLevel), kitchenMin: d.kitchenMin == null ? '' : String(d.kitchenMin), openingQty: '', openingCost: '', note: d.note };
       setForm(state);
       setInitial(state);
       setLoaded(true);
@@ -91,6 +92,8 @@ export function IngredientFormPage() {
     if (!form.unit) local.unit = 'Vui lòng chọn đơn vị kho';
     const minLevel = form.minLevel.trim() === '' ? 0 : parseQty(form.minLevel);
     if (!isQty(minLevel)) local.minLevel = 'Số lượng phải là số không âm, tối đa 3 chữ số thập phân';
+    const kitchenMin = form.kitchenMin.trim() === '' ? null : parseQty(form.kitchenMin);
+    if (kitchenMin != null && !isQty(kitchenMin)) local.kitchenMin = 'Số lượng phải là số không âm, tối đa 3 chữ số thập phân';
     const openingQty = form.openingQty.trim() === '' ? 0 : parseQty(form.openingQty);
     let openingCost: number | null = null;
     if (!isEdit) {
@@ -109,6 +112,7 @@ export function IngredientFormPage() {
       group: form.group,
       unit: form.unit,
       minLevel,
+      kitchenMin,
       note: form.note,
       ...(isEdit ? {} : { openingQty, openingCost }),
     });
@@ -136,13 +140,17 @@ export function IngredientFormPage() {
         ) : !loaded ? (
           <Card padded><div className="grid gap-4 sm:grid-cols-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div></Card>
         ) : (
-          <form onSubmit={submit} noValidate className={isEdit ? 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]' : 'min-w-0'}>
+          // Thêm và sửa dùng chung một khung: từ 1280px chia 2 cột (thông tin | khung phụ 300px), dưới 1280px xếp dọc.
+          // Thêm: khung phụ là "Tồn ban đầu". Sửa: khung phụ là tồn kho hiện tại.
+          <form onSubmit={submit} noValidate className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+            {/* Nút gửi ẩn để nhấn Enter trong ô nhập cũng lưu (nút Lưu thật nằm ở thanh dưới, ngoài form). */}
+            <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Lưu</button>
             <div className="min-w-0 space-y-4">
               <Card padded>
                 <CardHeader title="Thông tin nguyên liệu" />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field label="Tên nguyên liệu" htmlFor="i-name" required error={errors.name} className="sm:col-span-2">
-                    <TextInput id="i-name" value={form.name} maxLength={100} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="VD: Tôm sú tươi" />
+                    <TextInput id="i-name" value={form.name} maxLength={100} invalid={Boolean(errors.name)} onChange={(e) => set('name', e.target.value)} placeholder="VD: Thăn bò Úc" />
                   </Field>
                   <Field label="Nhóm nguyên liệu" htmlFor="i-group" required error={errors.group}>
                     <SelectInput
@@ -180,16 +188,20 @@ export function IngredientFormPage() {
                   <Field label="Tồn tối thiểu" htmlFor="i-min" error={errors.minLevel} hint="Để trống hoặc 0: không cảnh báo sắp hết">
                     <TextInput id="i-min" inputMode="decimal" value={form.minLevel} invalid={Boolean(errors.minLevel)} onChange={(e) => set('minLevel', e.target.value)} placeholder="0" />
                   </Field>
-                  <Field label="Ghi chú" htmlFor="i-note" error={errors.note} hint={`${form.note.length}/300 ký tự`} className="sm:col-span-2">
+                  <Field label="Tối thiểu tại bếp" htmlFor="i-kmin" error={errors.kitchenMin} hint="Bếp & quầy còn bằng hoặc dưới mức này thì báo Kho và Bếp chuyển thêm. Để trống: không báo">
+                    <TextInput id="i-kmin" inputMode="decimal" value={form.kitchenMin} invalid={Boolean(errors.kitchenMin)} onChange={(e) => set('kitchenMin', e.target.value)} placeholder="Không báo" />
+                  </Field>
+                  <Field label="Ghi chú" htmlFor="i-note" error={errors.note} hint={charHint(form.note.length, 300)} className="sm:col-span-2">
                     <TextArea id="i-note" rows={2} maxLength={300} value={form.note} invalid={Boolean(errors.note)} onChange={(e) => set('note', e.target.value)} placeholder="Quy cách, cách bảo quản…" />
                   </Field>
                 </div>
               </Card>
+            </div>
 
               {!isEdit ? (
-                <Card padded>
-                  <CardHeader title="Tồn ban đầu" description="Chỉ nhập khi kho đang có sẵn nguyên liệu này. Hệ thống tạo phiếu nhập “Tồn đầu kỳ”." />
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Card padded className="min-w-0">
+                  <CardHeader title="Tồn ban đầu" description="Chỉ nhập khi kho đang có sẵn nguyên liệu này. Hệ thống tự ghi một phiếu nhập cho số tồn này." />
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                     <Field label={`Tồn ban đầu${form.unit ? ` (${form.unit})` : ''}`} htmlFor="i-oqty" error={errors.openingQty} hint="Mặc định 0">
                       <TextInput id="i-oqty" inputMode="decimal" value={form.openingQty} invalid={Boolean(errors.openingQty)} onChange={(e) => set('openingQty', e.target.value)} placeholder="0" />
                     </Field>
@@ -200,20 +212,18 @@ export function IngredientFormPage() {
                       error={errors.openingCost}
                       hint={parseMoney(form.openingCost) > 0 ? formatCurrency(parseMoney(form.openingCost)) : 'Bắt buộc khi tồn ban đầu > 0'}
                     >
-                      <TextInput id="i-ocost" inputMode="numeric" value={form.openingCost} invalid={Boolean(errors.openingCost)} onChange={(e) => set('openingCost', e.target.value)} placeholder="VD: 280000" />
+                      <TextInput id="i-ocost" inputMode="numeric" value={form.openingCost} invalid={Boolean(errors.openingCost)} onChange={(e) => set('openingCost', formatMoneyInput(e.target.value))} placeholder="VD: 280.000" />
                     </Field>
                   </div>
                 </Card>
               ) : null}
-            </div>
 
             {isEdit && d ? (
-              <Card padded className="self-start">
+              <Card padded className="min-w-0">
                   <CardHeader title="Tồn kho hiện tại" />
                   <div className="mt-3 grid gap-3">
-                    <InfoItem label="Mã nguyên liệu"><span className="font-mono font-semibold">{d.code}</span></InfoItem>
                     <InfoItem label="Tồn hiện tại"><span className="font-mono">{formatQty(d.onHand, d.unit)}</span></InfoItem>
-                    <InfoItem label="Giá nhập trung bình"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
+                    <InfoItem label="Giá vốn"><span className="font-mono">{d.avgCost === null ? 'Chưa có' : `${formatCurrency(d.avgCost)} / ${d.unit}`}</span></InfoItem>
                   </div>
               </Card>
             ) : null}

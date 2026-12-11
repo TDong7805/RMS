@@ -22,8 +22,9 @@ export const RESERVATION_STATUS: Record<ReservationStatus, Meta> = {
   confirmed: { label: 'Đã xác nhận', variant: 'info' },
   seated: { label: 'Đã đến', variant: 'accent' },
   completed: { label: 'Hoàn tất', variant: 'neutral' },
-  cancelled: { label: 'Đã hủy', variant: 'danger' },
-  no_show: { label: 'Không đến', variant: 'danger' },
+  // Đỏ để dành cho lỗi / việc gấp (lịch quá hạn); lịch đã đóng thì xám.
+  cancelled: { label: 'Đã hủy', variant: 'neutral' },
+  no_show: { label: 'Không đến', variant: 'neutral' },
 };
 
 export const RESERVATION_SOURCE: Record<ReservationSource, string> = {
@@ -36,9 +37,10 @@ export const RESERVATION_SOURCE: Record<ReservationSource, string> = {
 export const ACTIVE_RESERVATION: ReservationStatus[] = ['pending', 'confirmed', 'seated'];
 
 export const TABLE_STATUS: Record<TableStatus, Meta> = {
-  available: { label: 'Trống', variant: 'accent' },
-  reserved: { label: 'Đã đặt', variant: 'info' },
-  occupied: { label: 'Đang phục vụ', variant: 'warning' },
+  // Cùng tên với chú thích sơ đồ (floorParts STATE): Trống / Đặt trước / Có khách / Ngưng sử dụng.
+  available: { label: 'Trống', variant: 'neutral' },
+  reserved: { label: 'Đặt trước', variant: 'info' },
+  occupied: { label: 'Có khách', variant: 'info' },
   inactive: { label: 'Ngưng sử dụng', variant: 'neutral' },
 };
 

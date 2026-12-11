@@ -39,7 +39,11 @@ public class ReservationService {
                               String areaId, String tableId, String note, String status, String source,
                               String createdAt, String updatedAt) {}
 
-    public record Summary(int today, int pending, int guestsToday) {}
+    /**
+     * pending: lịch chờ xác nhận từ hôm nay trở đi (việc thu ngân còn phải gọi).
+     * overdue: lịch đã qua ngày mà vẫn "chờ xác nhận" (chưa ai đóng), tách riêng để không đếm lẫn.
+     */
+    public record Summary(int today, int pending, int guestsToday, int overdue) {}
 
     /** Một lịch trong ngày cho màn POS thu ngân (kèm tên khu, mã bàn). */
     public record DayReservation(String id, String code, String customerName, String phone, int guests, String dateTime,
@@ -118,7 +122,11 @@ public class ReservationService {
             Times.iso(Db.dateTime(rs, "updated_at")));
     }
 
-    public Paged<Reservation> list(String keyword, String date, String areaId, String status, int page) {
+    /**
+     * scope: all (mới nhất trước, như cũ) · upcoming (từ đầu hôm nay trở đi, sớm nhất trước, để trang chia nhóm theo ngày)
+     * · past (trước hôm nay, gần nhất trước). Khi có lọc theo ngày cụ thể thì bỏ qua scope.
+     */
+    public Paged<Reservation> list(String keyword, String date, String areaId, String status, String scope, int page) {
         StringBuilder sql = new StringBuilder(SELECT).append(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
         if (!"all".equals(status) && !status.isBlank()) {
@@ -131,12 +139,21 @@ public class ReservationService {
             params.add(area);
         }
         LocalDate day = Times.parseDate(date);
+        LocalDateTime todayStart = Times.today().atStartOfDay();
+        boolean upcoming = day == null && "upcoming".equals(scope);
         if (day != null) {
             sql.append(" AND reserved_at >= ? AND reserved_at < ?");
             params.add(day.atStartOfDay());
             params.add(day.plusDays(1).atStartOfDay());
+        } else if (upcoming) {
+            sql.append(" AND reserved_at >= ?");
+            params.add(todayStart);
+        } else if ("past".equals(scope)) {
+            sql.append(" AND reserved_at < ?");
+            params.add(todayStart);
         }
-        sql.append(" ORDER BY reserved_at DESC, id DESC");
+        // Sắp tới hoặc xem một ngày: sớm trước (đọc như lịch); còn lại: mới nhất trước.
+        sql.append(upcoming || day != null ? " ORDER BY reserved_at, id" : " ORDER BY reserved_at DESC, id DESC");
 
         String k = Vi.trim(keyword);
         String digits = k.replaceAll("\\D", "");
@@ -204,13 +221,15 @@ public class ReservationService {
         return jdbc.sql("""
                 SELECT
                   COALESCE(SUM(reserved_at >= ? AND reserved_at < ? AND status IN ('pending','confirmed','seated')), 0) AS today,
-                  COALESCE(SUM(status = 'pending'), 0) AS pending,
+                  COALESCE(SUM(status = 'pending' AND reserved_at >= ?), 0) AS pending,
+                  COALESCE(SUM(status = 'pending' AND reserved_at < ?), 0) AS overdue,
                   COALESCE(SUM(CASE WHEN reserved_at >= ? AND reserved_at < ? AND status IN ('pending','confirmed','seated')
                                     THEN guests ELSE 0 END), 0) AS guests_today
                 FROM reservations
                 """)
-            .params(today.atStartOfDay(), today.plusDays(1).atStartOfDay(), today.atStartOfDay(), today.plusDays(1).atStartOfDay())
-            .query((rs, n) -> new Summary(rs.getInt("today"), rs.getInt("pending"), rs.getInt("guests_today")))
+            .params(today.atStartOfDay(), today.plusDays(1).atStartOfDay(), today.atStartOfDay(), today.atStartOfDay(),
+                today.atStartOfDay(), today.plusDays(1).atStartOfDay())
+            .query((rs, n) -> new Summary(rs.getInt("today"), rs.getInt("pending"), rs.getInt("guests_today"), rs.getInt("overdue")))
             .single();
     }
 }

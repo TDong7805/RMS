@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ClipboardList, PackageCheck } from 'lucide-react';
+import { ClipboardList, PackageCheck, TriangleAlert } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -8,25 +8,31 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { StickySaveBar } from '@/components/common/StickySaveBar';
 import { SubPageHeader } from '@/components/common/SubPageHeader';
-import { Field, TextArea, TextInput } from '@/components/common/Form';
+import { Field, RowError, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
-import { DataTable, TableSkeleton, Td, Th } from '@/components/common/PageParts';
+import { DataTable, TableSkeleton, Td, Th, rowLink } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
 import { receivePurchaseOrder } from '@/api/warehouse-receipts';
 import { usePurchaseOrder, useWaitingPurchaseOrders, wk } from '@/features/warehouse/queries';
 import { formatQty, formatSpec, purchaseStatusLabel } from '@/features/warehouse/labels';
-import { isQty, parseMoney, parseQty } from '@/features/warehouse/parts';
+import { formatMoneyInput, isQty, parseMoney, parseQty, ReceiptSummary } from '@/features/warehouse/parts';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
-import { formatCurrency } from '@/lib/format';
+import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
 import { enterNext } from '@/lib/enterNext';
+import { BusinessError } from '@/lib/mock';
 import type { ReceiveInput } from '@/types';
+import { focusFirstError } from '@/lib/focusFirstError';
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 /** #10: nhận dư tối đa gấp đôi số đặt (khớp ReceiptService.MAX_OVER_RATIO). */
 const MAX_OVER_RATIO = 2;
 
+/**
+ * Đưa con trỏ tới ô lỗi đầu tiên đang hiện, cuộn ra giữa để thanh lưu dính đáy không che.
+ * Ô ghi chú dòng có 2 bản (dưới 1280 nằm dưới tên, từ 1280 ở cột riêng) → bỏ qua bản đang ẩn.
+ */
 /** UC-KHO-17 (1a): chọn phiếu đang chờ nhận từ menu Nhập kho. */
 export function ChooseWaitingPurchasePage() {
   const navigate = useNavigate();
@@ -41,26 +47,42 @@ export function ChooseWaitingPurchasePage() {
         />
         <Card className="overflow-hidden">
           {list.isError ? (
-            <div className="p-5"><BlockError onRetry={() => void list.refetch()} /></div>
+            <div className="p-5"><BlockError onRetry={() => void list.refetch()} retrying={list.isFetching} /></div>
           ) : list.isLoading || !list.data ? (
-            <TableSkeleton cols={6} />
+            <TableSkeleton cols={4} />
           ) : list.data.length === 0 ? (
             <div className="p-5"><EmptyState icon={ClipboardList} title="Không có phiếu mua nào đang chờ nhận." /></div>
           ) : (
-            <DataTable minWidth={860}>
-              <thead><tr><Th>Mã</Th><Th>Tên phiếu</Th><Th>Nhà cung cấp</Th><Th>Dự kiến nhận</Th><Th>Trạng thái</Th><Th className="text-right"><span className="sr-only">Thao tác</span></Th></tr></thead>
+            // 1024: 4 cột (nhà cung cấp dưới mã, ngày dự kiến dưới trạng thái); từ 1280 tách 2 cột đó ra.
+            <DataTable minWidth={600}>
+              <thead>
+                <tr>
+                  <Th>Phiếu mua</Th>
+                  <Th className="hidden xl:table-cell">Nhà cung cấp</Th>
+                  <Th className="hidden xl:table-cell">Dự kiến nhận</Th>
+                  <Th>Trạng thái</Th>
+                  <Th className="text-right"><span className="sr-only">Thao tác</span></Th>
+                </tr>
+              </thead>
               <tbody>
                 {list.data.map((r) => {
                   const st = purchaseStatusLabel(r.status, r.receiveStatus);
+                  const to = `/kho/phieu-mua/${r.id}/nhan-hang`;
                   return (
-                    <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
-                      <Td className="font-mono text-[12.5px] font-semibold">{r.code}</Td>
-                      <Td>{r.name}</Td>
-                      <Td>{r.supplierName}</Td>
-                      <Td className="whitespace-nowrap text-[13px]">{r.expectedDate ? formatDateOnly(r.expectedDate) : '—'}{r.late ? <> <Badge variant="danger">Trễ hạn</Badge></> : null}</Td>
-                      <Td><Badge variant={st.variant}>{st.label}</Badge></Td>
+                    <tr key={r.id} {...rowLink(() => navigate(to))}>
+                      <Td className="max-w-[260px]">
+                        <Link to={to} className="font-mono text-[12.5px] font-semibold hover:text-[var(--accent)]">{r.code}</Link>
+                        <p className="truncate text-[12.5px] text-[var(--text-muted)]" title={r.name}>{r.name}</p>
+                        <p className="truncate text-[12.5px] text-[var(--text-muted)] xl:hidden" title={r.supplierName}>{r.supplierName}</p>
+                      </Td>
+                      <Td className="hidden min-w-[140px] xl:table-cell">{r.supplierName}</Td>
+                      <Td className="hidden whitespace-nowrap text-[13px] xl:table-cell">{r.expectedDate ? formatDateOnly(r.expectedDate) : '—'}</Td>
+                      <Td className="whitespace-nowrap">
+                        <span className="inline-flex flex-wrap gap-1"><Badge variant={st.variant}>{st.label}</Badge>{r.late ? <Badge variant="danger">Trễ hạn</Badge> : null}</span>
+                        {r.expectedDate ? <p className="mt-1 text-[12.5px] text-[var(--text-muted)] xl:hidden">Dự kiến {formatDateOnly(r.expectedDate)}</p> : null}
+                      </Td>
                       <Td className="text-right">
-                        <Button size="sm" leadingIcon={<PackageCheck size={14} />} onClick={() => navigate(`/kho/phieu-mua/${r.id}/nhan-hang`)}>Nhận hàng</Button>
+                        <Button size="sm" leadingIcon={<PackageCheck size={14} />} onClick={() => navigate(to)}>Nhận hàng</Button>
                       </Td>
                     </tr>
                   );
@@ -102,7 +124,7 @@ export function ReceivePage() {
     const filled = Object.fromEntries(po.lines.map((l) => [l.id, String(l.qtyOrdered === null ? 0 : Math.max(0, r3(l.qtyOrdered - l.qtyReceived)))]));
     setQty(filled);
     setInitialQty(JSON.stringify(filled));
-    const p = Object.fromEntries(po.lines.map((l) => [l.id, l.unitPrice === null ? '' : String(l.unitPrice)]));
+    const p = Object.fromEntries(po.lines.map((l) => [l.id, l.unitPrice === null ? '' : formatMoneyInput(String(l.unitPrice))]));
     setPrices(p);
     setInitialPrices(p);
   }, [po, initialQty]);
@@ -132,6 +154,7 @@ export function ReceivePage() {
   });
   const totalValue = parsed.reduce((s, p) => (p.value > 0 && p.price && p.price > 0 ? s + Math.round(p.value * p.price) : s), 0);
   const count = parsed.filter((p) => p.value > 0).length;
+  const invalidQty = parsed.some((p) => Number.isNaN(p.value));
   const overCount = parsed.filter((p) => p.value > 0 && p.over).length;
   const priceDiffCount = parsed.filter((p) => p.value > 0 && p.priceDiff).length;
 
@@ -148,10 +171,11 @@ export function ReceivePage() {
       });
       setErrors(mapped);
       setConfirming(false);
+      focusFirstError();
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       leave.allowLeave();
-      navigate('/kho/phieu-mua');
+      navigate(`/kho/nhap-kho/${r.id}`);
     },
   });
 
@@ -176,6 +200,7 @@ export function ReceivePage() {
     });
     if (!Object.keys(local).length && count === 0) local.lines = 'Vui lòng nhập số lượng nhận cho ít nhất một nguyên liệu';
     setErrors(local);
+    if (Object.keys(local).length) focusFirstError();
     return Object.keys(local).length === 0;
   };
 
@@ -192,45 +217,92 @@ export function ReceivePage() {
   };
 
   const waiting = po && po.status === 'ordered' && (po.receiveStatus === 'not_received' || po.receiveStatus === 'partial');
+  const notFound = detail.error instanceof BusinessError && detail.error.status === 404;
+  const errId = (key: string) => (errors[key] ? `rc-${key.replace('.', '-')}-err` : undefined);
+
+  // Ô ghi chú dòng vẽ 2 lần (dưới tên khi < 1280, cột riêng khi ≥ 1280) → mỗi bản một id lỗi riêng.
+  const noteErrId = (lineId: string, where: 'm' | 'xl') => (errors[`${lineId}.note`] ? `rc-${lineId}-note-err-${where}` : undefined);
+  const noteInput = (lineId: string, name: string, required: boolean, where: 'm' | 'xl') => (
+    <TextInput
+      aria-label={`Ghi chú ${name}`}
+      aria-describedby={noteErrId(lineId, where)}
+      maxLength={200}
+      value={notes[lineId] ?? ''}
+      invalid={Boolean(errors[`${lineId}.note`])}
+      onChange={(e) => {
+        setNotes((p) => ({ ...p, [lineId]: e.target.value }));
+        setErrors((p) => ({ ...p, [`${lineId}.note`]: '' }));
+      }}
+      placeholder={required ? 'Bắt buộc ghi lý do' : 'Hàng dập, giao thiếu…'}
+    />
+  );
 
   return (
-    <AppShell meta={{ label: 'Nhận hàng', parent: 'Nhập kho', parentTo: '/kho/nhap-kho' }}>
+    <AppShell meta={{ label: 'Nhận hàng', parent: 'Nhập kho', parentTo: '/kho/nhap-kho', navPath: '/kho/nhap-kho' }}>
       <div className="min-w-0 space-y-4">
         <SubPageHeader
           title={po ? `Nhận hàng · ${po.code}` : 'Nhận hàng theo phiếu mua'}
           backTo={id ? `/kho/phieu-mua/${id}` : '/kho/phieu-mua'}
-          description={po ? `${po.supplier.name} · đặt ngày ${po.orderDate ? formatDateOnly(po.orderDate) : '—'}. Đối chiếu đơn giá với hóa đơn của nhà cung cấp trước khi nhập kho.` : undefined}
+          description={po ? `${po.supplier.name} · đặt ngày ${po.orderDate ? formatDateOnly(po.orderDate) : '—'}` : undefined}
         />
         {detail.isError ? (
-          <BlockError message="Không tìm thấy phiếu mua" onRetry={() => navigate('/kho/phieu-mua')} />
+          notFound ? (
+            <EmptyState
+              icon={ClipboardList}
+              title="Không tìm thấy phiếu mua"
+              description="Phiếu này không còn trong danh sách (có thể phiếu nháp đã bị xóa)."
+              action={<Button variant="outline" onClick={() => navigate('/kho/nhap-kho/theo-phieu-mua')}>Chọn phiếu đang chờ nhận</Button>}
+            />
+          ) : (
+            <BlockError onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+          )
         ) : !po ? (
           <Skeleton className="h-64" />
         ) : !waiting ? (
-          <BlockError message="Phiếu mua không còn ở trạng thái chờ nhận hàng" onRetry={() => navigate(`/kho/phieu-mua/${po.id}`)} />
+          <EmptyState
+            icon={ClipboardList}
+            title="Phiếu mua này không còn chờ nhận hàng"
+            description="Phiếu đã nhận đủ, đã kết thúc nhận hàng hoặc chưa đặt hàng."
+            action={<Button variant="outline" onClick={() => navigate(`/kho/phieu-mua/${po.id}`)}>Xem phiếu {po.code}</Button>}
+          />
         ) : (
           <>
-            {/* #10: đặt lên đầu — để cuối trang thì bị thanh lưu che mất. */}
-            <p className="rounded-item border border-[var(--warning)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]">
-              Đơn giá trên hóa đơn khác phiếu mua, hoặc nhà cung cấp giao dư? Sửa <b>đơn giá thực tế</b> / số lượng ở từng dòng và <b>ghi chú lý do</b> — giá vốn và công nợ tính theo số thực nhận.
-              Không muốn nhận? <Link to={`/kho/phieu-mua/${po.id}`} className="font-semibold text-[var(--accent)] underline">Kết thúc nhận hàng</Link>.
-            </p>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-                <CardHeader title="Hàng nhận lần này" description="Số lượng theo đơn vị mua của phiếu; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng)." />
+                <CardHeader
+                  title="Hàng nhận lần này"
+                  description={
+                    <>
+                      Đối chiếu số lượng và đơn giá với hóa đơn của nhà cung cấp; giao không tròn quy cách thì nhập số lẻ (VD 0,875 thùng).
+                      {' '}Không muốn nhận nữa? <Link to={`/kho/phieu-mua/${po.id}`} className="font-medium text-[var(--accent)] underline underline-offset-2">Kết thúc nhận hàng</Link>.
+                    </>
+                  }
+                />
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, String(remainingOf(l.id))])))}>Nhận đủ tất cả</Button>
                   <Button size="sm" variant="ghost" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, '0'])))}>Đặt tất cả về 0</Button>
                 </div>
               </div>
-              {errors.lines ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
-              <DataTable minWidth={860}>
+              {/* Cảnh báo cam chỉ hiện khi có dòng thật sự nhận dư hoặc giá khác phiếu mua. */}
+              {overCount || priceDiffCount ? (
+                <p className="mx-5 mb-3 flex items-start gap-2 rounded-item border border-[var(--warning)] bg-[var(--warning-soft)] px-3 py-2 text-[13px] text-[var(--text-primary)]">
+                  <TriangleAlert size={15} className="mt-0.5 shrink-0 text-[var(--warning)]" aria-hidden />
+                  <span>
+                    {[overCount ? `${overCount} dòng nhận dư` : '', priceDiffCount ? `${priceDiffCount} dòng giá khác phiếu mua` : ''].filter(Boolean).join(' · ')}
+                    {' '}— ghi chú lý do ở từng dòng. Giá vốn và công nợ tính theo số thực nhận.
+                  </span>
+                </p>
+              ) : null}
+              {errors.lines ? <p id="rc-lines-err" role="alert" className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{errors.lines}</p> : null}
+              {/* #36: 1024 còn 4 cột (ghi chú dòng nằm dưới tên nguyên liệu); từ 1280 ghi chú thành cột riêng. */}
+              <DataTable minWidth={600}>
                 <thead>
                   <tr>
-                    <Th>Nguyên liệu · quy cách</Th>
-                    <Th className="text-right">Đặt · đã nhận · còn lại</Th>
+                    <Th>Nguyên liệu</Th>
+                    <Th className="text-right">Còn phải nhận</Th>
                     <Th>Số lượng nhận lần này</Th>
                     <Th>Đơn giá thực tế · thành tiền</Th>
-                    <Th>Ghi chú dòng</Th>
+                    <Th className="hidden xl:table-cell">Ghi chú dòng</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -238,20 +310,25 @@ export function ReceivePage() {
                     const err = errors[`${l.id}.qty`];
                     const priceErr = errors[`${l.id}.unitPrice`];
                     const noteErr = errors[`${l.id}.note`];
+                    const done = l.qtyOrdered !== null && remaining <= 0;
+                    const noteRequired = value > 0 && (over || priceDiff);
                     return (
-                      <tr key={l.id} className="align-top">
-                        {/* #36: gộp 9 cột còn 5 để không tràn ở màn 1366px. */}
-                        <Td>
-                          <p className="font-semibold">{l.ingredientName}</p>
+                      <tr key={l.id} className={`align-top ${done && !(value > 0) ? 'bg-[var(--bg-subtle)]' : ''}`}>
+                        <Td className="min-w-[180px]">
+                          <p className={`font-semibold ${done && !(value > 0) ? 'text-[var(--text-secondary)]' : ''}`}>{l.ingredientName}</p>
                           <p className="text-[12px] text-[var(--text-muted)]"><span className="font-mono">{l.ingredientCode}</span> · {formatSpec(l.purchaseUnit, l.factor, l.stockUnit)}</p>
+                          {done ? <p className="mt-1"><Badge variant="neutral">Đã nhận đủ</Badge></p> : null}
+                          <div className="mt-2 xl:hidden">{noteInput(l.id, l.ingredientName, noteRequired, 'm')}</div>
+                          <RowError id={noteErrId(l.id, 'm')} text={noteErr} className="xl:hidden" />
                         </Td>
-                        <Td className="whitespace-nowrap text-right font-mono">
-                          <span className="text-[var(--text-secondary)]">{l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)} · {formatQty(l.qtyReceived)} · </span>
-                          <b>{formatQty(remaining, l.purchaseUnit)}</b>
+                        <Td className="whitespace-nowrap text-right">
+                          <b className="font-mono">{formatQty(remaining, l.purchaseUnit)}</b>
+                          <p className="text-[12px] text-[var(--text-muted)]">Đặt {l.qtyOrdered === null ? '—' : formatQty(l.qtyOrdered)} · đã nhận {formatQty(l.qtyReceived)}</p>
                         </Td>
                         <Td className="w-[150px]">
                           <TextInput
                             aria-label={`Số lượng nhận ${l.ingredientName}`}
+                            aria-describedby={errId(`${l.id}.qty`)}
                             data-nav="qty"
                             onKeyDown={enterNext}
                             inputMode="decimal"
@@ -264,18 +341,19 @@ export function ReceivePage() {
                           />
                           {value > 0 ? <p className="mt-1 text-[12px] text-[var(--text-muted)]">= {formatQty(r3(value * l.factor), l.stockUnit)}</p> : null}
                           {value > 0 && over ? <p className="mt-1"><Badge variant="warning">Nhận dư {formatQty(r3(value - remaining), l.purchaseUnit)}</Badge></p> : null}
-                          {err ? <p className="mt-1 text-[12px] text-[var(--danger)]">{err}</p> : null}
+                          <RowError id={errId(`${l.id}.qty`)} text={err} />
                         </Td>
                         <Td className="w-[170px]">
                           <TextInput
                             aria-label={`Đơn giá thực tế ${l.ingredientName}`}
+                            aria-describedby={errId(`${l.id}.unitPrice`)}
                             data-nav="price"
                             onKeyDown={enterNext}
                             inputMode="numeric"
                             value={prices[l.id] ?? ''}
                             invalid={Boolean(priceErr)}
                             onChange={(e) => {
-                              setPrices((p) => ({ ...p, [l.id]: e.target.value }));
+                              setPrices((p) => ({ ...p, [l.id]: formatMoneyInput(e.target.value) }));
                               setErrors((p) => ({ ...p, [`${l.id}.unitPrice`]: '', [`${l.id}.note`]: '' }));
                             }}
                           />
@@ -283,21 +361,11 @@ export function ReceivePage() {
                             {priceDiff ? <>phiếu mua {l.unitPrice === null ? '—' : formatCurrency(l.unitPrice)} · </> : null}
                             <b className="font-mono text-[var(--text-primary)]">{value > 0 && price && price > 0 ? formatCurrency(Math.round(value * price)) : '—'}</b>
                           </p>
-                          {priceErr ? <p className="mt-1 text-[12px] text-[var(--danger)]">{priceErr}</p> : null}
+                          <RowError id={errId(`${l.id}.unitPrice`)} text={priceErr} />
                         </Td>
-                        <Td className="w-[200px]">
-                          <TextInput
-                            aria-label={`Ghi chú ${l.ingredientName}`}
-                            maxLength={200}
-                            value={notes[l.id] ?? ''}
-                            invalid={Boolean(noteErr)}
-                            onChange={(e) => {
-                              setNotes((p) => ({ ...p, [l.id]: e.target.value }));
-                              setErrors((p) => ({ ...p, [`${l.id}.note`]: '' }));
-                            }}
-                            placeholder={over || priceDiff ? 'Bắt buộc: lý do nhận dư / giá khác' : 'Hàng dập, giao thiếu…'}
-                          />
-                          {noteErr ? <p className="mt-1 text-[12px] text-[var(--danger)]">{noteErr}</p> : null}
+                        <Td className="hidden w-[200px] xl:table-cell">
+                          {noteInput(l.id, l.ingredientName, noteRequired, 'xl')}
+                          <RowError id={noteErrId(l.id, 'xl')} text={noteErr} />
                         </Td>
                       </tr>
                     );
@@ -307,7 +375,7 @@ export function ReceivePage() {
             </Card>
 
             <Card padded>
-              <Field label="Ghi chú phiếu nhập" htmlFor="rc-note" hint={`${note.length}/500 ký tự · người giao, số hóa đơn của nhà cung cấp…`}>
+              <Field label="Ghi chú phiếu nhập" htmlFor="rc-note" hint={charHint(note.length, 500, 'Người giao, số hóa đơn của nhà cung cấp…')}>
                 <TextArea id="rc-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
             </Card>
@@ -319,7 +387,7 @@ export function ReceivePage() {
               summary={<>{count} nguyên liệu · giá trị lần này <b className="font-mono text-[var(--text-primary)]">{formatCurrency(totalValue)}</b></>}
               saveLabel="Nhập kho"
               saveIcon={<PackageCheck size={15} />}
-              canSave={count > 0}
+              canSave={count > 0 || invalidQty}
               blockedText="Nhập số lượng nhận cho ít nhất một nguyên liệu"
               onDiscard={discard}
               onSave={() => validate() && setConfirming(true)}
@@ -333,7 +401,23 @@ export function ReceivePage() {
         onOpenChange={(o) => !o && setConfirming(false)}
         tone="primary"
         title="Xác nhận nhập kho?"
-        description={`${count} nguyên liệu · tổng giá trị ${formatCurrency(totalValue)}${overCount ? ` · ${overCount} dòng nhận dư` : ''}${priceDiffCount ? ` · ${priceDiffCount} dòng giá khác phiếu mua` : ''}. Sau khi nhập kho, phiếu nhập không sửa hay xóa được.`}
+        description={
+          po ? (
+            <ReceiptSummary
+              source={<>Theo phiếu mua <b className="font-mono">{po.code}</b> · {po.supplier.name}</>}
+              total={totalValue}
+              lines={parsed
+                .filter((p) => p.value > 0)
+                .map((p) => ({
+                  key: p.line.id,
+                  name: p.line.ingredientName,
+                  qty: formatQty(p.value, p.line.purchaseUnit),
+                  amount: p.price && p.price > 0 ? Math.round(p.value * p.price) : 0,
+                  flag: [p.over ? `nhận dư ${formatQty(r3(p.value - p.remaining), p.line.purchaseUnit)}` : '', p.priceDiff ? `giá khác phiếu mua (${formatCurrency(p.line.unitPrice ?? 0)})` : ''].filter(Boolean).join(' · ') || undefined,
+                }))}
+            />
+          ) : undefined
+        }
         confirmLabel="Nhập kho"
         loading={mutation.isPending}
         onConfirm={submit}
