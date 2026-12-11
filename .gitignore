@@ -26,16 +26,11 @@ backups-test/
 *.iml
 
 
-# Dữ liệu thô tải từ mạng để đo tham số dự báo (file lớn, giấy phép riêng) — không đưa lên git
+# Dữ liệu thô tải từ mạng để đo tham số dữ liệu mẫu (file lớn, giấy phép riêng) — không đưa lên git
 /data-raw/
 
-# Tài liệu thiết kế giao diện (quy tắc + ảnh tham khảo) — chỉ để trên máy, không đưa lên git
+# Tài liệu thiết kế giao diện (quy tắc + ảnh tham khảo) — chỉ để trên máy
 /docs/thiet-ke/
-
-# Impeccable (công cụ hỗ trợ giao diện, chỉ cài trên máy) — không đưa lên git
-/PRODUCT.md
-/DESIGN.md
-/.impeccable/
 
 # File cấu hình Eclipse do công cụ đọc code Java (jdtls) tự tạo — không đưa lên git
 .project
@@ -43,9 +38,6 @@ backups-test/
 .settings/
 .factorypath
 
-# Bản thiết kế / kế hoạch làm việc của Claude (superpowers) — chỉ để trên máy
+# Kế hoạch làm việc và sơ đồ vẽ riêng — chỉ để trên máy
 /docs/ke-hoach/
-
-# Quy tắc cho AI phụ (Codex đọc AGENTS.md, Gemini đọc GEMINI.md) — chỉ để trên máy
-/AGENTS.md
-/GEMINI.md
+/docs/so-do/
