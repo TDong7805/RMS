@@ -38,7 +38,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * POST /api/thu-ngan/invoices/{id}/pay          {payments: [{method, amount, cashGiven, transactionRef}]}
  * POST /api/thu-ngan/invoices/{id}/cancel       {reason} hủy hóa đơn chưa thanh toán
  * GET  /api/thu-ngan/requests?status            yêu cầu thanh toán của khách (waiting | done | cancelled)
- * POST /api/thu-ngan/requests/{id}/done
  * POST /api/thu-ngan/requests/{id}/cancel
  * GET  /api/thu-ngan/messages                   Nhắn nhà hàng (V37): bàn có khung tin nhắn đang mở, chưa đọc trước
  * GET  /api/thu-ngan/tables/{id}/messages       khung tin nhắn của bàn
@@ -183,11 +182,6 @@ public class CashierController {
     @PostMapping("/api/thu-ngan/tables/{id}/messages")
     public TableMessageService.StaffChat sendChat(@PathVariable String id, @RequestBody TableMessageService.SendInput in) {
         return messages.sendByStaff(id, in);
-    }
-
-    @PostMapping("/api/thu-ngan/requests/{id}/done")
-    public Request done(@PathVariable String id) {
-        return requests.done(id);
     }
 
     @PostMapping("/api/thu-ngan/requests/{id}/cancel")

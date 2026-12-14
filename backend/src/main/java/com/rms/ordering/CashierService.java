@@ -535,7 +535,7 @@ public class CashierService {
         String note = "Ghép vào đơn " + targetCode + " (bàn " + to.code() + ")";
         jdbc.sql("UPDATE orders SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?").params(Times.now(), note, orderId).update();
         jdbc.sql("UPDATE dining_tables SET status = 'available' WHERE id = ? AND status = 'occupied'").param(h.tableId()).update();
-        jdbc.sql("UPDATE service_requests SET table_id = ?, order_id = ? WHERE table_id = ? AND status IN ('new','forwarded')")
+        jdbc.sql("UPDATE service_requests SET table_id = ?, order_id = ? WHERE table_id = ? AND status = 'new'")
             .params(target, targetOrder, h.tableId()).update();
         audit.log(module(), "Ghép bàn", "Bàn " + from.code() + " (đơn " + h.code() + ") ghép vào bàn " + to.code() + " (đơn " + targetCode + ")",
             "orders", targetOrder);

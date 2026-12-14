@@ -108,7 +108,12 @@ ok('thu ngân thấy yêu cầu thanh toán của T05 (bảng chỉ còn yêu c�
 ok('không còn API danh sách nhân viên (dùng bộ đàm)', (await tn.get('/api/thu-ngan/staff')).status >= 400);
 const payReqId = t05reqs.find((x) => x.type === 'payment').id;
 r = await tn.post(`/api/thu-ngan/requests/${payReqId}/done`);
-ok('không bấm Hoàn thành yêu cầu thanh toán → 409', r.status === 409, r);
+ok('bàn giao 4.1: đã bỏ API Hoàn thành yêu cầu (yêu cầu thanh toán tự hoàn thành khi thu tiền)', r.status === 404 || r.status === 405, r.status);
+ok('V38: yêu cầu không còn trạng thái "Đã báo NV", không còn trường người được giao',
+  !('forwardedAt' in t05reqs[0]) && !('assignedName' in t05reqs[0])
+  && sql("SELECT COUNT(*) FROM permissions WHERE code='service_request.serve'") === '0'
+  && sql("SELECT CHECK_CLAUSE LIKE '%forwarded%' FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME='chk_sr_status'") === '0',
+  t05reqs[0]);
 const floor = await tn.get('/api/thu-ngan/floor');
 const ft = floor.body.tables.find((t) => t.code === 'T04');
 ok('sơ đồ bàn: T05 cờ thanh toán, đếm yêu cầu thanh toán, tin đã đọc hết', ft.paymentRequest === true && ft.unreadMessages === 0 && floor.body.requestCount >= 1, ft);

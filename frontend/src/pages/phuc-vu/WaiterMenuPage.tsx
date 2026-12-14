@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Flame, Minus, Plus, Search, Send, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
+import { Flame, LayoutGrid, List, Minus, Plus, Search, Send, ShoppingBag, UtensilsCrossed, X } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
@@ -19,6 +19,8 @@ import type { CartSetPart, MenuDish, MenuSet } from '@/types';
 import { useWaiterLock } from '@/features/waiter/lock';
 
 const SETS = '__sets';
+/** Bàn giao 4.4d: chế độ "danh sách gọn" (mỗi món một dòng, không ảnh) — nhớ theo máy. */
+const VIEW_KEY = 'rms-waiter-menu-view';
 
 /** Một dòng giỏ: món lẻ hoặc set (kèm các món con đã chọn loại / độ chín). */
 type Line = { key: string; dishId?: string; setId?: string; name: string; image: string | null; price: number; qty: number; note: string; parts?: CartSetPart[] };
@@ -30,6 +32,8 @@ type Line = { key: string; dishId?: string; setId?: string; name: string; image:
  *    loại nước), giỏ dạng danh sách (ảnh, giá, ghi chú, − / +), nút lớn "Gửi bếp · tổng tiền".
  * 11/12/2026 (lần 3): thanh trên ghi rõ "Gọi món · Bàn X" + nút quay lại, ẩn tab dưới; giỏ giữ theo bàn trong phiên
  * (sessionStorage) — rời trang khi giỏ còn món thì hỏi lại. Bo góc nhỏ theo khu nhân viên.
+ * 13/12/2026 (bàn giao 4.4d): nút "Danh sách gọn" cạnh ô tìm — mỗi món một dòng (tên, giá, nút +), thấy nhiều món hơn
+ * trên một màn hình khi khách gọi nhanh.
  */
 const cartKey = (tableId: string) => `rms.waiter.cart.${tableId}`;
 const loadCart = (tableId: string | undefined): Line[] => {
@@ -55,6 +59,14 @@ export default function WaiterMenuPage() {
   const [cart, setCart] = useState<Line[]>(() => loadCart(tableId));
   const [cartOpen, setCartOpen] = useState(false);
   const [leaveAsk, setLeaveAsk] = useState(false);
+  const [compact, setCompact] = useState(() => localStorage.getItem(VIEW_KEY) === 'list');
+  const toggleView = () => setCompact((v) => {
+    localStorage.setItem(VIEW_KEY, v ? 'grid' : 'list');
+    return !v;
+  });
+  const listClass = compact
+    ? 'mx-auto max-w-3xl divide-y divide-[var(--border)] overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)]'
+    : 'mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3';
   useEffect(() => {
     if (!tableId) return;
     if (cart.length) sessionStorage.setItem(cartKey(tableId), JSON.stringify(cart));
@@ -112,11 +124,23 @@ export default function WaiterMenuPage() {
     <WaiterShell title={ordering ? `Gọi món · Bàn ${table?.code ?? ''}` : 'Thực đơn'} onBack={ordering ? back : undefined} hideTabs={ordering} fill>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="space-y-2.5 border-b border-[var(--border)] bg-[var(--bg-surface)] p-3">
-          <label className="flex h-12 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-3 focus-within:ring-2 focus-within:ring-[var(--accent)]">
-            <Search size={17} aria-hidden className="text-[var(--text-muted)]" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-label="Tìm món" placeholder="Tìm món, thành phần…" className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--text-muted)]" />
-            {keyword ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')} className="grid place-items-center text-[var(--text-muted)]"><X size={16} aria-hidden /></button> : null}
-          </label>
+          <div className="flex gap-2">
+            <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] pl-3 focus-within:ring-2 focus-within:ring-[var(--accent)]">
+              <Search size={17} aria-hidden className="text-[var(--text-muted)]" />
+              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} aria-label="Tìm món" placeholder="Tìm món, thành phần…" className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--text-muted)]" />
+              {keyword ? <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setKeyword('')} className="grid place-items-center text-[var(--text-muted)]"><X size={16} aria-hidden /></button> : null}
+            </label>
+            <button
+              type="button"
+              onClick={toggleView}
+              aria-pressed={compact}
+              aria-label={compact ? 'Xem dạng lưới có ảnh' : 'Xem danh sách gọn'}
+              title={compact ? 'Xem dạng lưới có ảnh' : 'Xem danh sách gọn'}
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            >
+              {compact ? <LayoutGrid size={19} aria-hidden /> : <List size={19} aria-hidden />}
+            </button>
+          </div>
           {!keyword.trim() && m ? (
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto [mask-image:linear-gradient(90deg,#000_90%,transparent)]" role="tablist" aria-label="Danh mục">
               {[...m.categories.map((c) => ({ id: c.id, name: c.name })), ...(m.sets.length ? [{ id: SETS, name: 'Set menu' }] : [])].map((c) => (
@@ -130,11 +154,12 @@ export default function WaiterMenuPage() {
           {menu.isError ? (
             <BlockError onRetry={() => void menu.refetch()} retrying={menu.isFetching} />
           ) : !m ? (
-            <div className="grid grid-cols-2 gap-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-[8px]" />)}</div>
+            <div className={compact ? 'space-y-2' : 'grid grid-cols-2 gap-3'}>{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className={compact ? 'h-12 rounded-[8px]' : 'h-48 rounded-[8px]'} />)}</div>
           ) : sets.length ? (
-            <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className={listClass}>
               {sets.map((s) => (
                 <MenuCard
+                  compact={compact}
                   key={s.id}
                   name={s.name}
                   image={s.image}
@@ -148,16 +173,17 @@ export default function WaiterMenuPage() {
           ) : dishes.length === 0 ? (
             <EmptyState icon={UtensilsCrossed} title="Không có món phù hợp" />
           ) : (
-            <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className={listClass}>
               {dishes.map((d) => (
                 <MenuCard
+                  compact={compact}
                   key={d.id}
                   name={dishTitle(d)}
                   image={d.image}
                   price={d.price}
                   soldOut={d.soldOut}
                   spicy={d.spicyLevel}
-                  stacked={ordering && qtyOf(`d${d.id}`) > 0}
+                  stacked={!compact && ordering && qtyOf(`d${d.id}`) > 0}
                   onOpen={() => setDetail(d)}
                   action={ordering ? (
                     qtyOf(`d${d.id}`) ? (
@@ -292,12 +318,32 @@ function Thumb({ image, size }: { image: string | null; size: number }) {
   );
 }
 
-/** Thẻ món / set trên lưới: ảnh tròn, tên, giá, nút + / bộ đếm ở góc dưới. */
-function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action, stacked }: {
+/** Thẻ món / set trên lưới: ảnh tròn, tên, giá, nút + / bộ đếm ở góc dưới. compact: một dòng không ảnh. */
+function MenuCard({ name, image, price, sub, soldOut, spicy = 0, onOpen, action, stacked, compact }: {
   name: string; image: string | null; price: number; sub?: string; soldOut?: boolean; spicy?: number; onOpen: () => void; action: React.ReactNode;
   /** Bộ đếm − n + (rộng) xuống dòng riêng dưới giá, để giá không bị bẻ dòng trên thẻ hẹp. */
   stacked?: boolean;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <div className={cn('flex min-h-14 items-center gap-2 px-3 py-1.5', soldOut && 'opacity-60')}>
+        {/* Tên tối đa 2 dòng, giá ngay dưới tên: còn chỗ cho bộ đếm − n + bên phải mà tên không bị cắt cụt. */}
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-1 text-left" aria-label={`Xem ${name}`}>
+          <span className="line-clamp-2 text-[14.5px] font-semibold leading-snug">
+            {name}
+            {spicy > 0 ? <span className="ml-1 inline-flex align-[-1px] text-[var(--danger)]" aria-label={['', 'Cay nhẹ', 'Cay vừa', 'Rất cay'][spicy]}>{Array.from({ length: spicy }, (_, i) => <Flame key={i} size={12} aria-hidden />)}</span> : null}
+          </span>
+          <span className="mt-0.5 flex items-center gap-1.5">
+            <span className="whitespace-nowrap text-[14px] font-bold tabular-nums">{formatCurrency(price)}</span>
+            {soldOut ? <span className="rounded-[4px] bg-[var(--danger-soft)] px-1.5 text-[12px] font-bold text-[var(--danger-text)]">Hết món</span> : null}
+          </span>
+          {sub ? <span className="block truncate text-[12px] text-[var(--text-muted)]">{sub}</span> : null}
+        </button>
+        {action}
+      </div>
+    );
+  }
   return (
     <div className={cn('flex flex-col rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] p-3', soldOut && 'opacity-60')}>
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col items-center text-center" aria-label={`Xem ${name}`}>

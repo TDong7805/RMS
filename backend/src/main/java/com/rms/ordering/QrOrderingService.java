@@ -34,7 +34,7 @@ public class QrOrderingService {
                             CustomerInvoice invoice, PaidInfo paid) {}
 
     /** Yêu cầu đang chờ của bàn (không lộ thông tin nội bộ ngoài tên nhân viên đang đến). */
-    public record CustomerRequest(String id, String type, String content, String status, String assignedName, String createdAt,
+    public record CustomerRequest(String id, String type, String content, String status, String createdAt,
                                   String paymentMethod) {}
 
     /** Hóa đơn chưa thanh toán của bàn, kèm mã QR chuyển khoản (nếu nhà hàng đã cấu hình tài khoản). */
@@ -160,7 +160,7 @@ public class QrOrderingService {
     }
 
     private static CustomerRequest slim(ServiceRequestService.Request r) {
-        return new CustomerRequest(r.id(), r.type(), r.content(), r.status(), r.assignedName(), r.createdAt(), r.paymentMethod());
+        return new CustomerRequest(r.id(), r.type(), r.content(), r.status(), r.createdAt(), r.paymentMethod());
     }
 
     /** Nhắn nhà hàng (V37, thay Gọi nhân viên). */

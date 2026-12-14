@@ -81,3 +81,16 @@ xác nhận / bỏ món / quá giờ / khách hủy món chờ, thu ngân không
 - Sơ đồ 8 cột rộng hơn màn hình điện thoại → vuốt ngang / thu phóng.
 - Phục vụ chưa hủy được món (vẫn do thu ngân / bếp / khách); chưa tách / tách hóa đơn khi ghép bàn.
 - Đề xuất đã bàn nhưng chưa làm: không có.
+
+## Bàn giao 4.4d (13/12/2026)
+- **Bỏ từng món ngay trong bảng bàn** (`/phuc-vu/so-do`): khung "Khách vừa gọi n món" có nút "Bỏ món" / "Giữ lại" cho từng món. Bỏ món thì phải nhập lý do, khách thấy lý do này. Nút gửi đổi theo số món còn giữ: "Xác nhận n món, chuyển bếp", hoặc "Bỏ tất cả món" khi bỏ hết. Thay nút cũ "Bỏ bớt món…" (trước đây chuyển sang trang Việc).
+- Phần này dùng chung với thẻ ở trang Việc: `useConfirmWithRejects` và `ConfirmItems` trong `features/waiter/ConfirmCard.tsx`. API giữ nguyên (`POST /api/phuc-vu/orders/{id}/confirm` {rejects}), test có sẵn ở `13-phuc-vu-cham-cong.mjs`.
+- **Danh sách gọn ở trang thực đơn / gọi món:**
+  - Nút cạnh ô tìm chuyển giữa lưới có ảnh và danh sách mỗi món một dòng (tên, dấu cay, "Hết món", giá, nút + hoặc bộ đếm).
+  - Lựa chọn được nhớ theo máy (`localStorage` `rms-waiter-menu-view`).
+  - Set menu cũng hiện một dòng.
+  - Tên món tối đa 2 dòng, giá nằm ngay dưới tên, để bộ đếm − n + bên phải không làm tên bị cắt.
+- Kiểm tra:
+  - tsc, eslint, build sạch.
+  - Test API trên CSDL test mới: 13 đạt 114/114; 03 có bước V38 đạt.
+  - Đã chụp 390×844 bằng Playwright: bảng bàn chờ xác nhận, bỏ món thiếu lý do (báo lỗi dưới ô), sau xác nhận (món bỏ thành `cancelled`, món còn lại thành `pending`), thực đơn lưới và gọn, gọi món gọn, set gọn. Không tràn ngang.

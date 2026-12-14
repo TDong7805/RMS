@@ -14,7 +14,6 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { CASHIER_STREAM, getCashierOrder, getInvoice } from '@/api/ordering';
 import { useLiveEvents } from '@/features/ordering/live';
 import { CancelDialog, CreateInvoiceDialog, MoveTableDialog, PAY_METHOD_LABEL, PaymentDialog, printInvoice, printProvisional } from '@/features/ordering/CashierDialogs';
-import { REQUEST_TYPE_LABEL } from '@/features/ordering/requestLabels';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import type { CashierOrderDetail, Invoice, OrderItemStatus } from '@/types';
@@ -161,17 +160,13 @@ export default function CashierOrderPage() {
                         <BellRing size={18} className="mt-0.5 shrink-0 text-[var(--warning)]" />
                         <div className="min-w-0 flex-1 text-[13.5px]">
                           <p className="font-semibold">
-                            {r.type === 'payment' ? 'Khách yêu cầu thanh toán' : `Gọi nhân viên – ${REQUEST_TYPE_LABEL[r.type]}`}
+                            Khách yêu cầu thanh toán
                             <span className="ml-2 font-normal text-[var(--text-muted)]">{formatDateTime(r.createdAt)}</span>
                           </p>
-                          {r.type === 'payment' ? (
-                            <p className="text-[var(--text-secondary)]">
-                              Hình thức: {PAY_METHOD_LABEL[r.paymentMethod ?? 'cash']}
-                              {r.vatCompany ? ` · VAT: ${r.vatCompany} – ${r.vatTaxCode}` : ''}
-                            </p>
-                          ) : (
-                            <p className="text-[var(--text-secondary)]">{r.content || '—'}{r.status === 'forwarded' ? ' · đã báo nhân viên' : ''}</p>
-                          )}
+                          <p className="text-[var(--text-secondary)]">
+                            Hình thức: {PAY_METHOD_LABEL[r.paymentMethod ?? 'cash']}
+                            {r.vatCompany ? ` · VAT: ${r.vatCompany} – ${r.vatTaxCode}` : ''}
+                          </p>
                         </div>
                         <Button size="sm" variant="ghost" onClick={() => navigate('/thu-ngan/yeu-cau')}>Xem</Button>
                       </Card>

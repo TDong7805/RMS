@@ -318,8 +318,9 @@ export interface ChatThread {
 
 /* ---------------------------------------------------------------- Đợt 2: yêu cầu, hóa đơn, thanh toán */
 
-export type RequestType = 'support' | 'consult' | 'payment' | 'other';
-export type RequestStatus = 'new' | 'forwarded' | 'done' | 'cancelled';
+/** Từ V37 chỉ còn yêu cầu thanh toán ("Gọi nhân viên" thành "Nhắn nhà hàng"); V38 bỏ trạng thái "Đã báo NV". */
+export type RequestType = 'payment';
+export type RequestStatus = 'new' | 'done' | 'cancelled';
 export type PayMethod = 'cash' | 'card' | 'transfer' | 'ewallet';
 export type InvoiceStatus = 'unpaid' | 'paid' | 'cancelled';
 
@@ -347,7 +348,6 @@ export interface CustomerRequest {
   type: RequestType;
   content: string;
   status: RequestStatus;
-  assignedName: string | null;
   createdAt: string;
   paymentMethod: PayMethod | null;
 }
@@ -373,10 +373,8 @@ export interface ServiceRequest {
   vatCompany: string;
   vatTaxCode: string;
   status: RequestStatus;
-  assignedName: string | null;
   receivedName: string | null;
   createdAt: string;
-  forwardedAt: string | null;
   doneAt: string | null;
   cancelledAt: string | null;
   invoiceId: string | null;

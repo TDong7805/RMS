@@ -116,15 +116,12 @@ export default function RequestsPage() {
                       </p>
                       <p className="text-[13.5px]">
                         <b>{REQUEST_TYPE_LABEL[r.type]}</b>
-                        {r.type === 'payment'
-                          ? ` · ${PAY_METHOD_LABEL[r.paymentMethod ?? 'cash']}${r.vatCompany ? ` · VAT: ${r.vatCompany} (${r.vatTaxCode})` : ''}`
-                          : r.content ? ` · ${r.content}` : ''}
+                        {` · ${PAY_METHOD_LABEL[r.paymentMethod ?? 'cash']}${r.vatCompany ? ` · VAT: ${r.vatCompany} (${r.vatTaxCode})` : ''}`}
                       </p>
                       <p className="text-[12.5px] text-[var(--text-muted)]">
                         <Clock3 size={12} className="mr-1 inline" />
                         {formatDateTime(r.createdAt)}
                         {tab === 'waiting' ? <span className={cn('ml-1', late && 'font-semibold text-[var(--danger)]')}>· chờ {wait} phút</span> : null}
-                        {r.forwardedAt ? ` · Đã báo NV ${formatDateTime(r.forwardedAt)}` : ''}
                         {r.doneAt ? ` · Xong ${formatDateTime(r.doneAt)}` : ''}
                       </p>
                     </div>

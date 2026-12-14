@@ -7,7 +7,6 @@ import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
-  confirmOrder,
   getWaiterFloor,
   getWaiterOrder,
   waiterCloseTable,
@@ -26,6 +25,7 @@ import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { CashierFloor, CashierOrderDetail, FloorTable, OrderItemStatus } from '@/types';
 import { useWaiterLock } from '@/features/waiter/lock';
+import { confirmLabel, ConfirmItems, useConfirmWithRejects } from '@/features/waiter/ConfirmCard';
 
 const VIEW_KEY = 'rms-waiter-view';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -317,11 +317,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
     onSuccess: () => { toast.success(`Đã đóng bàn ${t.code}`); refresh(); onClose(); },
     onError: onErr,
   });
-  const confirm = useMutation({
-    mutationFn: guard(() => confirmOrder(orderId)),
-    onSuccess: () => { toast.success(`Đã xác nhận đơn bàn ${t.code} — món chuyển xuống bếp`); void detail.refetch(); refresh(); },
-    onError: (e) => { onErr(e); void detail.refetch(); },
-  });
+  const confirm = useConfirmWithRejects(orderId, t.code, () => void detail.refetch());
 
   const d = detail.data;
   const o = d?.order;
@@ -384,13 +380,14 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
             {unconfirmed.length ? (
               <div className="rounded-[8px] border-2 border-[var(--pink)] bg-[var(--pink-soft)] p-3">
                 <p className="flex items-center gap-1.5 text-[13.5px] font-bold text-[var(--pink-text)]"><ClipboardCheck size={15} aria-hidden /> Khách vừa gọi {unconfirmed.length} món — chờ bạn xác nhận</p>
-                <ul className="mt-1.5 space-y-0.5 text-[13.5px]">
-                  {unconfirmed.map((i) => <li key={i.id}><b className="tabular-nums">{i.qty}×</b> {i.name}{i.note ? <span className="text-[var(--text-secondary)]"> · {i.note}</span> : null}</li>)}
-                </ul>
-                <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-                  <Button data-waiter-action leadingIcon={<Check size={15} aria-hidden />} loading={confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận, chuyển bếp</Button>
-                  <Button variant="outline" onClick={() => navigate(`/phuc-vu?order=${orderId}`)}>Bỏ bớt món…</Button>
-                </div>
+                <ConfirmItems
+                  className="mt-1.5"
+                  items={unconfirmed.map((i) => ({ itemId: i.id, name: i.name, qty: i.qty, note: i.note, setName: i.setName }))}
+                  state={confirm}
+                />
+                <Button data-waiter-action className="mt-2 h-12 w-full text-[15px]" leadingIcon={<Check size={15} aria-hidden />} loading={confirm.pending} onClick={confirm.submit}>
+                  {confirmLabel(unconfirmed.length, Object.keys(confirm.rejects).length)}
+                </Button>
               </div>
             ) : null}
             {payment ? <p className="rounded-[8px] bg-[var(--warning-soft)] p-3 text-[13.5px] text-[var(--marigold-text)]">Khách đã yêu cầu thanh toán — thu ngân đang xử lý hóa đơn.</p> : null}

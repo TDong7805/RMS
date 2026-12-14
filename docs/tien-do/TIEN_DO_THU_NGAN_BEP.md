@@ -582,3 +582,22 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - **Chấm lại Chấm công nhân viên** (critique A+B, `.impeccable/critique/2026-12-11T09-30-00Z__nguyen-lieu-cham-cong.md`): 28/40. Đã sửa P1 + P2: 3 ô số tính theo ô tìm (ghi "theo ô tìm"); ô chọn nhân viên và ô tìm loại trừ nhau (dùng ô này thì xóa ô kia); danh sách ngắn lại thì lùi về trang cuối còn dòng; tìm không thấy có nút "Xóa lọc"; bảng vừa khung ở 1280 (minWidth 900 → 860); cột thao tác có chữ ẩn. Để sau (P3): sắp xếp / lọc "Chỉ thiếu giờ ra", thùng rác đỏ mọi dòng, thứ tự danh sách Tổng giờ, vùng bấm 32px.
 - Sơ đồ một tầng ở 1366×650 cuộn dọc: **giữ nguyên, đóng mục** (chủ dự án chốt — khung còn ~365px, ở mức 60% sơ đồ cần ~530px; màn quầy thường cao 768 trở lên).
 - Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: UC-BEP-03 thêm luồng 5a Hoàn tác; Thu ngân thêm 4d tự đăng xuất; UC-TN-09 nút In không có ở hóa đơn đã hủy; UC-TN-11 thêm ô tìm tên + 20 lượt mỗi trang.
+
+### Dọn phần "Gọi nhân viên" cũ của yêu cầu khách (bàn giao 4.1, 13/12/2026)
+- Từ V37 khách chỉ gửi **yêu cầu thanh toán** (gọi nhân viên đã thành "Nhắn nhà hàng"). Phần sót được dọn:
+  - Bỏ trạng thái "Đã báo NV" (`forwarded`).
+  - Bỏ các trường người được giao (`assignedName`) và giờ báo (`forwardedAt`) trong dữ liệu trả về.
+  - Bỏ nhãn loại Hỗ trợ / Tư vấn / Khác ở màn Thu ngân.
+  - Bỏ API `POST /api/thu-ngan/requests/{id}/done`. Yêu cầu thanh toán tự hoàn thành khi thu tiền; API này vốn chỉ còn trả 409.
+- Migration **V38** `don_yeu_cau_cu`:
+  - Yêu cầu còn treo ở `forwarded` đưa về `new`.
+  - `chk_sr_status` còn `new / done / cancelled`.
+  - Xóa quyền `service_request.serve`.
+  - Đổi tên quyền `service_request.handle` thành "Nhận yêu cầu thanh toán của khách".
+  - Giữ các cột `assigned_to`, `forwarded_at`, `received_by` và loại yêu cầu cũ để lịch sử cũ vẫn đọc được.
+- Bỏ API không còn màn nào gọi: `GET /api/notifications/unread-count`. Chuông lấy số chưa đọc từ `GET /api/notifications`.
+- Frontend: xóa 50 file không còn được import, gồm 47 file shadcn trong `components/ui` (giữ `sonner`, `tooltip`), `components/common/Banner.tsx`, `hooks/use-mobile.tsx` và `hooks/use-toast.ts`. Bỏ thêm hook `useUnreadCountQuery`.
+- Test API: `03-thu-ngan.mjs` kiểm API Hoàn thành đã bỏ (404) và kiểm V38 (không còn quyền `serve`, ràng buộc không còn `forwarded`).
+- Để sau:
+  - Đổi tên `lib/mock.ts` (đang chứa lớp lỗi thật) và `mocks/menu.ts` (menu bên thật).
+  - Gỡ các gói npm chỉ file shadcn đã xóa dùng (radix…).

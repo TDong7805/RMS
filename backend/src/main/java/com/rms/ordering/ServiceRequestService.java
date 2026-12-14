@@ -32,15 +32,15 @@ public class ServiceRequestService {
     static final Pattern TAX_CODE = Pattern.compile("^\\d{10}(-\\d{3})?$");
     static final int CONTENT_MAX = 300;
     static final Set<String> CUSTOMER_METHODS = Set.of("cash", "card", "transfer");
-    static final Map<String, String> TYPE_LABEL = Map.of("support", "Hỗ trợ tại bàn", "consult", "Tư vấn món",
-        "payment", "Thanh toán", "other", "Khác");
+    /** Bàn giao 4.1: chỉ còn yêu cầu thanh toán (dòng support / consult / other cũ chỉ còn trong lịch sử). */
+    static final Map<String, String> TYPE_LABEL = Map.of("payment", "Thanh toán");
     static final Map<String, String> METHOD_LABEL = Map.of("cash", "Tiền mặt", "card", "Thẻ", "transfer", "Chuyển khoản",
         "ewallet", "Ví điện tử");
 
     public record Request(String id, String tableId, String tableCode, String areaName, String orderId, String orderCode,
                           String type, String content, String paymentMethod, String vatCompany, String vatTaxCode,
-                          String status, String assignedName, String receivedName, String createdAt, String forwardedAt,
-                          String doneAt, String cancelledAt, String invoiceId) {}
+                          String status, String receivedName, String createdAt, String doneAt, String cancelledAt,
+                          String invoiceId) {}
 
     public record RequestList(List<Request> items, int waitingCount) {}
 
@@ -73,12 +73,11 @@ public class ServiceRequestService {
 
     private static final String SELECT = """
         SELECT sr.*, t.code AS table_code, a.name AS area_name, o.code AS order_code,
-               au.full_name AS assigned_name, ru.full_name AS received_name,
+               ru.full_name AS received_name,
                (SELECT i.id FROM invoices i WHERE i.order_id = sr.order_id AND i.status = 'unpaid' LIMIT 1) AS invoice_id
         FROM service_requests sr
         JOIN dining_tables t ON t.id = sr.table_id JOIN areas a ON a.id = t.area_id
         LEFT JOIN orders o ON o.id = sr.order_id
-        LEFT JOIN users au ON au.id = sr.assigned_to
         LEFT JOIN users ru ON ru.id = sr.received_by
         """;
 
@@ -88,16 +87,16 @@ public class ServiceRequestService {
         return new Request(Ids.str(rs.getLong("id")), Ids.str(rs.getLong("table_id")), rs.getString("table_code"),
             rs.getString("area_name"), Ids.str(orderId), rs.getString("order_code"), rs.getString("request_type"),
             Vi.trim(rs.getString("content")), rs.getString("payment_method"), Vi.trim(rs.getString("vat_company")),
-            Vi.trim(rs.getString("vat_tax_code")), rs.getString("status"), rs.getString("assigned_name"),
-            rs.getString("received_name"), iso(Db.dateTime(rs, "created_at")), iso(Db.dateTime(rs, "forwarded_at")),
-            iso(Db.dateTime(rs, "done_at")), iso(Db.dateTime(rs, "cancelled_at")), Ids.str(invoiceId));
+            Vi.trim(rs.getString("vat_tax_code")), rs.getString("status"), rs.getString("received_name"),
+            iso(Db.dateTime(rs, "created_at")), iso(Db.dateTime(rs, "done_at")), iso(Db.dateTime(rs, "cancelled_at")),
+            Ids.str(invoiceId));
     }
 
     /* ------------------------------------------------------------------ Dùng chung */
 
     /** Yêu cầu thanh toán đang chờ của bàn. */
     public Optional<Request> waitingPayment(long tableId) {
-        return jdbc.sql(SELECT + " WHERE sr.table_id = ? AND sr.request_type = 'payment' AND sr.status IN ('new','forwarded') ORDER BY sr.id DESC LIMIT 1")
+        return jdbc.sql(SELECT + " WHERE sr.table_id = ? AND sr.request_type = 'payment' AND sr.status = 'new' ORDER BY sr.id DESC LIMIT 1")
             .param(tableId).query((rs, n) -> map(rs)).optional();
     }
 
@@ -105,21 +104,21 @@ public class ServiceRequestService {
     void completePayment(long orderId, long tableId) {
         jdbc.sql("""
                 UPDATE service_requests SET status = 'done', done_at = ?, received_by = COALESCE(received_by, ?)
-                WHERE request_type = 'payment' AND status IN ('new','forwarded') AND (order_id = ? OR table_id = ?)
+                WHERE request_type = 'payment' AND status = 'new' AND (order_id = ? OR table_id = ?)
                 """).params(Times.now(), currentUser.get().id(), orderId, tableId).update();
         messages.close(tableId);
     }
 
     /** Hủy đơn / đóng bàn: yêu cầu đang chờ của bàn → Đã hủy, đóng khung tin nhắn. */
     void cancelAllOfTable(long tableId) {
-        jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ? WHERE table_id = ? AND status IN ('new','forwarded')")
+        jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ? WHERE table_id = ? AND status = 'new'")
             .params(Times.now(), tableId).update();
         messages.close(tableId);
     }
 
     /** Chuyển bàn: yêu cầu đang chờ và khung tin nhắn đi theo đơn. */
     void moveWaiting(long fromTable, long toTable) {
-        jdbc.sql("UPDATE service_requests SET table_id = ? WHERE table_id = ? AND status IN ('new','forwarded')")
+        jdbc.sql("UPDATE service_requests SET table_id = ? WHERE table_id = ? AND status = 'new'")
             .params(toTable, fromTable).update();
         messages.move(fromTable, toTable);
     }
@@ -166,17 +165,14 @@ public class ServiceRequestService {
         return get(id);
     }
 
-    /** Khách hủy yêu cầu còn Mới (hỗ trợ) / chưa có hóa đơn (thanh toán). */
+    /** Khách hủy yêu cầu thanh toán còn Mới, chưa có hóa đơn. */
     @Transactional
     public void cancelByCustomer(TableRow t, String idText) {
         long id = Ids.parse(idText, "Không tìm thấy yêu cầu");
         Request r = get(id);
         if (!r.tableId().equals(Ids.str(t.id()))) throw BusinessException.notFound("Không tìm thấy yêu cầu");
         if ("cancelled".equals(r.status())) return;
-        if (!"new".equals(r.status())) {
-            throw new BusinessException("forwarded".equals(r.status()) ? "Nhân viên đang đến, không hủy được yêu cầu"
-                : "Yêu cầu đã được xử lý");
-        }
+        if (!"new".equals(r.status())) throw new BusinessException("Yêu cầu đã được xử lý");
         if ("payment".equals(r.type()) && r.invoiceId() != null) throw new BusinessException("Hóa đơn đã được lập, vui lòng thanh toán với nhân viên");
         jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'new'")
             .params(Times.now(), id).update();
@@ -199,7 +195,7 @@ public class ServiceRequestService {
         List<Request> items = switch (s) {
             case "done", "cancelled" -> jdbc.sql(SELECT + " WHERE sr.request_type = 'payment' AND sr.status = ? ORDER BY sr.id DESC LIMIT 200").param(s)
                 .query((rs, n) -> map(rs)).list();
-            default -> jdbc.sql(SELECT + " WHERE sr.request_type = 'payment' AND sr.status IN ('new','forwarded') ORDER BY sr.status = 'new' DESC, sr.created_at, sr.id")
+            default -> jdbc.sql(SELECT + " WHERE sr.request_type = 'payment' AND sr.status = 'new' ORDER BY sr.created_at, sr.id")
                 .query((rs, n) -> map(rs)).list();
         };
         return new RequestList(items, waitingCount());
@@ -207,13 +203,13 @@ public class ServiceRequestService {
 
     /** Số yêu cầu thanh toán đang chờ (đầu trang Thu ngân). */
     public int waitingCount() {
-        return jdbc.sql("SELECT COUNT(*) FROM service_requests WHERE request_type = 'payment' AND status IN ('new','forwarded')")
+        return jdbc.sql("SELECT COUNT(*) FROM service_requests WHERE request_type = 'payment' AND status = 'new'")
             .query(Integer.class).single();
     }
 
     /** Bàn có yêu cầu thanh toán đang chờ. */
     public Set<Long> paymentTables() {
-        return new java.util.HashSet<>(jdbc.sql("SELECT DISTINCT table_id FROM service_requests WHERE request_type = 'payment' AND status IN ('new','forwarded')")
+        return new java.util.HashSet<>(jdbc.sql("SELECT DISTINCT table_id FROM service_requests WHERE request_type = 'payment' AND status = 'new'")
             .query(Long.class).list());
     }
 
@@ -228,23 +224,12 @@ public class ServiceRequestService {
     }
 
     @Transactional
-    public Request done(String idText) {
-        Request r = lockWaiting(idText);
-        if ("payment".equals(r.type())) throw new BusinessException("Yêu cầu thanh toán tự hoàn thành khi hóa đơn được thanh toán");
-        long id = Long.parseLong(r.id());
-        jdbc.sql("UPDATE service_requests SET status = 'done', done_at = ?, received_by = COALESCE(received_by, ?) WHERE id = ?")
-            .params(Times.now(), currentUser.get().id(), id).update();
-        live.publish(LiveEvents.CASHIER, LiveEvents.table(Long.parseLong(r.tableId())));
-        return get(id);
-    }
-
-    @Transactional
     public Request cancel(String idText) {
         Request r = lockWaiting(idText);
         long id = Long.parseLong(r.id());
         jdbc.sql("UPDATE service_requests SET status = 'cancelled', cancelled_at = ?, received_by = COALESCE(received_by, ?) WHERE id = ?")
             .params(Times.now(), currentUser.get().id(), id).update();
-        audit.log("cashier", "Hủy yêu cầu", "Bàn " + r.tableCode() + " – " + TYPE_LABEL.get(r.type()), "service_requests", id);
+        audit.log("cashier", "Hủy yêu cầu", "Bàn " + r.tableCode() + " – " + TYPE_LABEL.getOrDefault(r.type(), r.type()), "service_requests", id);
         live.publish(LiveEvents.CASHIER, LiveEvents.table(Long.parseLong(r.tableId())));
         return get(id);
     }

@@ -11,11 +11,6 @@ export function getNotifications(): Promise<NotificationResponse> {
   return api.get<NotificationResponse>('/api/notifications');
 }
 
-/** GET /api/notifications/unread-count — chuông gọi lại khoảng mỗi phút. */
-export async function getUnreadCount(): Promise<number> {
-  return (await api.get<{ count: number }>('/api/notifications/unread-count')).count;
-}
-
 /** PATCH /api/notifications/{id}/read */
 export function markAsRead(id: string): Promise<AppNotification> {
   return api.patch<AppNotification>(`/api/notifications/${encodeURIComponent(id)}/read`);

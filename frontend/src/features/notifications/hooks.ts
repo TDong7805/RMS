@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { getNotifications, getUnreadCount, markAllAsRead, markAsRead } from '@/api/notifications';
+import { getNotifications, markAllAsRead, markAsRead } from '@/api/notifications';
 import { areaFromPath, type AreaKey } from '@/lib/areas';
 import type { NotificationResponse } from '@/types';
 
 export const notificationKeys = {
   all: ['notifications'] as const,
   list: ['notifications', 'list'] as const,
-  unread: ['notifications', 'unread-count'] as const,
 };
 
 /** Khu vực hiện tại (Quản lý / Kho) theo đường dẫn — dùng để mở trang Thông báo của đúng khu. */
@@ -25,16 +24,6 @@ export function useNotificationsQuery() {
     queryFn: getNotifications,
     staleTime: 30_000,
     // Chuông tự làm mới: mỗi phút (khi tab đang mở) và khi quay lại cửa sổ app.
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
-  });
-}
-
-export function useUnreadCountQuery() {
-  return useQuery({
-    queryKey: notificationKeys.unread,
-    queryFn: getUnreadCount,
-    staleTime: 30_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
