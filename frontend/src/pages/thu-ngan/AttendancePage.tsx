@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
-import { Camera, ClipboardCheck, FileSpreadsheet, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Camera, ClipboardCheck, FileSpreadsheet, Lock, Plus, Trash2 } from 'lucide-react';
 import { StaffPortalShell } from '@/features/self/StaffPortalShell';
 import { Card, CardHeader } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
@@ -10,7 +10,9 @@ import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState, FilteredEmpty } from '@/components/common/EmptyState';
 import { Field, SearchInput, SelectInput, TextInput } from '@/components/common/Form';
 import { ConfirmDialog, Modal } from '@/components/common/Modal';
-import { DataTable, PageHeader, Pagination, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { DataTable, PageHeader, Pagination, SortTh, StatTile, TableSkeleton, Td, Th, Toolbar } from '@/components/common/PageParts';
+import { RowActions } from '@/components/common/RowActions';
+import { cn } from '@/lib/cn';
 import { normalizeVi } from '@/lib/normalize';
 import { createAttendance, deleteAttendance, getAttendance, getEmployees, updateAttendance } from '@/api/payroll';
 import { attendancePhotoUrl } from '@/api/attendance-admin';
@@ -28,6 +30,21 @@ function rangeError(from: string, to: string) {
   if (!from || !to) return 'Vui lòng chọn khoảng ngày';
   if (from > to) return 'Đến ngày phải sau Từ ngày';
   return (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 >= 62 ? 'Khoảng ngày tối đa 62 ngày' : '';
+}
+
+/** Xếp dòng chấm công theo cột ("-" = giảm dần). Thiếu giờ ra luôn xếp cuối khi xếp theo giờ ra tăng dần. */
+function sortRows(rows: AttendanceRow[], sort: string): AttendanceRow[] {
+  if (!sort) return rows;
+  const desc = sort.startsWith('-');
+  const field = desc ? sort.slice(1) : sort;
+  const key = (r: AttendanceRow): string | number =>
+    field === 'name' ? r.userName : field === 'hours' ? r.hours : field === 'checkOut' ? r.checkOut ?? '99:99' : `${r.date} ${r.checkIn}`;
+  return rows.slice().sort((a, b) => {
+    const x = key(a);
+    const y = key(b);
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'vi');
+    return desc ? -c : c;
+  });
 }
 
 /** UC-TN-11 (+ UC-TN-10): xem chấm công, tổng giờ theo nhân viên; thêm / sửa / xóa tay; nhập từ Excel. */
@@ -52,8 +69,11 @@ export default function AttendancePage() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['thu-ngan', 'attendance'] });
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  // Bàn giao 4.4b: lọc "Chỉ thiếu giờ ra" + xếp theo cột (lọc / xếp ngay trên trình duyệt; '' = thứ tự máy chủ trả).
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [sort, setSort] = useState('');
   // Đổi lọc / tìm thì về trang 1 (đặt trong lúc vẽ, không dùng effect).
-  const filterKey = `${userId}|${from}|${to}|${q}`;
+  const filterKey = `${userId}|${from}|${to}|${q}|${onlyMissing}|${sort}`;
   const [prevKey, setPrevKey] = useState(filterKey);
   if (prevKey !== filterKey) {
     setPrevKey(filterKey);
@@ -76,14 +96,17 @@ export default function AttendancePage() {
   const d = list.data;
   const needle = normalizeVi(q.trim());
   const byName = <T extends { userName: string }>(rows: T[]) => (needle ? rows.filter((r) => normalizeVi(r.userName).includes(needle)) : rows);
-  const items = d ? byName(d.items) : [];
-  const totals = d ? byName(d.totals) : [];
+  const items = sortRows(d ? byName(d.items).filter((r) => !onlyMissing || !r.checkOut) : [], sort);
+  // Tổng giờ: người còn thiếu giờ ra lên đầu (cần xử lý trước khi chốt lương), sau đó theo tên.
+  const totals = (d ? byName(d.totals).filter((t) => !onlyMissing || t.missingOut > 0) : [])
+    .slice()
+    .sort((a, b) => Number(b.missingOut > 0) - Number(a.missingOut > 0) || a.userName.localeCompare(b.userName, 'vi'));
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   // Danh sách ngắn lại (xóa dòng cuối của trang cuối, tải lại ít hơn) thì lùi về trang cuối còn dòng.
   const cur = Math.min(page, pageCount);
   const shown = items.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
   // 3 ô số theo đúng phần đang xem: có chữ trong ô tìm thì tính trên các dòng đã lọc.
-  const stats = !d ? null : needle
+  const stats = !d ? null : needle || onlyMissing
     ? { hours: items.reduce((n, r) => n + r.hours, 0), count: items.length, people: totals.length, missing: items.filter((r) => !r.checkOut).length }
     : { hours: d.totalHours, count: d.items.length, people: d.totals.length, missing: d.missingOutCount };
   return (
@@ -126,6 +149,17 @@ export default function AttendancePage() {
               <span className="text-[var(--text-muted)]">–</span>
               <TextInput type="date" aria-label="Đến ngày" value={to} min={from} onChange={(e) => setTo(e.target.value)} invalid={Boolean(err)} className="w-[150px]" />
             </div>
+            <button
+              type="button"
+              aria-pressed={onlyMissing}
+              onClick={() => setOnlyMissing((v) => !v)}
+              className={cn(
+                'h-10 rounded-control border px-3 text-[13px] font-semibold transition-colors',
+                onlyMissing ? 'border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--text-primary)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+              )}
+            >
+              Chỉ thiếu giờ ra{d && d.missingOutCount ? ` (${d.missingOutCount})` : ''}
+            </button>
           </Toolbar>
           {err ? <p className="px-5 pb-2 text-[12.5px] text-[var(--danger)]">{err}</p> : null}
         </Card>
@@ -151,11 +185,20 @@ export default function AttendancePage() {
                   <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
                     <DataTable minWidth={860 /* 1280: khung bảng ~890px khi có cột Tổng giờ bên phải */}>
                       <thead>
-                        <tr><Th>Nhân viên</Th><Th>Ngày</Th><Th>Giờ vào</Th><Th>Giờ ra</Th><Th className="text-right">Số giờ</Th><Th>Nguồn</Th><Th>Ghi chú</Th><Th><span className="sr-only">Thao tác</span></Th></tr>
+                        <tr>
+                          <SortTh field="name" sort={sort} onSort={setSort}>Nhân viên</SortTh>
+                          <SortTh field="date" sort={sort} onSort={setSort}>Ngày</SortTh>
+                          <Th>Giờ vào</Th>
+                          <SortTh field="checkOut" sort={sort} onSort={setSort}>Giờ ra</SortTh>
+                          <SortTh field="hours" sort={sort} onSort={setSort} className="text-right">Số giờ</SortTh>
+                          <Th>Nguồn</Th>
+                          <Th>Ghi chú</Th>
+                          <Th><span className="sr-only">Thao tác</span></Th>
+                        </tr>
                       </thead>
                       <tbody>
                         {shown.map((r) => (
-                          <tr key={r.id} className="hover:bg-[var(--bg-subtle)]">
+                          <tr key={r.id} className="group hover:bg-[var(--bg-subtle)]">
                             <Td><p className="font-semibold">{r.userName}</p><p className="text-[12px] text-[var(--text-muted)]">{r.roleName}</p></Td>
                             <Td className="whitespace-nowrap font-mono text-[13px]">{dmy(r.date)}</Td>
                             <Td className="font-mono">
@@ -180,12 +223,13 @@ export default function AttendancePage() {
                               ) : r.userId === me?.id ? (
                                 <span className="text-[12px] text-[var(--text-secondary)]" title="Không tự sửa chấm công của chính mình — nhờ thu ngân khác hoặc quản lý">Của bạn</span>
                               ) : (
-                                <>
-                                  <Button size="sm" variant="ghost" aria-label={`Sửa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setEditing(r)}><Pencil size={15} /></Button>
-                                  {/* #35: xóa tách xa nút sửa, có vạch ngăn — tránh bấm nhầm. */}
-                                  <span className="mx-2 inline-block h-5 w-px bg-[var(--border)] align-middle" aria-hidden />
-                                  <Button size="sm" variant="ghost" className="text-[var(--danger)]" aria-label={`Xóa chấm công ${r.userName} ${dmy(r.date)}`} onClick={() => setDeleting(r)}><Trash2 size={15} /></Button>
-                                </>
+                                // Bàn giao 4.4b (quy tắc B8): nút Sửa mờ, rõ khi rê chuột vào dòng; Xóa (đỏ) nằm trong menu ⋯ — không còn nút đỏ ở mọi dòng.
+                                <RowActions
+                                  quiet
+                                  name={`chấm công ${r.userName} ${dmy(r.date)}`}
+                                  onPrimary={() => setEditing(r)}
+                                  items={[{ label: 'Xóa dòng chấm công', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleting(r) }]}
+                                />
                               )}
                             </Td>
                           </tr>

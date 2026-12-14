@@ -60,7 +60,6 @@ export function SiteFooter({ site }: { site: PublicSite }) {
               <li><Link to="/thuc-don" className={link}>Thực đơn</Link></li>
               <li><Link to="/tin-tuc" className={link}>Tin tức & ưu đãi</Link></li>
               <li><a href="/#dat-ban" className={link}>Đặt bàn</a></li>
-              <li><Link to="/dang-nhap" className={`text-[var(--bt-on-coal-muted)] ${link}`}>Đăng nhập nhân viên</Link></li>
             </ul>
           </nav>
         </Col>

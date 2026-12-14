@@ -151,6 +151,12 @@ export function IngredientsPage() {
             )
           ) : (
             <div className={list.isFetching ? 'opacity-60 transition-opacity' : ''}>
+              {/* Bàn giao 4.4a: nói rõ thứ tự mặc định (gấp nhất trước) để người dùng không tưởng bảng lộn xộn. */}
+              {sort === 'level' || sort === '-level' ? (
+                <p className="px-4 pt-3 text-[12.5px] text-[var(--text-muted)]">
+                  Đang xếp theo tình trạng tồn: {sort === 'level' ? 'gấp nhất trước (Hết hàng → Sắp hết → Đủ hàng)' : 'đủ hàng trước'}.
+                </p>
+              ) : null}
               {/* Bảng gọn cho vừa khung 1024px (~700px): tồn tối thiểu thành dòng phụ dưới tồn hiện tại,
                   bỏ cột Trạng thái (gần như mọi dòng "Đang sử dụng") — chỉ gắn nhãn cho món ngừng sử dụng; cột Nhóm chỉ hiện từ 1280px. */}
               <DataTable minWidth={680}>
@@ -160,12 +166,18 @@ export function IngredientsPage() {
                       {(() => {
                         const ids = list.data.items.filter((x) => x.status === 'active').map((x) => x.id);
                         const all = ids.length > 0 && ids.every((x) => picked.includes(x));
+                        const some = !all && ids.some((x) => picked.includes(x));
                         return (
-                          <label className="-m-2 grid h-8 w-8 cursor-pointer place-items-center">
+                          // Bàn giao 4.4a: vùng bấm 44px (chuẩn cảm ứng), lề âm bù lại để dòng không cao thêm.
+                          <label className="-m-3.5 grid h-11 w-11 cursor-pointer place-items-center">
                             <input
                               type="checkbox"
                               aria-label="Chọn tất cả nguyên liệu đang dùng ở trang này"
                               checked={all}
+                              // Đã chọn một phần → dấu gạch ngang (React không có thuộc tính indeterminate, gán qua ref).
+                              ref={(el) => {
+                                if (el) el.indeterminate = some;
+                              }}
                               disabled={ids.length === 0}
                               onChange={() => setPicked((p) => (all ? p.filter((x) => !ids.includes(x)) : [...new Set([...p, ...ids])]))}
                               className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
@@ -199,10 +211,15 @@ export function IngredientsPage() {
                         }}
                       >
                         {it.status === 'active' ? (
-                          <label className="-m-2 grid h-8 w-8 cursor-pointer place-items-center">
+                          <label className="-m-3.5 grid h-11 w-11 cursor-pointer place-items-center">
                             <input type="checkbox" aria-label={`Chọn ${it.name}`} checked={picked.includes(it.id)} onChange={() => toggle(it.id)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
                           </label>
-                        ) : null}
+                        ) : (
+                          // Bàn giao 4.4a: ngừng sử dụng → ô tick khóa kèm lời giải thích, không để trống.
+                          <span className="-m-3.5 grid h-11 w-11 place-items-center" title="Nguyên liệu đã ngừng sử dụng, không đặt mua được">
+                            <input type="checkbox" disabled aria-label={`${it.name}: đã ngừng sử dụng, không đặt mua được`} className="h-4 w-4 cursor-not-allowed opacity-50" />
+                          </span>
+                        )}
                       </Td>
                       <Td className="hidden font-mono text-[12.5px] font-semibold xl:table-cell">{it.code}</Td>
                       {/* Tên là link: bàn phím Tab tới rồi Enter để mở chi tiết; chuột bấm chỗ nào trên dòng cũng mở. */}

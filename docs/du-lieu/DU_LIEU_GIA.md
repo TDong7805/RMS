@@ -69,7 +69,7 @@ Các file `db/dev` tính ngày giờ theo **lúc tạo CSDL**. Muốn số liệ
 
 ## C. Chưa có (không giả, nhưng còn thiếu)
 
-| Chức năng | Ghi chú |
-|---|---|
-| Cấu hình mô hình AI (nhà cung cấp, model, nhiệt độ, tên biến chứa API key) | Có bảng `ai_model_config` + quyền `ai.config`, chưa có giao diện. Làm cùng phần bot trả lời khách. Không lưu API key thật trong CSDL |
-| Tin tức / bài viết trên website khách hàng | Website (V24) đã có thực đơn, album, liên hệ, đặt bàn qua `/api/public/site/**`; **chưa có trang tin tức** (`/tin-tuc` để dành). Dữ liệu sẵn ở `posts` (có `slug`, trạng thái xuất bản) |
+Hiện không còn mục nào. Hai mục trước đây đã có:
+
+- Cấu hình mô hình AI: trang Chatbot AI → phần cấu hình Gemini (`features/chatbot/AiModelCard.tsx`). API key không lưu trong CSDL, chỉ lưu tên biến môi trường.
+- Tin tức trên website khách hàng: trang `/tin-tuc`, lấy bài đã xuất bản từ bảng `posts`.

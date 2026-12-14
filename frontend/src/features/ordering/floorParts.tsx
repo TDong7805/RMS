@@ -15,16 +15,17 @@ export const CELL = 128; // px ở mức 100%
 
 export type TableState = 'available' | 'reserved' | 'occupied' | 'ready' | 'calling' | 'confirm' | 'payment' | 'late' | 'inactive';
 
+// Bàn giao 4.4c: nền có chữ trắng phải đạt tương phản ≥ 4,5:1 (xanh lá / cam / xám đổi sang bậc đậm hơn cùng tông).
 export const STATE: Record<TableState, { label: string; bg: string; fg: string }> = {
   available: { label: 'Trống', bg: '#e9edf1', fg: '#5b6673' },
   reserved: { label: 'Đặt trước', bg: '#7c3aed', fg: '#ffffff' },
   occupied: { label: 'Có khách', bg: '#2563eb', fg: '#ffffff' },
-  ready: { label: 'Món chờ mang ra', bg: '#16a34a', fg: '#ffffff' },
-  calling: { label: 'Khách nhắn', bg: '#f97316', fg: '#ffffff' },
+  ready: { label: 'Món chờ mang ra', bg: '#15803d', fg: '#ffffff' },
+  calling: { label: 'Khách nhắn', bg: '#c2410c', fg: '#ffffff' },
   confirm: { label: 'Chờ xác nhận', bg: '#db2777', fg: '#ffffff' },
   payment: { label: 'Chờ thanh toán', bg: '#eab308', fg: '#1f1600' },
   late: { label: 'Quá giờ', bg: '#dc2626', fg: '#ffffff' },
-  inactive: { label: 'Ngưng sử dụng', bg: '#9ca3af', fg: '#ffffff' },
+  inactive: { label: 'Ngưng sử dụng', bg: '#6b7280', fg: '#ffffff' },
 };
 /** Tên trạng thái món — dùng chung sơ đồ thu ngân, trang đơn, khu phục vụ (#30: trước mỗi nơi gọi một kiểu). */
 export const ITEM_LABEL: Record<OrderItemStatus, string> = {
@@ -435,7 +436,7 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
           </span>
         ) : null}
         {t.order?.readyCount ? (
-          <span className="absolute grid place-items-center rounded-full bg-[#16a34a] font-mono font-bold text-white ring-2 ring-white" style={{ right: -6 * zoom, bottom: -6 * zoom, width: Math.max(20, 18 * zoom), height: Math.max(20, 18 * zoom), fontSize: Math.max(12, 10 * zoom) }} title={`${t.order.readyCount} món chờ mang ra`}>
+          <span className="absolute grid place-items-center rounded-full bg-[#15803d] font-mono font-bold text-white ring-2 ring-white" style={{ right: -6 * zoom, bottom: -6 * zoom, width: Math.max(20, 18 * zoom), height: Math.max(20, 18 * zoom), fontSize: Math.max(12, 10 * zoom) }} title={`${t.order.readyCount} món chờ mang ra`}>
             {t.order.readyCount}
           </span>
         ) : null}

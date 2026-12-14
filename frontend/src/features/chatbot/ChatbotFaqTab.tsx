@@ -17,7 +17,7 @@ import type { Faq, FaqCategory, FaqInput, UnansweredQuestion } from '@/types';
 
 type ModalState = { open: boolean; faq: Faq | null; preset?: UnansweredQuestion };
 
-/** Luồng C — Quản lý FAQ: thêm/sửa/xóa, phân loại danh mục, include “Xem câu hỏi chưa giải đáp”. */
+/** Luồng C — Câu hỏi thường gặp: thêm/sửa/xóa, phân loại danh mục, include “Xem câu hỏi chưa giải đáp”. */
 export function ChatbotFaqTab() {
   const query = useFaqs();
   const unanswered = useUnanswered();

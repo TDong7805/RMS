@@ -534,3 +534,11 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - bổ sung 77 nguyên liệu còn thiếu, kèm giá nhà cung cấp và công thức: giờ có 106 nguyên liệu, 319 dòng công thức, mọi món đang bán đều có công thức;
   - nạp 1.329 đơn, 1,56 tỷ; sổ kho khớp tồn, không tồn âm.
 
+
+#### Việc nhỏ theo bàn giao 4.4 (13/12/2026)
+- **4.4a Nguyên liệu:** ô "chọn tất cả" có trạng thái một phần (dấu gạch ngang, gán `indeterminate` qua `ref`); dòng ngừng sử dụng có ô tick khóa kèm lời giải thích; dòng chữ xám "Đang xếp theo tình trạng tồn: gấp nhất trước (Hết hàng → Sắp hết → Đủ hàng)" khi đang xếp theo cột này; vùng bấm ô tick 44px (`h-11 w-11`, lề âm `-m-3.5` để dòng không cao thêm).
+- **4.4b Chấm công:** nút "Chỉ thiếu giờ ra" (lọc trên trình duyệt, số 3 ô thống kê tính theo phần đang lọc); bấm tiêu đề cột Nhân viên / Ngày / Giờ ra / Số giờ để xếp (`SortTh`); "Tổng giờ theo nhân viên" xếp người thiếu giờ ra lên đầu, sau đó theo tên; thao tác dòng theo quy tắc B8 (`RowActions quiet`: nút Sửa mờ, Xóa trong menu ⋯) — hết nút đỏ ở mọi dòng.
+- **4.4c Sơ đồ bàn** (`floorParts.tsx`, dùng chung Thu ngân / Phục vụ / Quản lý): Món chờ mang ra `#16a34a` → `#15803d` (cả chấm đếm), Khách nhắn `#f97316` → `#c2410c`, Ngưng sử dụng `#9ca3af` → `#6b7280`; chữ trắng đạt ≥ 4,5:1.
+- **4.4e Tài liệu:** `DU_LIEU_GIA.md` mục C bỏ 2 dòng đã cũ (cấu hình AI, trang tin tức đã có); `CodeUC_QLNH.docx` đổi "Quản lý FAQ" → "Câu hỏi thường gặp" (4 chỗ, gồm chú thích 2 sơ đồ — chữ bên trong ảnh sơ đồ chưa đổi); ghi chú đầu `ChatbotFaqTab.tsx` đổi theo.
+- **4.2 (một phần):** bỏ link "Đăng nhập nhân viên" ở chân trang website (`SiteFooter.tsx`) — đúng quy tắc trang đăng nhập và website không dẫn sang nhau. Giới hạn số lần thử sai + thông báo lỗi chung khi đăng nhập đã có sẵn (`LoginAttemptService`).
+- Chưa chụp kiểm 1440 / 1024 trên trình duyệt (máy làm không có công cụ chụp); không đổi API nên không thêm bước test API.
