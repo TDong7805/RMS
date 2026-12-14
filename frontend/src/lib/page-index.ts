@@ -1,10 +1,16 @@
 import type { PageSuggestion } from '@/types';
 
+/**
+ * Danh sách trang của từng khu cho ô tìm kiếm (Ctrl K) và breadcrumb — cấu hình giao diện, phải khớp routes.tsx
+ * (trước 14/12/2026 nằm ở src/mocks/notifications.ts). Riêng *RecentPaths là danh sách "truy cập gần đây" ban đầu,
+ * chỉ giữ trong bộ nhớ của thẻ trình duyệt (api/search.ts).
+ */
+
 export const pageSuggestions: PageSuggestion[] = [
   // #44: tên trùng với thanh bên (không còn "Quản lý…", "Danh sách…").
   { id: 'dashboard', label: 'Tổng quan', context: 'Doanh thu, món bán chạy', path: '/quan-ly' },
   { id: 'reservation-history', label: 'Lịch đặt bàn', context: 'Vận hành', path: '/quan-ly/dat-ban/lich-su' },
-  { id: 'reports', label: 'Xem số liệu', context: 'Hóa đơn, món hủy, chấm công, lương, tồn kho, phiếu mua', path: '/quan-ly/so-lieu' },
+  { id: 'reports', label: 'Xem số liệu', context: 'Hóa đơn, kết ca, món hủy, chấm công, lương, tồn kho, phiếu mua', path: '/quan-ly/so-lieu' },
   { id: 'table-list', label: 'Sơ đồ bàn', context: 'Tầng, khu vực, bàn', path: '/quan-ly/khu-vuc-ban' },
   { id: 'dish-list', label: 'Món ăn', context: 'Thực đơn', path: '/quan-ly/mon-an' },
   { id: 'dish-sets', label: 'Set menu', context: 'Thực đơn', path: '/quan-ly/mon-an/set-menu' },
@@ -37,7 +43,7 @@ export const recentPagePaths: string[] = [
 
 /* ---------------------------------------------------------------- Khu Quản lý kho */
 
-/** [FAKE-DATA] Trang của khu Kho cho ô tìm kiếm (khớp warehouseMenuGroups). */
+/** Trang của khu Kho cho ô tìm kiếm (khớp warehouseMenuGroups). */
 export const warehousePageSuggestions: PageSuggestion[] = [
   { id: 'kho-dashboard', label: 'Tổng quan kho', context: 'Kho', path: '/kho' },
   { id: 'kho-ingredient-list', label: 'Nguyên liệu', context: 'Danh mục', path: '/kho/nguyen-lieu' },
@@ -63,6 +69,7 @@ export const cashierPageSuggestions: PageSuggestion[] = [
   { id: 'tn-order-list', label: 'Đơn hàng', context: 'Bán hàng', path: '/thu-ngan/don-hang' },
   { id: 'tn-requests', label: 'Yêu cầu của khách', context: 'Bán hàng', path: '/thu-ngan/yeu-cau' },
   { id: 'tn-invoices', label: 'Hóa đơn', context: 'Bán hàng', path: '/thu-ngan/hoa-don' },
+  { id: 'tn-cash', label: 'Kết ca, kiểm két', context: 'Bán hàng', path: '/thu-ngan/ket-ca' },
   { id: 'tn-notifications', label: 'Thông báo', context: 'Hệ thống', path: '/thu-ngan/thong-bao' },
 ];
 

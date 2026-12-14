@@ -25,7 +25,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { matchesKeyword } from '@/lib/normalize';
-import { BusinessError, ValidationError } from '@/lib/mock';
+import { BusinessError, ValidationError } from '@/lib/common';
 import { formatQty, INGREDIENT_GROUP_KEYS, INGREDIENT_GROUPS, STOCKTAKE_EVENT, STOCK_LOCATION, STOCKTAKE_REASON, STOCKTAKE_SCOPE } from './labels';
 import { formatMoneyInput, InfoItem, parseMoney, parseQty, RowError } from './parts';
 import { useIngredientOptions, wk } from './queries';

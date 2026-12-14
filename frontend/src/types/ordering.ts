@@ -27,6 +27,8 @@ export interface OrderItem {
   /** Người xác nhận món (phục vụ xác nhận đơn khách, hoặc người gọi hộ) — người chịu trách nhiệm. */
   confirmedBy: string | null;
   confirmedAt: string | null;
+  /** V41: món hủy lúc bếp đang làm / đã xong (không cộng lại kho); null = hủy trước khi làm. */
+  cancelStage: 'cooking' | 'done' | null;
 }
 
 /** Set khách đã gọi trong đơn: price = giá set lúc gọi; activeTotal = tổng món con chưa hủy. */
@@ -78,6 +80,8 @@ export interface QrTableInfo {
   invoice: QrInvoice | null;
   /** Vừa thanh toán xong (15 phút, bàn chưa có đơn mới). */
   paid: { code: string; total: number; paidAt: string } | null;
+  /** V39: nhà hàng bật "Khách nhập mã bàn" và bàn đang có lượt khách — hỏi mã 4 số trước khi gửi món / nhắn / thanh toán. */
+  tableCodeRequired: boolean;
 }
 
 export interface MenuCategory {
@@ -211,7 +215,7 @@ export interface KitchenQueue {
   categories: { id: string; name: string }[];
 }
 
-export type KitchenCancelReason = 'out_of_stock' | 'bad_quality' | 'other';
+export type KitchenCancelReason = 'out_of_stock' | 'bad_quality' | 'made_wrong' | 'other';
 
 export interface SoldOutDish {
   id: string;
@@ -392,6 +396,8 @@ export interface CashierOrderDetail {
   invoice: { id: string; code: string; status: InvoiceStatus; total: number } | null;
   /** Số khách thu ngân nhập (null = chưa nhập). */
   guests: number | null;
+  /** V39: mã bàn 4 số của lượt khách — chỉ có khi đơn đang mở và nhà hàng bật "Khách nhập mã bàn". */
+  tablePin: string | null;
 }
 
 export type CashierCancelReason = 'changed_mind' | 'wrong_order' | 'left' | 'other';
@@ -482,6 +488,11 @@ export interface Invoice {
   /** KT-08: giá bán đã gồm VAT vatPercent% — vatIncluded là phần thuế trong tổng (chỉ để in). */
   vatPercent: number;
   vatIncluded: number;
+  /** V42: số tiền thu ngân tự giảm được (cashierMaxPercent% tạm tính); giảm hơn cần mã duyệt của Quản lý. */
+  cashierMaxDiscount: number;
+  cashierMaxPercent: number;
+  /** V42: Quản lý đã duyệt mức giảm (bằng mã tại quầy, hoặc tự giảm ở Xem số liệu); null = thu ngân tự giảm / không giảm. */
+  discountApprovedBy: string | null;
 }
 
 /** KT-09: thu ngân chọn làm người thu tiền ở màn quầy dùng chung. */
@@ -531,4 +542,63 @@ export interface BankAccount {
   accountNo: string;
   accountName: string;
   configured: boolean;
+}
+
+/* ---------------------------------------------------------------- V40: kết ca, kiểm két */
+
+export type CashSessionStatus = 'open' | 'closed';
+
+export interface CashSession {
+  id: string;
+  code: string;
+  status: CashSessionStatus;
+  openedBy: string | null;
+  openedAt: string;
+  openingCash: number;
+  openNote: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+  /** Tiền mặt đã thu trong ca (ca đang mở: tính tới lúc này). */
+  cashSales: number;
+  /** Tiền phải có trong két = đầu ca + đã thu. */
+  expectedCash: number;
+  countedCash: number | null;
+  /** Đếm được − phải có: âm = thiếu, dương = thừa. */
+  difference: number | null;
+  closeNote: string | null;
+  paymentCount: number;
+}
+
+export interface CashSessionCurrent {
+  session: CashSession | null;
+  /** Số tiền đếm được lúc kết ca trước — gợi ý tiền đầu ca. */
+  lastCounted: number | null;
+  /** Tiền mặt thu hôm nay lúc chưa mở ca két. */
+  outsideToday: number;
+}
+
+export interface CashSessionPayment {
+  invoiceId: string;
+  invoiceCode: string;
+  tableCode: string;
+  amount: number;
+  cashGiven: number | null;
+  paidAt: string;
+  receivedBy: string | null;
+  invoiceStatus: InvoiceStatus;
+  /** Nằm trong tiền phải có: hóa đơn hủy trước lúc kết ca thì không; hủy sau khi kết ca thì số đã chốt vẫn tính. */
+  counted: boolean;
+}
+
+export interface CashSessionDetail {
+  session: CashSession;
+  payments: CashSessionPayment[];
+}
+
+export interface CashSessionList {
+  items: CashSession[];
+  count: number;
+  totalShort: number;
+  totalOver: number;
+  outsideCash: number;
 }

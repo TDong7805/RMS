@@ -9,7 +9,7 @@ import { SettingRow, SettingsSaveBar, SettingsSection } from '@/components/commo
 import { Skeleton } from '@/components/common/Skeleton';
 import { getBankAccount, saveBankAccount } from '@/api/ordering';
 import { useDraft } from '@/hooks/use-draft';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 
 /** Mã ngân hàng (BIN Napas) phổ biến để tạo mã QR chuyển khoản VietQR. */
 export const BANKS: { bin: string; name: string }[] = [

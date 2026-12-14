@@ -6,7 +6,7 @@ import { getTableChat, readTableChat, sendTableChat } from '@/api/ordering';
 import { Button } from '@/components/common/Button';
 import { controlClass } from '@/components/common/Form';
 import { cn } from '@/lib/cn';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import type { StaffChat } from '@/types';
 
 /*

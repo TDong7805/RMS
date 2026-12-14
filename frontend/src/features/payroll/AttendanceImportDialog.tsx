@@ -7,7 +7,7 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Segmented } from '@/components/common/Segmented';
 import { downloadAttendanceErrors, downloadAttendanceTemplate, importAttendance, previewAttendanceFile } from '@/api/payroll';
-import { downloadBlob, ValidationError } from '@/lib/mock';
+import { downloadBlob, ValidationError } from '@/lib/common';
 import { cn } from '@/lib/cn';
 import type { AttendancePreview, ImportResult, PreviewLine, RawAttendanceLine } from '@/types';
 

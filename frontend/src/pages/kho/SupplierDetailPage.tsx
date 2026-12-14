@@ -19,7 +19,7 @@ import { formatQty, formatSpec, PAYMENT_METHOD, SUPPLIER_STOP_REASON } from '@/f
 import { ActiveBadge, InfoItem } from '@/features/warehouse/parts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import { matchesKeyword } from '@/lib/normalize';
 import type { LinkStatus, Supplier, SupplierLink } from '@/types';
 

@@ -5,7 +5,7 @@ import {
   warehouseRecentPaths,
   cashierPageSuggestions,
   cashierRecentPaths,
-} from '@/mocks/notifications';
+} from '@/lib/page-index';
 import { matchesKeyword } from '@/lib/normalize';
 import type { AreaKey } from '@/lib/areas';
 import type { PageSuggestion } from '@/types';
@@ -24,7 +24,7 @@ export function pagesOf(area: AreaKey): PageSuggestion[] {
 
 /**
  * [BACKEND-TODO] Tìm kiếm trang theo từ khoá (khớp cả tên mục cha và mục con, bỏ dấu):
- * hiện dùng dữ liệu giả ở src/mocks/notifications.ts. Khi có backend: thay thân hàm
+ * danh sách trang lấy từ lib/page-index.ts. Khi có backend: thay thân hàm
  * searchPages bằng gọi API GET /api/search/pages?q={keyword}, giữ nguyên kiểu trả về
  * PageSuggestion[] — backend lọc theo quyền truy cập thật của tài khoản (không cần tham số area).
  */
@@ -37,7 +37,7 @@ export async function searchPages(keyword: string, area: AreaKey = 'manager'): P
 }
 
 /**
- * [BACKEND-TODO] Trang truy cập gần đây: hiện dùng dữ liệu giả ở src/mocks/notifications.ts.
+ * [BACKEND-TODO] Trang truy cập gần đây: danh sách ban đầu ở lib/page-index.ts, chỉ giữ trong bộ nhớ.
  * Khi có backend: thay thân hàm getRecentPages bằng gọi API GET /api/search/recent,
  * giữ nguyên kiểu trả về PageSuggestion[] (lịch sử thật theo tài khoản).
  */

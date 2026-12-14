@@ -10,7 +10,9 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -28,14 +30,20 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * GET  /api/public/qr/{token}/stream             SSE: báo khi đơn của bàn thay đổi
  * GET  /api/public/qr/{token}/assistant          trợ lý gọi món: tên, ảnh, lời chào, câu gợi ý, đang bật (Quản lý Chatbot)
  * POST /api/public/qr/{token}/assistant          hỏi trợ lý (dựa trên luật) {message, history, shown, cart}
+ *
+ * V39 (KT-14): khi bật "Khách nhập mã bàn", các lệnh POST gửi món / hủy món / nhắn / yêu cầu & hủy thanh toán phải kèm header
+ * X-Table-Code = mã 4 số của lượt khách (TableCodeGuard). Thiếu / sai → 403; đoán quá nhiều → 429. TableInfo.tableCodeRequired
+ * báo trước cho trang khách để hỏi mã.
  */
 @RestController
 public class QrOrderingController {
     private final QrOrderingService service;
     private final LiveEvents live;
     private final MenuAssistant assistant;
+    private final TableCodeGuard tableCodes;
 
-    public QrOrderingController(QrOrderingService service, LiveEvents live, MenuAssistant assistant) {
+    public QrOrderingController(QrOrderingService service, LiveEvents live, MenuAssistant assistant, TableCodeGuard tableCodes) {
+        this.tableCodes = tableCodes;
         this.service = service;
         this.live = live;
         this.assistant = assistant;
@@ -67,17 +75,23 @@ public class QrOrderingController {
     }
 
     @PostMapping("/api/public/qr/{token}/orders")
-    public OrderView send(@PathVariable String token, @RequestBody SendInput in) {
+    public OrderView send(@PathVariable String token, @RequestBody SendInput in,
+                          @RequestHeader(value = TableCodeGuard.HEADER, required = false) String code, HttpServletRequest req) {
+        guard(token, code, req);
         return service.send(token, in);
     }
 
     @PostMapping("/api/public/qr/{token}/items/{id}/cancel")
-    public OrderView cancel(@PathVariable String token, @PathVariable String id) {
+    public OrderView cancel(@PathVariable String token, @PathVariable String id,
+                            @RequestHeader(value = TableCodeGuard.HEADER, required = false) String code, HttpServletRequest req) {
+        guard(token, code, req);
         return service.cancelItem(token, id);
     }
 
     @PostMapping("/api/public/qr/{token}/messages")
-    public TableInfo sendMessage(@PathVariable String token, @RequestBody TableMessageService.SendInput in) {
+    public TableInfo sendMessage(@PathVariable String token, @RequestBody TableMessageService.SendInput in,
+                                 @RequestHeader(value = TableCodeGuard.HEADER, required = false) String code, HttpServletRequest req) {
+        guard(token, code, req);
         return service.sendMessage(token, in);
     }
 
@@ -87,13 +101,22 @@ public class QrOrderingController {
     }
 
     @PostMapping("/api/public/qr/{token}/payment-request")
-    public TableInfo requestPayment(@PathVariable String token, @RequestBody ServiceRequestService.PaymentInput in) {
+    public TableInfo requestPayment(@PathVariable String token, @RequestBody ServiceRequestService.PaymentInput in,
+                                    @RequestHeader(value = TableCodeGuard.HEADER, required = false) String code, HttpServletRequest req) {
+        guard(token, code, req);
         return service.requestPayment(token, in);
     }
 
     @PostMapping("/api/public/qr/{token}/requests/{id}/cancel")
-    public TableInfo cancelRequest(@PathVariable String token, @PathVariable String id) {
+    public TableInfo cancelRequest(@PathVariable String token, @PathVariable String id,
+                                   @RequestHeader(value = TableCodeGuard.HEADER, required = false) String code, HttpServletRequest req) {
+        guard(token, code, req);
         return service.cancelRequest(token, id);
+    }
+
+    /** Kiểm mã bàn của lượt khách (chỉ khi đã bật cấu hình và bàn đang có đơn mở). IP lấy như AuditService (proxy tin cậy). */
+    private void guard(String token, String code, HttpServletRequest req) {
+        tableCodes.check(service.table(token), code, req.getRemoteAddr());
     }
 
     @GetMapping(value = "/api/public/qr/{token}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

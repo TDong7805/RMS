@@ -44,6 +44,11 @@ node backend/database/mau-2-thang/nap-mau.mjs --db rms_db     # sao lưu rms_db 
 node backend/database/mau-2-thang/nap-mau.mjs --chi-ghi x.sql # chỉ ghi câu lệnh ra file
 ```
 
+- **Tự nạp khi tạo CSDL mới** (từ 14/12/2026, `com.rms.storage.SampleDataAutoLoader`): chạy backend profile `dev` trên một
+  CSDL **trống** thì sau khi Flyway tạo xong, backend tự gọi lệnh này một lần (cần Node.js 18+, mất khoảng 1 phút, log có
+  dòng `[mẫu 2 tháng]`). Không nạp khi: CSDL đã có bảng (kể cả `rms_db` cũ), tên CSDL bắt đầu bằng `rms_test` (bộ test API
+  dùng dữ liệu mẫu cũ), hoặc đặt `RMS_MAU_2_THANG=false`. Không có Node hay nạp lỗi thì backend vẫn chạy với dữ liệu mẫu cũ
+  và log ghi lệnh để chạy tay. Muốn số liệu tới hôm nay ở các ngày sau thì vẫn chạy tay lệnh trên.
 - CSDL phải ở bản 37 trở lên (chạy backend một lần trước). Thiếu nguyên liệu / công thức mẫu thì lệnh tự bổ sung ("chỉ thêm khi còn thiếu").
 - `.\dev.ps1 -ResetTest` tự chạy lệnh này sau khi backend lên.
 - Tham số (giờ đông khách, hệ số thứ, cỡ nhóm, đặt trước mấy ngày, mưa) ở `mau-2-thang/tham-so.json`, đo từ dữ liệu nhà hàng thật

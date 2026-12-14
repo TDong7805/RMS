@@ -8,7 +8,7 @@ import { AuthField } from '@/components/auth/AuthField';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/common/Button';
 import { AUTH_KEY, useAuth, useLogout } from '@/lib/auth';
-import { isValidationError } from '@/lib/mock';
+import { isValidationError } from '@/lib/common';
 
 const RULE = 'Từ 8 đến 64 ký tự, gồm cả chữ và số.';
 

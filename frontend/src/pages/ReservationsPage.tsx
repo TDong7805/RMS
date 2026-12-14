@@ -15,7 +15,7 @@ import { useAreas, useReservation, useReservationSummary, useReservations, useTa
 import { useDebounced } from '@/hooks/use-debounced';
 import { RESERVATION_PAGE_SIZE } from '@/api/reservations';
 import { RESERVATION_STATUS } from '@/lib/labels';
-import { toDateKey } from '@/lib/mock';
+import { toDateKey } from '@/lib/common';
 import { cn } from '@/lib/cn';
 import type { Reservation, ReservationFilter, ReservationStatus } from '@/types';
 

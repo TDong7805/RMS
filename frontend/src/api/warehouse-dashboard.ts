@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import { toDateKey } from '@/lib/mock';
+import { toDateKey } from '@/lib/common';
 import type { StockSummaryFilter, StockSummaryPage, WarehouseDashboard, WarehouseRange } from '@/types';
 
 /** Kỳ thống kê → khoảng ngày (YYYY-MM-DD). */

@@ -1,5 +1,5 @@
 import axios, { type AxiosError } from 'axios';
-import { BusinessError, ValidationError } from '@/lib/mock';
+import { BusinessError, ValidationError } from '@/lib/common';
 
 /**
  * Client gọi backend Spring Boot. Khi chạy `npm run dev`, Vite proxy chuyển /api → http://localhost:8080

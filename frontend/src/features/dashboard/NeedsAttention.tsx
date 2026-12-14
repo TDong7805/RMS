@@ -6,7 +6,7 @@ import { Card } from '@/components/common/Card';
 import { useReservationSummary } from '@/features/management/queries';
 import { FACE_KEYS, getFaces } from '@/api/attendance-admin';
 import { getPayrollPeriods } from '@/api/payroll';
-import { toDateKey } from '@/lib/mock';
+import { toDateKey } from '@/lib/common';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 

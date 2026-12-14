@@ -74,7 +74,7 @@ public class SecurityConfig {
                 // #13: Quản lý CHỈ XEM (GET) hóa đơn, đơn / món hủy, chấm công, bảng lương, tồn kho, phiếu mua —
                 // không thêm / sửa / xóa (các phương thức khác vẫn theo luật bên dưới).
                 .requestMatchers(HttpMethod.GET, "/api/thu-ngan/invoices", "/api/thu-ngan/invoices/*",
-                    "/api/thu-ngan/orders", "/api/thu-ngan/orders/*")
+                    "/api/thu-ngan/orders", "/api/thu-ngan/orders/*", "/api/thu-ngan/cash-sessions", "/api/thu-ngan/cash-sessions/*")
                     .hasAnyAuthority("CASHIER_SCREEN", "ROLE_MANAGER")
                 .requestMatchers(HttpMethod.GET, "/api/thu-ngan/attendance", "/api/thu-ngan/employees", "/api/thu-ngan/payroll",
                     "/api/thu-ngan/payroll/*", "/api/thu-ngan/payroll/*/lines/*/payslip")

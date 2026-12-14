@@ -16,7 +16,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { cn } from '@/lib/cn';
 import { ROLES, ROLE_KEYS, WEEKDAYS_SHORT } from '@/lib/labels';
 import { formatDayMonth } from '@/lib/format';
-import { errorMessage, fromDateKey, toDateKey } from '@/lib/mock';
+import { errorMessage, fromDateKey, toDateKey } from '@/lib/common';
 import { roleGaps, shiftSpan, spansLabel, type RoleGap } from '@/features/management/shiftCoverage';
 import type { Employee, RoleKey, Shift, ShiftAssignment, ShiftInput } from '@/types';
 

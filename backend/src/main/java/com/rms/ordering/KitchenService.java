@@ -28,7 +28,7 @@ public class KitchenService {
     static final int UNDO_MINUTES = 30;
     static final int CHANGED_MINUTES = 10;
     static final Map<String, String> CANCEL_REASONS = Map.of(
-        "out_of_stock", "Hết nguyên liệu", "bad_quality", "Nguyên liệu không đạt", "other", "Khác");
+        "out_of_stock", "Hết nguyên liệu", "bad_quality", "Nguyên liệu không đạt", "made_wrong", "Làm hỏng / làm sai", "other", "Khác");
 
     public record KItem(String id, String orderId, String orderCode, String tableId, String tableCode, String areaName,
                         int batchNo, String dishId, String dishName, String categoryId, String categoryName, int qty,
@@ -109,7 +109,7 @@ public class KitchenService {
         List<KItem> recent = items("WHERE o.status = 'open' AND oi.status = 'done' ORDER BY oi.completed_at LIMIT 60");
         List<KItem> changed = items("""
             WHERE o.status = 'open' AND oi.status = 'cancelled' AND oi.cancel_source IN ('customer','cashier')
-              AND oi.cancelled_at >= ? AND oi.started_at IS NULL ORDER BY oi.cancelled_at DESC
+              AND oi.cancelled_at >= ? AND (oi.started_at IS NULL OR oi.cancel_stage IS NOT NULL) ORDER BY oi.cancelled_at DESC
             """, Times.now().minusMinutes(CHANGED_MINUTES));
         int pending = (int) active.stream().filter(i -> "pending".equals(i.status())).count();
         int doneToday = jdbc.sql("SELECT COUNT(*) FROM order_items WHERE completed_at >= ?").param(Times.today().atStartOfDay())
@@ -267,7 +267,10 @@ public class KitchenService {
         return queue();
     }
 
-    /** UC-BEP-04: hủy món Chờ chế biến (hết nguyên liệu…), báo thu ngân; có thể đánh dấu món tạm hết. */
+    /**
+     * UC-BEP-04: hủy món Chờ chế biến (hết nguyên liệu…), báo thu ngân; có thể đánh dấu món tạm hết.
+     * V41: hủy được cả món Đang chế biến (làm hỏng, hết nguyên liệu giữa chừng…) — ghi "hủy sau khi làm", KHÔNG cộng lại kho.
+     */
     @Transactional
     public Queue cancel(String idText, CancelInput in) {
         String reasonKey = Vi.trim(in.reason());
@@ -277,12 +280,18 @@ public class KitchenService {
         if ("other".equals(reasonKey) && note.isEmpty()) v.add("note", "Vui lòng nhập lý do");
         if (note.length() > 200) v.add("note", "Lý do tối đa 200 ký tự");
         v.throwIfAny();
+        // Khóa bàn trước món (cùng thứ tự với lập hóa đơn / thu tiền).
+        core.lockTable(core.tableOfItem(Ids.parse(idText, "Không tìm thấy món")));
         Row r = lock(List.of(idText)).get(0);
         if ("cancelled".equals(r.status())) throw new BusinessException("Món đã bị hủy");
-        if (!"pending".equals(r.status())) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
+        boolean cooking = "cooking".equals(r.status());
+        if (!"pending".equals(r.status()) && !cooking) {
+            throw new BusinessException("Món đã xong, bếp không hủy được. Nhờ thu ngân hủy nếu khách không dùng.");
+        }
+        if (cooking && core.isLocked(r.orderId())) throw new BusinessException("Bàn " + r.tableCode() + " đã lập hóa đơn, không hủy món được");
         String reason = "other".equals(reasonKey) ? note : CANCEL_REASONS.get(reasonKey) + (note.isEmpty() ? "" : ": " + note);
-        jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'kitchen', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, userId(), Times.now(), r.id()).update();
+        jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'kitchen', cancel_reason = ?, cancel_stage = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
+            .params(reason, cooking ? "cooking" : null, userId(), Times.now(), r.id()).update();
         kitchenStock.restoreCancelled(r.orderId(), userId());
         if (Boolean.TRUE.equals(in.markSoldOut())) {
             jdbc.sql("UPDATE dishes d JOIN order_items oi ON oi.dish_id = d.id SET d.sold_out_date = ?, d.sold_out_by = ? WHERE oi.id = ?")
@@ -295,7 +304,8 @@ public class KitchenService {
         for (long w : duty.waitersFor(areaId, Times.now())) {
             notifications.sendToUser("kitchen", title, reason + " — báo lại cho khách", "orders", r.orderId(), w);
         }
-        audit.log("kitchen", "Hủy món", "Hủy " + r.dishName() + " – bàn " + r.tableCode() + ": " + reason, "order_items", r.id());
+        audit.log("kitchen", cooking ? "Hủy món đang làm" : "Hủy món", "Hủy " + r.dishName() + " – bàn " + r.tableCode()
+            + (cooking ? " (đang chế biến, không cộng lại kho)" : "") + ": " + reason, "order_items", r.id());
         publish(List.of(r));
         return queue();
     }

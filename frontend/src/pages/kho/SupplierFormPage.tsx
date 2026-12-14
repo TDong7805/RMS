@@ -19,7 +19,7 @@ import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { PaymentMethod, SupplierInput, SupplierLinkInput } from '@/types';
 import { focusFirstError } from '@/lib/focusFirstError';
 

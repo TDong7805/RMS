@@ -8,7 +8,7 @@ import { Segmented } from '@/components/common/Segmented';
 import { Field, TextArea, TextInput, ToggleRow } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import { api } from '@/lib/http';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 
 export interface AiConfig {
   enabled: boolean; provider: string; modelName: string; temperature: number; maxTokens: number;

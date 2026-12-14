@@ -22,7 +22,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateOnly } from '@/lib/labels';
 import { enterNext } from '@/lib/enterNext';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { PurchaseOrderInput, PurchaseOrderRow, SupplierLink } from '@/types';
 import { focusFirstError } from '@/lib/focusFirstError';
 

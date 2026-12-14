@@ -20,7 +20,7 @@ import { formatQty, formatSpec, INGREDIENT_GROUPS, STOCK_MOVE } from '@/features
 import { ActiveBadge, dateKeyOffset, InfoItem, StockLevelBadge } from '@/features/warehouse/parts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
-import { BusinessError, fromDateKey } from '@/lib/mock';
+import { BusinessError, fromDateKey } from '@/lib/common';
 import type { Ingredient, StockCardFilter } from '@/types';
 
 type MoveFilter = StockCardFilter['type'];

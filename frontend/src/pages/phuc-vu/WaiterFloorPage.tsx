@@ -26,6 +26,7 @@ import { cn } from '@/lib/cn';
 import type { CashierFloor, CashierOrderDetail, FloorTable, OrderItemStatus } from '@/types';
 import { useWaiterLock } from '@/features/waiter/lock';
 import { confirmLabel, ConfirmItems, useConfirmWithRejects } from '@/features/waiter/ConfirmCard';
+import { TableCodeNote } from '@/features/ordering/TableCodeNote';
 
 const VIEW_KEY = 'rms-waiter-view';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -390,6 +391,7 @@ function WaiterTablePanel({ table: t, floor, onClose }: { table: FloorTable; flo
                 </Button>
               </div>
             ) : null}
+            <TableCodeNote code={d?.tablePin} />
             {payment ? <p className="rounded-[8px] bg-[var(--warning-soft)] p-3 text-[13.5px] text-[var(--marigold-text)]">Khách đã yêu cầu thanh toán — thu ngân đang xử lý hóa đơn.</p> : null}
             {ready.length ? (
               <p className="flex items-center gap-2 rounded-[8px] border border-[var(--success)] bg-[var(--success-soft)] p-3 text-[13.5px] font-semibold text-[var(--success)]">

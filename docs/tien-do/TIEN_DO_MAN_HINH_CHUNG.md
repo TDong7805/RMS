@@ -542,3 +542,16 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
 - **4.4e Tài liệu:** `DU_LIEU_GIA.md` mục C bỏ 2 dòng đã cũ (cấu hình AI, trang tin tức đã có); `CodeUC_QLNH.docx` đổi "Quản lý FAQ" → "Câu hỏi thường gặp" (4 chỗ, gồm chú thích 2 sơ đồ — chữ bên trong ảnh sơ đồ chưa đổi); ghi chú đầu `ChatbotFaqTab.tsx` đổi theo.
 - **4.2 (một phần):** bỏ link "Đăng nhập nhân viên" ở chân trang website (`SiteFooter.tsx`) — đúng quy tắc trang đăng nhập và website không dẫn sang nhau. Giới hạn số lần thử sai + thông báo lỗi chung khi đăng nhập đã có sẵn (`LoginAttemptService`).
 - Chưa chụp kiểm 1440 / 1024 trên trình duyệt (máy làm không có công cụ chụp); không đổi API nên không thêm bước test API.
+
+#### Tự nạp dữ liệu mẫu 2 tháng khi tạo CSDL mới (bàn giao mục 3, 14/12/2026)
+- `backend/.../storage/SampleDataAutoLoader.java` (chỉ profile `dev`): Flyway gặp CSDL **không có bảng nào** thì sau khi tạo xong,
+  backend tự chạy `node backend/database/mau-2-thang/nap-mau.mjs --db <tên> --yes` một lần (khoảng 1 phút, log `[mẫu 2 tháng]`).
+- Không nạp khi:
+  - CSDL đã có bảng, kể cả `rms_db` cũ tạo từ file SQL. Lớp này đếm bảng chứ không chỉ xem lịch sử Flyway, nên không xóa nhầm đơn trên CSDL đang dùng.
+  - Tên CSDL bắt đầu bằng `rms_test` (bộ test API dựa vào dữ liệu mẫu cũ).
+  - Đặt `RMS_MAU_2_THANG=false` (khóa `rms.mau-2-thang.tu-nap` trong `application-dev.properties`).
+- Không có Node hoặc nạp lỗi: chỉ ghi cảnh báo kèm lệnh chạy tay, backend vẫn chạy với dữ liệu mẫu cũ. Bản chạy thật (`prod`) không có lớp này.
+- Đã thử 3 trường hợp:
+  - CSDL mới `rms_mau_kt9`: nạp 1.311 đơn từ 15/10 tới 14/12 trong khoảng 64 giây, không có lỗi trong log.
+  - Khởi động lại trên CSDL đó: không nạp lại.
+  - CSDL mới `rms_test_kt10`: bỏ qua; bộ `02-dat-mon-bep.mjs` đạt 31/31.

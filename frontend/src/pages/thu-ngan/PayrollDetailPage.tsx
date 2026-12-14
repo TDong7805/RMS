@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/common/Skeleton';
 import { getPayroll, getPayslip, recalculatePayroll, updatePayrollLine } from '@/api/payroll';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import { printPayroll, printPayslip } from '@/features/payroll/print';
 import type { PayrollDetail, PayrollLine } from '@/types';
 

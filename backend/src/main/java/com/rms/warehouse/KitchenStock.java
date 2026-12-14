@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
  *
  *  - Trừ lúc món xuống bếp: phục vụ xác nhận món khách gửi, hoặc lúc gửi với món nhân viên gọi hộ / khi tắt bước xác nhận.
  *  - Giữ chỗ: món khách gửi còn chờ xác nhận chưa trừ kho nhưng vẫn tính vào số "còn đặt được", để bàn khác không gọi vượt.
- *  - Hủy món (chỉ hủy được khi bếp chưa làm): cộng lại đúng lượng đã trừ, đọc từ sổ kho theo order_item_id.
+ *  - Hủy món trước khi bếp làm: cộng lại đúng lượng đã trừ, đọc từ sổ kho theo order_item_id.
+ *    Hủy sau khi làm (V41, order_items.cancel_stage) thì KHÔNG cộng lại: nguyên liệu đã dùng là hao hụt.
  *  - Món chưa có công thức: không giới hạn, không trừ kho.
  *  - Khóa dòng nguyên liệu theo thứ tự id (SELECT … FOR UPDATE) để nhiều bàn gửi cùng lúc không vượt tồn, không kẹt khóa.
  */
@@ -175,13 +176,16 @@ public class KitchenStock {
         }
     }
 
-    /** Cộng lại kho cho các món đã hủy của đơn mà trước đó đã trừ kho (gọi sau mọi thao tác hủy món / hủy đơn). */
+    /**
+     * Cộng lại kho cho các món đã hủy của đơn mà trước đó đã trừ kho (gọi sau mọi thao tác hủy món / hủy đơn).
+     * Bỏ qua món hủy sau khi bếp đã làm (cancel_stage có giá trị, V41).
+     */
     public void restoreCancelled(long orderId, Long userId) {
         record Back(long itemId, long ingredientId, BigDecimal qty, String dishName, String orderCode) {}
         List<Back> rows = jdbc.sql("""
                 SELECT s.order_item_id, s.ingredient_id, -SUM(s.kitchen_change) AS back_qty, oi.dish_name, o.code
                 FROM stock_transactions s JOIN order_items oi ON oi.id = s.order_item_id JOIN orders o ON o.id = oi.order_id
-                WHERE oi.order_id = ? AND oi.status = 'cancelled' AND s.move_type IN ('sale','sale_cancel')
+                WHERE oi.order_id = ? AND oi.status = 'cancelled' AND oi.cancel_stage IS NULL AND s.move_type IN ('sale','sale_cancel')
                 GROUP BY s.order_item_id, s.ingredient_id, oi.dish_name, o.code
                 HAVING SUM(s.kitchen_change) < 0
                 ORDER BY s.ingredient_id, s.order_item_id

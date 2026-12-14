@@ -26,7 +26,7 @@ import {
 import { InfoItem } from '@/features/warehouse/parts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { PurchaseCancelReason, PurchaseCloseReason, PurchaseOrderDetail, SupplierPayment } from '@/types';
 
 function reasonLabel(event: string, reason: string | null): string {

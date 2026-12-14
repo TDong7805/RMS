@@ -7,7 +7,7 @@ Có hai loại, khác nhau hoàn toàn:
 
 | Loại | Nằm ở đâu | Mất khi tải lại trang? | Có khi chạy thật? |
 |---|---|---|---|
-| **A. Dữ liệu giả ở giao diện** | `frontend/src/mocks`, một phần `frontend/src/api` | Có — thao tác không lưu đi đâu | Có (đây là phần cần làm tiếp) |
+| **A. Dữ liệu giả ở giao diện** | Một phần `frontend/src/api` (thư mục `src/mocks` đã bỏ 14/12/2026) | Có — thao tác không lưu đi đâu | Có (đây là phần cần làm tiếp) |
 | **B. Dữ liệu mẫu trong CSDL** | `backend/src/main/resources/db/dev` | Không — lưu thật trong MySQL | **Không** — chỉ nạp ở profile `dev` |
 
 Tìm nhanh trong code:
@@ -23,10 +23,11 @@ ls backend/src/main/resources/db/dev                  # loại B
 
 | Trang / chức năng | File | Vì sao còn giả | Cần gì để thay |
 |---|---|---|---|
-| **Ô tìm kiếm — "Trang truy cập gần đây"** | `mocks/notifications.ts` (`recentPagePaths`), `api/search.ts` | Chỉ là tiện ích giao diện | Có thể lưu vào `localStorage` của trình duyệt; không cần backend |
+| **Ô tìm kiếm — "Trang truy cập gần đây"** | `lib/page-index.ts` (`*RecentPaths`), `api/search.ts` | Chỉ là tiện ích giao diện | Có thể lưu vào `localStorage` của trình duyệt; không cần backend |
 
-**Không phải dữ liệu giả** (cấu hình giao diện, giữ nguyên được): cấu trúc menu bên trái (`mocks/menu.ts`), danh sách
-trang cho ô tìm kiếm (`pageSuggestions` trong `mocks/notifications.ts`).
+**Không phải dữ liệu giả** (cấu hình giao diện, giữ nguyên được): cấu trúc menu bên trái (`lib/nav-menu.ts`), danh sách
+trang cho ô tìm kiếm (`*PageSuggestions` trong `lib/page-index.ts`). Hai file này trước nằm ở `src/mocks/menu.ts` và
+`src/mocks/notifications.ts`; `lib/mock.ts` (lớp lỗi, ngày giờ, kiểm tra SĐT / ảnh) đổi tên thành `lib/common.ts`.
 
 ## B. Dữ liệu mẫu trong CSDL (chỉ khi phát triển)
 
@@ -63,8 +64,10 @@ khi làm actor đó.
 | `V4_1__chatbot_mau.sql` | **6 câu hỏi khách hay hỏi mà bot chưa trả lời được** | **Khách hàng** (chat với bot) | Bot ghi / cộng dồn `unanswered_questions` mỗi khi không trả lời được |
 | `V20_1__phuc_vu_khu_vuc_mau.sql` | **Gán khu vực phụ trách** cho các ca phục vụ đã phân ở V3_2: nam.hoang, vy.ngo → Tầng 1 (nay là Sảnh chính), phuc.do → Tầng 2 (nay là Khu gia đình), quynh.ly → Sân vườn, binh.vu → Phòng VIP | **Quản lý** (phân ca kèm khu) | Dùng thật: Quản lý → Quản lý ca làm, chọn khu khi phân ca. Khu không ai trong ca thì yêu cầu gọi nhân viên báo về quầy thu ngân |
 | `V30_1__tai_khoan_man_hinh_chung_mau.sql` | **2 tài khoản màn hình chung** (mật khẩu `Rms@2026`): `khu.thu.ngan` (máy POS quầy thu ngân), `khu.bep` (màn hình bếp) | — (demo) | Dùng thật: Quản lý → Tài khoản → Thêm, chọn vai trò Thu ngân / Nhân viên bếp và bật "Màn hình chung". Tài khoản riêng của thu ngân / bếp chỉ vào Cổng nhân viên |
+| `V42_1__ma_duyet_mau.sql` | **Mã duyệt giảm giá `246810`** của Quản lý `tuan.nguyen` (chỉ lưu bản băm) | **Quản lý** (duyệt giảm giá tại quầy) | Dùng thật: mỗi Quản lý tự đặt mã ở Cấu hình hệ thống → Thanh toán → Giảm giá tại quầy |
 
-Các file `db/dev` tính ngày giờ theo **lúc tạo CSDL**. Muốn số liệu bán hàng / kho / chấm công tới hôm nay: chạy
+Các file `db/dev` tính ngày giờ theo **lúc tạo CSDL**. Từ 14/12/2026, CSDL dev mới tạo (trừ `rms_test*`) được backend tự nạp
+bộ mẫu 2 tháng một lần ngay sau khi tạo (cần Node.js). Những ngày sau, muốn số liệu bán hàng / kho / chấm công tới hôm nay: chạy
 `node backend/database/mau-2-thang/nap-mau.mjs` (xem `backend/database/README.md`), không cần xóa CSDL.
 
 ## C. Chưa có (không giả, nhưng còn thiếu)

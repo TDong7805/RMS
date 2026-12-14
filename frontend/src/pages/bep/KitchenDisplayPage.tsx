@@ -572,7 +572,7 @@ function TableCard({ ticket, index, showKey, now, thresholds, flash, selected, b
                   <span className="text-center text-[18px] font-bold text-[var(--k-danger)] line-through">{i.qty}</span>
                   <div className="min-w-0">
                     <p className="text-[17px] font-semibold text-[var(--k-danger)] line-through">{i.dishName}</p>
-                    <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--k-danger)]">{CANCEL_BY[i.cancelSource ?? ''] ?? 'Đã hủy'} lúc {hhmm(i.cancelledAt)} · không làm món này</p>
+                    <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--k-danger)]">{CANCEL_BY[i.cancelSource ?? ''] ?? 'Đã hủy'} lúc {hhmm(i.cancelledAt)} · {i.startedAt ? 'dừng làm món này' : 'không làm món này'}</p>
                   </div>
                 </li>
               ))}
@@ -631,7 +631,8 @@ function TicketPanel({ ticket, onClose, onDetail, onStart, onComplete, onCancel 
               </div>
               {/* #25: Hủy tách sang trái để không bấm nhầm với Xong khi tay ướt. */}
               <div className="mt-2 flex items-center gap-2 pl-9">
-                {!cooking ? <button type="button" onClick={() => onCancel(i)} className={cn(kBtnGhost, 'text-[var(--k-danger)]')}><X size={17} aria-hidden />Hủy món</button> : null}
+                {/* V41: món đang làm cũng hủy được (làm hỏng, hết nguyên liệu giữa chừng) — nguyên liệu vẫn trừ kho. */}
+                <button type="button" onClick={() => onCancel(i)} className={cn(kBtnGhost, 'text-[var(--k-danger)]')}><X size={17} aria-hidden />Hủy món</button>
                 <span className="flex-1" />
                 {!cooking ? <button type="button" onClick={() => onStart([i.id])} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--k-new-soft)] px-3.5 text-[15px] font-bold text-[var(--k-new-text)]"><Play size={16} fill="currentColor" aria-hidden />Bắt đầu</button> : null}
                 <button type="button" onClick={() => onComplete([i.id])} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[var(--k-done-soft)] px-3.5 text-[15px] font-bold text-[var(--k-done-text)]"><Check size={17} strokeWidth={3} aria-hidden />Xong</button>
@@ -1108,17 +1109,22 @@ function OrderPanel({ orderId, onClose }: { orderId: string; onClose: () => void
   );
 }
 
-const REASONS: { key: KitchenCancelReason; label: string }[] = [
+const REASONS: { key: KitchenCancelReason; label: string; cooking?: boolean }[] = [
   { key: 'out_of_stock', label: 'Hết nguyên liệu' },
   { key: 'bad_quality', label: 'Nguyên liệu không đạt' },
+  { key: 'made_wrong', label: 'Làm hỏng / làm sai', cooking: true },
   { key: 'other', label: 'Khác' },
 ];
 
-/** UC-BEP-04: hủy món chưa chế biến kèm lý do; có thể đánh dấu món tạm hết. */
+/**
+ * UC-BEP-04: hủy món kèm lý do; có thể đánh dấu món tạm hết.
+ * V41: món đang làm cũng hủy được — ghi "hủy sau khi làm", nguyên liệu đã dùng vẫn trừ kho.
+ */
 function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: () => void; onDone: (q: KitchenQueue) => void }) {
-  const [reason, setReason] = useState<KitchenCancelReason>('out_of_stock');
+  const cooking = item.status === 'cooking';
+  const [reason, setReason] = useState<KitchenCancelReason>(cooking ? 'made_wrong' : 'out_of_stock');
   const [note, setNote] = useState('');
-  const [markSoldOut, setMarkSoldOut] = useState(true);
+  const [markSoldOut, setMarkSoldOut] = useState(!cooking);
   const [error, setError] = useState('');
   const m = useMutation({
     mutationFn: () => kitchenCancelItem(item.id, reason, note, markSoldOut),
@@ -1134,8 +1140,11 @@ function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: (
       <div className="w-full max-w-[440px] rounded-lg bg-[var(--k-surface)] p-5 shadow-2xl">
         <p className="text-[20px] font-bold">Hủy món?</p>
         <p className="mt-1 text-[15px] text-[var(--k-muted)]">{item.qty}× {item.dishName} – bàn {item.tableCode}. Thu ngân và khách sẽ được báo.</p>
+        {cooking ? (
+          <p className="mt-2 rounded-lg bg-[var(--k-danger-soft)] px-3 py-2 text-[14.5px] font-semibold text-[var(--k-danger)]">Món đang làm: nguyên liệu đã dùng vẫn trừ kho, ghi là hủy sau khi làm.</p>
+        ) : null}
         <div className="mt-4 space-y-2">
-          {REASONS.map((r) => (
+          {REASONS.filter((r) => cooking || !r.cooking).map((r) => (
             <label key={r.key} className={cn('flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 text-[16px]', reason === r.key ? 'border-[var(--k-brand)] bg-[var(--k-brand-soft)]' : 'border-[var(--k-line-strong)]')}>
               <input type="radio" name="reason" checked={reason === r.key} onChange={() => { setReason(r.key); setMarkSoldOut(r.key === 'out_of_stock'); setError(''); }} />
               {r.label}

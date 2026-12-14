@@ -19,7 +19,7 @@ import { PAYMENT_METHOD, PAYMENT_STATUS, purchaseStatusLabel } from '@/features/
 import { useDebounced } from '@/hooks/use-debounced';
 import { formatCurrency } from '@/lib/format';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { DebtFilter, SupplierPayment } from '@/types';
 
 const sub = 'text-[12.5px] text-[var(--text-muted)]';

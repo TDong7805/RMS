@@ -5,6 +5,7 @@
    node backend/database/mau-2-thang/nap-mau.mjs                 → nạp vào rms_test
    node backend/database/mau-2-thang/nap-mau.mjs --db rms_db     → sao lưu rms_db rồi hỏi lại trước khi nạp
    node backend/database/mau-2-thang/nap-mau.mjs --chi-ghi x.sql → chỉ ghi câu lệnh ra file, không nạp
+   Backend dev tự gọi lệnh này (kèm --yes) một lần khi tạo CSDL trống không phải rms_test* — xem SampleDataAutoLoader.java.
 
    Cách làm: mô phỏng từng ngày, từ khoảng 60 ngày trước tới HÔM NAY (ngày chạy lệnh), rồi XÓA dữ liệu phát sinh cũ
    (đơn, hóa đơn, đặt bàn, ca làm, chấm công, lương, phiếu kho, công nợ, thông báo) và nạp bộ mới.

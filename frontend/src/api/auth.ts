@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 
 /** Vai trò được đăng nhập trang nội bộ (khớp backend com.rms.auth.StaffAreas). */
 export type StaffRole = 'manager' | 'cashier' | 'kitchen' | 'warehouse' | 'waiter';

@@ -10,7 +10,7 @@ import { SettingRow, SettingsSaveBar, SettingsSection, UnitInput } from '@/compo
 import { Skeleton } from '@/components/common/Skeleton';
 import { ATTENDANCE_SETTINGS_KEY, getAttendanceSettings, saveAttendanceSettings } from '@/api/attendance-admin';
 import { useDraft } from '@/hooks/use-draft';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 
 /**
  * Cấu hình hệ thống → Chấm công: mạng của quán (IP / dải mạng được chấm công), vào ca sớm tối đa, độ chặt so khớp khuôn mặt,

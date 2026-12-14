@@ -21,7 +21,7 @@ import { useApiMutation } from '@/hooks/use-api-mutation';
 import { useDebounced } from '@/hooks/use-debounced';
 import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { ReceiptDetail, ReceiptKind } from '@/types';
 
 const KINDS = Object.keys(RECEIPT_KIND) as ReceiptKind[];

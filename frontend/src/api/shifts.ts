@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import { timeToMinutes } from '@/lib/mock';
+import { timeToMinutes } from '@/lib/common';
 import type { Employee, Shift, ShiftAssignment, ShiftInput } from '@/types';
 
 /**

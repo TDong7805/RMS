@@ -1,16 +1,8 @@
 /**
- * Tiện ích dùng chung cho lớp API giả lập (mock). Khi có backend thật, các hàm trong src/api
- * sẽ gọi HTTP thay vì thao tác trên store trong bộ nhớ, nhưng vẫn ném ValidationError
- * (map từ HTTP 422) để form hiển thị lỗi theo từng trường.
+ * Tiện ích dùng chung của giao diện (trước 14/12/2026 tên là lib/mock.ts — bàn giao 4.1 đổi tên vì không còn dữ liệu giả):
+ * lớp lỗi ValidationError / BusinessError (lib/http.ts đổi HTTP 422 → ValidationError để form báo lỗi dưới từng ô),
+ * ngày giờ địa phương, kiểm tra SĐT / email, tải file, kiểm tra ảnh tải lên.
  */
-
-export const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-let seq = 1000;
-export function uid(prefix: string): string {
-  seq += 1;
-  return `${prefix}-${Date.now().toString(36)}${seq}`;
-}
 
 /** Lỗi nghiệp vụ có chỉ rõ trường sai — dùng cho luồng "Thông tin không hợp lệ". */
 export class ValidationError extends Error {
@@ -25,7 +17,7 @@ export class ValidationError extends Error {
 
 /** Lỗi nghiệp vụ chung (không gắn với trường cụ thể), ví dụ "Không thể xóa ca làm việc này". */
 export class BusinessError extends Error {
-  /** Mã HTTP khi lỗi đến từ backend (vd. 401, 403, 409); không có với lỗi của dữ liệu giả. */
+  /** Mã HTTP khi lỗi đến từ backend (vd. 401, 403, 409); không có với lỗi kiểm tra ở giao diện. */
   status?: number;
 
   constructor(message: string, status?: number) {
@@ -69,21 +61,8 @@ export function minutesToTime(total: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
 
-export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const PHONE_RE = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-export function paginate<T>(items: T[], page: number, pageSize: number) {
-  const total = items.length;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(Math.max(1, page), pageCount);
-  return {
-    items: items.slice((safePage - 1) * pageSize, safePage * pageSize),
-    total,
-    page: safePage,
-    pageCount,
-  };
-}
 
 export function slugify(input: string): string {
   return input
@@ -94,10 +73,6 @@ export function slugify(input: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-export function collapseSpaces(input: string): string {
-  return input.replace(/\s+/g, ' ').trim();
 }
 
 /** Tải một chuỗi thành file về máy (dùng cho xuất CSV, tải bản sao lưu). */

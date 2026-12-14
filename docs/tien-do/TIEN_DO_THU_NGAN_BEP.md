@@ -598,6 +598,100 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - Bỏ API không còn màn nào gọi: `GET /api/notifications/unread-count`. Chuông lấy số chưa đọc từ `GET /api/notifications`.
 - Frontend: xóa 50 file không còn được import, gồm 47 file shadcn trong `components/ui` (giữ `sonner`, `tooltip`), `components/common/Banner.tsx`, `hooks/use-mobile.tsx` và `hooks/use-toast.ts`. Bỏ thêm hook `useUnreadCountQuery`.
 - Test API: `03-thu-ngan.mjs` kiểm API Hoàn thành đã bỏ (404) và kiểm V38 (không còn quyền `serve`, ràng buộc không còn `forwarded`).
-- Để sau:
-  - Đổi tên `lib/mock.ts` (đang chứa lớp lỗi thật) và `mocks/menu.ts` (menu bên thật).
-  - Gỡ các gói npm chỉ file shadcn đã xóa dùng (radix…).
+- Đợt 2 (14/12/2026):
+  - Đổi tên file vì không còn là dữ liệu giả: `lib/mock.ts` thành `lib/common.ts`; `mocks/menu.ts` thành `lib/nav-menu.ts`; `mocks/notifications.ts` (danh sách trang cho ô tìm) thành `lib/page-index.ts`. Bỏ thư mục `src/mocks`.
+  - Bỏ các hàm không ai dùng trong `common.ts`: `delay`, `uid`, `paginate`, `collapseSpaces`, `TIME_RE`.
+  - Gỡ 36 gói npm không còn file nào import: 22 gói radix, `react-hook-form`, `@hookform/resolvers`, `zod`, `date-fns`, `class-variance-authority`, `cmdk`, `vaul`, `embla-carousel-react`, `input-otp`, `react-day-picker`, `react-resizable-panels`, 2 gói font `@fontsource-variable`. Sửa `manualChunks` trong `vite.config.ts` theo.
+  - Kết quả: build còn khoảng 36 giây (trước 1 phút 46). `npm audit --omit=dev` không còn cảnh báo `zod`, chỉ còn `react-router` (cao) và 1 mức trung bình.
+  - Đặc tả `CodeUC_QLNH.docx`: các đoạn "Gọi nhân viên / Thu ngân chuyển tiếp yêu cầu" (mục 6.1, 6.2, 7.2, tác nhân, tổng kết, mục lục) viết lại theo "Nhắn nhà hàng": khách nhắn tin, Thu ngân trả lời và báo phục vụ qua bộ đàm.
+
+### Mã bàn 4 số theo lượt khách (KT-14, V39, 14/12/2026)
+- Vấn đề: mã QR dán cố định trên bàn, ai từng chụp được mã (khách lượt trước) đều gửi món hoặc hủy món "Chờ" của lượt khách sau được.
+- Cách làm: QR vẫn cố định. Thêm công tắc **"Khách nhập mã bàn"** ở Cấu hình hệ thống → Gọi món tại bàn (`qr.require_table_code`, mặc định **tắt**).
+  - Khi bật, mỗi lần mở bàn sinh một mã 4 số ngẫu nhiên (`orders.table_pin`).
+  - Mã hiện ở bảng bàn của Thu ngân và Phục vụ ("Mã bàn cho khách", `TableCodeNote.tsx`); nhân viên đọc mã cho khách.
+  - Trang khách **không bao giờ** nhận mã: mã nằm trong `OrderDetail.tablePin` của nhân viên, không nằm trong `OrderView`.
+- Thao tác cần mã: gửi món, hủy món, nhắn nhà hàng, yêu cầu / hủy yêu cầu thanh toán. Mã đi kèm header `X-Table-Code` và được kiểm ở `ordering/TableCodeGuard`.
+  - Xem thực đơn và "Nhờ mở bàn" (bàn chưa mở) không cần mã.
+  - Nhân viên gọi món hộ không cần mã.
+  - Thiếu hoặc sai mã → 403.
+  - Đoán sai quá 5 lần mỗi IP cho một bàn, hoặc 20 lần cả bàn, trong 10 phút → 429. Bộ đếm giữ trong bộ nhớ.
+  - Đóng hoặc hủy đơn thì mã hết hiệu lực; chuyển bàn thì mã đi theo đơn.
+- Trang khách (`features/ordering/tableCode.tsx`, `tableCodeStore.ts`):
+  - Hộp "Nhập mã bàn" hiện trước thao tác đầu tiên, hoặc khi máy chủ báo sai mã / đã sang lượt mới, rồi tự gửi lại thao tác đó.
+  - Mã được nhớ trong máy (`localStorage`) theo mã QR và đơn đang mở.
+  - Bấm "Để sau" thì không gửi và không báo lỗi; giỏ giữ nguyên.
+- Migration `V39__ma_ban_theo_luot.sql`: thêm cột `orders.table_pin`, cấp mã cho các đơn đang mở, thêm khóa cấu hình.
+  - Đơn mở trước V39 mà không có mã thì không bị kiểm.
+  - Đơn do lệnh nạp mẫu 2 tháng tạo cũng không có mã; mở bàn mới là có.
+- Test API: bộ mới `24-ma-ban.mjs` (28 bước), tự bật rồi tắt lại cấu hình. Toàn bộ 23 bộ trên CSDL test mới: **1.001/1.001**, log backend không có lỗi.
+- Đã chụp màn hình:
+  - Hộp nhập mã và báo sai mã trên trang khách (390).
+  - Mã ở bảng bàn Phục vụ (390) và Thu ngân (1440).
+  - Dòng cấu hình (1440, 1024).
+  - Không trang nào tràn ngang.
+- Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`:
+  - Quy tắc "Mã QR của bàn".
+  - UC-KH-03 thêm luồng 7f.
+  - UC mở bàn: bảng bàn hiện mã, thêm quy tắc mã bàn.
+  - Bỏ "Mã QR đổi theo từng lượt khách" khỏi mục phát triển sau.
+
+### Kết ca, kiểm két (V40, 14/12/2026)
+- Mục 4.5 của file bàn giao. Quầy có **một két tiền mặt**; mỗi lúc tối đa một ca két đang mở (cột `open_flag` + `UNIQUE`).
+- Màn Thu ngân: tab mới **"Kết ca"** (`/thu-ngan/ket-ca`, `pages/thu-ngan/CashSessionPage.tsx`).
+  - Chưa mở ca: nhập tiền đầu ca (gợi ý = số đếm được lúc kết ca trước), chọn thu ngân đứng quầy (máy quầy dùng chung, như hộp Thu tiền KT-09) → **Mở ca**.
+  - Đang mở: thấy tiền đầu ca, tiền mặt đã thu (số lần thu), tiền phải có trong két.
+  - Kết ca: nhập tổng số tiền hoặc **đếm theo tờ** (500.000 → 1.000 đ, tự cộng). Màn hình báo ngay khớp / thiếu / thừa; lệch thì **bắt buộc ghi lý do** (ít nhất 5 ký tự). Có hộp hỏi lại trước khi chốt.
+  - Bên dưới: các ca két theo ngày; bấm một dòng để xem các lần thu tiền mặt trong ca.
+  - Hộp Thu tiền nhắc "Chưa mở ca két" khi thu tiền mặt lúc chưa có ca mở (vẫn cho thu).
+- Cách tính: mỗi khoản thu **tiền mặt** gắn vào ca đang mở (`payments.cash_session_id`, khóa `FOR SHARE` để kết ca chờ khoản thu đang ghi dở).
+  - Tiền phải có = tiền đầu ca + tiền mặt đã thu. Số tiền thu là phần áp vào hóa đơn, không tính tiền thối.
+  - Hóa đơn Quản lý hủy (KT-03) coi như đã trả lại tiền khách nên không tính.
+  - Lúc kết ca, các con số và từng khoản thu (`payments.cash_counted`) được chốt lại: hủy hóa đơn sau khi kết ca không làm đổi số của ca đã kết.
+  - Tiền mặt thu lúc chưa mở ca không vào ca nào; màn kết ca và Quản lý đều thấy tổng "thu ngoài ca".
+- Kết ca có chênh lệch → thông báo cho Quản lý (loại `cash_session`), bấm vào mở tab Kết ca. Mở ca và kết ca đều ghi nhật ký.
+- Quản lý: tab **"Kết ca"** trong Xem số liệu (`/quan-ly/so-lieu?tab=cash`), chỉ xem: danh sách ca (tối đa 62 ngày), tổng thiếu / thừa, tiền mặt thu ngoài ca, chi tiết từng ca. Quản lý không mở / kết ca được (403).
+- Backend: `ordering/CashSessionService`, `CashSessionController` (`/api/thu-ngan/cash-sessions…`); `SecurityConfig` mở 2 GET danh sách / chi tiết cho Quản lý. Mã ca `KC2612-001` (doc_sequences theo tháng).
+- Migration `V40__ket_ca_kiem_ket.sql`: bảng `cash_sessions`, cột `payments.cash_session_id`, `payments.cash_counted`, loại thông báo `cash_session`.
+- Chưa làm: rút tiền / nộp tiền giữa ca, nhiều két cùng lúc.
+- Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: thêm **UC-TN-15 – Kết ca, kiểm két** (dòng trong bảng danh sách Use Case và khối mô tả ngay sau UC-TN-09).
+- Test API: bộ mới `25-ket-ca.mjs` (42 bước). Toàn bộ 24 bộ trên CSDL test mới: 1.056/1.057; bước hỏng nằm ở bộ 08 (một câu đọc SQL của bộ test trả rỗng, lần chạy trước bước này đạt), không liên quan kết ca. Log backend không có lỗi.
+- Đã chụp màn hình Thu ngân và tab Quản lý ở 1440 và 1024 (chưa mở ca, đang mở + đếm theo tờ, chi tiết ca, danh sách). Không trang nào tràn ngang.
+- Sửa kèm: `isTableCodeCancelled` (KT-14) khai báo kiểu trả về `boolean`; trước đó TypeScript tự suy thành hàm thu hẹp kiểu làm `tsc` báo lỗi ở `QrOrderPage.tsx` (bản build không chạy `tsc` nên không lộ ra).
+
+### Hủy món bếp đang làm (V41, 14/12/2026)
+- Trước đây món đã bắt đầu chế biến thì không ai hủy được. Giờ:
+  - **Bếp** hủy được món Chờ chế biến và món **Đang chế biến** (thêm lý do "Làm hỏng / làm sai", chỉ hiện với món đang làm). Món đã xong thì bếp không hủy, báo "Nhờ thu ngân hủy".
+  - **Thu ngân** hủy được món Chờ chế biến, **Đang chế biến** và **Đã xong chưa mang ra** (khách đổi ý, gọi nhầm, khách bỏ về). Món đã mang ra thì không hủy.
+  - Khách (trang QR) vẫn chỉ hủy được món Chờ chế biến.
+  - Hủy cả đơn vẫn chỉ khi chưa có món nào bắt đầu làm; thông báo lỗi hướng dẫn hủy từng món hoặc lập hóa đơn.
+  - Đơn đã lập hóa đơn thì không hủy món đã bắt đầu làm.
+- Kho: hủy món chưa làm vẫn cộng lại nguyên liệu vào kho bếp như cũ. Hủy món **đã bắt đầu làm thì không cộng lại** (nguyên liệu đã dùng); món được đánh dấu `order_items.cancel_stage` = `cooking` / `done`.
+- Hộp hủy (Bếp và Thu ngân) nhắc rõ "nguyên liệu đã dùng vẫn trừ kho". Ở màn bếp, món đang làm mở hộp với lý do mặc định "Làm hỏng / làm sai" và ô "Đánh dấu món tạm hết" tắt.
+- Màn bếp: khi thu ngân hủy món bếp đang làm, dòng món đổi hiện "dừng làm món này".
+- Chi tiết đơn của Thu ngân: món hủy ghi thêm "hủy lúc bếp đang làm" / "sau khi bếp làm xong".
+- Quản lý, Xem số liệu → Món hủy: dòng tóm tắt thêm số món hủy sau khi bếp làm, trị giá và **tiền nguyên liệu hao hụt** (theo giá vốn lúc trừ kho); từng món hiện giai đoạn hủy và tiền hao hụt.
+- Nhật ký: hành động "Hủy món đang làm".
+- Migration `V41__huy_mon_sau_khi_lam.sql`: cột `order_items.cancel_stage` + ràng buộc `chk_oi_cancel_stage`. `KitchenStock.restoreCancelled` bỏ qua món có `cancel_stage`.
+- Sửa kèm: chi tiết đơn của Thu ngân ở màn 1024 bị bóp bảng món (tên món xuống dòng từng chữ, cột phải bị che). Dưới 1280px khung tạm tính nằm trên, bảng món dùng hết chiều ngang.
+- Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: quy tắc "Trạng thái món" (mục 5), bảng 6.1 thêm 2 dòng "Đang chế biến → Đã hủy" và "Đã xong → Đã hủy", UC-BEP-04 và UC-TN-04 (tiền điều kiện, hậu điều kiện, lý do, luồng, ngoại lệ, quy tắc), ghi chú tồn kho ở UC-BEP-05.
+- Test API: bộ mới `26-huy-mon-dang-lam.mjs` (24 bước: bếp hủy món đang làm, bếp không hủy món đã xong, thu ngân hủy món đang làm / đã xong, kho không cộng lại, món đã mang ra và hủy cả đơn bị chặn, khóa đơn khi có hóa đơn, báo cáo tiền hao hụt). Bộ `03-thu-ngan.mjs` bỏ bước "hủy món đang chế biến → 409". Toàn bộ trên CSDL test mới: 1.038/1.039; bước hỏng là bộ 14 dừng ở dòng đầu vì câu đọc SQL của bộ test trả rỗng, chạy lại riêng bộ 14 đạt 42/42. Log backend không có lỗi.
+- Đã chụp màn bếp 1440, Thu ngân 1440 / 1024, Quản lý 1440 / 1024. Không trang nào tràn ngang.
+
+### Duyệt giảm giá lớn bằng mã của Quản lý (V42, 14/12/2026)
+- Trước đây thu ngân giảm quá 10% thì bị chặn, phải nhờ Quản lý vào Xem số liệu → Hóa đơn. Giờ Quản lý **nhập mã duyệt 6 số ngay trên máy quầy**, khách không phải chờ.
+- Hộp Thu tiền → Giảm giá: số tiền giảm vượt mức thu ngân tự giảm thì hiện thêm ô **"Mã duyệt của Quản lý"** (ô che số). Dòng gợi ý ghi rõ mức: "Thu ngân tự giảm tối đa 10% tạm tính (46.800 đ)".
+  - Mã đúng: hóa đơn ghi người duyệt (`invoices.discount_approved_by`), hộp hiện "Quản lý duyệt: [tên]", nhật ký ghi "… – [tên] duyệt bằng mã", Quản lý đó nhận thông báo (loại `discount_approval`, bấm vào mở Xem số liệu → Hóa đơn) để biết ngay nếu mã bị lộ.
+  - Mã sai: báo dưới ô kèm số lần còn thử. Sai 5 lần liên tiếp trên cùng tài khoản máy quầy thì chặn 10 phút (429), bộ đếm trong bộ nhớ như chống dò mật khẩu.
+  - Chưa Quản lý nào có mã: báo lỗi, hướng dẫn giảm ở Xem số liệu → Hóa đơn như cũ.
+  - Giảm lại trong mức hoặc bỏ giảm giá thì xóa người duyệt. Quản lý tự giảm ở Xem số liệu thì ghi chính Quản lý là người duyệt.
+- Cấu hình hệ thống → Thanh toán: mục mới **"Giảm giá tại quầy"** (đặt trên mục tài khoản nhận tiền).
+  - **Thu ngân tự giảm tối đa** (% tạm tính, 0–100; 0% = lần nào cũng cần duyệt). Trước đây khóa `invoice.cashier_max_discount_percent` không có trong CSDL và không sửa được trên giao diện; V42 thêm dòng mặc định 10.
+  - **Mã duyệt của bạn**: Quản lý đang đăng nhập đặt / đổi / xóa mã của mình (phải nhập mật khẩu đăng nhập). Mã 6 số, không được là 6 số giống nhau hay liên tiếp, không trùng mã Quản lý khác. Chỉ lưu bản băm bcrypt. Tài khoản Quản lý bị khóa thì mã hết hiệu lực.
+  - Chưa Quản lý nào có mã thì mục hiện cảnh báo.
+- Backend: `ordering/DiscountApprovalService`, `DiscountApprovalController` (`/api/settings/discount`, `…/my-code`, `…/my-code/remove`, thuộc khối chỉ Quản lý). `InvoiceService.discount` nhận thêm `approvalCode`; hóa đơn trả thêm `cashierMaxDiscount`, `cashierMaxPercent`, `discountApprovedBy`.
+- Migration `V42__ma_duyet_giam_gia.sql`: cột `users.approval_code_hash`, `users.approval_code_set_at`, `invoices.discount_approved_by`, dòng cấu hình mức 10%, loại thông báo `discount_approval`. Seed dev `V42_1__ma_duyet_mau.sql`: `tuan.nguyen` có mã `246810`.
+- Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: quy tắc tính tiền (mục 5) có giảm giá; UC-TN-08 thêm 3 dòng dữ liệu đầu vào, luồng phụ 2b, ngoại lệ 2b1–2b2, quy tắc mức giảm và mã duyệt; bỏ "giảm giá" khỏi mục phát triển sau.
+- Test API: bộ mới `27-ma-duyet-giam-gia.mjs` (40 bước). Bộ `21` đổi bước "giảm quá 10% → 409" thành "không kèm mã duyệt → 422". Toàn bộ 26 bộ trên CSDL test mới: **1.120/1.120**. Log backend không có lỗi.
+- Đã chụp hộp Thu tiền (cần mã, mã sai, đã duyệt) và trang cấu hình của Quản lý ở 1440 / 1024. Không trang nào tràn ngang.
+- Chưa làm: hiện người duyệt trên danh sách hóa đơn của Quản lý (đang xem được ở nhật ký và thông báo).

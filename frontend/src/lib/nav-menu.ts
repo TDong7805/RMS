@@ -1,10 +1,9 @@
 import type { MenuGroup } from '@/types';
 
 /**
- * [FAKE-DATA] Cấu trúc menu mặc định — chỉ để dựng giao diện sidebar.
- * [BACKEND-TODO] Dữ liệu menu: hiện dùng dữ liệu giả ở src/mocks/menu.ts. Khi có backend:
- * thay thân hàm getMenu bằng gọi API GET /api/menu, giữ nguyên kiểu trả về MenuResponse
- * (phục vụ phân quyền menu theo vai trò tài khoản).
+ * Cấu trúc menu bên trái của từng khu (Quản lý, Kho, Thu ngân) — cấu hình giao diện cố định, không phải dữ liệu giả
+ * (trước 14/12/2026 nằm ở src/mocks/menu.ts). Quyền thật do máy chủ chặn theo URL; nếu sau này cần menu theo quyền
+ * từng tài khoản thì thêm API GET /api/menu và giữ nguyên kiểu MenuResponse (api/menu.ts).
  */
 export const menuGroups: MenuGroup[] = [
   {
@@ -75,7 +74,7 @@ export const menuGroups: MenuGroup[] = [
 ];
 
 /**
- * [FAKE-DATA] Menu khu Quản lý kho (/kho) theo đặc tả UC Quản lý kho (DacTa_UC_QuanLyKho.docx, mục 3).
+ * Menu khu Quản lý kho (/kho) theo đặc tả UC Quản lý kho (DacTa_UC_QuanLyKho.docx, mục 3).
  * [BACKEND-TODO] Như menuGroups: khi có backend, GET /api/menu trả menu theo vai trò đang đăng nhập.
  */
 export const warehouseMenuGroups: MenuGroup[] = [

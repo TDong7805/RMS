@@ -7,7 +7,7 @@ import { AuthField } from '@/components/auth/AuthField';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/common/Button';
 import { destinationAfterLogin, setSignedInUser, useAuth } from '@/lib/auth';
-import { isValidationError } from '@/lib/mock';
+import { isValidationError } from '@/lib/common';
 
 /**
  * Đăng nhập cho nhân viên (Quản lý nhà hàng, Thu ngân, Bếp, Kho). Không có đăng ký:

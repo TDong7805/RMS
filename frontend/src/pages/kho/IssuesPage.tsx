@@ -25,7 +25,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { charHint, formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { enterNext } from '@/lib/enterNext';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 import type { IngredientOption, IssueInput, IssueReason, StockLocation } from '@/types';
 
 // Bộ lọc: lý do lập mới trước, "Xuất cho bếp" (phiếu cũ trước khi tách 2 nơi giữ hàng) cuối cùng.

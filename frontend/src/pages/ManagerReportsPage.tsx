@@ -13,7 +13,8 @@ import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
-import { getInvoices } from '@/api/ordering';
+import { getCashSessions, getInvoices } from '@/api/ordering';
+import { CashSessionDetailModal, CashSessionTable } from '@/features/ordering/CashSessionParts';
 import { closePayroll, getAttendance, getPayroll, getPayrollPeriods } from '@/api/payroll';
 import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients';
 import { getPurchaseOrders } from '@/api/warehouse-purchases';
@@ -29,11 +30,12 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { charHint, formatCurrency, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
-import { toDateKey, ValidationError } from '@/lib/mock';
+import { toDateKey, ValidationError } from '@/lib/common';
 
-type Tab = 'invoices' | 'cancelled' | 'attendance' | 'payroll' | 'stock' | 'purchases' | 'issues';
+type Tab = 'invoices' | 'cash' | 'cancelled' | 'attendance' | 'payroll' | 'stock' | 'purchases' | 'issues';
 const TABS: { value: Tab; label: string; gapBefore?: boolean }[] = [
   { value: 'invoices', label: 'Hóa đơn' },
+  { value: 'cash', label: 'Kết ca' },
   { value: 'cancelled', label: 'Món hủy' },
   { value: 'attendance', label: 'Chấm công' },
   { value: 'payroll', label: 'Bảng lương' },
@@ -43,11 +45,11 @@ const TABS: { value: Tab; label: string; gapBefore?: boolean }[] = [
   { value: 'issues', label: 'Phiếu xuất' },
 ];
 
-/** Khoảng ngày tối đa máy chủ nhận (tính cả hai đầu): InvoiceService 31, AttendanceService 62, CancelledItemsController 62. */
-const MAX_DAYS: Partial<Record<Tab, number>> = { invoices: 31, cancelled: 62, attendance: 62 };
+/** Khoảng ngày tối đa máy chủ nhận (tính cả hai đầu): InvoiceService 31, CashSessionService 62, AttendanceService 62, CancelledItemsController 62. */
+const MAX_DAYS: Partial<Record<Tab, number>> = { invoices: 31, cash: 62, cancelled: 62, attendance: 62 };
 
 /**
- * #13 — /quan-ly/so-lieu: Quản lý CHỈ XEM số liệu của thu ngân và kho (hóa đơn, món hủy, chấm công, bảng lương, tồn kho,
+ * #13 — /quan-ly/so-lieu: Quản lý CHỈ XEM số liệu của thu ngân và kho (hóa đơn, kết ca két (V40), món hủy, chấm công, bảng lương, tồn kho,
  * phiếu mua, phiếu xuất). Không có nút thêm / sửa / xóa; máy chủ cũng chỉ mở GET cho Quản lý (SecurityConfig).
  * Ngoại lệ #9: Quản lý HỦY được phiếu xuất kho (thủ kho chỉ hủy phiếu mình lập trong hạn giờ).
  */
@@ -65,6 +67,7 @@ export default function ManagerReportsPage() {
         <PageHeader title="Xem số liệu" description="Số liệu của quầy và kho. Ở đây Quản lý hủy được hóa đơn đã thu, hủy phiếu xuất và chốt lương; việc sửa khác nhờ người phụ trách." />
         <PageTabs ariaLabel="Loại số liệu" items={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         {tab === 'invoices' ? <InvoicesTab range={range} bar={bar} /> : null}
+        {tab === 'cash' ? <CashTab range={range} bar={bar} /> : null}
         {tab === 'cancelled' ? <CancelledTab range={range} bar={bar} /> : null}
         {tab === 'attendance' ? <AttendanceTab range={range} bar={bar} /> : null}
         {tab === 'payroll' ? <PayrollTab /> : null}
@@ -179,6 +182,42 @@ function usePaged<T>(items: T[] | undefined, resetKey: string) {
     rows: items?.slice((cur - 1) * LIST_PAGE, cur * LIST_PAGE) ?? [],
     pager: (unit: string) => <Pagination page={cur} pageCount={pageCount} total={total} pageSize={LIST_PAGE} onChange={(p) => setState({ key: resetKey, page: p })} unit={unit} />,
   };
+}
+
+/* ---------------------------------------------------------------- Kết ca két (V40) */
+
+function CashTab({ range: { from, to }, bar }: RangeProps) {
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('id') ?? '';
+  const q = useQuery({ queryKey: ['quan-ly', 'cash-sessions', from, to], queryFn: () => getCashSessions({ from, to }) });
+  const d = q.data;
+  const { rows, pager } = usePaged(d?.items, `${from}|${to}`);
+  return (
+    <>
+      <Panel
+        q={q}
+        cols={6}
+        empty={!d?.items.length && !d?.outsideCash}
+        toolbar={bar}
+        summary={d ? (
+          <>
+            {formatNumber(d.count)} ca két · thiếu <Big>{formatCurrency(d.totalShort)}</Big> · thừa <Big>{formatCurrency(d.totalOver)}</Big>
+            {d.outsideCash ? <> · <span className="text-[var(--marigold-text)]">tiền mặt thu ngoài ca {formatCurrency(d.outsideCash)}</span></> : null}
+          </>
+        ) : null}
+      >
+        {rows.length ? (
+          <>
+            <CashSessionTable items={rows} onOpen={(id) => setParams({ tab: 'cash', id }, { replace: true })} />
+            {pager('ca két')}
+          </>
+        ) : (
+          <p className="p-5 text-[13.5px] text-[var(--text-secondary)]">Không có ca két nào trong khoảng này, nhưng có tiền mặt thu lúc chưa mở ca.</p>
+        )}
+      </Panel>
+      <CashSessionDetailModal id={openId} onClose={() => setParams({ tab: 'cash' }, { replace: true })} />
+    </>
+  );
 }
 
 /* ---------------------------------------------------------------- Hóa đơn */
@@ -380,7 +419,14 @@ function CancelledTab({ range: { from, to }, bar }: RangeProps) {
       cols={7}
       empty={!d?.items.length}
       toolbar={bar}
-      summary={d ? <>{formatNumber(d.count)} món hủy · trị giá <Big>{formatCurrency(d.totalAmount)}</Big></> : null}
+      summary={d ? (
+        <>
+          {formatNumber(d.count)} món hủy · trị giá <Big>{formatCurrency(d.totalAmount)}</Big>
+          {d.afterStartCount ? (
+            <> · <span className="text-[var(--danger)]">hủy sau khi bếp làm: {formatNumber(d.afterStartCount)} món ({formatCurrency(d.afterStartAmount)}), nguyên liệu hao hụt <b className="font-mono">{formatCurrency(d.wasteCost)}</b></span></>
+          ) : null}
+        </>
+      ) : null}
     >
       <DataTable minWidth={600}>
         <thead><tr><Th>Hủy lúc</Th><Th className={WIDE}>Bàn · đơn</Th><Th>Món</Th><Th className="text-right">SL</Th><Th className="text-right">Tiền</Th><Th className={WIDE}>Ai hủy</Th><Th>Lý do</Th></tr></thead>
@@ -392,7 +438,14 @@ function CancelledTab({ range: { from, to }, bar }: RangeProps) {
                 <span className={NARROW_SUB}>{r.tableCode} · <span className="font-mono">{r.orderCode}</span></span>
               </Td>
               <Td className={cn(WIDE, 'whitespace-nowrap')}>{r.tableCode} · <span className="font-mono text-[var(--text-secondary)]">{r.orderCode}</span></Td>
-              <Td className="font-medium">{r.dishName}</Td>
+              <Td className="font-medium">
+                {r.dishName}
+                {r.stage ? (
+                  <span className="mt-0.5 block text-[12.5px] font-normal text-[var(--danger)]">
+                    {r.stage === 'cooking' ? 'Hủy lúc bếp đang làm' : 'Hủy sau khi bếp làm xong'}{r.wasteCost ? ` · hao hụt ${formatCurrency(r.wasteCost)}` : ''}
+                  </span>
+                ) : null}
+              </Td>
               <Td className="text-right font-mono">{r.quantity}</Td>
               <Td className="text-right">{money(r.amount)}</Td>
               <Td className={WIDE}>{CANCEL_SOURCE[r.source ?? ''] ?? '—'}{r.cancelledBy ? <span className="text-[var(--text-secondary)]"> · {r.cancelledBy}</span> : null}</Td>

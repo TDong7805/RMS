@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Ban } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
-import { toDateKey } from '@/lib/mock';
+import { toDateKey } from '@/lib/common';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
 import { STOCK_LEVEL } from './labels';

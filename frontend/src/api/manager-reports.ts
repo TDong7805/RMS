@@ -13,12 +13,20 @@ export interface CancelledItemRow {
   source: string | null;
   reason: string;
   cancelledBy: string;
+  /** V41: hủy lúc bếp đang làm / đã xong (nguyên liệu vẫn trừ kho); null = hủy trước khi làm. */
+  stage: 'cooking' | 'done' | null;
+  /** Giá vốn nguyên liệu đã trừ kho của món hủy sau khi làm (0 với món hủy trước khi làm / món chưa có công thức). */
+  wasteCost: number;
 }
 
 export interface CancelledItems {
   items: CancelledItemRow[];
   count: number;
   totalAmount: number;
+  /** Món hủy sau khi bếp đã làm: số món, tiền món, giá vốn hao hụt. */
+  afterStartCount: number;
+  afterStartAmount: number;
+  wasteCost: number;
 }
 
 /** GET /api/quan-ly/mon-huy?from=&to= — mặc định 7 ngày gần nhất, tối đa 62 ngày. */

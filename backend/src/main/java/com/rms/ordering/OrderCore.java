@@ -28,10 +28,11 @@ public class OrderCore {
 
     /** setId / setName: món con của một set khách gọi (null = món gọi lẻ). price của món con là phần giá set đã chia. */
     /** confirmedBy: người xác nhận món (phục vụ xác nhận đơn khách, hoặc người gọi hộ) — người chịu trách nhiệm. */
+    /** cancelStage (V41): món hủy lúc bếp đang làm ('cooking') / đã xong ('done'); null = hủy trước khi làm. */
     public record Item(String id, String dishId, String name, long price, int qty, String note, String status, int batchNo,
                        String createdAt, String startedAt, String completedAt, String servedAt, String cancelSource,
                        String cancelReason, String cancelledBy, String setId, String setName, String confirmedBy,
-                       String confirmedAt) {}
+                       String confirmedAt, String cancelStage) {}
 
     /** Set khách đã gọi trong đơn: price = giá set lúc gọi; activeTotal = tổng các món con chưa hủy (bằng price nếu không hủy món nào). */
     public record SetLine(String id, String name, long price, long activeTotal) {}
@@ -132,7 +133,7 @@ public class OrderCore {
                 iso(Db.dateTime(rs, "started_at")), iso(Db.dateTime(rs, "completed_at")), iso(Db.dateTime(rs, "served_at")),
                 rs.getString("cancel_source"), rs.getString("cancel_reason"), rs.getString("cancelled_name"),
                 rs.getObject("order_set_id") == null ? null : Ids.str(rs.getLong("order_set_id")), rs.getString("set_name"),
-                rs.getString("confirmed_name"), iso(Db.dateTime(rs, "confirmed_at"))))
+                rs.getString("confirmed_name"), iso(Db.dateTime(rs, "confirmed_at")), rs.getString("cancel_stage")))
             .list();
     }
 

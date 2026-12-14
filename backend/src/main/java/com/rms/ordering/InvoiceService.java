@@ -52,10 +52,14 @@ public class InvoiceService {
                           String vatCompany, String vatTaxCode, String cashierName, String createdAt, String paidAt,
                           String cancelReason, String cancelledBy, String cancelledAt, List<Payment> payments,
                           String requestedMethod, TransferQr transfer, Restaurant restaurant, String discountReason,
-                          int vatPercent, long vatIncluded) {}
+                          int vatPercent, long vatIncluded, long cashierMaxDiscount, int cashierMaxPercent,
+                          String discountApprovedBy) {}
 
-    /** KT-08: giảm giá trên hóa đơn chưa thanh toán. amount = số tiền giảm (0 = bỏ giảm giá). */
-    public record DiscountInput(Long amount, String reason) {}
+    /**
+     * KT-08: giảm giá trên hóa đơn chưa thanh toán. amount = số tiền giảm (0 = bỏ giảm giá).
+     * approvalCode (V42): mã duyệt 6 số của Quản lý khi thu ngân giảm quá mức cho phép.
+     */
+    public record DiscountInput(Long amount, String reason, String approvalCode) {}
 
     /** KT-09: thu ngân chọn được ở màn quầy dùng chung; onDuty = đang trong ca (đã chấm công vào, chưa tan ca). */
     public record CashierOption(String id, String name, boolean onDuty) {}
@@ -91,6 +95,7 @@ public class InvoiceService {
     private final ServiceRequestService requests;
     private final NotificationService notifications;
     private final SystemSettings settings;
+    private final DiscountApprovalService approvals;
 
     /** KT-08: thu ngân tự giảm tối đa N% tạm tính; hơn nữa phải nhờ Quản lý. */
     static final String CASHIER_MAX_DISCOUNT_KEY = "invoice.cashier_max_discount_percent";
@@ -102,7 +107,7 @@ public class InvoiceService {
 
     public InvoiceService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
                           WarehouseCodes codes, PaymentSettingsService paymentSettings, ServiceRequestService requests,
-                          NotificationService notifications, SystemSettings settings) {
+                          NotificationService notifications, SystemSettings settings, DiscountApprovalService approvals) {
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -113,6 +118,7 @@ public class InvoiceService {
         this.requests = requests;
         this.notifications = notifications;
         this.settings = settings;
+        this.approvals = approvals;
     }
 
     private static String iso(LocalDateTime t) {
@@ -172,11 +178,13 @@ public class InvoiceService {
     public Invoice get(long id) {
         record Head(long id, String code, long orderId, String orderCode, long tableId, String status, long subtotal, long discount,
                     long tax, long total, String vatCompany, String vatTax, String cashier, LocalDateTime createdAt,
-                    LocalDateTime paidAt, String cancelReason, String cancelledBy, LocalDateTime cancelledAt) {}
+                    LocalDateTime paidAt, String cancelReason, String cancelledBy, LocalDateTime cancelledAt, String approver) {}
         Head h = jdbc.sql("""
-                SELECT i.*, o.code AS order_code, o.table_id, cu.full_name AS cashier_name, xu.full_name AS cancelled_name
+                SELECT i.*, o.code AS order_code, o.table_id, cu.full_name AS cashier_name, xu.full_name AS cancelled_name,
+                       au.full_name AS approver_name
                 FROM invoices i JOIN orders o ON o.id = i.order_id
                 LEFT JOIN users cu ON cu.id = i.cashier_id LEFT JOIN users xu ON xu.id = i.cancelled_by
+                LEFT JOIN users au ON au.id = i.discount_approved_by
                 WHERE i.id = ?
                 """).param(id)
             .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("code"), rs.getLong("order_id"), rs.getString("order_code"),
@@ -185,7 +193,7 @@ public class InvoiceService {
                 money(rs.getBigDecimal("total_amount")), Vi.trim(rs.getString("vat_company_name")),
                 Vi.trim(rs.getString("vat_tax_code")), rs.getString("cashier_name"), Db.dateTime(rs, "created_at"),
                 Db.dateTime(rs, "paid_at"), rs.getString("cancel_reason"), rs.getString("cancelled_name"),
-                Db.dateTime(rs, "cancelled_at")))
+                Db.dateTime(rs, "cancelled_at"), Vi.trim(rs.getString("approver_name"))))
             .optional().orElseThrow(() -> BusinessException.notFound("Không tìm thấy hóa đơn"));
         var t = core.table(h.tableId());
         List<Payment> payments = jdbc.sql("""
@@ -212,7 +220,8 @@ public class InvoiceService {
         return new Invoice(Ids.str(h.id()), h.code(), Ids.str(h.orderId()), h.orderCode(), Ids.str(t.id()), t.code(), t.areaName(),
             h.status(), lines(h.orderId()), h.subtotal(), h.discount(), h.tax(), h.total(), h.vatCompany(), h.vatTax(),
             h.cashier(), iso(h.createdAt()), iso(h.paidAt()), h.cancelReason(), h.cancelledBy(), iso(h.cancelledAt()), payments,
-            requested, transfer, restaurant(), discountReason, vat, vatIncluded);
+            requested, transfer, restaurant(), discountReason, vat, vatIncluded, maxCashierDiscount(h.subtotal()),
+            approvals.cashierMaxPercent(), h.approver().isEmpty() ? null : h.approver());
     }
 
     int vatPercent() {
@@ -347,13 +356,19 @@ public class InvoiceService {
         }
         LocalDateTime now = Times.now();
         long user = receiver(in.cashierId());
+        // V40: tiền mặt vào ca két đang mở. Khóa chia sẻ dòng ca két để kết ca (FOR UPDATE) chờ khoản thu này xong;
+        // chưa mở ca thì để trống (Quản lý thấy ở "Tiền mặt thu ngoài ca").
+        Long cashSession = lines.stream().anyMatch(p -> "cash".equals(p.method()))
+            ? jdbc.sql("SELECT id FROM cash_sessions WHERE status = 'open' FOR SHARE").query(Long.class).optional().orElse(null)
+            : null;
         for (PaymentLine p : lines) {
             String ref = Vi.trim(p.transactionRef());
+            boolean cash = "cash".equals(p.method());
             jdbc.sql("""
-                    INSERT INTO payments (invoice_id, method, amount, cash_given, transaction_ref, paid_at, received_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """).params(inv.id(), p.method(), p.amount(), "cash".equals(p.method()) ? p.cashGiven() : null,
-                    ref.isEmpty() || "cash".equals(p.method()) ? null : ref, now, user).update();
+                    INSERT INTO payments (invoice_id, method, amount, cash_given, transaction_ref, paid_at, received_by, cash_session_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """).params(inv.id(), p.method(), p.amount(), cash ? p.cashGiven() : null,
+                    ref.isEmpty() || cash ? null : ref, now, user, cash ? cashSession : null).update();
         }
         jdbc.sql("UPDATE invoices SET status = 'paid', paid_at = ?, cashier_id = ? WHERE id = ?").params(now, user, inv.id()).update();
         jdbc.sql("UPDATE order_items SET status = 'served', served_at = ?, served_by = ? WHERE order_id = ? AND status = 'done'")
@@ -412,7 +427,7 @@ public class InvoiceService {
     }
 
     /** Người ghi vào phiếu thu: màn quầy dùng chung bắt buộc chọn thu ngân thật; tài khoản riêng thì là chính mình. */
-    private long receiver(String cashierIdText) {
+    long receiver(String cashierIdText) {
         if (!sharedScreen()) return currentUser.get().id();
         Long id = Ids.parseOrNull(cashierIdText);
         if (id == null) throw new ValidationException("cashierId", "Chọn thu ngân đang thu tiền");
@@ -427,8 +442,9 @@ public class InvoiceService {
     /* ------------------------------------------------------------------ KT-08: giảm giá */
 
     /**
-     * Giảm giá hóa đơn chưa thanh toán (bắt buộc lý do, ghi nhật ký). Thu ngân giảm tối đa N% tạm tính (cấu hình
-     * invoice.cashier_max_discount_percent, mặc định 10); Quản lý giảm tới toàn bộ. amount = 0 → bỏ giảm giá.
+     * Giảm giá hóa đơn chưa thanh toán (bắt buộc lý do, ghi nhật ký). Thu ngân tự giảm tối đa N% tạm tính (cấu hình
+     * invoice.cashier_max_discount_percent, mặc định 10); giảm nhiều hơn thì một Quản lý nhập mã duyệt 6 số ngay tại
+     * quầy (V42, {@link DiscountApprovalService}). Quản lý (trang Xem số liệu) giảm tới toàn bộ. amount = 0 → bỏ giảm giá.
      */
     @Transactional
     public Invoice discount(String idText, DiscountInput in, boolean byManager) {
@@ -444,19 +460,32 @@ public class InvoiceService {
         if (amount > 0 && reason.length() < 5) v.add("reason", "Vui lòng nhập lý do giảm giá (ít nhất 5 ký tự)");
         if (reason.length() > 250) v.add("reason", "Lý do tối đa 250 ký tự");
         v.throwIfAny();
-        int max = Math.max(0, Math.min(100, settings.integer(CASHIER_MAX_DISCOUNT_KEY, 10)));
-        if (!byManager && amount * 100 > subtotal * max) {
-            throw new BusinessException("Thu ngân giảm tối đa " + max + "% (" + vnd(subtotal * max / 100)
-                + "). Giảm nhiều hơn cần Quản lý: Xem số liệu → Hóa đơn → Giảm giá.");
+        long max = maxCashierDiscount(subtotal);
+        DiscountApprovalService.Approver approver = null;
+        if (!byManager && amount > max) {
+            approver = approvals.verify(in.approvalCode(), max, approvals.cashierMaxPercent() + "% (" + vnd(max) + ")");
         }
-        jdbc.sql("UPDATE invoices SET discount_amount = ?, total_amount = subtotal - ? + tax_amount WHERE id = ?")
-            .params(amount, amount, inv.id()).update();
+        Long approvedBy = amount == 0 ? null : byManager ? Long.valueOf(currentUser.get().id()) : approver == null ? null : approver.id();
+        jdbc.sql("UPDATE invoices SET discount_amount = ?, discount_approved_by = ?, total_amount = subtotal - ? + tax_amount WHERE id = ?")
+            .params(amount, approvedBy, amount, inv.id()).update();
         long pct = subtotal == 0 ? 0 : Math.round(amount * 100.0 / subtotal);
+        String by = byManager ? " – Quản lý" : approver != null ? " – " + approver.name() + " duyệt bằng mã" : "";
         audit.log("cashier", amount == 0 ? "Bỏ giảm giá hóa đơn" : DISCOUNT_ACTION,
-            inv.code() + " – giảm " + vnd(amount) + " (" + pct + "%)" + (byManager ? " – Quản lý" : "") + (amount == 0 ? "" : ": " + reason),
+            inv.code() + " – giảm " + vnd(amount) + " (" + pct + "%)" + by + (amount == 0 ? "" : ": " + reason),
             "invoices", inv.id());
+        if (approver != null) {
+            // Quản lý duyệt nhận thông báo: thấy ngay nếu mã bị người khác dùng.
+            notifications.sendToUser("discount_approval", "Bạn đã duyệt giảm giá hóa đơn " + inv.code(),
+                "Giảm " + vnd(amount) + " (" + pct + "%) tại quầy, thu ngân " + currentUser.get().fullName() + ": " + reason,
+                "invoices", inv.id(), approver.id());
+        }
         live.publish(LiveEvents.CASHIER, LiveEvents.table(inv.tableId()));
         return get(inv.id());
+    }
+
+    /** Số tiền thu ngân được tự giảm (làm tròn xuống đến đồng). */
+    long maxCashierDiscount(long subtotal) {
+        return subtotal * approvals.cashierMaxPercent() / 100;
     }
 
     /* ------------------------------------------------------------------ KT-03: Quản lý hủy hóa đơn đã thanh toán */

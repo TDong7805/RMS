@@ -1,7 +1,12 @@
-import { api } from '@/lib/http';
+import { api, http } from '@/lib/http';
+import { tableCodeFor } from '@/features/ordering/tableCodeStore';
 import type {
   BankAccount,
   CashierCancelReason,
+  CashSession,
+  CashSessionCurrent,
+  CashSessionDetail,
+  CashSessionList,
   ChatThread,
   CashierFloor,
   CashierOrderDetail,
@@ -30,6 +35,12 @@ import type {
 
 const qr = (token: string) => `/api/public/qr/${encodeURIComponent(token)}`;
 
+/** Lệnh ghi của khách: gửi kèm mã bàn đã nhập (V39, KT-14; máy chủ chỉ kiểm khi nhà hàng bật "Khách nhập mã bàn"). */
+async function qrPost<T>(token: string, url: string, body?: unknown): Promise<T> {
+  const code = tableCodeFor(token);
+  return (await http.post<T>(url, body, code ? { headers: { 'X-Table-Code': code } } : undefined)).data;
+}
+
 /** UC-KH-01: thông tin bàn, nhà hàng, đang trong giờ phục vụ, đơn đang mở của bàn. */
 export function getQrTable(token: string): Promise<QrTableInfo> {
   return api.get<QrTableInfo>(qr(token));
@@ -49,17 +60,17 @@ export async function getQrOrder(token: string): Promise<OrderView | null> {
 export type SendLine = { dishId?: string; qty: number; note?: string; setId?: string; parts?: { dishId: string; qty: number; note: string }[] };
 
 export function sendQrOrder(token: string, items: SendLine[]): Promise<OrderView> {
-  return api.post<OrderView>(`${qr(token)}/orders`, { items });
+  return qrPost<OrderView>(token, `${qr(token)}/orders`, { items });
 }
 
 /** UC-KH-04: hủy món còn Chờ chế biến. */
 export function cancelQrItem(token: string, itemId: string): Promise<OrderView> {
-  return api.post<OrderView>(`${qr(token)}/items/${encodeURIComponent(itemId)}/cancel`);
+  return qrPost<OrderView>(token, `${qr(token)}/items/${encodeURIComponent(itemId)}/cancel`);
 }
 
 /** Nhắn nhà hàng (V37). Bàn chưa mở: openTable = true gửi dòng "Bàn nhờ mở bàn". */
 export function sendQrMessage(token: string, body: { text?: string; openTable?: boolean }): Promise<QrTableInfo> {
-  return api.post<QrTableInfo>(`${qr(token)}/messages`, body);
+  return qrPost<QrTableInfo>(token, `${qr(token)}/messages`, body);
 }
 
 /** Khách mở khung tin nhắn → tin của nhà hàng "đã xem". */
@@ -72,11 +83,11 @@ export function requestPayment(
   token: string,
   body: { method: 'cash' | 'card' | 'transfer'; vatCompany: string; vatTaxCode: string },
 ): Promise<QrTableInfo> {
-  return api.post<QrTableInfo>(`${qr(token)}/payment-request`, body);
+  return qrPost<QrTableInfo>(token, `${qr(token)}/payment-request`, body);
 }
 
 export function cancelQrRequest(token: string, requestId: string): Promise<QrTableInfo> {
-  return api.post<QrTableInfo>(`${qr(token)}/requests/${encodeURIComponent(requestId)}/cancel`);
+  return qrPost<QrTableInfo>(token, `${qr(token)}/requests/${encodeURIComponent(requestId)}/cancel`);
 }
 
 export const qrStreamUrl = (token: string) => `${qr(token)}/stream`;
@@ -178,6 +189,8 @@ export interface OrderingSettings {
   openTableTimeoutMinutes: number;
   requireConfirm: boolean;
   confirmRemindMinutes: number;
+  /** V39 (KT-14): khách phải nhập mã bàn 4 số của lượt mới gửi món, nhắn, yêu cầu thanh toán. */
+  requireTableCode: boolean;
 }
 
 export function getOrderingSettings(): Promise<OrderingSettings> {
@@ -225,9 +238,12 @@ export function payInvoice(id: string, payments: PaymentLineInput[], cashierId?:
   return api.post<Invoice>(tn(`invoices/${enc(id)}/pay`), { payments, cashierId: cashierId ?? null });
 }
 
-/** KT-08: giảm giá hóa đơn chưa thanh toán (thu ngân tối đa N% — vượt thì nhờ Quản lý). amount = 0 → bỏ giảm giá. */
-export function discountInvoice(id: string, amount: number, reason: string): Promise<Invoice> {
-  return api.post<Invoice>(tn(`invoices/${enc(id)}/discount`), { amount, reason });
+/**
+ * KT-08: giảm giá hóa đơn chưa thanh toán. amount = 0 → bỏ giảm giá.
+ * V42: thu ngân giảm quá cashierMaxDiscount thì gửi kèm mã duyệt 6 số của Quản lý (sai → 422 ở approvalCode, sai 5 lần → 429).
+ */
+export function discountInvoice(id: string, amount: number, reason: string, approvalCode?: string): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/discount`), { amount, reason, approvalCode: approvalCode || null });
 }
 
 /** KT-09: danh sách thu ngân (người đang trong ca xếp trước) + có bắt buộc chọn không. */
@@ -276,6 +292,33 @@ export function getBankAccount(): Promise<BankAccount> {
 
 export function saveBankAccount(body: Omit<BankAccount, 'configured'>): Promise<BankAccount> {
   return api.put<BankAccount>('/api/settings/payment', body);
+}
+
+/* ---------------------------------------------------------------- Quản lý: giảm giá tại quầy, mã duyệt (V42) */
+
+export interface DiscountPolicy {
+  cashierMaxPercent: number;
+  /** Quản lý đang đăng nhập đã đặt mã duyệt chưa. */
+  myCodeSet: boolean;
+  myCodeSetAt: string | null;
+  /** Số Quản lý đang hoạt động đã có mã (0 → thu ngân không giảm quá mức được). */
+  managersWithCode: number;
+}
+
+export function getDiscountPolicy(): Promise<DiscountPolicy> {
+  return api.get<DiscountPolicy>('/api/settings/discount');
+}
+
+export function saveDiscountPolicy(cashierMaxPercent: number): Promise<DiscountPolicy> {
+  return api.put<DiscountPolicy>('/api/settings/discount', { cashierMaxPercent });
+}
+
+export function setMyApprovalCode(body: { currentPassword: string; code: string; confirmCode: string }): Promise<DiscountPolicy> {
+  return api.put<DiscountPolicy>('/api/settings/discount/my-code', body);
+}
+
+export function removeMyApprovalCode(currentPassword: string): Promise<DiscountPolicy> {
+  return api.post<DiscountPolicy>('/api/settings/discount/my-code/remove', { currentPassword });
 }
 
 export const CASHIER_STREAM = '/api/thu-ngan/stream';
@@ -343,3 +386,26 @@ export const createCashierReservation = (input: CashierReservationInput & { sour
 export const updateCashierReservation = (id: string, input: CashierReservationInput) => api.put<{ id: string; code: string }>(tn(`reservations/${enc(id)}`), input);
 export const setCashierReservationStatus = (id: string, status: 'confirmed' | 'cancelled' | 'no_show' | 'completed') =>
   api.patch<{ id: string }>(tn(`reservations/${enc(id)}/status`), { status });
+
+/* ---------------------------------------------------------------- V40: kết ca, kiểm két (Quản lý xem được 2 GET danh sách / chi tiết) */
+
+export function getCurrentCashSession(): Promise<CashSessionCurrent> {
+  return api.get<CashSessionCurrent>(tn('cash-sessions/current'));
+}
+
+export function getCashSessions(params: { from?: string; to?: string }): Promise<CashSessionList> {
+  return api.get<CashSessionList>(tn('cash-sessions'), params);
+}
+
+export function getCashSession(id: string): Promise<CashSessionDetail> {
+  return api.get<CashSessionDetail>(tn(`cash-sessions/${enc(id)}`));
+}
+
+/** cashierId: người mở ca — bắt buộc ở màn quầy dùng chung (như người thu tiền, KT-09). */
+export function openCashSession(openingCash: number, note: string, cashierId: string | null): Promise<CashSession> {
+  return api.post<CashSession>(tn('cash-sessions'), { openingCash, note, cashierId });
+}
+
+export function closeCashSession(id: string, countedCash: number, note: string, cashierId: string | null): Promise<CashSession> {
+  return api.post<CashSession>(tn(`cash-sessions/${enc(id)}/close`), { countedCash, note, cashierId });
+}

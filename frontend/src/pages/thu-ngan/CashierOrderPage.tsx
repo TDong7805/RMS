@@ -99,7 +99,7 @@ export default function CashierOrderPage() {
                 </div>
               }
             />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
               <Card className="overflow-hidden">
                 <div className="p-5 pb-3"><CardHeader title="Món trong đơn" description="Theo đợt gọi, mới nhất ở trên." /></div>
                 <DataTable minWidth={760}>
@@ -115,7 +115,7 @@ export default function CashierOrderPage() {
                           {i.confirmedBy && i.status !== 'cancelled' ? <p className="text-[12px] text-[var(--text-muted)]">Xác nhận: {i.confirmedBy}</p> : null}
                           {i.status === 'cancelled' ? (
                             <p className="text-[12.5px] text-[var(--danger)]">
-                              {i.cancelSource ? CANCEL_BY[i.cancelSource] : ''} hủy{i.cancelledBy ? ` (${i.cancelledBy})` : ''}{i.cancelReason ? `: ${i.cancelReason}` : ''}
+                              {i.cancelSource ? CANCEL_BY[i.cancelSource] : ''} hủy{i.cancelStage ? (i.cancelStage === 'cooking' ? ' lúc bếp đang làm' : ' sau khi bếp làm xong') : ''}{i.cancelledBy ? ` (${i.cancelledBy})` : ''}{i.cancelReason ? `: ${i.cancelReason}` : ''}
                             </p>
                           ) : null}
                         </Td>
@@ -125,8 +125,9 @@ export default function CashierOrderPage() {
                         <Td><Badge variant={STATUS[i.status].variant}>{STATUS[i.status].label}</Badge></Td>
                         <Td className="whitespace-nowrap text-[12.5px] text-[var(--text-muted)]">Gọi {formatDateTime(i.createdAt)}{i.completedAt ? <><br />Xong {formatDateTime(i.completedAt)}</> : null}</Td>
                         <Td className="whitespace-nowrap text-right">
-                          {i.status === 'pending' && editable ? (
-                            <Button size="sm" variant="ghost" className="text-[var(--danger)]" onClick={() => setCancelTarget({ kind: 'item', id: i.id, name: i.name })}>Hủy</Button>
+                          {/* V41: hủy được cả món bếp đang làm / đã xong chưa mang ra (nguyên liệu vẫn trừ kho). */}
+                          {(i.status === 'pending' || i.status === 'cooking' || i.status === 'done') && editable ? (
+                            <Button size="sm" variant="ghost" className="text-[var(--danger)]" onClick={() => setCancelTarget({ kind: 'item', id: i.id, name: i.name, status: i.status })}>Hủy</Button>
                           ) : null}
                         </Td>
                       </tr>
@@ -136,7 +137,7 @@ export default function CashierOrderPage() {
                 <div className="flex justify-end border-t border-[var(--border)] p-5 text-[15px]">Tạm tính: <b className="ml-2 font-mono text-[18px] text-[var(--accent)]">{formatCurrency(o.subtotal)}</b></div>
               </Card>
               {/* #34: tóm tắt luôn trong tầm mắt (cột phải dính khi cuộn) — không phải cuộn hết danh sách món mới thấy tổng. */}
-              <aside className="order-first space-y-3 lg:order-none lg:sticky lg:top-4">
+              <aside className="order-first space-y-3 xl:order-none xl:sticky xl:top-4">
                 <Card padded className="space-y-3">
                   <div className="flex items-baseline justify-between rounded-item bg-[var(--accent-soft)] px-4 py-3">
                     <span className="text-[14px] font-semibold">Tạm tính</span>

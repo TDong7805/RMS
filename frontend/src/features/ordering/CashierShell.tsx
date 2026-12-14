@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, ClipboardList, KeyRound, LayoutGrid, LogOut, Receipt, UserRound, Wallet, WifiOff, X } from 'lucide-react';
+import { Banknote, Bell, ClipboardList, KeyRound, LayoutGrid, LogOut, Receipt, UserRound, Wallet, WifiOff, X } from 'lucide-react';
 import { CASHIER_STREAM, getCashierFloor } from '@/api/ordering';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { ConfirmDialog } from '@/components/common/Modal';
@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 
 /*
  * Khung Thu ngân. 10/12/2026 (hướng "Dải việc trên, sơ đồ rộng"): thanh trên màu chàm như khu Quản lý, có tab các trang
- * (Sơ đồ bàn · Đơn hàng · Yêu cầu · Hóa đơn) thay cho menu ☰; tiền đã thu hôm nay, giờ, chuông, nút tài khoản
+ * (Sơ đồ bàn · Đơn hàng · Yêu cầu · Hóa đơn · Kết ca) thay cho menu ☰; tiền đã thu hôm nay, giờ, chuông, nút tài khoản
  * (Thông báo, Đổi mật khẩu, Đăng xuất có hỏi lại).
  * 27/11/2026: màn này chỉ mở bằng tài khoản MÀN HÌNH CHUNG (khu.thu.ngan). Chấm công nhân viên, Bảng lương nằm ở
  * Cổng nhân viên của tài khoản riêng thu ngân (/nhan-vien/van-phong/…) — không mở bảng lương trên máy quầy dùng chung.
@@ -36,6 +36,8 @@ const TABS = [
   { to: '/thu-ngan/don-hang', label: 'Đơn hàng', Icon: ClipboardList },
   { to: '/thu-ngan/yeu-cau', label: 'Yêu cầu', Icon: Bell, count: 'requests' as const },
   { to: '/thu-ngan/hoa-don', label: 'Hóa đơn', Icon: Wallet, count: 'unpaid' as const },
+  // V40: kết ca, kiểm két.
+  { to: '/thu-ngan/ket-ca', label: 'Kết ca', Icon: Banknote },
 ];
 
 export function CashierShell({ children, fill = false, toolbar }: {

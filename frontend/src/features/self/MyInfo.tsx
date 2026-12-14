@@ -46,7 +46,7 @@ import { MyShiftsView } from '@/features/self/MyShiftsView';
 import { addDays, dmyOf, hhmm, hoursText, parseYmd, pad, useWide, weekday, ymd } from '@/features/self/dates';
 import { printPayslip } from '@/features/payroll/print';
 import { formatCurrency } from '@/lib/format';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import { cn } from '@/lib/cn';
 
 /*

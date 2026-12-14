@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { errorMessage, isValidationError } from '@/lib/mock';
+import { errorMessage, isValidationError } from '@/lib/common';
 
 export interface ApiMutationOptions<TVars, TResult> {
   /** Các query cần tải lại sau khi thành công. */

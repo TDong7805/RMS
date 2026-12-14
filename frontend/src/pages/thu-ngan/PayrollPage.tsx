@@ -15,7 +15,7 @@ import { createPayrollPeriod, getPayrollPeriods } from '@/api/payroll';
 import { todayKey } from '@/features/ordering/cashierParts';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
 

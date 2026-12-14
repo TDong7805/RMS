@@ -31,7 +31,7 @@ public class QrOrderingService {
 
     public record TableInfo(String tableId, String tableCode, String areaName, String restaurantName, String restaurantPhone,
                             String coverImage, boolean openNow, String reopenAt, OrderView order, TableMessageService.CustomerChat chat, CustomerRequest payment,
-                            CustomerInvoice invoice, PaidInfo paid) {}
+                            CustomerInvoice invoice, PaidInfo paid, boolean tableCodeRequired) {}
 
     /** Yêu cầu đang chờ của bàn (không lộ thông tin nội bộ ngoài tên nhân viên đang đến). */
     public record CustomerRequest(String id, String type, String content, String status, String createdAt,
@@ -95,6 +95,7 @@ public class QrOrderingService {
     private final com.rms.common.CurrentUserService currentUser;
     private final com.rms.warehouse.KitchenStock kitchenStock;
     private final TableMessageService messages;
+    private final TableCodeGuard tableCodes;
 
     /** Cấu hình (V22): món khách gửi qua QR phải được phục vụ xác nhận rồi mới xuống bếp. */
     public static final String REQUIRE_CONFIRM_KEY = "order.require_confirm";
@@ -103,8 +104,9 @@ public class QrOrderingService {
                              ServiceRequestService requests, InvoiceService invoices, com.rms.common.SystemSettings settings,
                              com.rms.shift.DutyService duty, com.rms.notification.NotificationService notifications,
                              com.rms.common.CurrentUserService currentUser, com.rms.warehouse.KitchenStock kitchenStock,
-                             TableMessageService messages) {
+                             TableMessageService messages, TableCodeGuard tableCodes) {
         this.messages = messages;
+        this.tableCodes = tableCodes;
         this.kitchenStock = kitchenStock;
         this.settings = settings;
         this.duty = duty;
@@ -156,7 +158,7 @@ public class QrOrderingService {
         boolean open = core.isOpenNow();
         LocalDateTime reopen = open ? null : core.nextOpenAt();
         return new TableInfo(Ids.str(t.id()), t.code(), t.areaName(), r[0], r[1], r[2], open, reopen == null ? null : Times.iso(reopen),
-            order, chat, payment, invoice, paid);
+            order, chat, payment, invoice, paid, order != null && tableCodes.requiredFor(t.id()));
     }
 
     private static CustomerRequest slim(ServiceRequestService.Request r) {

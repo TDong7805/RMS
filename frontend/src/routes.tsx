@@ -62,6 +62,7 @@ import CashierOrderPage from '@/pages/thu-ngan/CashierOrderPage';
 import OrdersPage from '@/pages/thu-ngan/OrdersPage';
 import RequestsPage from '@/pages/thu-ngan/RequestsPage';
 import InvoicesPage from '@/pages/thu-ngan/InvoicesPage';
+import CashSessionPage from '@/pages/thu-ngan/CashSessionPage';
 import AttendancePage from '@/pages/thu-ngan/AttendancePage';
 import PayrollPage from '@/pages/thu-ngan/PayrollPage';
 import PayrollDetailPage from '@/pages/thu-ngan/PayrollDetailPage';
@@ -129,6 +130,7 @@ export function AppRoutes() {
         <Route path="/thu-ngan/don-hang" element={<OrdersPage />} />
         <Route path="/thu-ngan/yeu-cau" element={<RequestsPage />} />
         <Route path="/thu-ngan/hoa-don" element={<InvoicesPage />} />
+        <Route path="/thu-ngan/ket-ca" element={<CashSessionPage />} />
         <Route path="/thu-ngan/*" element={<PlaceholderPage title="Không tìm thấy trang" description="Đường dẫn không tồn tại trong khu Thu ngân." />} />
       </Route>
       {/* Đường cũ của Chấm công / Bảng lương → Cổng nhân viên (tài khoản riêng thu ngân) */}

@@ -154,7 +154,8 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   const inv = r.body;
   ok('KT-08 chuẩn bị: hóa đơn có VAT đã gồm', r.status === 200 && inv.vatPercent === 8 && inv.vatIncluded === Math.round((inv.total * 8) / 108), inv);
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: Math.floor(inv.subtotal * 0.5), reason: 'Khách quen lâu năm' });
-  ok('KT-08: thu ngân giảm quá 10% → 409', r.status === 409 && /tối đa 10%/.test(r.body?.message), r);
+  // V42: giảm quá mức thì cần mã duyệt của Quản lý (kiểm kỹ ở 27-ma-duyet-giam-gia.mjs).
+  ok('KT-08: thu ngân giảm quá 10% không kèm mã duyệt → 422', r.status === 422 && /10%/.test(r.body?.fields?.approvalCode ?? ''), r);
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: 1000, reason: '' });
   ok('KT-08: thiếu lý do → 422', r.status === 422 && r.body?.fields?.reason, r);
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: inv.subtotal + 1, reason: 'Giảm quá tạm tính' });

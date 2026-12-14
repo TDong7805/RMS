@@ -1,4 +1,4 @@
-import { toDateKey } from '@/lib/mock';
+import { toDateKey } from '@/lib/common';
 import type { PeriodKey } from '@/types';
 
 /** Kỳ của bộ lọc Tổng quan → khoảng ngày (YYYY-MM-DD), khớp cách backend tính kỳ. */

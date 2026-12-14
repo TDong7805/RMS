@@ -138,7 +138,10 @@ public class NotificationService {
             // Phục vụ: trang "Việc" (gộp đơn chờ xác nhận), cuộn tới đơn đó.
             case "orders" -> cashier ? "/thu-ngan/don/" + refId : waiter ? "/phuc-vu?order=" + refId : null;
             case "service_requests" -> cashier ? "/thu-ngan/yeu-cau?id=" + refId : waiter ? "/phuc-vu/yeu-cau?id=" + refId : null;
-            case "invoices" -> cashier ? "/thu-ngan/hoa-don?id=" + refId : null;
+            // V42: Quản lý nhận "Bạn đã duyệt giảm giá…" → danh sách hóa đơn ở Xem số liệu.
+            case "invoices" -> cashier ? "/thu-ngan/hoa-don?id=" + refId : manager ? "/quan-ly/so-lieu?tab=invoices" : null;
+            // V40: ca két kết có chênh lệch → Quản lý mở tab "Kết ca" của trang Xem số liệu.
+            case "cash_sessions" -> manager ? "/quan-ly/so-lieu?tab=cash&id=" + refId : cashier ? "/thu-ngan/ket-ca?id=" + refId : null;
             default -> null;
         };
     }

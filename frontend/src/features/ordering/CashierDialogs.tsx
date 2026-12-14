@@ -13,6 +13,7 @@ import {
   createInvoice,
   discountInvoice,
   getCashiers,
+  getCurrentCashSession,
   getInvoicePreview,
   getMoveTargets,
   moveOrder,
@@ -21,7 +22,7 @@ import {
 import { TransferQrBox } from '@/features/ordering/TransferQrBox';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import type { CashierCancelReason, CashierOrderDetail, Invoice, MoveTarget, OrderView, PayMethod } from '@/types';
 
 /* Hộp thoại của Thu ngân: hủy món / đơn (UC-TN-04), chuyển bàn (UC-TN-05), lập hóa đơn (UC-TN-07),
@@ -46,8 +47,8 @@ export function CancelDialog({
   onClose,
   onDone,
 }: {
-  /** Món (kind=item) hoặc đơn (kind=order) cần hủy. */
-  target: { kind: 'item'; id: string; name: string } | { kind: 'order'; id: string; code: string; tableCode: string } | null;
+  /** Món (kind=item) hoặc đơn (kind=order) cần hủy. status: trạng thái món — Đang chế biến / Đã xong thì nhắc vẫn trừ kho (V41). */
+  target: { kind: 'item'; id: string; name: string; status?: string } | { kind: 'order'; id: string; code: string; tableCode: string } | null;
   onClose: () => void;
   onDone: (d: CashierOrderDetail) => void;
 }) {
@@ -84,7 +85,14 @@ export function CancelDialog({
       title={isItem ? 'Hủy món?' : 'Hủy đơn hàng?'}
       description={
         !target ? null : target.kind === 'item' ? (
-          <>Món <b>{target.name}</b> sẽ bị hủy, bếp không còn thấy món này.</>
+          target.status === 'cooking' || target.status === 'done' ? (
+            <>
+              Món <b>{target.name}</b> {target.status === 'cooking' ? 'bếp đang làm' : 'bếp đã làm xong'}. Hủy thì khách không phải trả tiền món này,
+              nhưng <b>nguyên liệu đã dùng vẫn trừ kho</b> và món được ghi là hủy sau khi làm.{target.status === 'cooking' ? ' Bếp sẽ được báo dừng làm.' : ''}
+            </>
+          ) : (
+            <>Món <b>{target.name}</b> sẽ bị hủy, bếp không còn thấy món này.</>
+          )
         ) : (
           <>Đơn <b>{target.code}</b> – Bàn <b>{target.tableCode}</b> sẽ bị hủy, bàn chuyển về Trống.</>
         )
@@ -418,6 +426,9 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
   const cashLine = lines.find((l) => l.method === 'cash' && l.cashGiven);
   const change = cashLine ? num(cashLine.cashGiven) - num(cashLine.amount) : null;
   const hasTransfer = lines.some((l) => l.method === 'transfer');
+  // V40: thu tiền mặt lúc chưa mở ca két thì khoản này không vào ca nào → nhắc thu ngân.
+  const cashSession = useQuery({ queryKey: ['thu-ngan', 'cash-session', 'current'], queryFn: getCurrentCashSession, enabled: Boolean(initial), staleTime: 15_000 });
+  const noCashSession = Boolean(cashSession.data && !cashSession.data.session) && lines.some((l) => l.method === 'cash');
   // #3: tiền mặt khách đưa ít hơn số phải trả thì khóa nút xác nhận (máy chủ vẫn chặn thêm một lớp).
   const shortCash = change !== null && change < 0;
   const canPay = remaining === 0 && !blocked && !shortCash;
@@ -506,6 +517,11 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                   options={(cashiersQ.data?.items ?? []).map((c) => ({ value: c.id, label: c.onDuty ? `${c.name} (đang trong ca)` : c.name }))}
                 />
               </Field>
+            ) : null}
+            {noCashSession ? (
+              <p role="status" className="rounded-item bg-[var(--warning-soft)] px-3 py-2 text-[13px] text-[var(--marigold-text)]">
+                Chưa mở ca két: tiền mặt thu lúc này không vào ca nào. Mở ca ở tab <b>Kết ca</b>.
+              </p>
             ) : null}
             {lines.map((l, i) => (
               <div key={i} className="rounded-item border border-[var(--border)] p-3">
@@ -618,25 +634,32 @@ function DiscountBox({ invoice, onChanged }: { invoice: Invoice; onChanged: (inv
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  const [code, setCode] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => {
     setOpen(false);
     setErrors({});
+    setCode('');
   }, [invoice.id]);
   const start = () => {
     setAmount(invoice.discount > 0 ? String(invoice.discount) : '');
     setReason(invoice.discountReason ?? '');
+    setCode('');
     setErrors({});
     setOpen(true);
   };
+  // V42: giảm quá mức thu ngân được tự giảm thì cần một Quản lý nhập mã duyệt 6 số ngay tại quầy.
+  const needCode = num(amount) > invoice.cashierMaxDiscount;
   const m = useMutation({
-    mutationFn: (v: number) => discountInvoice(invoice.id, v, v === 0 ? '' : reason),
+    mutationFn: (v: number) => discountInvoice(invoice.id, v, v === 0 ? '' : reason, v > invoice.cashierMaxDiscount ? code : undefined),
     onSuccess: (inv) => {
       toast.success(inv.discount > 0 ? `Đã giảm ${formatCurrency(inv.discount)} cho ${inv.code}` : `Đã bỏ giảm giá ${inv.code}`);
       setOpen(false);
+      setCode('');
       onChanged(inv);
     },
     onError: (e) => {
+      setCode('');
       if (e instanceof ValidationError) setErrors(e.fields);
       else toast.error(errorText(e, 'Không giảm giá được'));
     },
@@ -645,10 +668,13 @@ function DiscountBox({ invoice, onChanged }: { invoice: Invoice; onChanged: (inv
 
   if (!open) {
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={start}>{invoice.discount > 0 ? 'Sửa giảm giá' : 'Giảm giá'}</Button>
         {invoice.discount > 0 ? (
           <Button variant="ghost" size="sm" loading={m.isPending} onClick={() => m.mutate(0)}>Bỏ giảm giá</Button>
+        ) : null}
+        {invoice.discount > 0 && invoice.discountApprovedBy ? (
+          <span className="text-[12.5px] text-[var(--text-muted)]">Quản lý duyệt: <b className="font-semibold text-[var(--text-secondary)]">{invoice.discountApprovedBy}</b></span>
         ) : null}
       </div>
     );
@@ -670,7 +696,25 @@ function DiscountBox({ invoice, onChanged }: { invoice: Invoice; onChanged: (inv
           <TextInput data-no-submit="" value={reason} maxLength={250} onChange={(e) => setReason(e.target.value)} aria-label="Lý do giảm giá" invalid={Boolean(errors.reason)} placeholder="VD: khách quen, món ra chậm…" />
         </Field>
       </div>
-      <p className="text-[12px] text-[var(--text-muted)]">Thu ngân giảm tối đa theo cấu hình (mặc định 10% tạm tính). Giảm nhiều hơn nhờ Quản lý: Xem số liệu → Hóa đơn.</p>
+      {needCode ? (
+        <Field label="Mã duyệt của Quản lý" htmlFor="discount-approval" error={errors.approvalCode} hint="Quản lý nhập mã 6 số của mình. Mã không hiện trên màn hình.">
+          <TextInput
+            id="discount-approval"
+            data-no-submit=""
+            type="password"
+            value={code}
+            onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErrors((x) => ({ ...x, approvalCode: '' })); }}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            invalid={Boolean(errors.approvalCode)}
+            className="w-[180px] font-mono tracking-[0.3em]"
+          />
+        </Field>
+      ) : null}
+      <p className="text-[12px] text-[var(--text-muted)]">
+        Thu ngân tự giảm tối đa {invoice.cashierMaxPercent}% tạm tính ({formatCurrency(invoice.cashierMaxDiscount)}). Giảm nhiều hơn cần Quản lý nhập mã duyệt.
+      </p>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Thôi</Button>
         <Button size="sm" loading={m.isPending} onClick={() => m.mutate(num(amount))}>Áp dụng</Button>

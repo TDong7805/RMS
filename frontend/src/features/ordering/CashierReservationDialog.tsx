@@ -13,7 +13,7 @@ import {
   type CashierReservation,
   type CashierReservationInput,
 } from '@/api/ordering';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import { cn } from '@/lib/cn';
 import type { CashierFloor } from '@/types';
 

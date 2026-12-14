@@ -15,6 +15,7 @@ import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { TableChat } from '@/features/ordering/TableChat';
 import { CELL, elapsed, FloorCanvas, guestsOf, hhmm, soonReservation, ITEM_LABEL, TINT, TINT_LEGEND, tintGroup, tintLabel, tintOf, tintState, type PlanWindow, type TintGroup } from '@/features/ordering/floorParts';
+import { TableCodeNote } from '@/features/ordering/TableCodeNote';
 import type { CashierFloor, CashierOrderDetail, FloorTable, Invoice } from '@/types';
 
 export const CASHIER_KEYS = { floor: CASHIER_FLOOR_KEY, order: (id: string) => ['thu-ngan', 'order', id] as const };
@@ -367,6 +368,7 @@ function TablePanel({ table: t, floor, onClose }: { table: FloorTable; floor: Ca
           </>
         ) : (
           <>
+            <TableCodeNote code={d?.tablePin} />
             <div className="grid grid-cols-2 gap-2">
               <Info label="Giờ vào" value={hhmm(t.order.openedAt)} hint={`Đã ngồi ${elapsed(t.order.openedAt)}`} />
               <Info label="Tạm tính" value={formatCurrency(o?.subtotal ?? t.order.subtotal)} accent />

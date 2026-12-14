@@ -6,7 +6,7 @@ import { SettingRow, SettingsSaveBar, SettingsSection, UnitInput } from '@/compo
 import { Skeleton } from '@/components/common/Skeleton';
 import { getOrderingSettings, saveOrderingSettings } from '@/api/ordering';
 import { useDraft } from '@/hooks/use-draft';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 
 const KEY = ['settings', 'ordering'] as const;
 
@@ -18,11 +18,11 @@ const KEY = ['settings', 'ordering'] as const;
 export function OrderingSettingsCard() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: getOrderingSettings });
-  const d = useDraft(q.data, (x) => ({ minutes: String(x.openTableTimeoutMinutes), requireConfirm: x.requireConfirm, remind: String(x.confirmRemindMinutes) }));
+  const d = useDraft(q.data, (x) => ({ minutes: String(x.openTableTimeoutMinutes), requireConfirm: x.requireConfirm, remind: String(x.confirmRemindMinutes), requireTableCode: x.requireTableCode }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const lastMinutes = useRef('');
   const save = useMutation({
-    mutationFn: () => saveOrderingSettings({ openTableTimeoutMinutes: Number(d.draft!.minutes), requireConfirm: d.draft!.requireConfirm, confirmRemindMinutes: Number(d.draft!.remind) }),
+    mutationFn: () => saveOrderingSettings({ openTableTimeoutMinutes: Number(d.draft!.minutes), requireConfirm: d.draft!.requireConfirm, confirmRemindMinutes: Number(d.draft!.remind), requireTableCode: d.draft!.requireTableCode }),
     onSuccess: (data) => {
       qc.setQueryData(KEY, data);
       d.commit(data);
@@ -79,6 +79,13 @@ export function OrderingSettingsCard() {
             </UnitInput>
           </SettingRow>
         ) : null}
+        {/* V39 (KT-14): mã QR dán cố định trên bàn — mã 4 số đổi theo từng lượt khách để người chụp mã từ trước không gọi món được. */}
+        <SettingRow
+          label="Khách nhập mã bàn"
+          description="Mỗi lần mở bàn có một mã 4 số mới, hiện ở bảng bàn của Thu ngân và Phục vụ. Khách nhập mã này một lần mới gửi món, nhắn nhà hàng hay yêu cầu thanh toán được — người chụp mã QR từ lần trước không gọi món bậy được."
+        >
+          <Toggle checked={f.requireTableCode} label="Khách nhập mã bàn" onChange={(v) => change({ requireTableCode: v })} />
+        </SettingRow>
       </SettingsSection>
       <SettingsSaveBar dirty={d.dirty} saving={save.isPending} errorCount={Object.values(errors).filter(Boolean).length} onSave={() => save.mutate()} onDiscard={() => { d.reset(); setErrors({}); }} />
     </div>

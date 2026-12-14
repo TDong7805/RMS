@@ -18,7 +18,7 @@ import { createAttendance, deleteAttendance, getAttendance, getEmployees, update
 import { attendancePhotoUrl } from '@/api/attendance-admin';
 import { AttendanceImportDialog } from '@/features/payroll/AttendanceImportDialog';
 import { todayKey } from '@/features/ordering/cashierParts';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import type { AttendanceInput, AttendanceRow } from '@/types';
 
 const monthStart = () => `${todayKey().slice(0, 8)}01`;

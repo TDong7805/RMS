@@ -1,4 +1,4 @@
-import { EMAIL_RE, PHONE_RE, minutesToTime, timeToMinutes } from '@/lib/mock';
+import { EMAIL_RE, PHONE_RE, minutesToTime, timeToMinutes } from '@/lib/common';
 import { WEEKDAYS } from '@/lib/labels';
 import type { OpeningDay, PublicReservationInput, PublicSite } from '@/types';
 import { weekdayOf } from './parts';

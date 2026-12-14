@@ -16,11 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
  * GET /api/settings/ordering   {openTableTimeoutMinutes, requireConfirm, confirmRemindMinutes}
  * PUT /api/settings/ordering   — openTableTimeoutMinutes: 0 = không tự đóng bàn, tối đa 240 phút;
  *                                requireConfirm: món khách gửi phải được phục vụ xác nhận (V22, bỏ trống = giữ nguyên);
- *                                confirmRemindMinutes: 1–60 phút chờ trước khi nhắc lại cho mọi phục vụ đã vào ca.
+ *                                confirmRemindMinutes: 1–60 phút chờ trước khi nhắc lại cho mọi phục vụ đã vào ca;
+ *                                requireTableCode: khách phải nhập mã bàn 4 số của lượt (V39, KT-14; bỏ trống = giữ nguyên).
  */
 @RestController
 public class OrderingSettingsController {
-    public record OrderingSettings(Integer openTableTimeoutMinutes, Boolean requireConfirm, Integer confirmRemindMinutes) {}
+    public record OrderingSettings(Integer openTableTimeoutMinutes, Boolean requireConfirm, Integer confirmRemindMinutes,
+                                   Boolean requireTableCode) {}
 
     private final CashierService cashier;
     private final QrOrderingService ordering;
@@ -28,9 +30,11 @@ public class OrderingSettingsController {
     private final SystemSettings settings;
     private final AuditService audit;
     private final CurrentUserService currentUser;
+    private final TableCodeGuard tableCodes;
 
     public OrderingSettingsController(CashierService cashier, QrOrderingService ordering, ConfirmService confirms, SystemSettings settings,
-                                      AuditService audit, CurrentUserService currentUser) {
+                                      AuditService audit, CurrentUserService currentUser, TableCodeGuard tableCodes) {
+        this.tableCodes = tableCodes;
         this.cashier = cashier;
         this.ordering = ordering;
         this.confirms = confirms;
@@ -41,7 +45,7 @@ public class OrderingSettingsController {
 
     @GetMapping("/api/settings/ordering")
     public OrderingSettings get() {
-        return new OrderingSettings(cashier.openTimeoutMinutes(), ordering.requireConfirm(), confirms.remindMinutes());
+        return new OrderingSettings(cashier.openTimeoutMinutes(), ordering.requireConfirm(), confirms.remindMinutes(), tableCodes.required());
     }
 
     @PutMapping("/api/settings/ordering")
@@ -57,9 +61,11 @@ public class OrderingSettingsController {
         settings.put(CashierService.OPEN_TIMEOUT_KEY, String.valueOf(m), "number", me);
         if (in.requireConfirm() != null) settings.put(QrOrderingService.REQUIRE_CONFIRM_KEY, String.valueOf(in.requireConfirm()), "boolean", me);
         if (remind != null) settings.put(ConfirmService.REMIND_KEY, String.valueOf(remind), "number", me);
+        if (in.requireTableCode() != null) settings.put(TableCodeGuard.REQUIRE_KEY, String.valueOf(in.requireTableCode()), "boolean", me);
         OrderingSettings now = get();
         audit.log("settings", "Cập nhật gọi món tại bàn", (m == 0 ? "Tắt tự đóng bàn" : "Tự đóng bàn sau " + m + " phút chưa gọi món")
-            + " · " + (now.requireConfirm() ? "phục vụ xác nhận đơn, nhắc sau " + now.confirmRemindMinutes() + " phút" : "không cần xác nhận đơn"));
+            + " · " + (now.requireConfirm() ? "phục vụ xác nhận đơn, nhắc sau " + now.confirmRemindMinutes() + " phút" : "không cần xác nhận đơn")
+            + " · " + (now.requireTableCode() ? "khách nhập mã bàn" : "không cần mã bàn"));
         return now;
     }
 }

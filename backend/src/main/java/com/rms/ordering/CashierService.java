@@ -61,8 +61,13 @@ public class CashierService {
 
     public record IdsInput(List<String> ids) {}
 
-    /** Chi tiết đơn cho Thu ngân: đơn + yêu cầu đang chờ của bàn + hóa đơn còn hiệu lực (nếu có). */
-    public record OrderDetail(OrderView order, String closedAt, List<Request> requests, InvoiceBrief invoice, Integer guests) {}
+    /**
+     * Chi tiết đơn cho Thu ngân / Phục vụ: đơn + yêu cầu đang chờ của bàn + hóa đơn còn hiệu lực (nếu có).
+     * tablePin: mã bàn 4 số của lượt khách (V39) — chỉ có khi đơn đang mở và đang bật "Khách nhập mã bàn"; KHÔNG đưa vào
+     * OrderView vì OrderView cũng trả về trang khách.
+     */
+    public record OrderDetail(OrderView order, String closedAt, List<Request> requests, InvoiceBrief invoice, Integer guests,
+                              String tablePin) {}
 
     public record GuestsInput(Integer guests) {}
 
@@ -98,11 +103,13 @@ public class CashierService {
     private final TableService tablesService;
     private final com.rms.warehouse.KitchenStock kitchenStock;
     private final TableMessageService messages;
+    private final TableCodeGuard tableCodes;
 
     public CashierService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
                           ServiceRequestService requests, InvoiceService invoices, WarehouseCodes codes, TableService tablesService,
-                          com.rms.warehouse.KitchenStock kitchenStock, TableMessageService messages) {
+                          com.rms.warehouse.KitchenStock kitchenStock, TableMessageService messages, TableCodeGuard tableCodes) {
         this.messages = messages;
+        this.tableCodes = tableCodes;
         this.kitchenStock = kitchenStock;
         this.codes = codes;
         this.tablesService = tablesService;
@@ -246,10 +253,12 @@ public class CashierService {
                 .query((rs, n) -> new InvoiceBrief(Ids.str(id), rs.getString(1), rs.getString(2), rs.getBigDecimal(3).longValue()))
                 .single())
             .orElse(null);
-        List<Integer> g = jdbc.sql("SELECT guests FROM orders WHERE id = ?").param(orderId)
-            .query((rs, n) -> (Integer) rs.getObject("guests", Integer.class)).list();
-        Integer guests = g.isEmpty() ? null : g.get(0);
-        return new OrderDetail(o, iso(closed), reqs, inv, guests);
+        record Extra(Integer guests, String tablePin) {}
+        Extra x = jdbc.sql("SELECT guests, table_pin FROM orders WHERE id = ?").param(orderId)
+            .query((rs, n) -> new Extra((Integer) rs.getObject("guests", Integer.class), rs.getString("table_pin"))).list()
+            .stream().findFirst().orElse(new Extra(null, null));
+        String tablePin = "open".equals(o.status()) && tableCodes.required() ? x.tablePin() : null;
+        return new OrderDetail(o, iso(closed), reqs, inv, x.guests(), tablePin);
     }
 
     /** Sơ đồ bàn: thu ngân nhập số khách đang ngồi ở bàn (1–99; null = xóa). */
@@ -307,11 +316,15 @@ public class CashierService {
         String[] row = jdbc.sql("SELECT status, dish_name FROM order_items WHERE id = ? FOR UPDATE").param(itemId)
             .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single();
         if ("cancelled".equals(row[0])) throw new BusinessException("Món đã bị hủy");
-        if (!"pending".equals(row[0]) && !"unconfirmed".equals(row[0])) throw new BusinessException("Món đã bắt đầu chế biến, không thể hủy");
-        jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, currentUser.get().id(), Times.now(), itemId).update();
+        if ("served".equals(row[0])) throw new BusinessException("Món đã mang ra cho khách, không hủy được");
+        // V41: món Đang chế biến / Đã xong (chưa mang ra) vẫn hủy được — ghi "hủy sau khi làm", không cộng lại kho.
+        String stage = "cooking".equals(row[0]) || "done".equals(row[0]) ? row[0] : null;
+        jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancel_stage = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
+            .params(reason, stage, currentUser.get().id(), Times.now(), itemId).update();
         kitchenStock.restoreCancelled(orderId, currentUser.get().id());
-        audit.log(module(), "Hủy món", "Hủy " + row[1] + " – đơn " + h.code() + ": " + reason, "order_items", itemId);
+        audit.log(module(), stage == null ? "Hủy món" : "Hủy món đang làm", "Hủy " + row[1] + " – đơn " + h.code()
+            + (stage == null ? "" : ("cooking".equals(stage) ? " (đang chế biến" : " (đã xong") + ", không cộng lại kho)") + ": " + reason,
+            "order_items", itemId);
         live.publish(LiveEvents.KITCHEN, LiveEvents.CASHIER, LiveEvents.table(h.tableId()));
         return detail(orderId);
     }
@@ -323,7 +336,7 @@ public class CashierService {
         OrderHead h = lockEditable(orderId);
         int started = jdbc.sql("SELECT COUNT(*) FROM order_items WHERE order_id = ? AND status IN ('cooking','done','served')")
             .param(orderId).query(Integer.class).single();
-        if (started > 0) throw new BusinessException("Đơn có món đã chế biến, không thể hủy. Hãy lập hóa đơn cho các món đã làm.");
+        if (started > 0) throw new BusinessException("Đơn có món đã chế biến, không thể hủy cả đơn. Hủy từng món chưa mang ra (nguyên liệu vẫn trừ kho) hoặc lập hóa đơn cho các món đã làm.");
         LocalDateTime now = Times.now();
         long user = currentUser.get().id();
         jdbc.sql("UPDATE order_items SET status = 'cancelled', cancel_source = 'cashier', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE order_id = ? AND status IN ('unconfirmed','pending')")
@@ -373,8 +386,9 @@ public class CashierService {
             jdbc.sql("UPDATE reservations SET status = 'seated' WHERE id = ?").param(resId).update();
         }
         String orderCode = codes.document("DH", Times.today());
-        jdbc.sql("INSERT INTO orders (code, table_id, reservation_id, guests, status, source, created_by) VALUES (?, ?, ?, ?, 'open', 'qr', ?)")
-            .params(orderCode, tableId, resId, guests, currentUser.get().id()).update();
+        // table_pin (V39): mã bàn 4 số của lượt khách này — luôn sinh, chỉ bắt khách nhập khi bật qr.require_table_code.
+        jdbc.sql("INSERT INTO orders (code, table_pin, table_id, reservation_id, guests, status, source, created_by) VALUES (?, ?, ?, ?, ?, 'open', 'qr', ?)")
+            .params(orderCode, TableCodeGuard.newCode(), tableId, resId, guests, currentUser.get().id()).update();
         long orderId = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         jdbc.sql("UPDATE dining_tables SET status = 'occupied' WHERE id = ?").param(tableId).update();
         audit.log(module(), "Mở bàn", "Bàn " + code + (guests == null ? "" : " · " + guests + " khách") + (resId == null ? "" : " · khách đặt trước"),

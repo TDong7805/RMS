@@ -5,7 +5,7 @@ import { POST_CATEGORY_LABEL } from '@/api/public-site';
 import { SiteEmpty, SiteError, SiteImage, SiteSkeleton, useSiteData } from '@/features/public-site/parts';
 import { PostCard, postDate } from '@/features/public-site/posts';
 import { usePublicPost, usePublicPosts } from '@/features/public-site/queries';
-import { BusinessError } from '@/lib/mock';
+import { BusinessError } from '@/lib/common';
 
 /**
  * /tin-tuc/:slug — một bài viết đã xuất bản. Nội dung là văn bản thuần (giữ xuống dòng, không chạy HTML).

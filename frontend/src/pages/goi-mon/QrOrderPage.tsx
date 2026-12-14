@@ -35,7 +35,8 @@ import { addonKeywords, defaultNote, dishOptions, pickAddons } from '@/features/
 import { ChatSheet, InvoiceScreen, PaymentScreen, ThanksScreen } from '@/features/ordering/QrService';
 import { QrAssistant } from '@/features/ordering/QrAssistant';
 import { useLiveEvents } from '@/features/ordering/live';
-import { BusinessError, ValidationError } from '@/lib/mock';
+import { isTableCodeCancelled, useTableCodeGate } from '@/features/ordering/tableCode';
+import { BusinessError, ValidationError } from '@/lib/common';
 import { matchesKeyword } from '@/lib/normalize';
 import { cn } from '@/lib/cn';
 import type { CartLine, CartSetPart, MenuDish, QrMenuGroup, MenuSet, OrderItem, QrTableInfo } from '@/types';
@@ -288,15 +289,20 @@ function QrOrderView() {
       return next.map((l) => (l === line ? { ...l, key: newKey } : l));
     });
 
+  /* ---------------- Mã bàn theo lượt khách (V39, KT-14) */
+  const codeGate = useTableCodeGate(token, info.data);
+
   /* ---------------- Gửi đặt món */
   const send = useMutation({
     mutationFn: () =>
-      sendQrOrder(
-        token,
-        cart.map((l) =>
-          l.setId
-            ? { setId: l.setId, qty: l.qty, parts: (l.parts ?? []).map((p) => ({ dishId: p.dishId, qty: p.qty, note: p.note })) }
-            : { dishId: l.dishId, qty: l.qty, note: l.note },
+      codeGate.run(() =>
+        sendQrOrder(
+          token,
+          cart.map((l) =>
+            l.setId
+              ? { setId: l.setId, qty: l.qty, parts: (l.parts ?? []).map((p) => ({ dishId: p.dishId, qty: p.qty, note: p.note })) }
+              : { dishId: l.dishId, qty: l.qty, note: l.note },
+          ),
         ),
       ),
     onSuccess: (o) => {
@@ -310,6 +316,7 @@ function QrOrderView() {
     },
     onError: (e) => {
       setConfirmSend(false);
+      if (isTableCodeCancelled(e)) return;
       if (e instanceof ValidationError) void qc.invalidateQueries({ queryKey: keys.menu });
       // Mất mạng / máy chủ không trả lời: nói bằng lời của khách, món vẫn còn trong giỏ để gửi lại.
       const offline = !(e instanceof ValidationError) && (!(e instanceof BusinessError) || /kết nối được máy chủ/i.test(e.message));
@@ -319,7 +326,7 @@ function QrOrderView() {
   });
 
   const cancel = useMutation({
-    mutationFn: (item: OrderItem) => cancelQrItem(token, item.id),
+    mutationFn: (item: OrderItem) => codeGate.run(() => cancelQrItem(token, item.id)),
     onSuccess: (o, item) => {
       toast.success(`Đã hủy ${item.setName ?? item.name}`);
       setCancelTarget(null);
@@ -327,6 +334,7 @@ function QrOrderView() {
     },
     onError: (e) => {
       setCancelTarget(null);
+      if (isTableCodeCancelled(e)) return;
       toast.error(e instanceof Error ? e.message : 'Không hủy được món');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
@@ -335,12 +343,13 @@ function QrOrderView() {
   /* ---------------- Nhắn nhà hàng (V37, thay Gọi nhân viên), yêu cầu thanh toán (UC-KH-06) */
   const putInfo = (next: QrTableInfo) => qc.setQueryData(keys.info, next);
   const chatSend = useMutation({
-    mutationFn: (v: { text?: string; openTable?: boolean }) => sendQrMessage(token, v),
+    mutationFn: (v: { text?: string; openTable?: boolean }) => codeGate.run(() => sendQrMessage(token, v)),
     onSuccess: (next) => {
       putInfo(next);
       setStaffError('');
     },
     onError: (e) => {
+      if (isTableCodeCancelled(e)) return;
       setStaffError(e instanceof ValidationError ? Object.values(e.fields)[0] ?? e.message : e instanceof Error ? e.message : 'Chưa gửi được tin nhắn');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
@@ -348,25 +357,27 @@ function QrOrderView() {
   const { mutate: readChat } = useMutation({ mutationFn: () => readQrMessages(token), onSuccess: putInfo });
   const markRead = useCallback(() => readChat(), [readChat]);
   const payRequest = useMutation({
-    mutationFn: (body: { method: 'cash' | 'card' | 'transfer'; vatCompany: string; vatTaxCode: string }) => requestPayment(token, body),
+    mutationFn: (body: { method: 'cash' | 'card' | 'transfer'; vatCompany: string; vatTaxCode: string }) => codeGate.run(() => requestPayment(token, body)),
     onSuccess: (next) => {
       putInfo(next);
       setPayErrors({});
       toast.success('Đã gửi yêu cầu thanh toán. Nhân viên sẽ mang hóa đơn đến.');
     },
     onError: (e) => {
+      if (isTableCodeCancelled(e)) return;
       if (e instanceof ValidationError) setPayErrors(e.fields);
       else toast.error(e instanceof Error ? e.message : 'Chưa gửi được yêu cầu');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
   });
   const cancelReq = useMutation({
-    mutationFn: (id: string) => cancelQrRequest(token, id),
+    mutationFn: (id: string) => codeGate.run(() => cancelQrRequest(token, id)),
     onSuccess: (next) => {
       putInfo(next);
       toast.success('Đã hủy yêu cầu');
     },
     onError: (e) => {
+      if (isTableCodeCancelled(e)) return;
       toast.error(e instanceof Error ? e.message : 'Không hủy được yêu cầu');
       void qc.invalidateQueries({ queryKey: keys.info });
     },
@@ -936,6 +947,7 @@ function QrOrderView() {
           </div>
         </div>
       </Sheet>
+      {codeGate.dialog}
       <ChatSheet
         open={staffOpen}
         onClose={() => { setStaffOpen(false); setStaffError(''); }}

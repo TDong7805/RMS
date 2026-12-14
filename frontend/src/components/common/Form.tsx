@@ -15,7 +15,7 @@ import { CalendarDays, ChevronDown, ImagePlus, Search, Trash2, X } from 'lucide-
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { WIDE_SIDE, prepareImage } from '@/lib/image';
-import { validateImageFile } from '@/lib/mock';
+import { validateImageFile } from '@/lib/common';
 
 const CONTROL =
   'w-full rounded-control border bg-[var(--bg-surface)] text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)]';

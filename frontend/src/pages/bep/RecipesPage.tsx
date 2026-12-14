@@ -6,7 +6,7 @@ import { BookOpen, ChevronDown, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { getIngredientOptions, getRecipe, getRecipes, saveRecipe } from '@/api/payroll';
 import { KitchenDialog, KitchenShell, kBtnGhost, kBtnPrimary, kInput } from '@/features/ordering/KitchenShell';
 import { matchesKeyword } from '@/lib/normalize';
-import { ValidationError } from '@/lib/mock';
+import { ValidationError } from '@/lib/common';
 import { cn } from '@/lib/cn';
 import type { Recipe, RecipeDishRow, RecipeIngredientOption } from '@/types';
 

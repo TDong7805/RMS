@@ -25,6 +25,7 @@ import {
   updateRestaurantInfo,
 } from '@/api/settings';
 import { PaymentSettingsCard } from '@/features/management/PaymentSettingsCard';
+import { DiscountApprovalSettings } from '@/features/management/DiscountApprovalSettings';
 import { OrderingSettingsCard } from '@/features/management/OrderingSettingsCard';
 import { AttendanceSettingsCard } from '@/features/management/AttendanceSettingsCard';
 import { WebsiteSettings } from '@/features/management/website/WebsiteSettings';
@@ -35,7 +36,7 @@ import { useDraft } from '@/hooks/use-draft';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import { WEEKDAYS, formatDateTime } from '@/lib/labels';
-import { downloadBlob } from '@/lib/mock';
+import { downloadBlob } from '@/lib/common';
 import { matchesKeyword } from '@/lib/normalize';
 import type { BackupFile, BackupFrequency, OpeningDay, RestaurantInfo } from '@/types';
 
@@ -60,13 +61,13 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { tab: 'info', label: 'Thông tin', icon: <Building2 size={15} />, keywords: 'tên logo mã số thuế pháp nhân điện thoại email địa chỉ website ảnh bìa' },
       { tab: 'hours', label: 'Giờ hoạt động', icon: <Clock size={15} />, keywords: 'giờ mở cửa đóng cửa nghỉ thứ' },
-      { tab: 'payment', label: 'Thanh toán', icon: <Landmark size={15} />, keywords: 'ngân hàng tài khoản chuyển khoản mã qr vietqr' },
+      { tab: 'payment', label: 'Thanh toán', icon: <Landmark size={15} />, keywords: 'ngân hàng tài khoản chuyển khoản mã qr vietqr giảm giá mã duyệt' },
     ],
   },
   {
     group: 'Vận hành',
     items: [
-      { tab: 'ordering', label: 'Gọi món tại bàn', icon: <QrCode size={15} />, keywords: 'mở bàn tự đóng bàn xác nhận món phục vụ nhắc lại qr' },
+      { tab: 'ordering', label: 'Gọi món tại bàn', icon: <QrCode size={15} />, keywords: 'mở bàn tự đóng bàn xác nhận món phục vụ nhắc lại qr mã bàn' },
       { tab: 'attendance', label: 'Chấm công', icon: <ScanFace size={15} />, keywords: 'khuôn mặt mạng wifi ip vào ca sớm ảnh' },
     ],
   },
@@ -176,7 +177,13 @@ export function SettingsPage() {
         <div className="min-w-0">
           {tab === 'info' ? <RestaurantInfoSection /> : null}
           {tab === 'hours' ? <OpeningHoursSection /> : null}
-          {tab === 'payment' ? <PaymentSettingsCard /> : null}
+          {tab === 'payment' ? (
+            <div className="space-y-6">
+              {/* Mục giảm giá tự lưu từng ô, đặt trên để thanh "Lưu" của tài khoản nhận tiền nằm ngay dưới mục đó. */}
+              <DiscountApprovalSettings />
+              <PaymentSettingsCard />
+            </div>
+          ) : null}
           {tab === 'ordering' ? <OrderingSettingsCard /> : null}
           {tab === 'attendance' ? <AttendanceSettingsCard /> : null}
           {tab === 'website' ? <WebsiteSettings /> : null}

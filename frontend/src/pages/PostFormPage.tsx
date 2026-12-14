@@ -13,7 +13,7 @@ import { createPost, updatePost } from '@/api/posts';
 import { qk, usePost } from '@/features/management/queries';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import { POST_CATEGORY, POST_STATUS, formatDateTime } from '@/lib/labels';
-import { slugify } from '@/lib/mock';
+import { slugify } from '@/lib/common';
 import type { PostCategory, PostInput, PostStatus } from '@/types';
 
 const EMPTY: PostInput = { title: '', summary: '', content: '', coverImage: null, category: 'news', status: 'draft' };

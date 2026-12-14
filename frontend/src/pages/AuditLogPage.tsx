@@ -12,7 +12,7 @@ import { AUDIT_PAGE_SIZE, exportAuditLogs } from '@/api/audit';
 import { useAuditActors, useAuditLogs } from '@/features/management/queries';
 import { useDebounced } from '@/hooks/use-debounced';
 import { AUDIT_MODULE, formatDateTime } from '@/lib/labels';
-import { downloadText, errorMessage, toDateKey } from '@/lib/mock';
+import { downloadText, errorMessage, toDateKey } from '@/lib/common';
 import type { AuditFilter, AuditModule } from '@/types';
 
 /** Phân khu “Nhật ký hoạt động” của UC Cấu hình hệ thống: xem và tìm kiếm/lọc lịch sử thao tác. */
