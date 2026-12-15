@@ -500,11 +500,15 @@ export interface CashierOption {
   id: string;
   name: string;
   onDuty: boolean;
+  /** V43: đã đặt mã PIN đứng quầy. */
+  hasPin: boolean;
 }
 
 export interface CashierChoice {
   /** true = tài khoản đang dùng là màn quầy dùng chung → bắt buộc chọn. */
   required: boolean;
+  /** V43: bật "Thu ngân nhập mã PIN" → phải gửi kèm cashierPin của người được chọn. */
+  pinRequired: boolean;
   items: CashierOption[];
 }
 
@@ -520,6 +524,10 @@ export interface InvoiceRow {
   methods: PayMethod[];
   cashierName: string | null;
   status: InvoiceStatus;
+  /** Số tiền đã giảm (0 = không giảm). */
+  discount: number;
+  /** V42: Quản lý duyệt giảm giá (nhập mã ở quầy, hoặc tự giảm ở Xem số liệu); null nếu thu ngân tự giảm trong mức. */
+  discountApprovedBy: string | null;
 }
 
 export interface InvoiceList {

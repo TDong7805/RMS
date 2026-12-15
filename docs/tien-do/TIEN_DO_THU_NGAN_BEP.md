@@ -694,4 +694,34 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 - Đặc tả `DacTa_UC_DatMon_Bep_ThuNgan.docx`: quy tắc tính tiền (mục 5) có giảm giá; UC-TN-08 thêm 3 dòng dữ liệu đầu vào, luồng phụ 2b, ngoại lệ 2b1–2b2, quy tắc mức giảm và mã duyệt; bỏ "giảm giá" khỏi mục phát triển sau.
 - Test API: bộ mới `27-ma-duyet-giam-gia.mjs` (40 bước). Bộ `21` đổi bước "giảm quá 10% → 409" thành "không kèm mã duyệt → 422". Toàn bộ 26 bộ trên CSDL test mới: **1.120/1.120**. Log backend không có lỗi.
 - Đã chụp hộp Thu tiền (cần mã, mã sai, đã duyệt) và trang cấu hình của Quản lý ở 1440 / 1024. Không trang nào tràn ngang.
-- Chưa làm: hiện người duyệt trên danh sách hóa đơn của Quản lý (đang xem được ở nhật ký và thông báo).
+- Bổ sung sau (cùng ngày): danh sách hóa đơn ở Quản lý → Xem số liệu → Hóa đơn hiện dòng nhỏ dưới cột Tổng: "Giảm … · duyệt: [tên Quản lý]" (rê chuột ghi rõ thu ngân tự giảm hay Quản lý duyệt). API danh sách trả thêm `discount`, `discountApprovedBy`.
+
+### Mã PIN người đứng máy (V43, 14/12/2026)
+- Vấn đề: máy quầy dùng chung một tài khoản (`khu.thu.ngan`). Khi thu tiền, mở ca hay kết ca két phải chọn tên thu ngân (KT-09), nhưng ai chọn tên ai cũng được, nên phiếu thu có thể ghi sai người.
+- Cách làm: Quản lý bật **"Thu ngân nhập mã PIN"** ở Cấu hình hệ thống → Thanh toán → mục **"Mã PIN thu ngân"** (`cashier.require_pin`, mặc định **tắt**). Khi bật, sau khi chọn tên phải nhập **mã PIN 4 số của chính người đó**.
+  - Áp dụng cho: hộp Thu tiền, Mở ca, Kết ca két (ô chọn tên và ô PIN nằm chung một dòng, `features/ordering/CashierPick.tsx`).
+  - Người được chọn chưa đặt PIN: ô báo "… chưa đặt mã PIN", nút gửi bị khóa (máy chủ cũng chặn, 422).
+  - PIN sai: báo dưới ô kèm số lần còn thử, ô PIN tự xóa. Sai 5 lần liên tiếp cho **cùng một thu ngân** thì PIN của người đó tạm khóa 10 phút (429); thu ngân khác vẫn thu bình thường. Bộ đếm trong bộ nhớ.
+  - Tài khoản thu ngân riêng (không phải máy quầy) không chọn tên, không nhập PIN.
+- Thu ngân tự đặt / đổi / xóa PIN ở **Cổng nhân viên → Hồ sơ → "Mã PIN đứng quầy"** (`features/self/MyPinBlock.tsx`), phải nhập mật khẩu đăng nhập. PIN 4 số, không được lặp hay liên tiếp (1234, 9999). Chỉ lưu bản băm bcrypt. Chỉ tài khoản thu ngân riêng thấy mục này.
+- Quản lý xem danh sách thu ngân đã / chưa đặt PIN, **xóa PIN** của một người khi lộ mã hoặc quên mã. Đang bật mà có thu ngân chưa đặt mã thì mục hiện cảnh báo kèm tên.
+- Nhật ký: "Bật / Tắt nhập mã PIN thu ngân", "Đặt / Đổi / Xóa mã PIN thu ngân".
+- Backend: `ordering/CashierPinService`, `CashierPinController`:
+  - Quản lý: `GET/PUT /api/settings/cashier-pin`, `POST /api/settings/cashier-pin/{userId}/clear`.
+  - Thu ngân: `GET/PUT /api/toi/pin`, `POST /api/toi/pin/remove`.
+  - `InvoiceService.receiver(cashierId, cashierPin)` kiểm PIN, dùng chung cho thu tiền và mở / kết ca két. `GET /api/thu-ngan/cashiers` trả thêm `pinRequired` và `hasPin` từng người.
+- Migration `V43__ma_pin_thu_ngan.sql`: cột `users.cashier_pin_hash`, `users.cashier_pin_set_at`, khóa cấu hình `cashier.require_pin`. Seed dev `V43_1__ma_pin_mau.sql`: `linh.tran` PIN `1357`, `khoa.le` PIN `2468`.
+- Test API: bộ mới `28-ma-pin-thu-ngan.mjs` (46 bước), tự bật rồi tắt lại cấu hình, trả PIN về như seed. Toàn bộ 27 bộ trên CSDL test mới: **1.166/1.166**, log backend không có lỗi.
+- Đã chụp hộp Thu tiền (cần PIN, PIN sai), trang Kết ca, cấu hình của Quản lý, danh sách hóa đơn có người duyệt ở 1440 / 1024; hồ sơ thu ngân ở 1440 / 1024 / 390. Không trang nào tràn ngang.
+- Lưu ý khi chạy test: VS Code (Java) có thể tự build lại `backend/target/classes` trong lúc backend đang chạy bằng `mvn spring-boot:run`, gây `NoClassDefFoundError` và test hỏng ngẫu nhiên. Muốn chạy chắc ăn thì đóng gói (`mvn package`), chép `target/rms.jar` ra chỗ khác rồi chạy `java -jar` (đứng trong thư mục `backend` để đọc `.env.properties`).
+
+### Kiểm thử đơn vị JUnit cho phép tính tiền (14/12/2026)
+- Thư mục mới `backend/src/test/java`. Chạy `cd backend; mvn test` (không cần CSDL, không cần backend đang chạy).
+- Các phép tính được tách thành hàm thuần để test:
+  - `ordering/InvoiceMath`: mức thu ngân tự giảm, tổng cộng, % giảm, VAT đã gồm trong giá.
+  - `StockLedger.movingAverage`: giá vốn bình quân gia quyền khi nhập kho.
+- Các test:
+  - `InvoiceMathTest`: tiền hóa đơn, độ dễ đoán của mã duyệt / PIN.
+  - `StockCostTest`: giá vốn bình quân, tiền phiếu mua, phải trả theo hàng đã nhận, đơn giá nhập kho (`PurchaseMath`).
+  - `PayrollMathTest`: thực lãnh, không âm, làm tròn giờ.
+- Kết quả: **14/14** test đạt. `mvn package` cũng chạy các test này (lần đầu Maven tải thêm plugin surefire-junit-platform).

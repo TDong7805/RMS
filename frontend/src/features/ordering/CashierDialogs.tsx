@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { Modal, ConfirmDialog } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, TextArea, TextInput } from '@/components/common/Form';
 import { Skeleton } from '@/components/common/Skeleton';
 import {
   cancelInvoice,
@@ -12,7 +12,6 @@ import {
   cashierCancelOrder,
   createInvoice,
   discountInvoice,
-  getCashiers,
   getCurrentCashSession,
   getInvoicePreview,
   getMoveTargets,
@@ -20,6 +19,7 @@ import {
   payInvoice,
 } from '@/api/ordering';
 import { TransferQrBox } from '@/features/ordering/TransferQrBox';
+import { useCashierPick } from '@/features/ordering/CashierPick';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { ValidationError } from '@/lib/common';
@@ -406,7 +406,6 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
   const [lines, setLines] = useState<Line[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
-  const [cashierId, setCashierId] = useState('');
   useEffect(() => {
     if (invoice) {
       setLines([{ method: invoice.requestedMethod ?? 'cash', amount: String(invoice.total), cashGiven: '', ref: '' }]);
@@ -414,13 +413,9 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
       setFormError('');
     }
   }, [invoice]);
-  // KT-09: ở màn quầy dùng chung phải chọn thu ngân thật đang thu tiền.
-  const cashiersQ = useQuery({ queryKey: ['thu-ngan', 'cashiers'], queryFn: getCashiers, enabled: Boolean(initial), staleTime: 30_000 });
-  const needCashier = Boolean(cashiersQ.data?.required);
-  useEffect(() => {
-    if (initial && needCashier) setCashierId((cur) => cur || cashiersQ.data?.items.find((c) => c.onDuty)?.id || '');
-  }, [initial, needCashier, cashiersQ.data]);
-  const blocked = needCashier && !cashierId;
+  // KT-09: ở màn quầy dùng chung phải chọn thu ngân thật đang thu tiền (V43: kèm mã PIN khi bật).
+  const pick = useCashierPick({ enabled: Boolean(initial), label: 'Thu ngân thu tiền' });
+  const blocked = pick.missing;
   const sum = lines.reduce((s, l) => s + num(l.amount), 0);
   const remaining = (invoice?.total ?? 0) - sum;
   const cashLine = lines.find((l) => l.method === 'cash' && l.cashGiven);
@@ -438,7 +433,8 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
       payInvoice(
         invoice!.id,
         lines.map((l) => ({ method: l.method, amount: num(l.amount), cashGiven: l.method === 'cash' && l.cashGiven ? num(l.cashGiven) : null, transactionRef: l.method === 'cash' ? '' : l.ref })),
-        needCashier ? cashierId : null,
+        pick.cashierId,
+        pick.cashierPin,
       ),
     onMutate: () => setFormError(''),
     onSuccess: (inv) => {
@@ -449,6 +445,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
       if (e instanceof ValidationError) {
         setErrors(e.fields);
         setFormError(e.message);
+        if (e.fields.cashierPin) pick.clearPin();
       } else {
         // #29: giữ hộp mở và số đã nhập — báo lỗi ngay trong hộp để thu ngân bấm lại.
         setErrors({});
@@ -472,7 +469,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={!canPay} title={blocked ? 'Chọn thu ngân đang thu tiền' : shortCash ? 'Tiền khách đưa chưa đủ' : remaining !== 0 ? 'Số tiền các cách trả chưa khớp tổng hóa đơn' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={!canPay} title={blocked ? pick.missingText : shortCash ? 'Tiền khách đưa chưa đủ' : remaining !== 0 ? 'Số tiền các cách trả chưa khớp tổng hóa đơn' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
           </>
         ) : null
       }
@@ -506,18 +503,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
               {invoice.vatPercent > 0 ? <p className="text-right text-[12px] text-[var(--text-muted)]">Đã gồm VAT {invoice.vatPercent}%: {formatCurrency(invoice.vatIncluded)}</p> : null}
             </div>
             <DiscountBox invoice={invoice} onChanged={setInvoice} />
-            {needCashier ? (
-              <Field label="Thu ngân thu tiền" error={errors.cashierId} hint="Máy quầy dùng chung — chọn người đang đứng quầy để phiếu thu ghi đúng tên.">
-                <SelectInput
-                  value={cashierId}
-                  onChange={(e) => setCashierId(e.target.value)}
-                  aria-label="Thu ngân thu tiền"
-                  invalid={Boolean(errors.cashierId)}
-                  placeholder="— Chọn thu ngân —"
-                  options={(cashiersQ.data?.items ?? []).map((c) => ({ value: c.id, label: c.onDuty ? `${c.name} (đang trong ca)` : c.name }))}
-                />
-              </Field>
-            ) : null}
+            {pick.picker(errors)}
             {noCashSession ? (
               <p role="status" className="rounded-item bg-[var(--warning-soft)] px-3 py-2 text-[13px] text-[var(--marigold-text)]">
                 Chưa mở ca két: tiền mặt thu lúc này không vào ca nào. Mở ca ở tab <b>Kết ca</b>.

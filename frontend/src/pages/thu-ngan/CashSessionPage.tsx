@@ -1,19 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Banknote, Calculator, Lock, LockOpen } from 'lucide-react';
 import { CashierShell } from '@/features/ordering/CashierShell';
 import { CashSessionDetailModal, CashSessionTable } from '@/features/ordering/CashSessionParts';
+import { useCashierPick } from '@/features/ordering/CashierPick';
 import { rangeError, todayKey } from '@/features/ordering/cashierParts';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
-import { Field, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, TextArea, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { PageHeader, StatTile, TableSkeleton, Toolbar } from '@/components/common/PageParts';
 import { Skeleton } from '@/components/common/Skeleton';
-import { CASHIER_STREAM, closeCashSession, getCashiers, getCashSessions, getCurrentCashSession, openCashSession } from '@/api/ordering';
+import { CASHIER_STREAM, closeCashSession, getCashSessions, getCurrentCashSession, openCashSession } from '@/api/ordering';
 import { useLiveEvents } from '@/features/ordering/live';
 import { formatCurrency } from '@/lib/format';
 import { formatDateTime } from '@/lib/labels';
@@ -65,30 +66,6 @@ export default function CashSessionPage() {
   );
 }
 
-/** Chọn thu ngân thật ở máy quầy dùng chung; tài khoản riêng thì không cần. */
-function useCashierPick() {
-  const q = useQuery({ queryKey: ['thu-ngan', 'cashiers'], queryFn: getCashiers, staleTime: 30_000 });
-  const required = Boolean(q.data?.required);
-  const [cashierId, setCashierId] = useState('');
-  useEffect(() => {
-    if (required) setCashierId((cur) => cur || q.data?.items.find((c) => c.onDuty)?.id || '');
-  }, [required, q.data]);
-  const picker = (error?: string) =>
-    required ? (
-      <Field label="Thu ngân đứng quầy" error={error} hint="Máy quầy dùng chung — chọn người đang đứng quầy.">
-        <SelectInput
-          value={cashierId}
-          onChange={(e) => setCashierId(e.target.value)}
-          aria-label="Thu ngân đứng quầy"
-          invalid={Boolean(error)}
-          placeholder="— Chọn thu ngân —"
-          options={(q.data?.items ?? []).map((c) => ({ value: c.id, label: c.onDuty ? `${c.name} (đang trong ca)` : c.name }))}
-        />
-      </Field>
-    ) : null;
-  return { cashierId: required ? cashierId : null, missing: required && !cashierId, picker };
-}
-
 function MoneyInput({ value, onChange, label, invalid, autoFocus }: { value: string; onChange: (v: string) => void; label: string; invalid?: boolean; autoFocus?: boolean }) {
   return (
     <TextInput
@@ -112,13 +89,13 @@ function OpenCard({ lastCounted, outsideToday }: { lastCounted: number | null; o
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pick = useCashierPick();
   const m = useMutation({
-    mutationFn: () => openCashSession(num(amount), note, pick.cashierId),
+    mutationFn: () => openCashSession(num(amount), note, pick.cashierId, pick.cashierPin),
     onSuccess: (s) => {
       toast.success(`Đã mở ca két ${s.code}`);
       void qc.invalidateQueries({ queryKey: ['thu-ngan'] });
     },
     onError: (e) => {
-      if (e instanceof ValidationError) setErrors(e.fields);
+      if (e instanceof ValidationError) { setErrors(e.fields); if (e.fields.cashierPin) pick.clearPin(); }
       else toast.error(errorText(e, 'Không mở được ca két'));
       void qc.invalidateQueries({ queryKey: CURRENT_KEY });
     },
@@ -146,7 +123,7 @@ function OpenCard({ lastCounted, outsideToday }: { lastCounted: number | null; o
         <Field label="Tiền đầu ca" error={errors.openingCash} hint={lastCounted !== null ? `Lần kết ca trước đếm được ${formatCurrency(lastCounted)}` : 'Không có tiền thì nhập 0'}>
           <MoneyInput value={amount} onChange={setAmount} label="Tiền đầu ca" invalid={Boolean(errors.openingCash)} />
         </Field>
-        {pick.picker(errors.cashierId)}
+        {pick.picker(errors)}
         <Field label="Ghi chú" error={errors.note} className="md:col-span-2 xl:col-span-1">
           <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} aria-label="Ghi chú mở ca" placeholder="Không bắt buộc" />
         </Field>
@@ -177,7 +154,7 @@ function CloseCard({ session: s }: { session: CashSession }) {
   const needReason = diff !== null && diff !== 0;
 
   const m = useMutation({
-    mutationFn: () => closeCashSession(s.id, countedValue, note, pick.cashierId),
+    mutationFn: () => closeCashSession(s.id, countedValue, note, pick.cashierId, pick.cashierPin),
     onSuccess: (r) => {
       setConfirm(false);
       toast.success(r.difference === 0 ? `Đã kết ca ${r.code} — tiền khớp` : `Đã kết ca ${r.code}`);
@@ -185,7 +162,7 @@ function CloseCard({ session: s }: { session: CashSession }) {
     },
     onError: (e) => {
       setConfirm(false);
-      if (e instanceof ValidationError) setErrors(e.fields);
+      if (e instanceof ValidationError) { setErrors(e.fields); if (e.fields.cashierPin) pick.clearPin(); }
       else toast.error(errorText(e, 'Không kết ca được'));
       void qc.invalidateQueries({ queryKey: CURRENT_KEY });
     },
@@ -247,7 +224,7 @@ function CloseCard({ session: s }: { session: CashSession }) {
               <MoneyInput value={counted} onChange={setCounted} label="Tiền đếm được" invalid={Boolean(errors.countedCash)} />
             )}
           </Field>
-          {pick.picker(errors.cashierId)}
+          {pick.picker(errors)}
           <Field label={needReason ? 'Lý do chênh lệch' : 'Ghi chú'} required={needReason} error={errors.note} className="md:col-span-2 xl:col-span-1">
             <TextArea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} aria-label={needReason ? 'Lý do chênh lệch' : 'Ghi chú kết ca'} placeholder={needReason ? 'Ví dụ: thối nhầm cho bàn 5' : 'Không bắt buộc'} />
           </Field>

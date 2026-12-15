@@ -275,7 +275,14 @@ function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
                 {r.cashierName ? <span className={cn(NARROW_SUB, 'whitespace-nowrap')}>{r.cashierName}</span> : null}
               </Td>
               <Td className={cn(WIDE, 'whitespace-nowrap')}>{r.cashierName ?? '—'}</Td>
-              <Td className="text-right">{money(r.total)}</Td>
+              <Td className="text-right">
+                {money(r.total)}
+                {r.discount > 0 ? (
+                  <span className={cn(SUB, 'whitespace-nowrap')} title={r.discountApprovedBy ? `Quản lý duyệt: ${r.discountApprovedBy}` : 'Thu ngân tự giảm trong mức cho phép'}>
+                    Giảm {money(r.discount)}{r.discountApprovedBy ? <> · duyệt: {r.discountApprovedBy}</> : null}
+                  </span>
+                ) : null}
+              </Td>
               <Td className="whitespace-nowrap"><Badge variant={INVOICE_STATUS[r.status].variant}>{INVOICE_STATUS[r.status].label}</Badge></Td>
               <Td className="text-right">
                 {r.status === 'paid' ? (

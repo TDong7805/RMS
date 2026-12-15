@@ -62,10 +62,10 @@ public class InvoiceService {
     public record DiscountInput(Long amount, String reason, String approvalCode) {}
 
     /** KT-09: thu ngân chọn được ở màn quầy dùng chung; onDuty = đang trong ca (đã chấm công vào, chưa tan ca). */
-    public record CashierOption(String id, String name, boolean onDuty) {}
+    public record CashierOption(String id, String name, boolean onDuty, boolean hasPin) {}
 
     /** required = tài khoản đang dùng là màn quầy dùng chung → phải chọn người thu tiền. */
-    public record CashierChoice(boolean required, List<CashierOption> items) {}
+    public record CashierChoice(boolean required, boolean pinRequired, List<CashierOption> items) {}
 
     /** Xem trước khi lập hóa đơn: các dòng, tổng, thông tin VAT khách đã nhập (nếu có), các món còn chặn. */
     public record Preview(String orderId, String orderCode, String tableCode, List<Line> lines, long total, String vatCompany,
@@ -76,12 +76,13 @@ public class InvoiceService {
     public record PaymentLine(String method, Long amount, Long cashGiven, String transactionRef) {}
 
     /** cashierId: người thu tiền (bắt buộc khi thu ở màn quầy dùng chung — KT-09). */
-    public record PayInput(List<PaymentLine> payments, String cashierId) {}
+    public record PayInput(List<PaymentLine> payments, String cashierId, String cashierPin) {}
 
     public record CancelInput(String reason) {}
 
     public record ListRow(String id, String code, String orderId, String orderCode, String tableCode, String createdAt,
-                          String paidAt, long total, List<String> methods, String cashierName, String status) {}
+                          String paidAt, long total, List<String> methods, String cashierName, String status,
+                          long discount, String discountApprovedBy) {}
 
     public record ListResponse(List<ListRow> items, int count, long paidTotal, Map<String, Long> byMethod) {}
 
@@ -96,6 +97,7 @@ public class InvoiceService {
     private final NotificationService notifications;
     private final SystemSettings settings;
     private final DiscountApprovalService approvals;
+    private final CashierPinService pins;
 
     /** KT-08: thu ngân tự giảm tối đa N% tạm tính; hơn nữa phải nhờ Quản lý. */
     static final String CASHIER_MAX_DISCOUNT_KEY = "invoice.cashier_max_discount_percent";
@@ -107,7 +109,8 @@ public class InvoiceService {
 
     public InvoiceService(JdbcClient jdbc, OrderCore core, LiveEvents live, AuditService audit, CurrentUserService currentUser,
                           WarehouseCodes codes, PaymentSettingsService paymentSettings, ServiceRequestService requests,
-                          NotificationService notifications, SystemSettings settings, DiscountApprovalService approvals) {
+                          NotificationService notifications, SystemSettings settings, DiscountApprovalService approvals,
+                          CashierPinService pins) {
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -119,6 +122,7 @@ public class InvoiceService {
         this.notifications = notifications;
         this.settings = settings;
         this.approvals = approvals;
+        this.pins = pins;
     }
 
     private static String iso(LocalDateTime t) {
@@ -216,7 +220,7 @@ public class InvoiceService {
                 """).params(h.id(), DISCOUNT_ACTION).query(String.class).optional()
             .map(d -> d.contains(": ") ? d.substring(d.indexOf(": ") + 2) : d).orElse(null);
         int vat = vatPercent();
-        long vatIncluded = vat <= 0 ? 0 : Math.round(h.total() * vat / (100.0 + vat));
+        long vatIncluded = InvoiceMath.vatIncluded(h.total(), vat);
         return new Invoice(Ids.str(h.id()), h.code(), Ids.str(h.orderId()), h.orderCode(), Ids.str(t.id()), t.code(), t.areaName(),
             h.status(), lines(h.orderId()), h.subtotal(), h.discount(), h.tax(), h.total(), h.vatCompany(), h.vatTax(),
             h.cashier(), iso(h.createdAt()), iso(h.paidAt()), h.cancelReason(), h.cancelledBy(), iso(h.cancelledAt()), payments,
@@ -355,7 +359,7 @@ public class InvoiceService {
                 "Tổng tiền thu (" + vnd(sum) + ") chưa khớp tổng cộng (" + vnd(inv.total()) + ")");
         }
         LocalDateTime now = Times.now();
-        long user = receiver(in.cashierId());
+        long user = receiver(in.cashierId(), in.cashierPin());
         // V40: tiền mặt vào ca két đang mở. Khóa chia sẻ dòng ca két để kết ca (FOR UPDATE) chờ khoản thu này xong;
         // chưa mở ca thì để trống (Quản lý thấy ở "Tiền mặt thu ngoài ca").
         Long cashSession = lines.stream().anyMatch(p -> "cash".equals(p.method()))
@@ -414,20 +418,25 @@ public class InvoiceService {
     public CashierChoice cashiers() {
         LocalDateTime now = Times.now();
         List<CashierOption> items = jdbc.sql("""
-                SELECT u.id, u.full_name,
+                SELECT u.id, u.full_name, u.cashier_pin_hash IS NOT NULL AS has_pin,
                        EXISTS (SELECT 1 FROM attendances a WHERE a.user_id = u.id AND a.check_out IS NULL
                                AND a.check_in <= ? AND a.check_in > ?) AS on_duty
                 FROM users u JOIN roles r ON r.id = u.role_id
                 WHERE r.code = 'cashier' AND u.shared_screen = 0 AND u.status = 'active' AND u.deleted_at IS NULL
                 ORDER BY on_duty DESC, u.full_name
                 """).params(now, now.minusHours(com.rms.shift.DutyService.OPEN_MAX_HOURS))
-            .query((rs, n) -> new CashierOption(Ids.str(rs.getLong("id")), rs.getString("full_name"), rs.getBoolean("on_duty")))
+            .query((rs, n) -> new CashierOption(Ids.str(rs.getLong("id")), rs.getString("full_name"), rs.getBoolean("on_duty"),
+                rs.getBoolean("has_pin")))
             .list();
-        return new CashierChoice(sharedScreen(), items);
+        boolean shared = sharedScreen();
+        return new CashierChoice(shared, shared && pins.required(), items);
     }
 
-    /** Người ghi vào phiếu thu: màn quầy dùng chung bắt buộc chọn thu ngân thật; tài khoản riêng thì là chính mình. */
-    long receiver(String cashierIdText) {
+    /**
+     * Người ghi vào phiếu thu: màn quầy dùng chung bắt buộc chọn thu ngân thật (bật cấu hình thì kèm mã PIN của người đó,
+     * V43); tài khoản riêng thì là chính mình.
+     */
+    long receiver(String cashierIdText, String cashierPin) {
         if (!sharedScreen()) return currentUser.get().id();
         Long id = Ids.parseOrNull(cashierIdText);
         if (id == null) throw new ValidationException("cashierId", "Chọn thu ngân đang thu tiền");
@@ -436,6 +445,7 @@ public class InvoiceService {
                 WHERE u.id = ? AND r.code = 'cashier' AND u.shared_screen = 0 AND u.status = 'active' AND u.deleted_at IS NULL
                 """).param(id).query(Integer.class).single() > 0;
         if (!ok) throw new ValidationException("cashierId", "Thu ngân không hợp lệ");
+        pins.verify(id, cashierPin);
         return id;
     }
 
@@ -468,7 +478,7 @@ public class InvoiceService {
         Long approvedBy = amount == 0 ? null : byManager ? Long.valueOf(currentUser.get().id()) : approver == null ? null : approver.id();
         jdbc.sql("UPDATE invoices SET discount_amount = ?, discount_approved_by = ?, total_amount = subtotal - ? + tax_amount WHERE id = ?")
             .params(amount, approvedBy, amount, inv.id()).update();
-        long pct = subtotal == 0 ? 0 : Math.round(amount * 100.0 / subtotal);
+        long pct = InvoiceMath.discountPercent(amount, subtotal);
         String by = byManager ? " – Quản lý" : approver != null ? " – " + approver.name() + " duyệt bằng mã" : "";
         audit.log("cashier", amount == 0 ? "Bỏ giảm giá hóa đơn" : DISCOUNT_ACTION,
             inv.code() + " – giảm " + vnd(amount) + " (" + pct + "%)" + by + (amount == 0 ? "" : ": " + reason),
@@ -485,7 +495,7 @@ public class InvoiceService {
 
     /** Số tiền thu ngân được tự giảm (làm tròn xuống đến đồng). */
     long maxCashierDiscount(long subtotal) {
-        return subtotal * approvals.cashierMaxPercent() / 100;
+        return InvoiceMath.maxCashierDiscount(subtotal, approvals.cashierMaxPercent());
     }
 
     /* ------------------------------------------------------------------ KT-03: Quản lý hủy hóa đơn đã thanh toán */
@@ -533,10 +543,11 @@ public class InvoiceService {
         LocalDate[] range = range(from, to);
         StringBuilder sql = new StringBuilder("""
             SELECT i.id, i.code, i.order_id, o.code AS order_code, t.code AS table_code, i.created_at, i.paid_at, i.total_amount,
-                   i.status, i.vat_tax_code, u.full_name AS cashier_name,
+                   i.status, i.vat_tax_code, u.full_name AS cashier_name, i.discount_amount, au.full_name AS approver_name,
                    (SELECT GROUP_CONCAT(DISTINCT p.method ORDER BY p.method) FROM payments p WHERE p.invoice_id = i.id) AS methods
             FROM invoices i JOIN orders o ON o.id = i.order_id JOIN dining_tables t ON t.id = o.table_id
             LEFT JOIN users u ON u.id = i.cashier_id
+            LEFT JOIN users au ON au.id = i.discount_approved_by
             WHERE i.created_at >= ? AND i.created_at < ?
             """);
         List<Object> params = new ArrayList<>(List.of(range[0].atStartOfDay(), range[1].plusDays(1).atStartOfDay()));
@@ -559,7 +570,8 @@ public class InvoiceService {
             rows.add(new ListRow(Ids.str(rs.getLong("id")), rs.getString("code"), Ids.str(rs.getLong("order_id")),
                 rs.getString("order_code"), rs.getString("table_code"), iso(Db.dateTime(rs, "created_at")),
                 iso(Db.dateTime(rs, "paid_at")), money(rs.getBigDecimal("total_amount")),
-                m == null ? List.of() : List.of(m.split(",")), rs.getString("cashier_name"), rs.getString("status")));
+                m == null ? List.of() : List.of(m.split(",")), rs.getString("cashier_name"), rs.getString("status"),
+                money(rs.getBigDecimal("discount_amount")), rs.getString("approver_name")));
             return null;
         }).list();
         // Tổng đã thu theo hình thức (hóa đơn đã thanh toán trong kết quả lọc).

@@ -43,6 +43,7 @@ import {
 import type { AttendanceRow } from '@/types';
 import { FaceCamera } from '@/features/self/FaceCamera';
 import { MyShiftsView } from '@/features/self/MyShiftsView';
+import { MyPinBlock } from '@/features/self/MyPinBlock';
 import { addDays, dmyOf, hhmm, hoursText, parseYmd, pad, useWide, weekday, ymd } from '@/features/self/dates';
 import { printPayslip } from '@/features/payroll/print';
 import { formatCurrency } from '@/lib/format';
@@ -533,6 +534,7 @@ function ProfileTab({ wide }: { wide: boolean }) {
         <section aria-label="Thông tin" className="space-y-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] p-4">
           {who}
           {faceBlock}
+          <MyPinBlock />
         </section>
         <section aria-label="Liên hệ" className="space-y-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] p-4">
           <h2 className="text-[15px] font-bold">Liên hệ</h2>
@@ -545,6 +547,7 @@ function ProfileTab({ wide }: { wide: boolean }) {
     <div className="space-y-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] p-4">
       {who}
       {faceBlock}
+      <MyPinBlock />
       {fields}
     </div>
   );

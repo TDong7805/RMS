@@ -26,6 +26,7 @@ import {
 } from '@/api/settings';
 import { PaymentSettingsCard } from '@/features/management/PaymentSettingsCard';
 import { DiscountApprovalSettings } from '@/features/management/DiscountApprovalSettings';
+import { CashierPinSettings } from '@/features/management/CashierPinSettings';
 import { OrderingSettingsCard } from '@/features/management/OrderingSettingsCard';
 import { AttendanceSettingsCard } from '@/features/management/AttendanceSettingsCard';
 import { WebsiteSettings } from '@/features/management/website/WebsiteSettings';
@@ -61,7 +62,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { tab: 'info', label: 'Thông tin', icon: <Building2 size={15} />, keywords: 'tên logo mã số thuế pháp nhân điện thoại email địa chỉ website ảnh bìa' },
       { tab: 'hours', label: 'Giờ hoạt động', icon: <Clock size={15} />, keywords: 'giờ mở cửa đóng cửa nghỉ thứ' },
-      { tab: 'payment', label: 'Thanh toán', icon: <Landmark size={15} />, keywords: 'ngân hàng tài khoản chuyển khoản mã qr vietqr giảm giá mã duyệt' },
+      { tab: 'payment', label: 'Thanh toán', icon: <Landmark size={15} />, keywords: 'ngân hàng tài khoản chuyển khoản mã qr vietqr giảm giá mã duyệt mã pin thu ngân' },
     ],
   },
   {
@@ -179,8 +180,9 @@ export function SettingsPage() {
           {tab === 'hours' ? <OpeningHoursSection /> : null}
           {tab === 'payment' ? (
             <div className="space-y-6">
-              {/* Mục giảm giá tự lưu từng ô, đặt trên để thanh "Lưu" của tài khoản nhận tiền nằm ngay dưới mục đó. */}
+              {/* Mục giảm giá và mã PIN tự lưu từng ô, đặt trên để thanh "Lưu" của tài khoản nhận tiền nằm ngay dưới mục đó. */}
               <DiscountApprovalSettings />
+              <CashierPinSettings />
               <PaymentSettingsCard />
             </div>
           ) : null}

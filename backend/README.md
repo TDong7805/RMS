@@ -40,6 +40,11 @@ Vite tự chuyển mọi request `/api/...` sang backend cổng 8080 (đổi b�
 > Mạng chặn IPv6 khiến Maven báo `Connect timed out` khi tải thư viện lần đầu? Chạy
 > `$env:MAVEN_OPTS="-Djava.net.preferIPv4Stack=true"` rồi chạy lại lệnh mvn.
 
+## Kiểm thử
+
+- **JUnit** (phép tính tiền thuần, không cần CSDL): `mvn test`. Mã ở `src/test/java`: tiền hóa đơn (`InvoiceMathTest`), giá vốn bình quân và phiếu mua (`StockCostTest`), lương (`PayrollMathTest`).
+- **Test API** (gọi backend đang chạy trên CSDL `rms_test`): xem `tests/README.md`.
+
 ## Cấu trúc mã nguồn
 
 ```

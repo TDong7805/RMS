@@ -55,9 +55,9 @@ public class CashSessionService {
 
     public record ListResponse(List<Session> items, int count, long totalShort, long totalOver, long outsideCash) {}
 
-    public record OpenInput(Long openingCash, String note, String cashierId) {}
+    public record OpenInput(Long openingCash, String note, String cashierId, String cashierPin) {}
 
-    public record CloseInput(Long countedCash, String note, String cashierId) {}
+    public record CloseInput(Long countedCash, String note, String cashierId, String cashierPin) {}
 
     private final JdbcClient jdbc;
     private final InvoiceService invoices;
@@ -183,7 +183,7 @@ public class CashSessionService {
         else if (opening > MAX_CASH) v.add("openingCash", "Số tiền quá lớn, kiểm tra lại");
         if (note.length() > 300) v.add("note", "Ghi chú tối đa 300 ký tự");
         v.throwIfAny();
-        long user = invoices.receiver(in.cashierId());
+        long user = invoices.receiver(in.cashierId(), in.cashierPin());
         if (jdbc.sql("SELECT COUNT(*) FROM cash_sessions WHERE status = 'open'").query(Integer.class).single() > 0) {
             throw new BusinessException("Đang có ca két chưa kết. Kết ca đó trước khi mở ca mới.");
         }
@@ -216,7 +216,7 @@ public class CashSessionService {
         else if (counted > MAX_CASH) v.add("countedCash", "Số tiền quá lớn, kiểm tra lại");
         if (note.length() > 300) v.add("note", "Ghi chú tối đa 300 ký tự");
         v.throwIfAny();
-        long user = invoices.receiver(in.cashierId());
+        long user = invoices.receiver(in.cashierId(), in.cashierPin());
         // Khóa dòng ca két: khoản thu tiền mặt đang ghi dở (FOR SHARE) xong rồi mới chốt số.
         String status = jdbc.sql("SELECT status FROM cash_sessions WHERE id = ? FOR UPDATE").param(id).query(String.class)
             .optional().orElseThrow(() -> BusinessException.notFound("Không tìm thấy ca két"));

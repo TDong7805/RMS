@@ -65,6 +65,7 @@ khi làm actor đó.
 | `V20_1__phuc_vu_khu_vuc_mau.sql` | **Gán khu vực phụ trách** cho các ca phục vụ đã phân ở V3_2: nam.hoang, vy.ngo → Tầng 1 (nay là Sảnh chính), phuc.do → Tầng 2 (nay là Khu gia đình), quynh.ly → Sân vườn, binh.vu → Phòng VIP | **Quản lý** (phân ca kèm khu) | Dùng thật: Quản lý → Quản lý ca làm, chọn khu khi phân ca. Khu không ai trong ca thì yêu cầu gọi nhân viên báo về quầy thu ngân |
 | `V30_1__tai_khoan_man_hinh_chung_mau.sql` | **2 tài khoản màn hình chung** (mật khẩu `Rms@2026`): `khu.thu.ngan` (máy POS quầy thu ngân), `khu.bep` (màn hình bếp) | — (demo) | Dùng thật: Quản lý → Tài khoản → Thêm, chọn vai trò Thu ngân / Nhân viên bếp và bật "Màn hình chung". Tài khoản riêng của thu ngân / bếp chỉ vào Cổng nhân viên |
 | `V42_1__ma_duyet_mau.sql` | **Mã duyệt giảm giá `246810`** của Quản lý `tuan.nguyen` (chỉ lưu bản băm) | **Quản lý** (duyệt giảm giá tại quầy) | Dùng thật: mỗi Quản lý tự đặt mã ở Cấu hình hệ thống → Thanh toán → Giảm giá tại quầy |
+| `V43_1__ma_pin_mau.sql` | **Mã PIN đứng quầy**: `linh.tran` `1357`, `khoa.le` `2468` (chỉ lưu bản băm). Cấu hình "Thu ngân nhập mã PIN" vẫn tắt | **Thu ngân** (máy quầy dùng chung) | Dùng thật: mỗi thu ngân tự đặt PIN ở Cổng nhân viên → Hồ sơ; Quản lý bật ở Cấu hình hệ thống → Thanh toán → Mã PIN thu ngân |
 
 Các file `db/dev` tính ngày giờ theo **lúc tạo CSDL**. Từ 14/12/2026, CSDL dev mới tạo (trừ `rms_test*`) được backend tự nạp
 bộ mẫu 2 tháng một lần ngay sau khi tạo (cần Node.js). Những ngày sau, muốn số liệu bán hàng / kho / chấm công tới hôm nay: chạy

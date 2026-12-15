@@ -89,6 +89,11 @@ export const SELF_KEYS = {
 
 export const getMyShifts = (from: string, to: string) => api.get<MyShift[]>('/api/toi/shifts', { from, to });
 export const getMyProfile = () => api.get<MyProfile>('/api/toi/profile');
+/** V43: mã PIN đứng quầy (chỉ tài khoản thu ngân riêng: applicable). */
+export interface MyPin { applicable: boolean; required: boolean; set: boolean; setAt: string | null }
+export const getMyPin = () => api.get<MyPin>('/api/toi/pin');
+export const setMyPin = (body: { currentPassword: string; pin: string; confirmPin: string }) => api.put<MyPin>('/api/toi/pin', body);
+export const removeMyPin = (currentPassword: string) => api.post<MyPin>('/api/toi/pin/remove', { currentPassword });
 export const updateMyProfile = (body: { email: string; phone: string }) => api.put<MyProfile>('/api/toi/profile', body);
 export const getMyAttendance = (from: string, to: string) => api.get<AttendanceRow[]>('/api/toi/attendance', { from, to });
 export const myAttendancePhotoUrl = (id: string, kind: 'in' | 'out') => `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/toi/attendance/${encodeURIComponent(id)}/photo/${kind}`;

@@ -103,16 +103,21 @@ public class StockLedger {
             .update();
 
         if ((receipt || issueCancel) && qtyChange.signum() > 0) {
-            BigDecimal newCost;
-            if (before.qty().signum() <= 0 || before.avgCost() == null) newCost = cost;
-            else {
-                newCost = before.qty().multiply(before.avgCost()).add(qtyChange.multiply(cost))
-                    .divide(before.qty().add(qtyChange), 2, RoundingMode.HALF_UP);
-            }
+            BigDecimal newCost = movingAverage(before.qty(), before.avgCost(), qtyChange, cost);
             jdbc.sql("UPDATE ingredients SET avg_cost = ? WHERE id = ?").params(newCost, ingredientId).update();
         }
         checkAlert(ingredientId);
         if (kitchenChange.signum() != 0) checkKitchenAlert(ingredientId);
+    }
+
+    /**
+     * Giá vốn bình quân gia quyền sau khi nhập thêm: (tồn × giá cũ + SL nhập × giá nhập) ÷ (tồn + SL nhập), làm tròn 2 số lẻ
+     * (HALF_UP). Kho đang hết (tồn ≤ 0) hoặc chưa có giá cũ thì lấy luôn giá nhập.
+     */
+    static BigDecimal movingAverage(BigDecimal qtyBefore, BigDecimal costBefore, BigDecimal qtyIn, BigDecimal costIn) {
+        if (qtyBefore.signum() <= 0 || costBefore == null) return costIn;
+        return qtyBefore.multiply(costBefore).add(qtyIn.multiply(costIn))
+            .divide(qtyBefore.add(qtyIn), 2, RoundingMode.HALF_UP);
     }
 
     /** Tồn và giá vốn hiện tại (khóa dòng) — để phiếu nhập lưu lại trạng thái trước khi nhập. */

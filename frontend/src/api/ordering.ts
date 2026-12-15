@@ -233,9 +233,12 @@ export function getInvoice(id: string): Promise<Invoice> {
   return api.get<Invoice>(tn(`invoices/${enc(id)}`));
 }
 
-/** cashierId: người thu tiền — bắt buộc khi thu ở màn quầy dùng chung (KT-09). */
-export function payInvoice(id: string, payments: PaymentLineInput[], cashierId?: string | null): Promise<Invoice> {
-  return api.post<Invoice>(tn(`invoices/${enc(id)}/pay`), { payments, cashierId: cashierId ?? null });
+/**
+ * cashierId: người thu tiền — bắt buộc khi thu ở màn quầy dùng chung (KT-09).
+ * cashierPin: mã PIN 4 số của người đó khi bật "Thu ngân nhập mã PIN" (V43; sai → 422 ở cashierPin, sai 5 lần → 429).
+ */
+export function payInvoice(id: string, payments: PaymentLineInput[], cashierId?: string | null, cashierPin?: string | null): Promise<Invoice> {
+  return api.post<Invoice>(tn(`invoices/${enc(id)}/pay`), { payments, cashierId: cashierId ?? null, cashierPin: cashierPin ?? null });
 }
 
 /**
@@ -321,6 +324,24 @@ export function removeMyApprovalCode(currentPassword: string): Promise<DiscountP
   return api.post<DiscountPolicy>('/api/settings/discount/my-code/remove', { currentPassword });
 }
 
+/** V43: Cấu hình hệ thống → Thanh toán → Mã PIN thu ngân (chỉ Quản lý). */
+export interface CashierPinPolicy {
+  required: boolean;
+  cashiers: { id: string; name: string; status: string; hasPin: boolean; pinSetAt: string | null }[];
+}
+
+export function getCashierPinPolicy(): Promise<CashierPinPolicy> {
+  return api.get<CashierPinPolicy>('/api/settings/cashier-pin');
+}
+
+export function saveCashierPinPolicy(required: boolean): Promise<CashierPinPolicy> {
+  return api.put<CashierPinPolicy>('/api/settings/cashier-pin', { required });
+}
+
+export function clearCashierPin(userId: string): Promise<CashierPinPolicy> {
+  return api.post<CashierPinPolicy>(`/api/settings/cashier-pin/${enc(userId)}/clear`, {});
+}
+
 export const CASHIER_STREAM = '/api/thu-ngan/stream';
 
 /* ---------------------------------------------------------------- Trợ lý gọi món (trang QR, dựa trên luật) */
@@ -401,11 +422,11 @@ export function getCashSession(id: string): Promise<CashSessionDetail> {
   return api.get<CashSessionDetail>(tn(`cash-sessions/${enc(id)}`));
 }
 
-/** cashierId: người mở ca — bắt buộc ở màn quầy dùng chung (như người thu tiền, KT-09). */
-export function openCashSession(openingCash: number, note: string, cashierId: string | null): Promise<CashSession> {
-  return api.post<CashSession>(tn('cash-sessions'), { openingCash, note, cashierId });
+/** cashierId (+ cashierPin khi bật PIN, V43): người mở ca — bắt buộc ở màn quầy dùng chung (như người thu tiền, KT-09). */
+export function openCashSession(openingCash: number, note: string, cashierId: string | null, cashierPin: string | null = null): Promise<CashSession> {
+  return api.post<CashSession>(tn('cash-sessions'), { openingCash, note, cashierId, cashierPin });
 }
 
-export function closeCashSession(id: string, countedCash: number, note: string, cashierId: string | null): Promise<CashSession> {
-  return api.post<CashSession>(tn(`cash-sessions/${enc(id)}/close`), { countedCash, note, cashierId });
+export function closeCashSession(id: string, countedCash: number, note: string, cashierId: string | null, cashierPin: string | null = null): Promise<CashSession> {
+  return api.post<CashSession>(tn(`cash-sessions/${enc(id)}/close`), { countedCash, note, cashierId, cashierPin });
 }
