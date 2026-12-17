@@ -45,7 +45,11 @@ const MYSQL_USER = process.env.MYSQL_USER || props.DB_USER || 'root';
 
 /** Chạy câu SQL trên CSDL kiểm thử, trả về dòng cuối (một giá trị) — dùng để chuẩn bị / đối chiếu dữ liệu. */
 export function sql(q) {
-  const out = execFileSync(MYSQL, ['-u', MYSQL_USER, '--default-character-set=utf8mb4', DB, '-N', '-e', q], { encoding: 'utf8', env: MYSQL_ENV }).trim();
+  const run = () => execFileSync(MYSQL, ['-u', MYSQL_USER, '--default-character-set=utf8mb4', DB, '-N', '-e', q], { encoding: 'utf8', env: MYSQL_ENV }).trim();
+  let out = run();
+  // mysql.exe trên Windows thỉnh thoảng thoát mã 0 mà stdout rỗng (đo được ~1/vài trăm lần) → bộ test hỏng ngẫu nhiên.
+  // Câu chỉ đọc thì hỏi lại một lần; câu có ghi (INSERT …; SELECT …) không chạy lại để khỏi ghi hai lần.
+  if (!out && /^\s*SELECT\b/i.test(q) && !/;\s*\S/.test(q)) out = run();
   return out.split(/\r?\n/).pop() ?? '';
 }
 

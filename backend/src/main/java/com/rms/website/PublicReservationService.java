@@ -84,6 +84,11 @@ public class PublicReservationService {
         if (date != null && date.isAfter(today.plusDays(cfg.maxDaysAhead()))) {
             extra.put("date", "Chỉ nhận đặt bàn trước tối đa " + cfg.maxDaysAhead() + " ngày");
         }
+        // Giờ phải nằm đúng khung (bước slotMinutes), như ô chọn giờ trên form (BUG-014).
+        if (time != null && cfg.slotMinutes() > 0 && (time.getHour() * 60 + time.getMinute()) % cfg.slotMinutes() != 0) {
+            extra.put("time", "Vui lòng chọn giờ theo khung " + cfg.slotMinutes() + " phút (vd. 19:00, 19:"
+                + String.format("%02d", cfg.slotMinutes() % 60) + ")");
+        }
         if (date != null && time != null) {
             LocalDateTime start = LocalDateTime.of(date, time);
             LocalDateTime earliest = Times.now().plusMinutes(cfg.leadTimeMinutes());
@@ -160,6 +165,10 @@ public class PublicReservationService {
             throw new BusinessException("Nhà hàng tạm ngưng nhận đặt bàn trực tuyến. Vui lòng gọi hotline để đặt bàn.");
         }
         String chosen = cfg.allowAreaChoice() ? Ids.str(Ids.parseOrNull(in.areaId())) : null;
+        // Có gửi areaId nhưng không phải mã hợp lệ → báo lỗi, không lặng lẽ coi như "không chọn khu" (BUG-015).
+        if (cfg.allowAreaChoice() && chosen == null && !Vi.blank(in.areaId())) {
+            extra.putIfAbsent("areaId", "Khu vực không hợp lệ, vui lòng chọn lại");
+        }
         if (chosen != null && areas.stream().noneMatch(a -> a.id().equals(chosen))) {
             extra.putIfAbsent("areaId", "Khu vực này hiện không nhận đặt bàn trực tuyến");
         }

@@ -1,47 +1,53 @@
 package com.rms.auth;
 
+import com.rms.common.AttemptGuard;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /**
- * Chống dò mật khẩu: sai quá {@value #MAX_FAILURES} lần liên tiếp với cùng một tên đăng nhập thì tạm chặn
- * {@link #LOCK_TIME} (không khóa hẳn tài khoản — việc khóa là của quản lý).
- * Lưu trong bộ nhớ: khởi động lại backend thì bộ đếm về 0, đủ dùng cho một nhà hàng.
+ * Chống dò mật khẩu (không khóa hẳn tài khoản — việc khóa là của quản lý). Lưu trong bộ nhớ, xem {@link AttemptGuard}.
+ * <ul>
+ *   <li><b>Theo cặp tên đăng nhập + IP:</b> sai {@value #MAX_FAILURES} lần thì chặn cặp đó {@link #LOCK_TIME}. Người lạ
+ *       nhập sai từ máy mình chỉ tự chặn mình, chủ tài khoản ở máy khác vẫn đăng nhập được (BUG-007).</li>
+ *   <li><b>Trần theo tên đăng nhập:</b> tổng {@value #USER_MAX_FAILURES} lần sai từ mọi IP trong {@link #USER_WINDOW}
+ *       thì chặn tên đó {@link #USER_LOCK_TIME} — chặn dò phân tán nhiều IP. Một IP tự nó chỉ thử được
+ *       {@value #MAX_FAILURES} lần / {@link #LOCK_TIME} nên không một mình chạm được trần này.</li>
+ *   <li>Lần thử được giữ chỗ trước khi so bcrypt, nên gửi đồng thời nhiều yêu cầu cũng không vượt giới hạn (BUG-002).</li>
+ * </ul>
  */
 @Service
 public class LoginAttemptService {
     static final int MAX_FAILURES = 5;
     static final Duration LOCK_TIME = Duration.ofMinutes(5);
+    static final int USER_MAX_FAILURES = 20;
+    static final Duration USER_WINDOW = Duration.ofMinutes(15);
+    static final Duration USER_LOCK_TIME = Duration.ofMinutes(15);
 
-    private record Attempt(int failures, Instant lockedUntil) {}
+    private final AttemptGuard<String> byUserAndIp = new AttemptGuard<>(MAX_FAILURES, LOCK_TIME, USER_WINDOW);
+    private final AttemptGuard<String> byUser = new AttemptGuard<>(USER_MAX_FAILURES, USER_LOCK_TIME, USER_WINDOW);
 
-    private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
-
-    /** Số phút còn bị chặn (làm tròn lên), 0 nếu không bị chặn. */
-    public long minutesBlocked(String username) {
-        Attempt a = attempts.get(username);
-        if (a == null || a.lockedUntil() == null) return 0;
-        Duration left = Duration.between(Instant.now(), a.lockedUntil());
-        if (left.isNegative() || left.isZero()) {
-            attempts.remove(username);
-            return 0;
-        }
-        return Math.max(1, (left.toSeconds() + 59) / 60);
+    /** Giữ chỗ một lần đăng nhập; trả số phút phải chờ (> 0 = bị chặn, không được so mật khẩu). */
+    public long reserve(String username, String ip) {
+        String pair = username + "|" + ip;
+        long pairBlocked = byUserAndIp.minutesBlocked(pair);
+        if (pairBlocked > 0) return pairBlocked;
+        long userBlocked = byUser.minutesBlocked(username);
+        if (userBlocked > 0) return userBlocked;
+        var t = byUserAndIp.reserve(pair);
+        if (t.blocked()) return t.minutesBlocked();
+        var u = byUser.reserve(username);
+        return u.blocked() ? u.minutesBlocked() : 0;
     }
 
-    public void failed(String username) {
-        attempts.compute(username, (k, a) -> {
-            int failures = (a == null ? 0 : a.failures()) + 1;
-            return failures >= MAX_FAILURES
-                ? new Attempt(0, Instant.now().plus(LOCK_TIME))
-                : new Attempt(failures, null);
-        });
+    public void succeeded(String username, String ip) {
+        byUserAndIp.succeeded(username + "|" + ip);
+        byUser.succeeded(username);
     }
 
-    public void succeeded(String username) {
-        attempts.remove(username);
+    @Scheduled(fixedDelay = 10 * 60 * 1000)
+    public void purge() {
+        byUserAndIp.purge();
+        byUser.purge();
     }
 }

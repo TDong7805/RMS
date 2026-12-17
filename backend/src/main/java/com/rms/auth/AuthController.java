@@ -46,7 +46,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthService.Me login(@RequestBody AuthService.LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
-        AuthService.Account account = auth.authenticate(body);
+        AuthService.Account account = auth.authenticate(body, req.getRemoteAddr());
 
         // Chống chiếm phiên (session fixation): luôn cấp phiên mới sau khi đăng nhập.
         var old = req.getSession(false);

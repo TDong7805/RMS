@@ -339,7 +339,7 @@ public class AttendanceService {
     /** Nhập các dòng đã xem trước (máy chủ kiểm tra lại toàn bộ trước khi lưu). */
     @Transactional
     public ImportResult importLines(ImportInput in) {
-        List<RawLine> raws = in.lines() == null ? List.of() : in.lines();
+        List<RawLine> raws = com.rms.common.Lists.rows(in.lines(), "lines");
         if (raws.isEmpty()) throw new ValidationException("lines", "Không có dòng nào để nhập");
         if (raws.size() > MAX_ROWS) throw new ValidationException("lines", "Tối đa " + MAX_ROWS + " dòng");
         boolean overwrite = "overwrite".equals(in.duplicateMode());

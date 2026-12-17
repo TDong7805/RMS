@@ -317,6 +317,12 @@ r = await fetch(BASE + `/api/faces/${myFace.id}/photo`, { headers: { Cookie: ql.
 ok('quản lý xem ảnh đăng ký (ảnh thật)', r.status === 200 && /image\//.test(r.headers.get('content-type')));
 const faceKey = sql(`SELECT photo_url FROM face_profiles WHERE id=${myFace.id}`);
 ok('ảnh khuôn mặt KHÔNG mở công khai qua /uploads', [401, 403].includes((await fetch(BASE + '/uploads/' + faceKey)).status) && [401, 403].includes((await fetch(BASE + '/uploads/' + faceKey, { headers: { Cookie: tn.cookie } })).status));
+{
+  // BUG-001: đổi hoa thường trong đường dẫn (Windows không phân biệt) cũng không mở được ảnh riêng tư.
+  const upper = faceKey.replace(/^khuon-mat/i, 'KHUON-MAT'), mixed = faceKey.replace(/^khuon-mat/i, 'Khuon-Mat');
+  const st = [(await fetch(BASE + '/uploads/' + upper)).status, (await fetch(BASE + '/uploads/' + mixed)).status, (await fetch(BASE + '/uploads/CHAM-CONG/x.jpg')).status];
+  ok('BUG-001: /uploads/KHUON-MAT/…, /uploads/Khuon-Mat/…, /uploads/CHAM-CONG/… → bị chặn', st.every((x) => [401, 403].includes(x)), st.join(','));
+}
 ok('thu ngân không duyệt được khuôn mặt', (await tn.post(`/api/faces/${myFace.id}/approve`)).status === 403);
 r = await ql.post(`/api/faces/${myFace.id}/reject`, { reason: '' });
 ok('từ chối không lý do → 422', r.status === 422, r);
@@ -411,6 +417,17 @@ ok('hồ sơ: đổi số điện thoại', r.status === 200 && r.body.phone ===
 r = await pv.get('/api/toi/payslips');
 ok('phiếu lương của tôi (kỳ đã chốt)', r.status === 200 && Array.isArray(r.body), r);
 ok('xem phiếu lương kỳ không có → 404', (await pv.get('/api/toi/payslips/999999')).status === 404);
+// BUG-008: phiếu lương cá nhân không lộ tổng quỹ lương / số nhân viên / người lập của cả nhà hàng.
+{
+  const slips = r.body ?? [];
+  if (slips.length) {
+    const s = await pv.get('/api/toi/payslips/' + slips[0].periodId);
+    ok('BUG-008: phiếu lương của tôi không có employeeCount / total / createdBy của kỳ', s.status === 200 && s.body.line && s.body.period?.name
+      && !('employeeCount' in s.body.period) && !('total' in s.body.period) && !('createdBy' in s.body.period), s.body?.period);
+  } else {
+    console.log('SKIP BUG-008: nam.hoang chưa có kỳ lương đã chốt trong dữ liệu');
+  }
+}
 
 // Dọn: bỏ WiFi, để các bộ khác không bị ảnh hưởng
 await ql.put('/api/settings/attendance', { allowedNetworks: '', earlyMinutes: 30, faceThreshold: 0.5, photoRetentionDays: 90 });

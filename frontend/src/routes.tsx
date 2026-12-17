@@ -2,77 +2,94 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { LEGACY_MANAGER_PATHS, MANAGER_HOME } from '@/lib/paths';
-import LoginPage from '@/pages/LoginPage';
-import ChangePasswordPage from '@/pages/ChangePasswordPage';
-import DashboardPage from '@/pages/DashboardPage';
-import NotificationsPage from '@/pages/NotificationsPage';
-import PlaceholderPage from '@/pages/PlaceholderPage';
 import { PageLoader } from '@/components/common/PageLoader';
+import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
 
+/**
+ * Mọi trang tải lười (17/12/2026): trước đây ~70 trang nhân viên import thẳng nên dồn vào MỘT gói JS 1,8 MB (≈ 650 KB nén)
+ * mà trang nào — kể cả website khách, trang gọi món QR — cũng phải tải và chạy trước khi hiện. Giờ mỗi trang một gói nhỏ,
+ * tải khi mở; khung chờ chung là PageLoader (Suspense bao quanh Routes).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function named<M extends Record<string, any>, K extends keyof M>(loader: () => Promise<M>, name: K) {
+  return lazy(() => loader().then((m) => ({ default: m[name] })));
+}
+const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const ChangePasswordPage = lazy(() => import('@/pages/ChangePasswordPage'));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
+const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
+const PlaceholderPage = lazy(() => import('@/pages/PlaceholderPage'));
+const ReservationsPage = lazy(() => import('@/pages/ReservationsPage'));
+const ManagerReportsPage = lazy(() => import('@/pages/ManagerReportsPage'));
+const ReservationFormPage = lazy(() => import('@/pages/ReservationFormPage'));
+const TablesPage = lazy(() => import('@/pages/TablesPage'));
+const DishesPage = lazy(() => import('@/pages/DishesPage'));
+const DishFormPage = lazy(() => import('@/pages/DishFormPage'));
+const SetMenuPage = lazy(() => import('@/pages/SetMenuPage'));
+const SetFormPage = lazy(() => import('@/pages/SetFormPage'));
+const MenuCategoriesPage = lazy(() => import('@/pages/MenuCategoriesPage'));
+const MenuGroupsPage = lazy(() => import('@/pages/MenuGroupsPage'));
+const ShiftsPage = lazy(() => import('@/pages/ShiftsPage'));
+const FacesPage = lazy(() => import('@/pages/FacesPage'));
+const PostsPage = lazy(() => import('@/pages/PostsPage'));
+const PostFormPage = lazy(() => import('@/pages/PostFormPage'));
+const AccountsPage = lazy(() => import('@/pages/AccountsPage'));
+const AccountFormPage = lazy(() => import('@/pages/AccountFormPage'));
+const ChatbotPage = lazy(() => import('@/pages/ChatbotPage'));
+const AuditLogPage = lazy(() => import('@/pages/AuditLogPage'));
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
+const IngredientsPage = lazy(() => import('@/pages/kho/IngredientsPage'));
+const IngredientFormPage = lazy(() => import('@/pages/kho/IngredientFormPage'));
+const IngredientDetailPage = lazy(() => import('@/pages/kho/IngredientDetailPage'));
+const SuppliersPage = lazy(() => import('@/pages/kho/SuppliersPage'));
+const SupplierFormPage = lazy(() => import('@/pages/kho/SupplierFormPage'));
+const SupplierDetailPage = lazy(() => import('@/pages/kho/SupplierDetailPage'));
+const PurchaseOrdersPage = lazy(() => import('@/pages/kho/PurchaseOrdersPage'));
+const PurchaseOrderFormPage = lazy(() => import('@/pages/kho/PurchaseOrderFormPage'));
+const PurchaseOrderDetailPage = lazy(() => import('@/pages/kho/PurchaseOrderDetailPage'));
+const ChooseWaitingPurchasePage = named(() => import('@/pages/kho/ReceivePage'), 'ChooseWaitingPurchasePage');
+const ReceivePage = named(() => import('@/pages/kho/ReceivePage'), 'ReceivePage');
+const DirectReceiptPage = lazy(() => import('@/pages/kho/DirectReceiptPage'));
+const ReceiptDetailPage = named(() => import('@/pages/kho/ReceiptsPage'), 'ReceiptDetailPage');
+const ReceiptsPage = named(() => import('@/pages/kho/ReceiptsPage'), 'ReceiptsPage');
+const IssueDetailPage = named(() => import('@/pages/kho/IssuesPage'), 'IssueDetailPage');
+const IssueFormPage = named(() => import('@/pages/kho/IssuesPage'), 'IssueFormPage');
+const IssuesPage = named(() => import('@/pages/kho/IssuesPage'), 'IssuesPage');
+const StocktakeApprovalDetailPage = named(() => import('@/pages/kho/StocktakesPage'), 'StocktakeApprovalDetailPage');
+const StocktakeApprovalsPage = named(() => import('@/pages/kho/StocktakesPage'), 'StocktakeApprovalsPage');
+const StocktakeDetailPage = named(() => import('@/pages/kho/StocktakesPage'), 'StocktakeDetailPage');
+const StocktakesPage = named(() => import('@/pages/kho/StocktakesPage'), 'StocktakesPage');
+const DebtDetailPage = named(() => import('@/pages/kho/DebtsPage'), 'DebtDetailPage');
+const DebtsPage = named(() => import('@/pages/kho/DebtsPage'), 'DebtsPage');
+const WarehouseDashboardPage = lazy(() => import('@/pages/kho/WarehouseDashboardPage'));
+const KitchenDisplayPage = lazy(() => import('@/pages/bep/KitchenDisplayPage'));
+const StockCheckPage = lazy(() => import('@/pages/bep/StockCheckPage'));
+const RecipesPage = lazy(() => import('@/pages/bep/RecipesPage'));
+const FloorPage = lazy(() => import('@/pages/thu-ngan/FloorPage'));
+const CashierOrderPage = lazy(() => import('@/pages/thu-ngan/CashierOrderPage'));
+const OrdersPage = lazy(() => import('@/pages/thu-ngan/OrdersPage'));
+const RequestsPage = lazy(() => import('@/pages/thu-ngan/RequestsPage'));
+const InvoicesPage = lazy(() => import('@/pages/thu-ngan/InvoicesPage'));
+const CashSessionPage = lazy(() => import('@/pages/thu-ngan/CashSessionPage'));
+const AttendancePage = lazy(() => import('@/pages/thu-ngan/AttendancePage'));
+const PayrollPage = lazy(() => import('@/pages/thu-ngan/PayrollPage'));
+const PayrollDetailPage = lazy(() => import('@/pages/thu-ngan/PayrollDetailPage'));
+const WaiterJobsPage = lazy(() => import('@/pages/phuc-vu/WaiterJobsPage'));
+const WaiterFloorPage = lazy(() => import('@/pages/phuc-vu/WaiterFloorPage'));
+const WaiterMenuPage = lazy(() => import('@/pages/phuc-vu/WaiterMenuPage'));
+const WaiterNotificationsPage = lazy(() => import('@/pages/phuc-vu/WaiterNotificationsPage'));
+const CashierNotificationsPage = lazy(() => import('@/pages/thu-ngan/CashierNotificationsPage'));
+const PortalHomePage = named(() => import('@/pages/nhan-vien/PortalPages'), 'PortalHomePage');
+const PortalNotificationsPage = named(() => import('@/pages/nhan-vien/PortalPages'), 'PortalNotificationsPage');
 /* Trang đặt món của khách tải riêng (có thư viện chuyển động / tranh động), không làm nặng trang quản lý. */
 const QrOrderPage = lazy(() => import('@/pages/goi-mon/QrOrderPage'));
 /* Website khách hàng: tải riêng (phông, bộ màu riêng), người vào trang quản lý không phải tải phần này. */
 const PublicLayout = lazy(() => import('@/features/public-site/PublicLayout'));
 const SiteHomePage = lazy(() => import('@/pages/khach/HomePage'));
 const SiteMenuPage = lazy(() => import('@/pages/khach/MenuPage'));
-const SiteFlipMenuPage = lazy(() => import('@/pages/khach/FlipMenuPage'));
 const SiteNotFoundPage = lazy(() => import('@/pages/khach/NotFoundPage'));
 const SiteNewsPage = lazy(() => import('@/pages/khach/NewsPage'));
 const SiteNewsDetailPage = lazy(() => import('@/pages/khach/NewsDetailPage'));
-import ReservationsPage from '@/pages/ReservationsPage';
-import ManagerReportsPage from '@/pages/ManagerReportsPage';
-import ReservationFormPage from '@/pages/ReservationFormPage';
-import TablesPage from '@/pages/TablesPage';
-import DishesPage from '@/pages/DishesPage';
-import DishFormPage from '@/pages/DishFormPage';
-import SetMenuPage from '@/pages/SetMenuPage';
-import SetFormPage from '@/pages/SetFormPage';
-import MenuCategoriesPage from '@/pages/MenuCategoriesPage';
-import MenuGroupsPage from '@/pages/MenuGroupsPage';
-import ShiftsPage from '@/pages/ShiftsPage';
-import FacesPage from '@/pages/FacesPage';
-import PostsPage from '@/pages/PostsPage';
-import PostFormPage from '@/pages/PostFormPage';
-import AccountsPage from '@/pages/AccountsPage';
-import AccountFormPage from '@/pages/AccountFormPage';
-import ChatbotPage from '@/pages/ChatbotPage';
-import AuditLogPage from '@/pages/AuditLogPage';
-import SettingsPage from '@/pages/SettingsPage';
-import IngredientsPage from '@/pages/kho/IngredientsPage';
-import IngredientFormPage from '@/pages/kho/IngredientFormPage';
-import IngredientDetailPage from '@/pages/kho/IngredientDetailPage';
-import SuppliersPage from '@/pages/kho/SuppliersPage';
-import SupplierFormPage from '@/pages/kho/SupplierFormPage';
-import SupplierDetailPage from '@/pages/kho/SupplierDetailPage';
-import PurchaseOrdersPage from '@/pages/kho/PurchaseOrdersPage';
-import PurchaseOrderFormPage from '@/pages/kho/PurchaseOrderFormPage';
-import PurchaseOrderDetailPage from '@/pages/kho/PurchaseOrderDetailPage';
-import { ChooseWaitingPurchasePage, ReceivePage } from '@/pages/kho/ReceivePage';
-import DirectReceiptPage from '@/pages/kho/DirectReceiptPage';
-import { ReceiptDetailPage, ReceiptsPage } from '@/pages/kho/ReceiptsPage';
-import { IssueDetailPage, IssueFormPage, IssuesPage } from '@/pages/kho/IssuesPage';
-import { StocktakeApprovalDetailPage, StocktakeApprovalsPage, StocktakeDetailPage, StocktakesPage } from '@/pages/kho/StocktakesPage';
-import { DebtDetailPage, DebtsPage } from '@/pages/kho/DebtsPage';
-import WarehouseDashboardPage from '@/pages/kho/WarehouseDashboardPage';
-import KitchenDisplayPage from '@/pages/bep/KitchenDisplayPage';
-import StockCheckPage from '@/pages/bep/StockCheckPage';
-import RecipesPage from '@/pages/bep/RecipesPage';
-import FloorPage from '@/pages/thu-ngan/FloorPage';
-import CashierOrderPage from '@/pages/thu-ngan/CashierOrderPage';
-import OrdersPage from '@/pages/thu-ngan/OrdersPage';
-import RequestsPage from '@/pages/thu-ngan/RequestsPage';
-import InvoicesPage from '@/pages/thu-ngan/InvoicesPage';
-import CashSessionPage from '@/pages/thu-ngan/CashSessionPage';
-import AttendancePage from '@/pages/thu-ngan/AttendancePage';
-import PayrollPage from '@/pages/thu-ngan/PayrollPage';
-import PayrollDetailPage from '@/pages/thu-ngan/PayrollDetailPage';
-import WaiterJobsPage from '@/pages/phuc-vu/WaiterJobsPage';
-import WaiterFloorPage from '@/pages/phuc-vu/WaiterFloorPage';
-import WaiterMenuPage from '@/pages/phuc-vu/WaiterMenuPage';
-import WaiterNotificationsPage from '@/pages/phuc-vu/WaiterNotificationsPage';
-import CashierNotificationsPage from '@/pages/thu-ngan/CashierNotificationsPage';
-import { PortalHomePage, PortalNotificationsPage } from '@/pages/nhan-vien/PortalPages';
-import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
 
 /**
  * Định tuyến theo vai trò (backend: com.rms.auth.StaffAreas):
@@ -88,6 +105,12 @@ import { PORTAL_PATHS } from '@/features/self/StaffPortalShell';
  *                             đường dẫn lạ cũng hiện trang "không tìm thấy" của website. Nhân viên vào bằng /dang-nhap.
  * Thêm trang cho Thu ngân: đặt route con trong khối roles={['cashier']}, đường dẫn bắt đầu bằng /thu-ngan.
  */
+
+/** /thuc-don/danh-sach?q=x → /thuc-don?q=x (dạng danh sách cũ đã gộp vào trang thực đơn mới) */
+function LegacyMenuListRedirect() {
+  const location = useLocation();
+  return <Navigate to={'/thuc-don' + location.search} replace />;
+}
 
 /** /mon-an?x=1 → /quan-ly/mon-an?x=1 */
 function LegacyManagerRedirect() {
@@ -113,6 +136,7 @@ const SITE_WAIT = (
 );
 export function AppRoutes() {
   return (
+    <Suspense fallback={<PageLoader />}>
     <Routes>
       <Route path="/dang-nhap" element={<LoginPage />} />
       {/* Trang đặt món của khách tại bàn: mở bằng mã QR, không đăng nhập */}
@@ -270,9 +294,9 @@ export function AppRoutes() {
         <Route path="/" element={<Suspense fallback={SITE_WAIT}><SiteHomePage /></Suspense>} />
         {/* Trang chủ dài một trang (E1): link cũ chuyển về đúng mục ở trang chủ. */}
         <Route path="/gioi-thieu" element={<Navigate to="/#gioi-thieu" replace />} />
-        {/* Thực đơn dạng sách lật trang; dạng danh sách cũ giữ ở /thuc-don/danh-sach để có thể quay lại */}
-        <Route path="/thuc-don" element={<Suspense fallback={SITE_WAIT}><SiteFlipMenuPage /></Suspense>} />
-        <Route path="/thuc-don/danh-sach" element={<Suspense fallback={SITE_WAIT}><SiteMenuPage /></Suspense>} />
+        {/* Thực đơn cuộn dọc kiểu tạp chí (sách lật đã bỏ 16/12/2026); link cũ /thuc-don/danh-sach về /thuc-don */}
+        <Route path="/thuc-don" element={<Suspense fallback={SITE_WAIT}><SiteMenuPage /></Suspense>} />
+        <Route path="/thuc-don/danh-sach" element={<LegacyMenuListRedirect />} />
         <Route path="/dat-ban" element={<Navigate to="/#dat-ban" replace />} />
         {/* Tin tức & Ưu đãi: bài đã xuất bản ở Quản lý bài viết */}
         <Route path="/tin-tuc" element={<Suspense fallback={SITE_WAIT}><SiteNewsPage /></Suspense>} />
@@ -282,6 +306,7 @@ export function AppRoutes() {
         <Route path="*" element={<Suspense fallback={SITE_WAIT}><SiteNotFoundPage /></Suspense>} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

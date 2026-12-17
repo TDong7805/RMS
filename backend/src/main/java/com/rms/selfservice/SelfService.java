@@ -33,6 +33,15 @@ public class SelfService {
 
     public record PayslipRow(String periodId, String name, String startDate, String endDate, String closedAt, double hours, long total) {}
 
+    /**
+     * Phiếu lương của tôi: record riêng, KHÔNG dùng lại {@link PayrollService.Payslip} của màn Quản lý — kỳ lương ở đó có
+     * tổng quỹ lương, số nhân viên, người lập / chốt của cả nhà hàng (BUG-008).
+     */
+    public record MyPayslip(MyPeriod period, PayrollService.Line line, List<AttendanceService.Row> days,
+                            PayrollService.Restaurant restaurant) {}
+
+    public record MyPeriod(String id, String name, String startDate, String endDate, String status, String closedAt) {}
+
     private final JdbcClient jdbc;
     private final CurrentUserService currentUser;
     private final DutyService duty;
@@ -128,7 +137,7 @@ public class SelfService {
     }
 
     /** Phiếu lương của mình — chỉ kỳ đã chốt. */
-    public PayrollService.Payslip payslip(String periodIdText) {
+    public MyPayslip payslip(String periodIdText) {
         long me = currentUser.get().id();
         long periodId = Ids.parse(periodIdText, "Không tìm thấy phiếu lương");
         boolean ok = jdbc.sql("""
@@ -136,6 +145,9 @@ public class SelfService {
                 WHERE pr.period_id = ? AND pr.user_id = ? AND p.status = 'closed'
                 """).params(periodId, me).query(Integer.class).single() > 0;
         if (!ok) throw BusinessException.notFound("Không tìm thấy phiếu lương");
-        return payroll.payslip(Ids.str(periodId), Ids.str(me));
+        PayrollService.Payslip s = payroll.payslip(Ids.str(periodId), Ids.str(me));
+        PayrollService.Period p = s.period();
+        return new MyPayslip(new MyPeriod(p.id(), p.name(), p.startDate(), p.endDate(), p.status(), p.closedAt()),
+            s.line(), s.days(), s.restaurant());
     }
 }

@@ -220,7 +220,7 @@ function SetSlide({ set, onOpen }: { set: MenuSet; onOpen: () => void }) {
     <div className="flex h-full flex-col p-2">
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Xem ${set.name}`}>
         <div className="relative overflow-hidden rounded-[14px]">
-          <DishImage dish={{ name: set.name, image: set.image }} className="aspect-[16/10] w-full" emojiSize={56} />
+          <DishImage dish={{ name: set.name, image: set.image }} thumbWidth={960} className="aspect-[16/10] w-full" emojiSize={56} />
           {pct ? (
             // Ruy băng treo (thẻ đánh dấu) từ mép trên, đuôi xẻ chữ V
             <span aria-label={`Giảm ${pct}%`} className="qr-ribbon absolute right-4 top-0 w-12 pb-3.5 pt-2 text-center">
@@ -315,7 +315,7 @@ export function SetDetailScreen({ set, dishById, categoryOf, onBack, onAdd }: {
       <ScreenHeader title="Set menu" onBack={onBack} />
       <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-32">
         <div className="overflow-hidden rounded-[14px] ">
-          <DishImage dish={{ name: set.name, image: set.image }} className="aspect-[4/3] w-full" emojiSize={80} />
+          <DishImage dish={{ name: set.name, image: set.image }} thumbWidth={960} className="aspect-[4/3] w-full" emojiSize={80} />
         </div>
         <h1 className="qr-display mt-4 text-[24px] font-bold leading-tight">{set.name}</h1>
         <div className="mt-1 flex items-baseline gap-2.5">

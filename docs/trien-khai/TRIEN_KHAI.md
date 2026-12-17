@@ -145,8 +145,13 @@ server {
 ```
 
 - **Chặn cổng 8080 từ Internet** (tường lửa chỉ mở 80, 443). Backend chỉ tin header `X-Forwarded-*` từ proxy
-  cùng máy / mạng nội bộ, nhờ đó nhật ký hoạt động ghi đúng IP người dùng.
+  **chạy cùng máy** (127.0.0.1 / ::1), nhờ đó nhật ký hoạt động ghi đúng IP người dùng.
+- Proxy đặt ở **máy khác** (vd. Nginx trên một máy trong LAN): đặt biến môi trường `RMS_TRUSTED_PROXIES` bằng regex
+  IP của đúng máy proxy, vd. `RMS_TRUSTED_PROXIES=192\.168\.1\.10`. Không đặt cả dải (`192\.168\..*`): máy nào trong
+  dải cũng tự gửi `X-Forwarded-For` giả được, chấm công từ ngoài quán mà vẫn được tính "đang dùng WiFi quán".
 - MySQL cũng chỉ nghe trong máy (`bind-address = 127.0.0.1`) nếu chạy cùng máy chủ.
+- Backend đã tự nén gzip (JS, CSS, JSON). Không cần bật thêm nén ở proxy; nếu proxy có bật thì cũng không sao.
+- Ảnh thu nhỏ (`/anh-nho/...`) được trả kèm `Cache-Control: immutable` 1 năm. Proxy có bộ đệm thì để nguyên header này.
 
 ### Chấm công khuôn mặt trên điện thoại (phục vụ, thu ngân, bếp)
 
@@ -167,9 +172,10 @@ Trình duyệt **chỉ cho mở camera khi trang chạy HTTPS** (hoặc `http://
   dù đang ở quán → quản lý làm lại bước trên. Muốn cố định thì xin nhà mạng IP tĩnh.
 - Web chạy **trên máy ở quán** và nhân viên vào bằng địa chỉ trong mạng nội bộ: dùng dải nội bộ, vd. `192.168.1.0/24`.
 - Để trống = không kiểm tra WiFi (chỉ kiểm tra khuôn mặt và ca).
-- Backend lấy IP thật của máy khách qua `X-Forwarded-For` **chỉ khi** yêu cầu đến từ proxy trong máy / mạng nội bộ
-  (Tomcat `RemoteIpValve`). Vì vậy **phải chặn cổng 8080 từ internet** — nếu không, người ngoài gọi thẳng cổng 8080
-  không đi qua proxy (IP vẫn đúng, nhưng mất HTTPS).
+- Backend lấy IP thật của máy khách qua `X-Forwarded-For` **chỉ khi** yêu cầu đến từ proxy cùng máy, hoặc từ IP
+  khai trong `RMS_TRUSTED_PROXIES` (Tomcat `RemoteIpValve`, `server.tomcat.remoteip.internal-proxies`). Máy khác trong
+  LAN gửi kèm header này thì bị bỏ qua, backend dùng IP thật của kết nối. Vẫn **phải chặn cổng 8080 từ internet** —
+  nếu không, người ngoài gọi thẳng cổng 8080 không đi qua proxy (IP vẫn đúng, nhưng mất HTTPS).
 
 **Dữ liệu khuôn mặt** là dữ liệu cá nhân nhạy cảm (Nghị định 13/2023/NĐ-CP): nhân viên phải tick đồng ý khi đăng ký;
 ảnh chấm công tự xóa sau số ngày cấu hình (mặc định 90); khuôn mặt bị xóa khi xóa tài khoản. Ảnh nằm trong
@@ -186,6 +192,8 @@ cất giữ bản sao lưu cẩn thận.
 ## 7. Sao lưu và phục hồi
 
 ### Trong hệ thống (trang Cấu hình hệ thống → Sao lưu & Phục hồi)
+
+> Thư mục `uploads/.anh-nho/` chứa ảnh thu nhỏ tự tạo lại được: không cần sao lưu, xóa đi cũng không mất gì.
 
 - **Tự động theo lịch** (hằng ngày / hằng tuần, giờ chạy, số bản giữ lại) và **Sao lưu ngay**. Mỗi bản là một file
   `.zip` trong `RMS_BACKUP_DIR`, gồm toàn bộ dữ liệu + ảnh tải lên. Chỉ tự xóa bản *tự động* cũ; bản tạo tay giữ nguyên.

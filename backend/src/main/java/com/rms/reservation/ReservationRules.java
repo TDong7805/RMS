@@ -79,6 +79,8 @@ public class ReservationRules {
         String phone = Vi.trim(in.phone()).replaceAll("[\\s.]", "");
         if (phone.isEmpty()) e.add("phone", "Vui lòng nhập số điện thoại");
         else if (!Rules.PHONE.matcher(phone).matches()) e.add("phone", "Số điện thoại không đúng định dạng (VD: 0912345678)");
+        // Một số chỉ một cách viết (+84912… = 0912…): giới hạn lịch theo SĐT và hồ sơ khách mới không bị tách đôi (BUG-009).
+        else if (phone.startsWith("+84")) phone = "0" + phone.substring(3);
 
         Integer guests = in.guests();
         if (guests == null || guests <= 0) e.add("guests", "Số khách phải là số nguyên dương");

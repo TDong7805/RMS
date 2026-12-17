@@ -177,8 +177,8 @@ public class StocktakeService {
 
     /** status: all | draft | pending | approved | matched | rejected | cancelled. */
     public Paged<StocktakeRow> list(String keyword, String status, String from, String to, int page) {
-        LocalDate fromDate = Vi.blank(from) ? null : Times.parseDate(from);
-        LocalDate toDate = Vi.blank(to) ? null : Times.parseDate(to);
+        LocalDate fromDate = Times.dateParam(from, "from");
+        LocalDate toDate = Times.dateParam(to, "to");
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) throw new ValidationException("to", "Khoảng thời gian không hợp lệ");
         Map<Long, List<Item>> byStk = new HashMap<>();
         items("").forEach(i -> byStk.computeIfAbsent(i.stocktakeId(), k -> new ArrayList<>()).add(i));
@@ -256,7 +256,7 @@ public class StocktakeService {
         var v = new ValidationException.Collector();
         if (!IssueService.LOCATIONS.contains(location)) v.add("location", "Vui lòng chọn nơi kiểm kê");
         if (!Set.of("all", "group", "pick").contains(scope)) v.add("scope", "Vui lòng chọn phạm vi kiểm kê");
-        List<String> groups = in.groups() == null ? List.of() : in.groups().stream().filter(IngredientService.GROUPS::contains).distinct().toList();
+        List<String> groups = in.groups() == null ? List.of() : in.groups().stream().filter(java.util.Objects::nonNull).filter(IngredientService.GROUPS::contains).distinct().toList();
         if ("group".equals(scope) && groups.isEmpty()) v.add("groups", "Vui lòng chọn ít nhất một nhóm nguyên liệu");
         List<Long> picked = in.ingredientIds() == null ? List.of() : in.ingredientIds().stream().map(Ids::parseOrNull)
             .filter(java.util.Objects::nonNull).distinct().toList();

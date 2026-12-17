@@ -1,6 +1,7 @@
 package com.rms.ordering;
 
 import com.rms.audit.AuditService;
+import com.rms.common.AttemptGuard;
 import com.rms.common.BusinessException;
 import com.rms.common.CurrentUserService;
 import com.rms.common.SystemSettings;
@@ -8,13 +9,12 @@ import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Giảm nhiều hơn: một Quản lý nhập mã duyệt 6 số của mình ngay trên máy quầy. Hệ thống so với bản băm của
  *       mọi Quản lý đang hoạt động để biết ai duyệt (mã của các Quản lý không được trùng nhau).</li>
  *   <li>Nhập sai {@value #MAX_FAILURES} lần liên tiếp trên cùng tài khoản thu ngân thì tạm chặn {@link #LOCK_TIME}.
- *       Bộ đếm lưu trong bộ nhớ như {@code LoginAttemptService}.</li>
+ *       Bộ đếm lưu trong bộ nhớ ({@link AttemptGuard}), lần thử được giữ chỗ trước khi so mã (BUG-004).</li>
  * </ul>
  */
 @Service
@@ -47,14 +47,13 @@ public class DiscountApprovalService {
     /** Quản lý đã duyệt. */
     record Approver(long id, String name) {}
 
-    private record Attempt(int failures, Instant lockedUntil) {}
 
     private final JdbcClient jdbc;
     private final PasswordEncoder encoder;
     private final SystemSettings settings;
     private final AuditService audit;
     private final CurrentUserService currentUser;
-    private final Map<Long, Attempt> attempts = new ConcurrentHashMap<>();
+    private final AttemptGuard<Long> attempts = new AttemptGuard<>(MAX_FAILURES, LOCK_TIME, Duration.ofMinutes(30));
 
     public DiscountApprovalService(JdbcClient jdbc, PasswordEncoder encoder, SystemSettings settings, AuditService audit,
                                    CurrentUserService currentUser) {
@@ -104,7 +103,6 @@ public class DiscountApprovalService {
         checkPassword(me, in == null ? null : in.currentPassword(), v);
         if (!CODE.matcher(code).matches()) v.add("code", "Mã duyệt gồm đúng 6 chữ số");
         else if (tooSimple(code)) v.add("code", "Mã quá dễ đoán (số lặp lại hoặc liên tiếp), chọn mã khác");
-        else if (usedByOtherManager(me, code)) v.add("code", "Mã này trùng mã của Quản lý khác, chọn mã khác");
         if (confirm.isEmpty()) v.add("confirmCode", "Vui lòng nhập lại mã");
         else if (!confirm.equals(code)) v.add("confirmCode", "Mã nhập lại không khớp");
         v.throwIfAny();
@@ -144,10 +142,6 @@ public class DiscountApprovalService {
         return same || up || down;
     }
 
-    private boolean usedByOtherManager(long me, String code) {
-        return managerHashes().stream().anyMatch(m -> m.id() != me && encoder.matches(code, m.hash()));
-    }
-
     private record ManagerHash(long id, String name, String hash) {}
 
     private List<ManagerHash> managerHashes() {
@@ -165,10 +159,8 @@ public class DiscountApprovalService {
      */
     Approver verify(String rawCode, long maxAmount, String maxText) {
         long cashier = currentUser.get().id();
-        long blocked = minutesBlocked(cashier);
-        if (blocked > 0) {
-            throw new BusinessException("Nhập sai mã duyệt quá nhiều lần. Thử lại sau " + blocked + " phút.", HttpStatus.TOO_MANY_REQUESTS);
-        }
+        long blocked = attempts.minutesBlocked(cashier);
+        if (blocked > 0) throw blocked(blocked);
         String code = Vi.trim(rawCode);
         if (code.isEmpty()) {
             throw new ValidationException(Map.of("approvalCode",
@@ -179,37 +171,31 @@ public class DiscountApprovalService {
             throw new BusinessException("Chưa Quản lý nào đặt mã duyệt (Cấu hình hệ thống → Thanh toán). "
                 + "Giảm nhiều hơn " + maxText + " cần Quản lý: Xem số liệu → Hóa đơn → Giảm giá.");
         }
+        // Giữ chỗ lần thử TRƯỚC khi so bcrypt (BUG-004).
+        var ticket = attempts.reserve(cashier);
+        if (ticket.blocked()) throw blocked(ticket.minutesBlocked());
         if (CODE.matcher(code).matches()) {
-            for (ManagerHash m : managers) {
-                if (encoder.matches(code, m.hash())) {
-                    attempts.remove(cashier);
-                    return new Approver(m.id(), m.name());
-                }
+            List<ManagerHash> hit = managers.stream().filter(m -> encoder.matches(code, m.hash())).toList();
+            if (!hit.isEmpty()) attempts.succeeded(cashier);
+            if (hit.size() == 1) return new Approver(hit.get(0).id(), hit.get(0).name());
+            if (hit.size() > 1) {
+                // Lúc đặt mã không báo "trùng mã Quản lý khác" nữa (lộ mã người khác — BUG-017), nên hiếm khi hai người
+                // trùng mã. Khi đó không biết ai duyệt → không nhận, nhờ Quản lý đổi mã.
+                throw new BusinessException("Mã duyệt này trùng với mã của nhiều Quản lý nên không biết ai duyệt. "
+                    + "Nhờ Quản lý đổi mã duyệt (Cấu hình hệ thống → Thanh toán).", HttpStatus.CONFLICT);
             }
         }
-        int left = failed(cashier);
-        throw new ValidationException(Map.of("approvalCode", left > 0
-            ? "Mã duyệt không đúng (còn " + left + " lần thử)"
+        throw new ValidationException(Map.of("approvalCode", ticket.left() > 0
+            ? "Mã duyệt không đúng (còn " + ticket.left() + " lần thử)"
             : "Mã duyệt không đúng. Đã tạm chặn " + LOCK_TIME.toMinutes() + " phút."));
     }
 
-    private long minutesBlocked(long key) {
-        Attempt a = attempts.get(key);
-        if (a == null || a.lockedUntil() == null) return 0;
-        Duration left = Duration.between(Instant.now(), a.lockedUntil());
-        if (left.isNegative() || left.isZero()) {
-            attempts.remove(key);
-            return 0;
-        }
-        return Math.max(1, (left.toSeconds() + 59) / 60);
+    private static BusinessException blocked(long minutes) {
+        return new BusinessException("Nhập sai mã duyệt quá nhiều lần. Thử lại sau " + minutes + " phút.", HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    /** Ghi một lần sai, trả số lần còn được thử (0 = vừa bị chặn). */
-    private int failed(long key) {
-        Attempt a = attempts.compute(key, (k, old) -> {
-            int failures = (old == null ? 0 : old.failures()) + 1;
-            return failures >= MAX_FAILURES ? new Attempt(MAX_FAILURES, Instant.now().plus(LOCK_TIME)) : new Attempt(failures, null);
-        });
-        return a.lockedUntil() != null ? 0 : MAX_FAILURES - a.failures();
+    @Scheduled(fixedDelay = 10 * 60 * 1000)
+    public void purgeAttempts() {
+        attempts.purge();
     }
 }

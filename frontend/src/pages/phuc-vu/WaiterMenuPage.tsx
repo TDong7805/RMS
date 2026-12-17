@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -211,7 +212,7 @@ export default function WaiterMenuPage() {
 
       {detail ? (
         <Sheet onClose={() => setDetail(null)} title={dishTitle(detail)}>
-          {detail.image ? <img src={detail.image} alt="" className="mx-auto mb-3 aspect-square w-44 rounded-full object-cover shadow-md" /> : null}
+          {detail.image ? <img src={thumb(detail.image, 480)} alt="" className="mx-auto mb-3 aspect-square w-44 rounded-full object-cover shadow-md" /> : null}
           <p className="text-center text-[18px] font-bold tabular-nums text-[var(--accent)]">{formatCurrency(detail.price)}{detail.soldOut ? <span className="ml-2 text-[13px] text-[var(--danger-text)]">· Hết món hôm nay</span> : null}</p>
           {detail.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{detail.description}</p> : null}
           <dl className="mt-3 space-y-2 rounded-[8px] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
@@ -239,7 +240,7 @@ export default function WaiterMenuPage() {
           </div>
         ) : (
           <Sheet onClose={() => setOpenSet(null)} title={openSet.name}>
-            {openSet.image ? <img src={openSet.image} alt="" className="mb-3 aspect-[16/10] w-full rounded-[8px] object-cover" /> : null}
+            {openSet.image ? <img src={thumb(openSet.image, 960)} alt="" className="mb-3 aspect-[16/10] w-full rounded-[8px] object-cover" /> : null}
             <p className="text-[18px] font-bold tabular-nums text-[var(--accent)]">{formatCurrency(openSet.price)} <span className="text-[13px] font-normal text-[var(--text-muted)] line-through">{formatCurrency(openSet.originalPrice)}</span></p>
             {openSet.description ? <p className="mt-2 text-[14px] text-[var(--text-secondary)]">{openSet.description}</p> : null}
             <ul className="mt-3 space-y-1 rounded-[8px] bg-[var(--bg-subtle)] p-3 text-[14px]">
@@ -312,7 +313,7 @@ export default function WaiterMenuPage() {
 
 function Thumb({ image, size }: { image: string | null; size: number }) {
   return image ? (
-    <img src={image} alt="" loading="lazy" className="shrink-0 rounded-full object-cover shadow-sm" style={{ width: size, height: size }} />
+    <img src={thumb(image, 160)} alt="" loading="lazy" decoding="async" className="shrink-0 rounded-full object-cover shadow-sm" style={{ width: size, height: size }} />
   ) : (
     <span className="grid shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)]" style={{ width: size, height: size }}><UtensilsCrossed size={size / 3} aria-hidden className="text-[var(--text-muted)]" /></span>
   );

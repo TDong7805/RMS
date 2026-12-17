@@ -206,7 +206,7 @@ public class TableService {
         areas().stream().filter(a -> a.floorId().equals(floor.id())).forEach(a -> floorAreas.put(a.id(), a));
 
         // Tường
-        List<Wall> walls = in.walls() == null ? List.of() : in.walls();
+        List<Wall> walls = com.rms.common.Lists.rows(in.walls(), "walls");
         if (walls.size() > MAX_WALLS) throw new BusinessException("Tối đa " + MAX_WALLS + " đoạn tường mỗi tầng", org.springframework.http.HttpStatus.BAD_REQUEST);
         for (Wall w : walls) {
             boolean straight = w.x1() == w.x2() ^ w.y1() == w.y2();

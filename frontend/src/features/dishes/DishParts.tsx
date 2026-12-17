@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useEffect, useState } from 'react';
 import { Flame, Pencil, UtensilsCrossed } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
@@ -20,7 +21,9 @@ export function DishThumb({ dish, size = 44, fit = 'cover' }: { dish: Pick<Dish,
   const box = 'shrink-0 rounded-[var(--radius-icon,10px)]';
   return dish.image && !broken ? (
     <img
-      src={dish.image}
+      src={thumb(dish.image, 160)}
+      loading="lazy"
+      decoding="async"
       alt={dish.name}
       onError={() => setBroken(true)}
       className={cn(box, fit === 'contain' ? 'border border-[var(--border)] bg-[var(--bg-surface)] object-contain p-0.5' : 'object-cover')}

@@ -725,3 +725,21 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
   - `StockCostTest`: giá vốn bình quân, tiền phiếu mua, phải trả theo hàng đã nhận, đơn giá nhập kho (`PurchaseMath`).
   - `PayrollMathTest`: thực lãnh, không âm, làm tròn giờ.
 - Kết quả: **14/14** test đạt. `mvn package` cũng chạy các test này (lần đầu Maven tải thêm plugin surefire-junit-platform).
+
+### Sửa lỗi kiểm thử bảo mật / nghiệp vụ (16/12/2026, tối)
+Theo `qa-tests/` (BUG-001…008, 012, 013, 017, 019, 020). Mỗi lỗi có bước kiểm trong `tests/api`.
+- **Chống dò mã dùng chung `common/AttemptGuard`**: giữ chỗ lần thử một cách nguyên tử TRƯỚC khi so bcrypt, nên gửi đồng thời nhiều yêu cầu cũng chỉ tối đa 5 lần được so (trước đây lọt 11–13). Có dọn định kỳ (`@Scheduled`) để bộ nhớ không phình.
+  - Đăng nhập (BUG-002, BUG-007): đếm theo cặp (tên đăng nhập, IP): sai 5 lần chặn cặp đó 5 phút; thêm trần theo tên: 20 lần sai từ mọi IP trong 15 phút thì chặn tên đó 15 phút. Người lạ gõ sai không còn khóa được chủ tài khoản ở máy khác. Bộ 01.
+  - PIN thu ngân, mã duyệt giảm giá (BUG-004): dùng chung `AttemptGuard`. Mở ca két kiểm "đang có ca mở" trước khi kiểm PIN, nên không dò PIN được qua mở ca. Bộ 27, 28.
+- **Mã duyệt trùng (BUG-017)**: đặt mã không còn báo "trùng mã Quản lý khác" vì câu này làm lộ mã của người khác. Nếu hai Quản lý trùng mã thì lúc duyệt trả 409 "nhờ Quản lý đổi mã", không giảm giá. Bộ 27.
+- **Hóa đơn 0 đ (BUG-003)**: Quản lý giảm 100% thì thu ngân bấm **Hoàn tất (0 đ)**, không cần khoản thu (`payments: []`). Đơn đóng, bàn trống. Bộ 27.
+- **Mã bàn (BUG-005)**: so mã trước. IP đã đoán sai 5 lần bị chặn. Cả bàn bị đoán sai quá 20 lần thì mỗi IP chỉ được sai 1 lần, nhưng khách thật ở máy khác nhập đúng mã vẫn được nhận, không còn khóa cả bàn. Bộ 24.
+- **X-Forwarded-For (BUG-006)**: `server.tomcat.remoteip.internal-proxies` mặc định chỉ tin proxy cùng máy (127.0.0.1 / ::1). Proxy ở máy khác thì đặt `RMS_TRUSTED_PROXIES` (xem `TRIEN_KHAI.md`). Đã thử gọi qua IP LAN: header giả bị bỏ qua.
+- **Phiếu lương cá nhân (BUG-008)**: `/api/toi/payslips/{id}` trả record riêng `SelfService.MyPayslip`, không có tổng quỹ lương, số nhân viên, người lập. Bộ 13.
+- **Ảnh riêng tư (BUG-001)**: chặn `/uploads/cham-cong/`, `/uploads/khuon-mat/` không phân biệt hoa thường. Bộ 13.
+- **Ngày sai định dạng (BUG-012)**: `Times.dateParam` trả 422 "Ngày không hợp lệ" cho các API lọc của kho (phiếu nhập, xuất, tổng quan, nhập–xuất–tồn, phiếu mua, kiểm kê, thẻ kho). Bộ 06.
+- **Phần tử null trong mảng (BUG-013)**: `common/Lists.rows` trả 422 ở `field.i` cho gửi món QR, phiếu xuất, nhập, mua, công thức, khoản thu, chấm công, tường sơ đồ, nhà cung cấp. Bộ 02, 06.
+- **Trang QR (BUG-019)**: `TableInfo.requireConfirm`. Khi tắt bước xác nhận thì ghi "Món đã được chuyển xuống bếp". Bộ 02.
+- **Sơ đồ thu ngân (BUG-020)**: bàn đã gọi thanh toán thì hiện "Khách gọi thanh toán" trước "Khách nhắn". Tin hệ thống không bị tính là chưa đọc, nhưng tin thật của khách từng che yêu cầu thanh toán.
+- Bộ test: `tests/lib/env.mjs` `sql()` hỏi lại một lần khi câu chỉ đọc trả rỗng, vì `mysql.exe` thỉnh thoảng thoát mã 0 mà stdout rỗng, làm bộ 13 hỏng ngẫu nhiên.
+- Đặc tả Word (17/12/2026, script `tools/bao-cao/cap_nhat_dac_ta.py`): `DacTa_UC_DatMon_Bep_ThuNgan.docx` thêm quy tắc chung "Chống dò mã" (đăng nhập, mã duyệt, PIN, mã bàn), hóa đơn 0 đ (quy tắc tính tiền, UC-TN-08 luồng 2c), mã duyệt trùng (2b3 + quy tắc đặt mã), mã bàn chặn theo máy (UC-KH-03 7f), màn "Đã gửi món!" theo cấu hình xác nhận (UC-KH-03), mở ca kiểm ca đang mở trước PIN (UC-TN-15), "Gọi tính tiền" trước "Khách nhắn" (UC-TN-01, UC-TN-06), phiếu lương cá nhân (UC-NV-03); `CodeUC_QLNH.docx`: xem thực đơn / đặt bàn / hỏi AI (giới hạn tần suất) và mục Website (Đầu trang chủ, video).

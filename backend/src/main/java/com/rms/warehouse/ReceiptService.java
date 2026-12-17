@@ -152,7 +152,7 @@ public class ReceiptService {
         var v = new ValidationException.Collector();
         String note = Vi.trim(in.note());
         if (note.length() > 500) v.add("note", "Ghi chú tối đa 500 ký tự");
-        List<ReceiveLine> inputs = in.lines() == null ? List.of() : in.lines();
+        List<ReceiveLine> inputs = com.rms.common.Lists.rows(in.lines(), "lines");
         List<NewLine> lines = new ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {
             ReceiveLine l = inputs.get(i);
@@ -237,7 +237,7 @@ public class ReceiptService {
         }
         String note = Vi.trim(in.note());
         if (note.length() > 500) v.add("note", "Ghi chú tối đa 500 ký tự");
-        List<DirectLine> inputs = in.lines() == null ? List.of() : in.lines();
+        List<DirectLine> inputs = com.rms.common.Lists.rows(in.lines(), "lines");
         if (inputs.isEmpty()) v.add("lines", "Phiếu nhập cần ít nhất một nguyên liệu");
         List<NewLine> lines = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
@@ -312,8 +312,8 @@ public class ReceiptService {
 
     public ReceiptPage list(String keyword, String kind, String from, String to, int page) {
         LocalDate today = Times.today();
-        LocalDate fromDate = Vi.blank(from) ? today.minusDays(29) : Times.parseDate(from);
-        LocalDate toDate = Vi.blank(to) ? today : Times.parseDate(to);
+        LocalDate fromDate = Vi.blank(from) ? today.minusDays(29) : Times.dateParam(from, "from");
+        LocalDate toDate = Vi.blank(to) ? today : Times.dateParam(to, "to");
         if (fromDate.isAfter(toDate)) throw new ValidationException("to", "Khoảng thời gian không hợp lệ");
         if (ChronoUnit.DAYS.between(fromDate, toDate) >= MAX_RANGE_DAYS) {
             throw new ValidationException("to", "Khoảng thời gian tối đa 366 ngày");

@@ -37,6 +37,8 @@ public final class ImageProcessor {
     /** Ảnh toàn khổ của website khách (banner, ảnh trượt, không gian): màn 1920px+ cần ảnh lớn hơn ảnh món. */
     public static final int WIDE_SIDE = 2400;
     private static final float JPEG_QUALITY = 0.85f;
+    /** Ảnh thu nhỏ chỉ để xem ở khung nhỏ: nén mạnh hơn, mắt thường không thấy khác nhưng nhẹ hơn khoảng 1/3. */
+    private static final float THUMB_QUALITY = 0.75f;
 
     public record Image(byte[] content, String extension) {}
 
@@ -103,6 +105,22 @@ public final class ImageProcessor {
         }
     }
 
+    /**
+     * Bản thu nhỏ để hiển thị (thẻ món, ảnh trong danh sách): chiều rộng tối đa {@code width}px (ảnh nhỏ hơn giữ nguyên
+     * cỡ). Ảnh có nền trong suốt giữ PNG, còn lại JPEG. Đầu vào là file đã lưu (đã làm sạch lúc tải lên).
+     */
+    static Image thumbnail(byte[] bytes, int width) {
+        BufferedImage source = decode(bytes, "image");
+        int w = source.getWidth(), h = source.getHeight();
+        BufferedImage resized = w <= width ? source : resize(source, (int) Math.round(Math.max(w, h) * ((double) width / w)));
+        boolean alpha = resized.getColorModel().hasAlpha() && hasTransparentPixel(resized);
+        try {
+            return alpha ? new Image(writePng(resized), "png") : new Image(writeJpeg(toRgb(resized), THUMB_QUALITY), "jpg");
+        } catch (IOException e) {
+            throw new IllegalStateException("Không tạo được ảnh thu nhỏ", e);
+        }
+    }
+
     private static BufferedImage decode(byte[] bytes, String field) {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
@@ -164,13 +182,17 @@ public final class ImageProcessor {
     }
 
     private static byte[] writeJpeg(BufferedImage img) throws IOException {
+        return writeJpeg(img, JPEG_QUALITY);
+    }
+
+    private static byte[] writeJpeg(BufferedImage img, float quality) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ImageOutputStream out = ImageIO.createImageOutputStream(bytes)) {
             writer.setOutput(out);
             ImageWriteParam param = writer.getDefaultWriteParam();
             param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(JPEG_QUALITY);
+            param.setCompressionQuality(quality);
             writer.write(null, new IIOImage(img, null, null), param);
         } finally {
             writer.dispose();

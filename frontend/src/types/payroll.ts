@@ -139,8 +139,11 @@ export interface PayrollDetail {
   missingOutCount: number;
 }
 
+/** Phiếu lương: API tự phục vụ (/api/toi) chỉ trả các trường này của kỳ, không có tổng quỹ lương (BUG-008). */
+export type PayslipPeriod = Pick<PayrollPeriod, 'id' | 'name' | 'startDate' | 'endDate' | 'status' | 'closedAt'>;
+
 export interface Payslip {
-  period: PayrollPeriod;
+  period: PayslipPeriod;
   line: PayrollLine;
   days: AttendanceRow[];
   restaurant: { name: string; address: string; phone: string };

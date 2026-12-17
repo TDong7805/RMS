@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EyeOff, Globe, Newspaper, Plus, Trash2 } from 'lucide-react';
@@ -95,7 +96,7 @@ export function PostsPage() {
                   return (
                   <li key={p.id} onClick={link.onClick} className={cn(link.className, 'flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5')}>
                     <div className="grid h-[72px] w-full shrink-0 place-items-center overflow-hidden rounded-item bg-[var(--accent-soft)] text-[var(--accent)] sm:w-[120px]">
-                      {p.coverImage ? <img src={p.coverImage} alt="" className="h-full w-full object-cover" /> : <Newspaper size={22} strokeWidth={1.6} />}
+                      {p.coverImage ? <img src={thumb(p.coverImage, 160)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Newspaper size={22} strokeWidth={1.6} />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">

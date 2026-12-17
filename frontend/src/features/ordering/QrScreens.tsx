@@ -474,14 +474,14 @@ export function CartScreen({ table, lines, invalid, sending, suggestions, catego
 
 const rise = (i: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { ...SPRING, delay: 0.15 + i * 0.07 } });
 
-/** Sau khi gửi: tranh động + "Đã gửi món!" — nói đúng luồng: nhân viên xác nhận rồi mới chuyển xuống bếp. */
-export function SentScreen({ count, total, lines, onMenu, onTrack }: { count: number; total: number; lines: { name: string; qty: number; note: string }[]; onMenu: () => void; onTrack: () => void }) {
+/** Sau khi gửi: tranh động + "Đã gửi món!" — nói đúng luồng: có bước xác nhận thì nhân viên xác nhận rồi mới chuyển xuống bếp. */
+export function SentScreen({ count, total, lines, requireConfirm = true, onMenu, onTrack }: { count: number; total: number; lines: { name: string; qty: number; note: string }[]; requireConfirm?: boolean; onMenu: () => void; onTrack: () => void }) {
   return (
     <Screen label="Đã gửi món">
       <StageArt art="sent" size={190} className="mt-[max(16px,env(safe-area-inset-top))] h-[250px] w-full shrink-0" />
       <div className="flex flex-1 flex-col px-5 text-center">
         <motion.h1 {...rise(0)} className="qr-display text-[30px]">Đã gửi món!</motion.h1>
-        <motion.p {...rise(1)} className="mt-1 text-[15px] text-[var(--qr-muted)]">Nhân viên sẽ xác nhận rồi chuyển xuống bếp.</motion.p>
+        <motion.p {...rise(1)} className="mt-1 text-[15px] text-[var(--qr-muted)]">{requireConfirm ? 'Nhân viên sẽ xác nhận rồi chuyển xuống bếp.' : 'Món đã được chuyển xuống bếp.'}</motion.p>
         <motion.div {...rise(2)} className={cn(Q.card, 'mt-5 p-4 text-left')}>
           <div className="flex justify-between text-[14px] text-[var(--qr-muted)]"><span>Vừa gửi</span><span>{count} món</span></div>
           <ul className="mt-2 max-h-[150px] space-y-1.5 overflow-y-auto">

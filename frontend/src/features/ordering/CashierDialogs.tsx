@@ -408,7 +408,8 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
   const [formError, setFormError] = useState('');
   useEffect(() => {
     if (invoice) {
-      setLines([{ method: invoice.requestedMethod ?? 'cash', amount: String(invoice.total), cashGiven: '', ref: '' }]);
+      // BUG-003: hóa đơn 0 đ (giảm 100%) không cần khoản thu nào — chỉ bấm Hoàn tất.
+      setLines(invoice.total === 0 ? [] : [{ method: invoice.requestedMethod ?? 'cash', amount: String(invoice.total), cashGiven: '', ref: '' }]);
       setErrors({});
       setFormError('');
     }
@@ -426,6 +427,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
   const noCashSession = Boolean(cashSession.data && !cashSession.data.session) && lines.some((l) => l.method === 'cash');
   // #3: tiền mặt khách đưa ít hơn số phải trả thì khóa nút xác nhận (máy chủ vẫn chặn thêm một lớp).
   const shortCash = change !== null && change < 0;
+  const free = invoice?.total === 0;
   const canPay = remaining === 0 && !blocked && !shortCash;
 
   const m = useMutation({
@@ -469,7 +471,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
             <Button variant="ghost" leadingIcon={<Printer size={15} />} onClick={() => printInvoice(invoice)}>In hóa đơn</Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onClose}>Để sau</Button>
-            <Button loading={m.isPending} disabled={!canPay} title={blocked ? pick.missingText : shortCash ? 'Tiền khách đưa chưa đủ' : remaining !== 0 ? 'Số tiền các cách trả chưa khớp tổng hóa đơn' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>Xác nhận thanh toán</Button>
+            <Button loading={m.isPending} disabled={!canPay} title={blocked ? pick.missingText : shortCash ? 'Tiền khách đưa chưa đủ' : remaining !== 0 ? 'Số tiền các cách trả chưa khớp tổng hóa đơn' : 'Phím tắt: Enter'} onClick={() => m.mutate()}>{free ? 'Hoàn tất (0 đ)' : 'Xác nhận thanh toán'}</Button>
           </>
         ) : null
       }
@@ -576,7 +578,12 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                 )}
               </div>
             ))}
-            {lines.length < 4 ? (
+            {free ? (
+              <p role="status" className="rounded-item bg-[var(--accent-soft)] px-3 py-2 text-[13px] text-[var(--text-secondary)]">
+                Hóa đơn đã giảm toàn bộ, không cần thu tiền. Bấm <b>Hoàn tất (0 đ)</b> để đóng bàn.
+              </p>
+            ) : null}
+            {!free && lines.length < 4 ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -586,7 +593,7 @@ export function PaymentDialog({ invoice: initial, onClose, onPaid }: { invoice: 
                 Thêm hình thức
               </Button>
             ) : null}
-            <div className="space-y-1 rounded-item border border-[var(--border)] px-4 py-3 text-[14px]">
+            <div className={cn('space-y-1 rounded-item border border-[var(--border)] px-4 py-3 text-[14px]', free && 'hidden')}>
               <div className="flex justify-between"><span>Đã nhập</span><b className="font-mono">{formatCurrency(sum)}</b></div>
               <div className={cn('flex justify-between', remaining !== 0 && 'text-[var(--danger)]')}>
                 <span>{remaining >= 0 ? 'Còn phải thu' : 'Thu thừa'}</span>

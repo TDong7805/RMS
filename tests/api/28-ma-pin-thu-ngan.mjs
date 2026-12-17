@@ -149,10 +149,22 @@ ok('mở ca không kèm PIN → 422', r.status === 422 && r.body?.fields?.cashie
 r = await tn.post(CS, { openingCash: 0, cashierId: LINH_ID, cashierPin: '5820' });
 ok('mở ca có PIN đúng → ghi người mở', r.status === 200 && sql(`SELECT opened_by FROM cash_sessions WHERE id=${r.body.id}`) === LINH_ID, r);
 const S = r.body;
+// BUG-004: đã có ca mở thì PIN đúng hay sai cũng cùng một câu trả lời — mở ca không còn là cách dò PIN.
+r = await tn.post(CS, { openingCash: 0, cashierId: LINH_ID, cashierPin: '5820' });
+const r2 = await tn.post(CS, { openingCash: 0, cashierId: LINH_ID, cashierPin: '0000' });
+ok('BUG-004: đang có ca mở → PIN đúng và PIN sai cùng báo "Đang có ca két chưa kết", không tính lần thử', r.status === 409 && r2.status === 409
+  && r.body?.message === r2.body?.message && /chưa kết/.test(r.body?.message ?? ''), [r, r2]);
 r = await tn.post(`${CS}/${S.id}/close`, { countedCash: 0, cashierId: LINH_ID, cashierPin: '1111' });
 ok('kết ca PIN sai → 422', r.status === 422 && /không đúng/.test(r.body?.fields?.cashierPin ?? ''), r);
 r = await tn.post(`${CS}/${S.id}/close`, { countedCash: 0, cashierId: LINH_ID, cashierPin: '5820' });
 ok('kết ca có PIN đúng', r.status === 200 && r.body.status === 'closed', r);
+
+/* ---------------- BUG-004: gửi đồng thời nhiều PIN sai — chỉ tối đa 5 lần được so, còn lại 429 */
+const E = await invoice();
+const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => pay(E, LINH_ID, String(1000 + i * 7).slice(0, 4))));
+const checked = burst.filter((x) => x.status === 422).length, limited = burst.filter((x) => x.status === 429).length;
+ok('BUG-004: 20 PIN sai gửi đồng thời → tối đa 5 lần được kiểm, còn lại 429', checked <= 5 && checked + limited === 20, { checked, limited });
+ok('BUG-004: hóa đơn không bị thu', status(E) === 'unpaid');
 
 /* ---------------- Xóa PIN của mình */
 r = await linh.post('/api/toi/pin/remove', { currentPassword: '' });
@@ -170,6 +182,8 @@ ok('tắt lại nhập mã PIN', r.status === 200 && r.body.required === false, 
 const D = await invoice();
 r = await pay(D, KHOA_ID);
 ok('tắt rồi: chọn tên là thu được (kể cả người đang bị chặn PIN)', r.status === 200 && r.body.status === 'paid', r);
+r = await pay(E, KHOA_ID);
+ok('dọn: thu hóa đơn của bước gửi đồng thời', r.status === 200 && r.body.status === 'paid', r);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

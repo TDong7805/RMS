@@ -15,10 +15,11 @@ async function login(user) {
   const call = (method) => (path, body) => fetch(BASE + path, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) }).then(j);
   return { get: call('GET'), post: call('POST'), put: call('PUT') };
 }
-/** Gọi API của trang khách; code = mã bàn gửi kèm (bỏ trống = không gửi header). */
-const pub = (p, body, code) => fetch(BASE + '/api/public/qr/' + p, {
+/** Gọi API của trang khách; code = mã bàn gửi kèm (bỏ trống = không gửi header); ip = giả IP khách qua X-Forwarded-For
+ *  (bộ test gọi từ chính máy chủ — proxy cùng máy được tin, xem server.tomcat.remoteip.internal-proxies). */
+const pub = (p, body, code, ip) => fetch(BASE + '/api/public/qr/' + p, {
   method: body === undefined ? 'GET' : 'POST',
-  headers: { 'Content-Type': 'application/json', ...(code ? { 'X-Table-Code': code } : {}) },
+  headers: { 'Content-Type': 'application/json', ...(code ? { 'X-Table-Code': code } : {}), ...(ip ? { 'X-Forwarded-For': ip } : {}) },
   body: body === undefined ? undefined : JSON.stringify(body),
 }).then(j);
 const ql = await login('tuan.nguyen');
@@ -107,6 +108,17 @@ ok('lần sai thứ 5 vẫn là 403', r.status === 403, r);
 r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 1 }] }, pin2);
 ok('sai quá 5 lần: cả mã đúng cũng tạm bị chặn → 429', r.status === 429 && /nhiều lần/.test(r.body?.message), r);
 ok('nhân viên gọi món hộ / thu ngân không bị ảnh hưởng', (await tn.get(`/api/thu-ngan/orders/${order2}`)).status === 200);
+
+/* ---------------- BUG-005: người ngoài đoán sai đủ trần cả bàn (20) không được khóa khách thật */
+for (const ip of ['10.24.0.1', '10.24.0.2', '10.24.0.3']) {
+  for (let k = 0; k < 5; k++) await pub(token + '/messages', { text: 'KT đoán mã' }, bad, ip);
+}
+// Thao tác ghi nhẹ: hủy một yêu cầu không có — mã đúng thì qua cổng mã bàn rồi mới báo 404 (không đụng chống spam tin nhắn).
+r = await pub(token + '/requests/999999999/cancel', {}, pin2, '10.24.0.9');
+ok('BUG-005: cả bàn đã bị đoán sai 20 lần, khách thật ở máy khác nhập ĐÚNG mã → vẫn được nhận (qua cổng mã bàn)', r.status !== 429 && r.status !== 403, r);
+r = await pub(token + '/messages', { text: 'KT đoán mã' }, bad, '10.24.0.10');
+const r2 = await pub(token + '/requests/999999999/cancel', {}, pin2, '10.24.0.10');
+ok('BUG-005: quá trần cả bàn thì mỗi IP chỉ được sai 1 lần (lần sau, kể cả mã đúng → 429)', r.status === 403 && r2.status === 429, [r.status, r2.status]);
 
 /* ---------------- Dọn */
 await tn.post(`/api/thu-ngan/orders/${order2}/close`);

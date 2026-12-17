@@ -99,5 +99,23 @@ const before = fx.jar.RMS_SESSION;
 await fx.req('POST', '/api/auth/login', { username: 'hung.pham', password: PW });
 ok('Mỗi lần đăng nhập cấp phiên mới', before && fx.jar.RMS_SESSION && before !== fx.jar.RMS_SESSION);
 
+// BUG-002 / BUG-007: chống dò mật khẩu theo cặp (tên đăng nhập, IP); lần thử được giữ chỗ trước khi so mật khẩu.
+// Dùng tài khoản tạm để không chặn tài khoản mẫu mà các bộ khác cần. IP giả qua X-Forwarded-For (bộ test gọi từ chính
+// máy chủ — proxy cùng máy được tin).
+const KT = 'kt.do.mk.' + (Date.now() % 100000);
+sql(`INSERT INTO users (username, password_hash, must_change_password, full_name, email, role_id, status)
+     SELECT '${KT}', password_hash, 0, 'Thử dò mật khẩu', '${KT}@kiem-thu.local', role_id, 'active' FROM users WHERE username='hung.pham'; SELECT 1`);
+const loginFrom = (ip, password) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+  body: JSON.stringify({ username: KT, password }) }).then((x) => x.status);
+const wrong5 = [];
+for (let i = 0; i < 5; i++) wrong5.push(await loginFrom('10.1.0.1', 'sai-mat-khau' + i));
+ok('BUG-007: người lạ sai 5 lần từ máy mình → 401 ×5', wrong5.every((x) => x === 401), wrong5.join(','));
+ok('BUG-007: máy người lạ bị chặn, kể cả mật khẩu đúng → 429', (await loginFrom('10.1.0.1', PW)) === 429);
+ok('BUG-007: chủ tài khoản ở máy khác vẫn đăng nhập được → 200', (await loginFrom('10.1.0.2', PW)) === 200);
+const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => loginFrom('10.1.0.3', 'do-dong-thoi-' + i)));
+const checked = burst.filter((x) => x === 401).length;
+ok('BUG-002: 20 lần sai gửi đồng thời → tối đa 5 lần được so mật khẩu, còn lại 429', checked <= 5 && checked + burst.filter((x) => x === 429).length === 20, `401=${checked}`);
+sql(`UPDATE users SET deleted_at=NOW(), status='locked' WHERE username='${KT}'; SELECT 1`);
+
 console.log(`\n${pass}/${pass + fail} PASS`);
 process.exit(fail ? 1 : 0);

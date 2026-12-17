@@ -39,6 +39,15 @@ import org.springframework.security.web.context.SecurityContextRepository;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    /** Thư mục ảnh riêng tư dưới /uploads — không phục vụ công khai (chỉ đọc qua API có kiểm quyền). */
+    static final java.util.List<String> PRIVATE_UPLOAD_DIRS = java.util.List.of("/uploads/cham-cong/", "/uploads/khuon-mat/");
+
+    static boolean isPrivateUpload(jakarta.servlet.http.HttpServletRequest req) {
+        String path = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
+        String p = path.toLowerCase(java.util.Locale.ROOT);
+        return PRIVATE_UPLOAD_DIRS.stream().anyMatch(p::startsWith);
+    }
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -67,7 +76,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/**").authenticated()
-                .requestMatchers("/uploads/cham-cong/**", "/uploads/khuon-mat/**").denyAll()
+                // Ảnh chấm công / khuôn mặt: chặn theo đường dẫn KHÔNG phân biệt hoa thường — ổ đĩa Windows (và macOS)
+                // không phân biệt nên /uploads/CHAM-CONG/… vẫn trỏ đúng file (BUG-001).
+                .requestMatchers(SecurityConfig::isPrivateUpload).denyAll()
                 .requestMatchers("/api/notifications/**").hasAnyRole("MANAGER", "CASHIER", "KITCHEN", "WAREHOUSE", "WAITER")
                 // Thu ngân / bếp (V30): tài khoản riêng chỉ Cổng nhân viên (+ việc văn phòng của thu ngân);
                 // màn hình chung (khu.thu.ngan, khu.bep) chỉ màn làm việc. Xem StaffAreas.authorities.

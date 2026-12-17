@@ -1,6 +1,7 @@
 package com.rms.ordering;
 
 import com.rms.audit.AuditService;
+import com.rms.common.AttemptGuard;
 import com.rms.common.BusinessException;
 import com.rms.common.CurrentUserService;
 import com.rms.common.Db;
@@ -10,13 +11,12 @@ import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Thu ngân (tài khoản riêng) tự đặt / đổi / xóa PIN ở Cổng nhân viên → Hồ sơ, phải nhập mật khẩu đăng nhập.
  *       Quản lý xem ai đã đặt và xóa được PIN của một thu ngân (lộ mã, nghỉ việc).</li>
  *   <li>Nhập sai {@value #MAX_FAILURES} lần liên tiếp cho cùng một thu ngân thì tạm chặn PIN của người đó
- *       {@link #LOCK_TIME}. Bộ đếm lưu trong bộ nhớ như {@code LoginAttemptService}.</li>
+ *       {@link #LOCK_TIME}. Bộ đếm lưu trong bộ nhớ ({@link AttemptGuard}), lần thử được giữ chỗ trước khi so mã
+ *       nên gửi đồng thời cũng không vượt giới hạn (BUG-004).</li>
  * </ul>
  */
 @Service
@@ -53,14 +54,12 @@ public class CashierPinService {
 
     public record RemovePinInput(String currentPassword) {}
 
-    private record Attempt(int failures, Instant lockedUntil) {}
-
     private final JdbcClient jdbc;
     private final PasswordEncoder encoder;
     private final SystemSettings settings;
     private final AuditService audit;
     private final CurrentUserService currentUser;
-    private final Map<Long, Attempt> attempts = new ConcurrentHashMap<>();
+    private final AttemptGuard<Long> attempts = new AttemptGuard<>(MAX_FAILURES, LOCK_TIME, Duration.ofMinutes(30));
 
     public CashierPinService(JdbcClient jdbc, PasswordEncoder encoder, SystemSettings settings, AuditService audit,
                              CurrentUserService currentUser) {
@@ -111,7 +110,7 @@ public class CashierPinService {
         int n = jdbc.sql("UPDATE users SET cashier_pin_hash = NULL, cashier_pin_set_at = NULL WHERE id = ? AND cashier_pin_hash IS NOT NULL")
             .param(id).update();
         if (n > 0) {
-            attempts.remove(id);
+            attempts.reset(id);
             audit.log("auth", "Xóa mã PIN thu ngân", Vi.trim(name.get()), "users", id);
         }
         return policy();
@@ -146,7 +145,7 @@ public class CashierPinService {
         boolean had = jdbc.sql("SELECT cashier_pin_hash IS NOT NULL FROM users WHERE id = ?").param(me).query(Boolean.class).single();
         jdbc.sql("UPDATE users SET cashier_pin_hash = ?, cashier_pin_set_at = ? WHERE id = ?")
             .params(encoder.encode(pin), Times.now(), me).update();
-        attempts.remove(me);
+        attempts.reset(me);
         audit.log("auth", had ? "Đổi mã PIN thu ngân" : "Đặt mã PIN thu ngân", null, "users", me);
         return mine();
     }
@@ -181,11 +180,8 @@ public class CashierPinService {
      */
     void verify(long cashierId, String rawPin) {
         if (!required()) return;
-        long blocked = minutesBlocked(cashierId);
-        if (blocked > 0) {
-            throw new BusinessException("Nhập sai mã PIN của thu ngân này quá nhiều lần. Thử lại sau " + blocked + " phút.",
-                HttpStatus.TOO_MANY_REQUESTS);
-        }
+        long blocked = attempts.minutesBlocked(cashierId);
+        if (blocked > 0) throw blocked(blocked);
         String hash = jdbc.sql("SELECT cashier_pin_hash FROM users WHERE id = ?").param(cashierId).query(String.class)
             .optional().orElse(null);
         if (hash == null) {
@@ -194,32 +190,25 @@ public class CashierPinService {
         }
         String pin = Vi.trim(rawPin);
         if (pin.isEmpty()) throw new ValidationException(Map.of("cashierPin", "Nhập mã PIN 4 số của bạn"));
+        // Giữ chỗ lần thử TRƯỚC khi so bcrypt (BUG-004).
+        var ticket = attempts.reserve(cashierId);
+        if (ticket.blocked()) throw blocked(ticket.minutesBlocked());
         if (PIN.matcher(pin).matches() && encoder.matches(pin, hash)) {
-            attempts.remove(cashierId);
+            attempts.succeeded(cashierId);
             return;
         }
-        int left = failed(cashierId);
-        throw new ValidationException(Map.of("cashierPin", left > 0
-            ? "Mã PIN không đúng (còn " + left + " lần thử)"
+        throw new ValidationException(Map.of("cashierPin", ticket.left() > 0
+            ? "Mã PIN không đúng (còn " + ticket.left() + " lần thử)"
             : "Mã PIN không đúng. Đã tạm chặn " + LOCK_TIME.toMinutes() + " phút."));
     }
 
-    private long minutesBlocked(long key) {
-        Attempt a = attempts.get(key);
-        if (a == null || a.lockedUntil() == null) return 0;
-        Duration left = Duration.between(Instant.now(), a.lockedUntil());
-        if (left.isNegative() || left.isZero()) {
-            attempts.remove(key);
-            return 0;
-        }
-        return Math.max(1, (left.toSeconds() + 59) / 60);
+    private static BusinessException blocked(long minutes) {
+        return new BusinessException("Nhập sai mã PIN của thu ngân này quá nhiều lần. Thử lại sau " + minutes + " phút.",
+            HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    private int failed(long key) {
-        Attempt a = attempts.compute(key, (k, old) -> {
-            int failures = (old == null ? 0 : old.failures()) + 1;
-            return failures >= MAX_FAILURES ? new Attempt(MAX_FAILURES, Instant.now().plus(LOCK_TIME)) : new Attempt(failures, null);
-        });
-        return a.lockedUntil() != null ? 0 : MAX_FAILURES - a.failures();
+    @Scheduled(fixedDelay = 10 * 60 * 1000)
+    public void purgeAttempts() {
+        attempts.purge();
     }
 }

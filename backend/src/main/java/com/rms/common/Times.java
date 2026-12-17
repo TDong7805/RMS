@@ -55,6 +55,25 @@ public final class Times {
         }
     }
 
+    /**
+     * Ngày yyyy-MM-dd từ tham số lọc: trống → null; sai định dạng → 422 ở ô {@code field} "Ngày không hợp lệ"
+     * (không để null đi tiếp rồi thành 500 — BUG-012).
+     */
+    public static LocalDate dateParam(String s, String field) {
+        if (s == null || s.isBlank()) return null;
+        LocalDate d = parseDate(s);
+        if (d == null) throw new ValidationException(field, "Ngày không hợp lệ");
+        return d;
+    }
+
+    /** Như {@link #parseDate} nhưng chuỗi không trống mà sai định dạng thì ném {@link IllegalArgumentException}. */
+    public static LocalDate parseDateStrict(String s) {
+        if (s == null || s.isBlank()) return null;
+        LocalDate d = parseDate(s);
+        if (d == null) throw new IllegalArgumentException("Ngày không hợp lệ: " + s);
+        return d;
+    }
+
     public static int minutes(LocalTime t) {
         return t.getHour() * 60 + t.getMinute();
     }

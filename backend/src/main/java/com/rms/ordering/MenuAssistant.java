@@ -3,6 +3,7 @@ package com.rms.ordering;
 import com.rms.chatbot.ChatbotConfigService;
 import com.rms.chatbot.ChatbotConfigService.Config;
 import com.rms.common.BusinessException;
+import com.rms.common.ValidationException;
 import com.rms.common.Vi;
 import com.rms.ordering.QrOrderingService.Menu;
 import com.rms.ordering.QrOrderingService.MenuCategory;
@@ -152,7 +153,8 @@ public class MenuAssistant {
     /** site = null: trang gọi món tại bàn (QR); có site: website khách hàng. rateKey: khóa giới hạn số câu hỏi Gemini. */
     private Reply answer(Menu menu, String rateKey, Ask in, Config config, Site site) {
         String message = Vi.collapse(in == null ? "" : in.message());
-        if (message.isEmpty()) throw new BusinessException("Bạn hãy nhập câu hỏi");
+        // Lỗi ô nhập → 422 (quy ước API), không phải lỗi nghiệp vụ 409 (BUG-016).
+        if (message.isEmpty()) throw new ValidationException("message", "Bạn hãy nhập câu hỏi");
         if (message.length() > MAX_MESSAGE) message = message.substring(0, MAX_MESSAGE);
         // Chỉ gợi ý món Quản lý đã bật "cho AI gợi ý" (Quản lý Chatbot → Thực đơn); trên website: thêm điều kiện đang hiện trên website.
         Set<String> aiIds = new HashSet<>(jdbc.sql("SELECT id FROM dishes WHERE ai_enabled = 1").query(Long.class).list()
@@ -347,7 +349,9 @@ public class MenuAssistant {
         Matcher pm = PARTY.matcher(n);
         if (pm.find()) {
             String v = pm.group(1);
-            int p = v.chars().allMatch(Character::isDigit) ? Integer.parseInt(v) : NUMBER_WORDS.getOrDefault(v, 0);
+            // Chuỗi số rất dài (vd. "99999999999 người") vượt int → coi như quá đông, không ném NumberFormatException (BUG-010).
+            int p = v.chars().allMatch(Character::isDigit) ? (v.length() > 4 ? Integer.MAX_VALUE : Integer.parseInt(v))
+                : NUMBER_WORDS.getOrDefault(v, 0);
             if (p > 0 && p <= 40) need.party = p;
         } else if (any(n, "gia dinh", "ca nha")) need.party = 4;
         else if (any(n, "cap doi", "hen ho", "vo chong", "hai dua", "hai vo chong")) need.party = 2;

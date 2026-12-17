@@ -31,7 +31,7 @@ public class QrOrderingService {
 
     public record TableInfo(String tableId, String tableCode, String areaName, String restaurantName, String restaurantPhone,
                             String coverImage, boolean openNow, String reopenAt, OrderView order, TableMessageService.CustomerChat chat, CustomerRequest payment,
-                            CustomerInvoice invoice, PaidInfo paid, boolean tableCodeRequired) {}
+                            CustomerInvoice invoice, PaidInfo paid, boolean tableCodeRequired, boolean requireConfirm) {}
 
     /** Yêu cầu đang chờ của bàn (không lộ thông tin nội bộ ngoài tên nhân viên đang đến). */
     public record CustomerRequest(String id, String type, String content, String status, String createdAt,
@@ -158,7 +158,7 @@ public class QrOrderingService {
         boolean open = core.isOpenNow();
         LocalDateTime reopen = open ? null : core.nextOpenAt();
         return new TableInfo(Ids.str(t.id()), t.code(), t.areaName(), r[0], r[1], r[2], open, reopen == null ? null : Times.iso(reopen),
-            order, chat, payment, invoice, paid, order != null && tableCodes.requiredFor(t.id()));
+            order, chat, payment, invoice, paid, order != null && tableCodes.requiredFor(t.id()), requireConfirm());
     }
 
     private static CustomerRequest slim(ServiceRequestService.Request r) {
@@ -386,7 +386,7 @@ public class QrOrderingService {
 
     private OrderView send(TableRow t, SendInput in, boolean staff) {
         if (!core.isOpenNow()) throw new BusinessException("Nhà hàng hiện ngoài giờ phục vụ.");
-        List<CartLine> lines = in.items() == null ? List.of() : in.items();
+        List<CartLine> lines = com.rms.common.Lists.rows(in.items(), "items");
         if (lines.isEmpty()) throw new ValidationException("items", "Giỏ món đang trống");
         if (lines.size() > MAX_LINES) throw new ValidationException("items", "Mỗi lần gửi tối đa " + MAX_LINES + " dòng món");
 

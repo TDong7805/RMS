@@ -6,6 +6,7 @@ import { Check, PaperPlaneRight, Plus, X } from '@phosphor-icons/react';
 import { askAssistant, getAssistantIntro, reportAssistantAdds, type AssistantIntro, type AssistantReply } from '@/api/ordering';
 import { DishImage, Q, SPRING, vnd } from '@/features/ordering/QrParts';
 import { cn } from '@/lib/cn';
+import { BusinessError, ValidationError } from '@/lib/common';
 import { ChatBubbles } from '@/components/common/ChatBubbles';
 import type { MenuDish, MenuSet } from '@/types';
 
@@ -110,7 +111,9 @@ export function QrAssistant({
       const r = await askAssistant(token, { message, history, shown, cart: cartDishIds, sessionId });
       setMsgs((p) => [...p, { from: 'bot', ...r }]);
     } catch (e) {
-      const text = e instanceof Error && /tạm tắt/.test(e.message) ? e.message : 'Xin lỗi, mình đang bận một chút 😥 Bạn thử lại sau, hoặc bấm chuông gọi nhân viên nhé.';
+      // Hỏi quá nhanh (429), câu hỏi không hợp lệ (422) hay trợ lý tạm tắt: hiện đúng lời máy chủ trả về.
+      const own = (e instanceof BusinessError && e.status === 429) || e instanceof ValidationError || (e instanceof Error && /tạm tắt/.test(e.message));
+      const text = own && e instanceof Error ? e.message : 'Xin lỗi, mình đang bận một chút 😥 Bạn thử lại sau, hoặc bấm chuông gọi nhân viên nhé.';
       setMsgs((p) => [...p, { from: 'bot', text, items: [], chips: [], addAll: false }]);
     } finally {
       setBusy(false);

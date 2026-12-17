@@ -133,7 +133,7 @@ public class IssueService {
                 .param(receiverId).query(Integer.class).single() > 0;
             if (!ok) v.add("receiverId", "Người nhận không còn hoạt động");
         }
-        List<LineInput> inputs = in.lines() == null ? List.of() : in.lines();
+        List<LineInput> inputs = com.rms.common.Lists.rows(in.lines(), "lines");
         if (inputs.isEmpty()) v.add("lines", "Phiếu xuất cần ít nhất một nguyên liệu");
         record Line(long ingredientId, String name, BigDecimal qty) {}
         List<Line> lines = new ArrayList<>();
@@ -217,8 +217,8 @@ public class IssueService {
 
     public IssuePage list(String keyword, String reason, String from, String to, int page) {
         LocalDate today = Times.today();
-        LocalDate fromDate = Vi.blank(from) ? today.minusDays(29) : Times.parseDate(from);
-        LocalDate toDate = Vi.blank(to) ? today : Times.parseDate(to);
+        LocalDate fromDate = Vi.blank(from) ? today.minusDays(29) : Times.dateParam(from, "from");
+        LocalDate toDate = Vi.blank(to) ? today : Times.dateParam(to, "to");
         if (fromDate.isAfter(toDate)) throw new ValidationException("to", "Khoảng thời gian không hợp lệ");
         if (ChronoUnit.DAYS.between(fromDate, toDate) >= ReceiptService.MAX_RANGE_DAYS) {
             throw new ValidationException("to", "Khoảng thời gian tối đa 366 ngày");

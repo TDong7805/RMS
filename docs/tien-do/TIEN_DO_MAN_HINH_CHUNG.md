@@ -555,3 +555,48 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - CSDL mới `rms_mau_kt9`: nạp 1.311 đơn từ 15/10 tới 14/12 trong khoảng 64 giây, không có lỗi trong log.
   - Khởi động lại trên CSDL đó: không nạp lại.
   - CSDL mới `rms_test_kt10`: bỏ qua; bộ `02-dat-mon-bep.mjs` đạt 31/31.
+
+---
+
+# Tăng tốc tải trang (17/12/2026, chưa commit)
+
+Đo trên CSDL `rms_perf` có dữ liệu mẫu 2 tháng (1330 đơn, khoảng 60 nghìn giao dịch kho), bản build production qua `vite preview`, giả lập điện thoại (CPU chậm 4 lần, mạng 10 Mbps / 60 ms).
+
+## Nguyên nhân chậm tìm được
+- **Gói JS đầu tiên 1,8 MB** (khoảng 650 KB nén): `routes.tsx` nạp sẵn cả khoảng 70 trang của mọi khu. Mở website khách hay trang gọi món cũng phải tải mã của Quản lý, Kho, chấm công khuôn mặt.
+- **Ảnh món tải bản gốc** 1152×864 (130–185 KB/ảnh) để hiện trong khung 44–300px. Trang gọi món trên điện thoại tải 2,2–6 MB ảnh, `/thuc-don` 1,4 MB, trang Quản lý → Website 1,4 MB.
+- **Bản `rms.jar` chạy thật không nén** JS / JSON (chỉ `vite dev` nén).
+- **Kho → Nhập - xuất - tồn** (`GET /api/kho/stock-summary`) mất 1,3–1,9 giây: cộng dồn toàn bộ lịch sử `stock_transactions` và phải đọc lại từng dòng của bảng. Các API khác đều dưới khoảng 300 ms.
+
+## Đã làm
+- **Tách mã theo trang** (`routes.tsx`): mọi trang nạp `lazy`, bọc `<Suspense fallback={<PageLoader />}>`; hàm `named()` cho trang xuất theo tên. Gói đầu còn 103 KB (thư viện khuôn mặt 1,3 MB và biểu đồ Tổng quan chỉ tải khi vào đúng trang).
+- **Ảnh thu nhỏ** `GET /anh-nho/{rộng}/{thư mục}/{file}` (`storage/ThumbnailController`):
+  - Rộng 160, 480, 960. Chỉ các thư mục công khai: dishes, categories, groups, sets, website, restaurant, posts (ảnh khuôn mặt, chấm công → 404).
+  - Tạo lần đầu, lưu ở `<uploads>/.anh-nho/`, trả kèm `Cache-Control: immutable` 1 năm (tên file ảnh là UUID, đổi ảnh là đổi tên).
+  - JPEG chất lượng 0,75 (ảnh gốc 0,85); ảnh có nền trong suốt giữ PNG.
+  - Lúc khởi động, một luồng nền tạo sẵn cỡ 160 và 480 cho ảnh món, danh mục, nhóm, set.
+  - Giao diện dùng `lib/thumb.ts` → `thumb(url, rộng)`: thẻ món, danh mục, set ở trang gọi món, website khách, Phục vụ → Thực đơn, Quản lý → Món ăn / Website / Bài viết, ô xem trước ảnh trong form. Giá trị gửi về server vẫn là URL gốc.
+  - Vite dev chuyển tiếp thêm `/anh-nho` sang backend.
+- **Nén gzip** ở Spring (`server.compression.*` trong `application.properties`): HTML, CSS, JS, JSON, SVG; không nén luồng SSE.
+- **Chỉ mục phủ** `V44__chi_muc_nhap_xuat_ton.sql`: `ix_st_summary (ingredient_id, created_at, move_type, quantity_change)` → Nhập - xuất - tồn còn khoảng 270 ms.
+
+## Kết quả (thời gian tới khi trang yên, trước → sau)
+| Trang | Trước | Sau | Ghi chú |
+|---|---|---|---|
+| `/quan-ly` (lần đầu) | 5,3 s | 0,8–2,2 s | JS 647 → 353 KB (có biểu đồ) |
+| `/thu-ngan`, `/bep`, `/kho` (lần đầu) | 2,7–4,1 s | 0,8–1,1 s | |
+| `/phuc-vu` (điện thoại) | 4,8 s | 2,3 s | |
+| Website `/` (điện thoại) | 11,6 s | 3,1 s | |
+| `/thuc-don` (điện thoại) | 5,4 s | 1,9 s | ảnh 1370 → 276 KB |
+| Trang gọi món, bàn trống (điện thoại) | 7,9 s | 3,1 s | ảnh 5,8 MB → 0,9 MB |
+| Kho → Nhập - xuất - tồn (API) | 1,3 s | 0,27 s | |
+
+## Kiểm tra
+- `tsc`, `eslint` sạch; `npm run build` đạt.
+- Bộ kiểm thử API trên CSDL mới `rms_test_kt32`: **1205/1205 đạt** (bộ 15 thêm 4 bước: ảnh thu nhỏ 200 + immutable + nhẹ hơn ảnh gốc, gọi lại ra cùng file, cỡ lạ / thư mục khuôn mặt / file không có → 404, API trả gzip). Log backend không có ERROR.
+
+## Cần biết
+- Thư mục `.anh-nho` chỉ là bản sao tạo lại được: xóa đi thì tự tạo lại khi có người xem. Không cần sao lưu.
+- Ảnh tải lên trước ngày này vẫn dùng được: ảnh thu nhỏ tạo từ file gốc lúc cần.
+- Tồn đầu kỳ vẫn cộng từ đầu lịch sử kho. Dữ liệu nhiều năm thì nên làm bảng chốt tồn theo tháng (chưa làm).
+- Đặc tả Word không cần đổi theo phần này (chỉ là tốc độ, không đổi nghiệp vụ); báo cáo tổng hợp (chương 6) có ghi lại.

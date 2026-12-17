@@ -109,6 +109,13 @@ const ntf = await tn('/api/notifications');
 ok('thu ngân nhận thông báo bếp hủy món', ntf.body.items.some((n) => /Bếp hủy món/.test(n.title) && n.href?.startsWith('/thu-ngan/don/')), ntf.body.items.slice(0, 2));
 ok('thu ngân không gọi được API bếp', (await tn('/api/bep/queue')).status === 403);
 ok('khách T03 thấy đơn của bàn', (await pub(tokenT03 + '/order')).body.order?.tableCode === 'T03');
+// BUG-013: API gửi món công khai, mảng có phần tử null → 422 (trước đây 500)
+const nul = await pub(tokenT03 + '/orders', { method: 'POST', body: JSON.stringify({ items: [null] }) });
+ok('BUG-013: gửi món {"items":[null]} → 422', nul.status === 422 && nul.body?.fields?.['items.0'], nul);
+// BUG-019: trang khách biết có bước nhân viên xác nhận hay không, để nói đúng luồng
+const infoT03 = (await pub(tokenT03)).body;
+ok('BUG-019: thông tin bàn có requireConfirm khớp cấu hình order.require_confirm', typeof infoT03?.requireConfirm === 'boolean'
+  && String(infoT03.requireConfirm) === (sql(`SELECT IFNULL((SELECT setting_value FROM system_settings WHERE setting_key='order.require_confirm'),'false')`) === 'true' ? 'true' : 'false'), infoT03?.requireConfirm);
 
 ctrl.abort();
 fakeClockOut();

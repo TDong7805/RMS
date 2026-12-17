@@ -183,10 +183,12 @@ public class CashSessionService {
         else if (opening > MAX_CASH) v.add("openingCash", "Số tiền quá lớn, kiểm tra lại");
         if (note.length() > 300) v.add("note", "Ghi chú tối đa 300 ký tự");
         v.throwIfAny();
-        long user = invoices.receiver(in.cashierId(), in.cashierPin());
+        // Kiểm "đang có ca mở" TRƯỚC khi kiểm PIN: nếu không, mở ca liên tục là cách dò PIN không giới hạn
+        // (mỗi lần PIN đúng chỉ bị báo "đang có ca" — BUG-004).
         if (jdbc.sql("SELECT COUNT(*) FROM cash_sessions WHERE status = 'open'").query(Integer.class).single() > 0) {
             throw new BusinessException("Đang có ca két chưa kết. Kết ca đó trước khi mở ca mới.");
         }
+        long user = invoices.receiver(in.cashierId(), in.cashierPin());
         LocalDateTime now = Times.now();
         String code = codes.document("KC", Times.today());
         try {

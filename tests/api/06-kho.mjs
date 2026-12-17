@@ -162,4 +162,17 @@ ok('E12 Quản lý xem công nợ khớp bên Kho', r.status === 200 && Math.rou
 r = await ql.get('/api/dashboard/inventory');
 ok('E3 thẻ Kho trên dashboard Quản lý', r.status === 200, r.status);
 
+// BUG-012: ngày sai định dạng → 422 "Ngày không hợp lệ" (trước đây 500)
+for (const p of ['/api/kho/receipts?from=abc', '/api/kho/issues?from=abc', '/api/kho/dashboard?from=abc', '/api/kho/stock-summary?from=2026-13-45',
+  '/api/kho/purchase-orders?to=xyz', '/api/kho/stocktakes?from=abc']) {
+  r = await kho.get(p);
+  ok(`BUG-012 ${p} → 422`, r.status === 422 && /Ngày không hợp lệ/.test(JSON.stringify(r.body?.fields ?? {})), [r.status, r.body]);
+}
+// BUG-013: mảng dòng có phần tử null → 422 (trước đây 500)
+for (const [p, body] of [['/api/kho/issues', { reason: 'other', from: 'warehouse', lines: [null] }], ['/api/kho/purchase-orders', { lines: [null] }],
+  ['/api/kho/receipts/direct', { lines: [null] }]]) {
+  r = await kho.post(p, body);
+  ok(`BUG-013 ${p} {"lines":[null]} → 422`, r.status === 422, [r.status, r.body]);
+}
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);

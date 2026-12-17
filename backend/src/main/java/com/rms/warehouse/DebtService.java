@@ -150,7 +150,7 @@ public class DebtService {
         LocalDate min = today.minusDays(PAY_DATE_BACK_DAYS);
         LocalDate date = null;
         try {
-            date = Vi.blank(in.paidDate()) ? today : Times.parseDate(in.paidDate());
+            date = Vi.blank(in.paidDate()) ? today : Times.parseDateStrict(in.paidDate());
         } catch (RuntimeException e) {
             v.add("paidDate", "Ngày thanh toán không hợp lệ");
         }

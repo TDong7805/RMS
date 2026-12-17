@@ -76,7 +76,7 @@ public class AuthService {
      * "Sai tên đăng nhập hoặc mật khẩu" (không nói rõ sai ô nào để tránh dò tên tài khoản).
      * Trạng thái khóa / không có quyền chỉ được báo SAU KHI mật khẩu đúng, cùng lý do đó.
      */
-    Account authenticate(LoginRequest body) {
+    Account authenticate(LoginRequest body, String ip) {
         String username = body.username() == null ? "" : body.username().trim().toLowerCase();
         String password = body.password() == null ? "" : body.password();
 
@@ -85,7 +85,8 @@ public class AuthService {
         if (password.isEmpty()) v.add("password", "Vui lòng nhập mật khẩu");
         v.throwIfAny();
 
-        long blocked = attempts.minutesBlocked(username);
+        // Giữ chỗ lần thử TRƯỚC khi so bcrypt: gửi đồng thời nhiều yêu cầu cũng không vượt giới hạn (BUG-002).
+        long blocked = attempts.reserve(username, ip);
         if (blocked > 0) {
             throw new BusinessException("Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau " + blocked + " phút.",
                 HttpStatus.TOO_MANY_REQUESTS);
@@ -94,10 +95,9 @@ public class AuthService {
         Account account = findByUsername(username).orElse(null);
         boolean ok = encoder.matches(password, account != null ? account.passwordHash() : dummyHash) && account != null;
         if (!ok) {
-            attempts.failed(username);
             throw new BusinessException("Sai tên đăng nhập hoặc mật khẩu.", HttpStatus.UNAUTHORIZED);
         }
-        attempts.succeeded(username);
+        attempts.succeeded(username, ip);
 
         if (!"active".equals(account.status())) {
             throw new BusinessException("Tài khoản đã bị khóa. Vui lòng liên hệ quản lý nhà hàng.", HttpStatus.FORBIDDEN);

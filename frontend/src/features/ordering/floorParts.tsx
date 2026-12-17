@@ -180,6 +180,8 @@ export function stateOf(t: FloorTable): TableState {
   if (t.status === 'inactive') return 'inactive';
   const o = t.order;
   // Nhắn nhà hàng (V37): có tin chưa đọc — kể cả bàn chưa mở ("Bàn nhờ mở bàn"). Sơ đồ phục vụ luôn 0.
+  // BUG-020: khách đã bấm gọi thanh toán thì báo "Khách gọi thanh toán" trước — tin nhắn chưa đọc vẫn hiện ở khung tin.
+  if (o && t.paymentRequest && o.unconfirmedCount === 0) return 'payment';
   if (t.unreadMessages > 0 && !(o && o.unconfirmedCount > 0)) return 'calling';
   if (o) {
     if (o.unconfirmedCount > 0) return 'confirm';

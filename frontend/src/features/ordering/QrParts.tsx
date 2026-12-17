@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { Fire, ListBullets, Minus, Plus, SortAscending, SortDescending, X } from '@phosphor-icons/react';
@@ -44,8 +45,10 @@ export const SPICY_TEXT = ['Không cay', 'Cay nhẹ', 'Cay vừa', 'Rất cay'];
 /* ---------------------------------------------------------------- Ảnh món */
 
 /** Ảnh món trên nền xám nhạt; món chưa có ảnh: emoji 3D của danh mục. */
-export function DishImage({ dish, categoryName, className, emojiSize = 44, boxRef, soldOut }: {
+export function DishImage({ dish, categoryName, className, emojiSize = 44, boxRef, soldOut, thumbWidth = 480 }: {
   dish: Pick<MenuDish, 'name' | 'image'>;
+  /** Cỡ ảnh thu nhỏ tải về (lib/thumb): mặc định 480 cho thẻ / ô nhỏ; thẻ rộng cả màn hình dùng 960. */
+  thumbWidth?: 480 | 960;
   categoryName?: string;
   className?: string;
   emojiSize?: number;
@@ -58,7 +61,7 @@ export function DishImage({ dish, categoryName, className, emojiSize = 44, boxRe
   if (dish.image && !broken) {
     return (
       <div ref={boxRef} className={cn('relative overflow-hidden bg-[var(--qr-surface-2)]', className)}>
-        <img src={dish.image} alt={dish.name} loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
+        <img src={thumb(dish.image, thumbWidth)} alt={dish.name} loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-full w-full object-cover" />
         {stamp}
       </div>
     );
@@ -190,13 +193,13 @@ function CategoryPicture({ category, collage }: { category: MenuCategory; collag
   if (collage && collage.length >= 4) {
     return (
       <span className="grid h-full w-full grid-cols-2 gap-px p-1" aria-hidden>
-        {collage.map((src) => <img key={src} src={src} alt="" loading="lazy" className="h-full w-full object-contain" />)}
+        {collage.map((src) => <img key={src} src={thumb(src, 160)} alt="" loading="lazy" className="h-full w-full object-contain" />)}
       </span>
     );
   }
   const src = category.image ?? collage?.[0];
   if (src && !broken) {
-    return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="h-full w-full object-contain p-0.5" />;
+    return <img src={thumb(src, 160)} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="h-full w-full object-contain p-0.5" />;
   }
   return <span aria-hidden className="qr-display text-[19px] text-[#1a1210]">{category.name.charAt(0)}</span>;
 }

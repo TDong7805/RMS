@@ -32,11 +32,14 @@ public class PublicSiteController {
     private final PublicSiteService site;
     private final PublicReservationService reservations;
     private final SiteAssistantService assistant;
+    private final PublicRateLimiter limiter;
 
-    public PublicSiteController(PublicSiteService site, PublicReservationService reservations, SiteAssistantService assistant) {
+    public PublicSiteController(PublicSiteService site, PublicReservationService reservations, SiteAssistantService assistant,
+                                PublicRateLimiter limiter) {
         this.site = site;
         this.reservations = reservations;
         this.assistant = assistant;
+        this.limiter = limiter;
     }
 
     @GetMapping("/api/public/site")
@@ -56,6 +59,7 @@ public class PublicSiteController {
 
     @PostMapping("/api/public/site/assistant")
     public Answer ask(@RequestBody Question in, HttpServletRequest request) {
+        limiter.checkChat(request.getRemoteAddr());
         return assistant.ask(in, request.getRemoteAddr());
     }
 

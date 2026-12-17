@@ -289,7 +289,7 @@ public class SupplierService {
     public Supplier create(SupplierInput in) {
         var v = new ValidationException.Collector();
         CleanInfo c = validateInfo(in, null, v);
-        List<LinkInput> inputs = in.links() == null ? List.of() : in.links();
+        List<LinkInput> inputs = com.rms.common.Lists.rows(in.links(), "links");
         Set<Long> seen = new HashSet<>();
         List<CleanLink> links = new java.util.ArrayList<>();
         for (int i = 0; i < inputs.size(); i++) {

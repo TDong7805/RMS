@@ -31,6 +31,11 @@ export default defineConfig({
         target: `http://localhost:${process.env.BACKEND_PORT || '8080'}`,
         changeOrigin: true,
       },
+      // Ảnh thu nhỏ của ảnh tải lên (backend ThumbnailController, lib/thumb.ts).
+      '/anh-nho': {
+        target: `http://localhost:${process.env.BACKEND_PORT || '8080'}`,
+        changeOrigin: true,
+      },
     },
   },
   build: {

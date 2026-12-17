@@ -20,8 +20,10 @@ import org.springframework.stereotype.Component;
  *
  * Bàn chưa mở (chưa có đơn) thì không kiểm: khách vẫn nhắn "Nhờ mở bàn" được. Đơn mở từ trước V39 mà chưa có mã thì bỏ qua.
  *
- * Chặn đoán mã (chỉ 10.000 khả năng), đếm trong bộ nhớ theo cửa sổ 10 phút: mỗi IP sai tối đa 5 lần cho một bàn, cả bàn
- * tối đa 20 lần; quá thì 429 tới khi cửa sổ trôi qua. Nhập đúng thì xóa đếm của IP đó.
+ * Chặn đoán mã (chỉ 10.000 khả năng), đếm trong bộ nhớ theo cửa sổ 10 phút: mỗi IP sai tối đa 5 lần cho một bàn thì IP đó
+ * bị 429 tới khi cửa sổ trôi qua. Cả bàn bị đoán sai quá 20 lần thì mỗi IP chỉ còn được sai 1 lần. Không bao giờ khóa cả
+ * bàn: IP chưa đoán sai mà nhập đúng mã vẫn được nhận, để người ngoài không chặn được khách thật (BUG-005).
+ * Nhập đúng thì xóa đếm của IP đó.
  */
 @Component
 public class TableCodeGuard {
@@ -64,7 +66,8 @@ public class TableCodeGuard {
         String tableKey = "t" + t.id();
         String ipKey = tableKey + "|" + (ip == null ? "?" : ip);
         long now = System.currentTimeMillis();
-        if (count(ipKey, now) >= MAX_WRONG_PER_IP || count(tableKey, now) >= MAX_WRONG_PER_TABLE) {
+        int ipLimit = count(tableKey, now) >= MAX_WRONG_PER_TABLE ? 1 : MAX_WRONG_PER_IP;
+        if (count(ipKey, now) >= ipLimit) {
             throw new BusinessException("Nhập sai mã bàn nhiều lần. Vui lòng thử lại sau ít phút hoặc hỏi nhân viên.",
                 HttpStatus.TOO_MANY_REQUESTS);
         }

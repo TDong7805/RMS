@@ -82,6 +82,8 @@ export interface QrTableInfo {
   paid: { code: string; total: number; paidAt: string } | null;
   /** V39: nhà hàng bật "Khách nhập mã bàn" và bàn đang có lượt khách — hỏi mã 4 số trước khi gửi món / nhắn / thanh toán. */
   tableCodeRequired: boolean;
+  /** order.require_confirm: món khách gửi phải chờ nhân viên xác nhận (tắt thì vào thẳng bếp) — để nói đúng luồng (BUG-019). */
+  requireConfirm: boolean;
 }
 
 export interface MenuCategory {

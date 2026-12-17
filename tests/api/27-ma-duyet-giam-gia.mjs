@@ -104,6 +104,16 @@ r = await disc(tn, A, over, SEED_CODE);
 ok('máy quầy khác (tài khoản khác) không bị chặn theo', r.status === 200 && r.body.discount === over, r);
 sql(`UPDATE users SET deleted_at=NOW() WHERE username='${TN2}'; SELECT 1`);
 
+/* ---------------- BUG-004: gửi đồng thời nhiều mã sai — chỉ tối đa 5 lần được so (một tài khoản quầy tạm khác) */
+const TN3 = TN2 + 'b';
+sql(`INSERT INTO users (username, password_hash, must_change_password, full_name, email, role_id, status, shared_screen)
+     SELECT '${TN3}', password_hash, 0, 'Máy quầy thử đồng thời', '${TN3}@kiem-thu.local', role_id, 'active', 1 FROM users WHERE username='khu.thu.ngan'; SELECT 1`);
+const tn3 = await login(TN3);
+const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => disc(tn3, A, over, String(300001 + i * 13))));
+const checked = burst.filter((x) => x.status === 422).length, limited = burst.filter((x) => x.status === 429).length;
+ok('BUG-004: 20 mã duyệt sai gửi đồng thời → tối đa 5 lần được kiểm, còn lại 429', checked <= 5 && checked + limited === 20, { checked, limited });
+sql(`UPDATE users SET deleted_at=NOW() WHERE username='${TN3}'; SELECT 1`);
+
 /* ---------------- Mức 0%: mọi lần giảm đều cần mã */
 r = await ql.put(POLICY, { cashierMaxPercent: 0 });
 ok('đặt mức 0%', r.status === 200 && r.body.cashierMaxPercent === 0, r.body);
@@ -132,6 +142,17 @@ r = await disc(tn, A, over + 1000, SEED_CODE);
 ok('mã cũ hết hiệu lực', r.status === 422 && r.body?.fields?.approvalCode, r);
 r = await disc(tn, A, over + 1000, '135792');
 ok('mã mới dùng được', r.status === 200 && r.body.discountApprovedBy === QL_NAME, r);
+
+/* ---------------- BUG-017: đặt mã không còn báo "trùng mã Quản lý khác" (lộ mã người khác); trùng thì lúc duyệt báo 409 */
+const QL2 = 'ql.thu.trung.' + (Date.now() % 100000);
+sql(`INSERT INTO users (username, password_hash, must_change_password, full_name, email, role_id, status)
+     SELECT '${QL2}', password_hash, 0, 'Quản lý thử trùng mã', '${QL2}@kiem-thu.local', role_id, 'active' FROM users WHERE username='tuan.nguyen'; SELECT 1`);
+const ql2 = await login(QL2);
+r = await ql2.put(MY, { currentPassword: 'Rms@2026', code: '135792', confirmCode: '135792' });
+ok('BUG-017: Quản lý khác đặt đúng mã đang dùng → vẫn lưu, không lộ là mã của người khác', r.status === 200 && r.body.myCodeSet === true, r);
+r = await disc(tn, A, over + 1500, '135792');
+ok('BUG-017: mã trùng của 2 Quản lý → 409 nhờ đổi mã, không giảm', r.status === 409 && /trùng với mã của nhiều Quản lý/.test(r.body?.message ?? ''), r);
+sql(`UPDATE users SET approval_code_hash=NULL, deleted_at=NOW() WHERE username='${QL2}'; SELECT 1`);
 r = await ql.post(MY + '/remove', { currentPassword: '' });
 ok('xóa mã thiếu mật khẩu → 422', r.status === 422 && r.body?.fields?.currentPassword, r);
 r = await ql.post(MY + '/remove', { currentPassword: 'Rms@2026' });
@@ -143,8 +164,15 @@ ok('nhật ký đổi / xóa mã', auditCount(CODE_LOG) === codeLog0 + 2);
 /* ---------------- Trả lại như seed, dọn hóa đơn */
 r = await ql.put(MY, { currentPassword: 'Rms@2026', code: SEED_CODE, confirmCode: SEED_CODE });
 ok('đặt lại mã seed', r.status === 200 && r.body.myCodeSet === true, r.body);
-r = await tn.post(`/api/thu-ngan/invoices/${A.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: (await tn.get(`/api/thu-ngan/invoices/${A.id}`)).body.total }] });
-ok('dọn: thu tiền hóa đơn thử', r.status === 200 && r.body.status === 'paid', r);
+// BUG-003: Quản lý giảm 100% (mời khách) → hóa đơn 0 đ hoàn tất được mà không cần khoản thu.
+r = await ql.post(`/api/quan-ly/hoa-don/${A.id}/giam-gia`, { amount: A.subtotal, reason: 'Mời khách VIP của quán' });
+ok('BUG-003: Quản lý giảm 100% → tổng 0 đ', r.status === 200 && Number(sql(`SELECT total_amount FROM invoices WHERE id=${A.id}`)) === 0, r);
+r = await tn.post(`/api/thu-ngan/invoices/${A.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: 0 }] });
+ok('BUG-003: hóa đơn 0 đ mà gửi khoản thu 0 đ → 422 (không ghi khoản thu rỗng)', r.status === 422, r);
+r = await tn.post(`/api/thu-ngan/invoices/${A.id}/pay`, { cashierId: LINH_ID, payments: [] });
+ok('BUG-003: hóa đơn 0 đ hoàn tất không cần khoản thu → đã thanh toán, đơn đóng, bàn trống', r.status === 200 && r.body.status === 'paid'
+  && sql(`SELECT COUNT(*) FROM payments WHERE invoice_id=${A.id}`) === '0'
+  && sql(`SELECT o.status FROM orders o JOIN invoices i ON i.order_id=o.id WHERE i.id=${A.id}`) === 'completed', r);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

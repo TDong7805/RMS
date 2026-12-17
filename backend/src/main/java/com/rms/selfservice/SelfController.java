@@ -1,7 +1,6 @@
 package com.rms.selfservice;
 
 import com.rms.payroll.AttendanceService;
-import com.rms.payroll.PayrollService;
 import com.rms.selfservice.ClockService.ClockInput;
 import com.rms.selfservice.ClockService.ClockStatus;
 import com.rms.selfservice.SelfService.PayslipRow;
@@ -86,7 +85,7 @@ public class SelfController {
     }
 
     @GetMapping("/api/toi/payslips/{periodId}")
-    public PayrollService.Payslip payslip(@PathVariable String periodId) {
+    public SelfService.MyPayslip payslip(@PathVariable String periodId) {
         return self.payslip(periodId);
     }
 

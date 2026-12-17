@@ -907,7 +907,7 @@ function QrOrderView() {
       {screen === 'hd' && t.invoice ? <InvoiceScreen key="hd" invoice={t.invoice} table={t.tableCode} preferTransfer={t.payment?.paymentMethod === 'transfer'} onBack={closeScreen} /> : null}
       </AnimatePresence>
       <AnimatePresence>
-        {sent ? <SentScreen key="sent" count={sent.count} total={sent.total} lines={sent.lines} onMenu={() => setSent(null)} onTrack={() => { setSent(null); openScreen('don'); }} /> : null}
+        {sent ? <SentScreen key="sent" count={sent.count} total={sent.total} lines={sent.lines} requireConfirm={info.data?.requireConfirm ?? true} onMenu={() => setSent(null)} onTrack={() => { setSent(null); openScreen('don'); }} /> : null}
       </AnimatePresence>
 
       <Sheet open={unsentPay} onClose={() => setUnsentPay(false)} title="Giỏ còn món chưa gửi">
@@ -931,7 +931,7 @@ function QrOrderView() {
       </Sheet>
       <Sheet open={confirmSend} onClose={() => setConfirmSend(false)} title={`Gửi ${cartCount} món?`}>
         <div className="space-y-4 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-1">
-          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">Tạm tính <b className="text-[var(--qr-text)]">{vnd(cartTotal)}</b>. Nhân viên sẽ xác nhận rồi chuyển xuống bếp. Bạn theo dõi ở “Món của tôi”.</p>
+          <p className="text-[15px] leading-[1.5] text-[var(--qr-muted)]">Tạm tính <b className="text-[var(--qr-text)]">{vnd(cartTotal)}</b>. {info.data?.requireConfirm === false ? 'Món sẽ được chuyển thẳng xuống bếp.' : 'Nhân viên sẽ xác nhận rồi chuyển xuống bếp.'} Bạn theo dõi ở “Món của tôi”.</p>
           <div className="flex gap-3">
             <button type="button" onClick={() => setConfirmSend(false)} className={cn(Q.btnGhost, 'min-h-14 flex-1')}>Xem lại</button>
             <button type="button" disabled={send.isPending} onClick={() => send.mutate()} className={cn(Q.cta, 'flex-1')}>{send.isPending ? 'Đang gửi…' : `Gửi ${cartCount} món`}</button>

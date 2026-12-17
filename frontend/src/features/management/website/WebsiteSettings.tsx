@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useState } from 'react';
 import { ExternalLink, UtensilsCrossed } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -87,10 +88,10 @@ function WebsiteContentForm() {
 
   return (
     <div className="space-y-6">
-      <SettingsSection title="Tiêu đề & bìa sách thực đơn" description={query.data ? `Sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined}>
-        {text('slogan', 'Khẩu hiệu', { description: 'Hiện ở tiêu đề tab trình duyệt và bìa sách thực đơn.', placeholder: 'Bò Úc thượng hạng – nướng đúng độ chín', max: 200, wide: true })}
-        {text('award', 'Danh hiệu / giải thưởng', { description: 'Hiện nhỏ trên bìa sách thực đơn. Để trống nếu không có.', placeholder: 'Michelin Selected 2026', max: 100 })}
-        {image('heroImage', 'Ảnh bìa sách thực đơn', 'Ảnh ngang, tên quán chữ lớn nằm đè lên — nên chọn ảnh tối. Để trống thì dùng ảnh bìa ở mục Thông tin.', { wide: true, large: true })}
+      <SettingsSection title="Đầu trang chủ" description={query.data ? `Sửa lần cuối ${formatDateTime(query.data.updatedAt)}` : undefined}>
+        {text('slogan', 'Khẩu hiệu', { description: 'Hiện dưới tên quán ở đầu trang chủ và ở tiêu đề tab trình duyệt.', placeholder: 'Bò Úc thượng hạng – nướng đúng độ chín', max: 200, wide: true })}
+        {text('award', 'Danh hiệu / giải thưởng', { description: 'Hiện nhỏ phía trên tên quán ở đầu trang chủ. Để trống nếu không có.', placeholder: 'Michelin Selected 2026', max: 100 })}
+        {image('heroImage', 'Ảnh đầu trang chủ', 'Ảnh ngang (16:9), phủ kín màn hình, tên quán chữ lớn nằm đè ở giữa — chọn ảnh món hoặc không gian có chủ thể rõ, không có chữ. Để trống thì dùng ảnh bìa ở mục Thông tin.', { wide: true, large: true })}
       </SettingsSection>
 
       <SettingsSection title="Giới thiệu quán" description="Mốc &quot;Quán&quot; trên trang chủ: tiêu đề chữ lớn, các đoạn giới thiệu, điểm nhấn và ảnh bên phải. Để trống tiêu đề và nội dung thì website ẩn mục này.">
@@ -163,7 +164,7 @@ function MenuVisibilityCard() {
                     const shown = c.active && c.showOnWebsite && d.status === 'selling' && d.showOnWebsite;
                     return (
                       <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
-                        {d.image ? <img src={d.image} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" loading="lazy" /> : <span className="h-9 w-9 shrink-0 rounded-md bg-[var(--bg-subtle)]" />}
+                        {d.image ? <img src={thumb(d.image, 160)} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" loading="lazy" /> : <span className="h-9 w-9 shrink-0 rounded-md bg-[var(--bg-subtle)]" />}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[14px]">{d.name}</p>
                           <p className="text-[12px] text-[var(--text-muted)]">{d.code} · {formatCurrency(d.price)}</p>

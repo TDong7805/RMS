@@ -322,10 +322,9 @@ public class InvoiceService {
 
     @Transactional
     public Invoice pay(String idText, PayInput in) {
-        List<PaymentLine> lines = in.payments() == null ? List.of() : in.payments();
+        List<PaymentLine> lines = com.rms.common.Lists.rows(in.payments(), "payments");
         boolean requireRef = !"false".equalsIgnoreCase(settings.string(REQUIRE_REF_KEY, "true").trim());
         var v = new ValidationException.Collector();
-        if (lines.isEmpty()) v.add("payments", "Chưa có khoản thu");
         if (lines.size() > 5) v.add("payments", "Tối đa 5 khoản thu");
         long sum = 0;
         for (int i = 0; i < lines.size(); i++) {
@@ -354,6 +353,8 @@ public class InvoiceService {
             throw new BusinessException("Còn " + wait.size() + " món chưa xong: " + String.join(", ", wait)
                 + ". Hủy hóa đơn rồi lập lại sau khi bếp hoàn thành.");
         }
+        // Hóa đơn 0 đ (Quản lý giảm 100%: mời khách, bù món lỗi) thì hoàn tất không cần khoản thu (BUG-003).
+        if (lines.isEmpty() && inv.total() != 0) throw new ValidationException("payments", "Chưa có khoản thu");
         if (sum != inv.total()) {
             throw new ValidationException(Map.of("payments", "Tổng tiền thu chưa khớp"),
                 "Tổng tiền thu (" + vnd(sum) + ") chưa khớp tổng cộng (" + vnd(inv.total()) + ")");

@@ -85,8 +85,8 @@ public class WarehouseDashboardService {
 
     private static Range range(String from, String to) {
         LocalDate today = Times.today();
-        LocalDate f = Vi.blank(from) ? today.minusDays(6) : Times.parseDate(from);
-        LocalDate t = Vi.blank(to) ? today : Times.parseDate(to);
+        LocalDate f = Vi.blank(from) ? today.minusDays(6) : Times.dateParam(from, "from");
+        LocalDate t = Vi.blank(to) ? today : Times.dateParam(to, "to");
         if (f.isAfter(t)) throw new ValidationException("to", "Khoảng thời gian không hợp lệ");
         if (ChronoUnit.DAYS.between(f, t) >= MAX_DAYS) throw new ValidationException("to", "Chỉ xem tối đa 366 ngày");
         return new Range(f, t);

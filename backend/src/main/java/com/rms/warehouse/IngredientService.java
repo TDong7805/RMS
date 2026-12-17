@@ -267,8 +267,8 @@ public class IngredientService {
     public Paged<Move> stockCard(String idText, String from, String to, String type, int page) {
         long id = Ids.parse(idText, "Không tìm thấy nguyên liệu");
         row(id);
-        LocalDate fromDate = Vi.blank(from) ? null : Times.parseDate(from);
-        LocalDate toDate = Vi.blank(to) ? null : Times.parseDate(to);
+        LocalDate fromDate = Times.dateParam(from, "from");
+        LocalDate toDate = Times.dateParam(to, "to");
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw new ValidationException("to", "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu");
         }

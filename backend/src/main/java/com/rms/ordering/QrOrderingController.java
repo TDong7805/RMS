@@ -4,6 +4,7 @@ import com.rms.ordering.OrderCore.OrderView;
 import com.rms.ordering.QrOrderingService.Menu;
 import com.rms.ordering.QrOrderingService.SendInput;
 import com.rms.ordering.QrOrderingService.TableInfo;
+import com.rms.website.PublicRateLimiter;
 import java.util.Collections;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -41,9 +42,12 @@ public class QrOrderingController {
     private final LiveEvents live;
     private final MenuAssistant assistant;
     private final TableCodeGuard tableCodes;
+    private final PublicRateLimiter limiter;
 
-    public QrOrderingController(QrOrderingService service, LiveEvents live, MenuAssistant assistant, TableCodeGuard tableCodes) {
+    public QrOrderingController(QrOrderingService service, LiveEvents live, MenuAssistant assistant, TableCodeGuard tableCodes,
+                                PublicRateLimiter limiter) {
         this.tableCodes = tableCodes;
+        this.limiter = limiter;
         this.service = service;
         this.live = live;
         this.assistant = assistant;
@@ -56,6 +60,7 @@ public class QrOrderingController {
 
     @PostMapping("/api/public/qr/{token}/assistant")
     public MenuAssistant.Reply assistant(@PathVariable String token, @RequestBody MenuAssistant.Ask in) {
+        limiter.checkTableChat(token); // BUG-011: chống hỏi dồn dập (theo bàn, không theo IP)
         return assistant.reply(token, in);
     }
 

@@ -131,7 +131,7 @@ public class RecipeService {
     public Recipe save(String dishIdText, SaveInput in) {
         long dishId = Ids.parse(dishIdText, "Không tìm thấy món");
         Recipe old = get(dishIdText);
-        List<LineInput> lines = in.lines() == null ? List.of() : in.lines();
+        List<LineInput> lines = com.rms.common.Lists.rows(in.lines(), "lines");
         if (lines.size() > 50) throw new ValidationException("lines", "Tối đa 50 nguyên liệu mỗi món");
         record Ing(long id, String name, boolean active) {}
         Map<Long, Ing> ings = new HashMap<>();

@@ -96,6 +96,27 @@ const heroFile = fileOf(r.data.heroImage);
 ok('File ảnh banner đã lưu', existsSync(heroFile), heroFile);
 r = await guest('GET', '/api/public/site');
 ok('Website thấy ngay slogan, ảnh banner, đoạn giới thiệu mới', r.data.brand.slogan === 'Bò Úc ngon nhất phố' && r.data.brand.heroImage?.startsWith('/uploads/website/') && r.data.about.paragraphs.length === 2, JSON.stringify(r.data.brand));
+
+// Ảnh thu nhỏ /anh-nho/{rộng}/{thư mục}/{file} (17/12/2026): trang chỉ tải bản vừa khung thay cho ảnh gốc.
+{
+  const hero = r.data.brand.heroImage;
+  const small = hero.replace(/^\/uploads\//, '/anh-nho/480/');
+  const [orig, th] = await Promise.all([fetch(BASE + hero), fetch(BASE + small)]);
+  const origBytes = (await orig.arrayBuffer()).byteLength, thBytes = (await th.arrayBuffer()).byteLength;
+  ok('Ảnh thu nhỏ 480 → 200, là ảnh, cache lâu dài (immutable), nhẹ hơn ảnh gốc',
+    th.status === 200 && /^image\/(jpeg|png)$/.test(th.headers.get('content-type') ?? '') && /immutable/.test(th.headers.get('cache-control') ?? '') && thBytes < origBytes,
+    `${th.status} ${th.headers.get('content-type')} ${th.headers.get('cache-control')} ${thBytes}/${origBytes}`);
+  const again = await fetch(BASE + small);
+  ok('Gọi lại ảnh thu nhỏ → lấy bản đã lưu, cùng nội dung', again.status === 200 && (await again.arrayBuffer()).byteLength === thBytes);
+  const bad = await Promise.all([
+    fetch(BASE + hero.replace(/^\/uploads\//, '/anh-nho/300/')).then((x) => x.status), // cỡ không cho phép
+    fetch(BASE + '/anh-nho/160/khuon-mat/abc.jpg').then((x) => x.status), // thư mục ảnh riêng tư
+    fetch(BASE + '/anh-nho/160/dishes/khong-ton-tai.jpg').then((x) => x.status),
+  ]);
+  ok('Cỡ lạ, thư mục khuôn mặt, file không có → 404', bad.every((s) => s === 404), bad.join(','));
+  const menu = await fetch(BASE + '/api/public/site/menu', { headers: { 'Accept-Encoding': 'gzip' } });
+  ok('API trả JSON có nén gzip (server.compression)', menu.status === 200 && menu.headers.get('content-encoding') === 'gzip', menu.headers.get('content-encoding'));
+}
 r = await m('PUT', '/api/website/content', { ...content, heroImage: null });
 ok('Bỏ ảnh banner → xóa file', r.status === 200 && r.data.heroImage === null && !existsSync(heroFile));
 // KT-10: trên CSDL mới, SeedImageLoader gắn ảnh banner mẫu → content.heroImage là URL ảnh mẫu đã bị thay ở trên.
@@ -175,6 +196,15 @@ r = await guest('POST', '/api/public/reservations', { ...base, phone: '090444556
 ok('Tắt cho chọn khu → hệ thống tự xếp khu (bỏ qua khu khách gửi)', r.status === 201 && r.data.areaName === site.areas[0].name, JSON.stringify(r.data));
 sql('UPDATE reservation_form_config SET allow_area_choice = 1 WHERE id = 1');
 
+// Sửa lỗi kiểm thử 16/12 (BUG-009/014/015): đều là 422/409 nên không tốn lượt của giới hạn 5 lượt / IP.
+r = await guest('POST', '/api/public/reservations', { ...base, phone: '+84901112233' });
+ok('BUG-009: SĐT dạng +84 được coi là cùng số 0… → trùng lịch cũ (409)', r.status === 409 && r.data.message.includes(res1.code), JSON.stringify(r.data));
+ok('BUG-009: không tạo hồ sơ khách thứ hai dạng +84', sql("SELECT COUNT(*) FROM customers WHERE phone LIKE '+84%'") === '0');
+r = await guest('POST', '/api/public/reservations', { ...base, phone: '0907770001', time: '19:07' });
+ok('BUG-014: giờ lệch khung 30 phút (19:07) → 422 ở ô giờ', r.status === 422 && !!r.data.fields?.time, JSON.stringify(r.data));
+r = await guest('POST', '/api/public/reservations', { ...base, phone: '0907770002', areaId: 'abc' });
+ok('BUG-015: mã khu vực sai ("abc") → 422 ở ô khu vực, không tự xếp khu', r.status === 422 && !!r.data.fields?.areaId, JSON.stringify(r.data));
+
 // 4 lượt hợp lệ đã dùng; lượt 5 được, lượt 6 bị chặn.
 r = await guest('POST', '/api/public/reservations', { ...base, phone: '0905556677', time: '14:00', guests: 2 });
 ok('Lượt thứ 5 trong 10 phút vẫn được', r.status === 201, JSON.stringify(r.data));
@@ -182,6 +212,23 @@ r = await guest('POST', '/api/public/reservations', { ...base, phone: '090666778
 ok('Lượt thứ 6 trong 10 phút → 429', r.status === 429 && /thử lại sau/.test(r.data.message), JSON.stringify(r.data));
 r = await guest('POST', '/api/public/reservations', { ...base, customerName: '' });
 ok('Lỗi dữ liệu vẫn trả 422 khi đang bị chặn (chỉ tính lượt hợp lệ)', r.status === 422);
+
+// Chatbot website (BUG-010/011/016).
+const wasOn = sql('SELECT website_enabled FROM chatbot_config WHERE id = 1');
+sql('UPDATE chatbot_config SET website_enabled = 1 WHERE id = 1');
+try {
+  r = await guest('POST', '/api/public/site/assistant', { message: '' });
+  ok('BUG-016: câu hỏi rỗng → 422 ở ô message', r.status === 422 && !!r.data.fields?.message, JSON.stringify(r.data));
+  r = await guest('POST', '/api/public/site/assistant', { message: '99999999999 người' });
+  ok('BUG-010: số người rất lớn → trả lời bình thường, không lỗi 500', r.status === 200, JSON.stringify(r.data));
+  // Giới hạn tính mọi lần gửi (kể cả 2 câu trên) → gửi tiếp tới khi bị chặn.
+  const codes = [];
+  for (let i = 0; i < 25; i++) codes.push((await guest('POST', '/api/public/site/assistant', { message: `món nào ngon ${i}` })).status);
+  const first429 = codes.indexOf(429);
+  ok('BUG-011: một IP hỏi quá 20 câu / phút → 429, có lời nhắn', first429 > 0 && first429 <= 20 && codes.slice(first429).every((c) => c === 429), codes.join(','));
+} finally {
+  sql(`UPDATE chatbot_config SET website_enabled = ${wasOn} WHERE id = 1`);
+}
 
 sql("DELETE FROM reservations WHERE code LIKE 'TST-%'");
 console.log(`\n${pass} đạt, ${fail} không đạt`);

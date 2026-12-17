@@ -26,7 +26,8 @@ export function SubPageHeader({ title, description, backTo, backLabel = 'Quay l�
         </div>
         {description ? <div className="mt-1 text-[13.5px] text-[var(--text-secondary)]">{description}</div> : null}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      {/* Không dùng shrink-0: trên điện thoại nhiều nút thì phải co lại cho flex-wrap xuống dòng, không tràn ngang. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Link
           to={backTo}
           className="inline-flex h-9 items-center gap-1.5 rounded-control border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"

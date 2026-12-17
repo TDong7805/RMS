@@ -222,8 +222,8 @@ public class PurchaseOrderService {
     }
 
     List<PurchaseOrderRow> filtered(String keyword, String supplierId, String status, String payment, String from, String to) {
-        LocalDate fromDate = Vi.blank(from) ? null : Times.parseDate(from);
-        LocalDate toDate = Vi.blank(to) ? null : Times.parseDate(to);
+        LocalDate fromDate = Times.dateParam(from, "from");
+        LocalDate toDate = Times.dateParam(to, "to");
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw new ValidationException("to", "Khoảng thời gian không hợp lệ");
         }
@@ -373,7 +373,7 @@ public class PurchaseOrderService {
         LocalDate orderDate = null;
         if (!Vi.blank(in.orderDate())) {
             try {
-                orderDate = Times.parseDate(in.orderDate());
+                orderDate = Times.parseDateStrict(in.orderDate());
             } catch (RuntimeException e) {
                 v.add("orderDate", "Ngày đặt hàng không hợp lệ");
             }
@@ -388,7 +388,7 @@ public class PurchaseOrderService {
         LocalDate expected = null;
         if (!Vi.blank(in.expectedDate())) {
             try {
-                expected = Times.parseDate(in.expectedDate());
+                expected = Times.parseDateStrict(in.expectedDate());
                 if (orderDate != null && expected.isBefore(orderDate)) v.add("expectedDate", "Ngày dự kiến nhận không được trước ngày đặt hàng");
             } catch (RuntimeException e) {
                 v.add("expectedDate", "Ngày dự kiến nhận không hợp lệ");
@@ -399,7 +399,7 @@ public class PurchaseOrderService {
 
         Map<Long, Item> saved = new HashMap<>();
         existing.forEach(i -> saved.put(i.ingredientId(), i));
-        List<LineInput> inputs = in.lines() == null ? List.of() : in.lines();
+        List<LineInput> inputs = com.rms.common.Lists.rows(in.lines(), "lines");
         if (order && inputs.isEmpty()) v.add("lines", "Phiếu cần ít nhất một nguyên liệu");
         List<CleanLine> lines = new ArrayList<>();
         Set<Long> seen = new HashSet<>();

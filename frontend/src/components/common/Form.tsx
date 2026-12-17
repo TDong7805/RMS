@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import {
   cloneElement,
   forwardRef,
@@ -527,7 +528,7 @@ export function ImageUpload({
       >
         {value ? (
           <>
-            <img src={value} alt="Ảnh xem trước" className="h-full w-full object-cover" />
+            <img src={thumb(value, aspect === 'square' ? 480 : 960)} alt="Ảnh xem trước" className="h-full w-full object-cover" />
             <button
               type="button"
               onClick={() => onChange(null)}
