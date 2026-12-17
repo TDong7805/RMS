@@ -1,10 +1,10 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertTriangle, Flame, ImageOff, RefreshCw, type LucideProps } from 'lucide-react';
+import { AlertTriangle, ImageOff, RefreshCw, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { formatCurrency } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/labels';
-import type { OpeningDay, PublicMenuItem, PublicSite } from '@/types';
+import type { OpeningDay, PublicSite } from '@/types';
+import { GoldDust, RiseText } from './home/effects';
 
 /** Dữ liệu chung của website (PublicLayout tải một lần rồi truyền cho mọi trang qua Outlet context). */
 export function useSiteData(): PublicSite {
@@ -33,29 +33,38 @@ export const mondayFirst = (days: OpeningDay[]) => [...days].sort((a, b) => ((a.
 
 /* ------------------------------------------------------------ Bố cục */
 
-export function SectionHeading({ title, description, align = 'center', dark }: {
-  title: string;
+export function SectionHeading({ eyebrow, title, description, align = 'center', dark, id }: {
+  eyebrow?: string;
+  title: ReactNode;
   description?: ReactNode;
   align?: 'center' | 'left';
   dark?: boolean;
+  id?: string;
 }) {
   return (
-    <div className={cn('max-w-[680px]', align === 'center' ? 'mx-auto text-center' : '')}>
-      <h2 className={cn('site-display text-[32px] leading-tight md:text-[44px]', dark ? 'text-[var(--site-on-dark)]' : '')}>{title}</h2>
+    <div className={cn('max-w-[720px]', align === 'center' ? 'mx-auto text-center' : '')}>
+      {eyebrow ? <p className={cn('site-eyebrow', dark && 'is-dark', align === 'center' && 'is-center')}>{eyebrow}</p> : null}
+      <h2 id={id} className={cn('site-display text-[40px] md:text-[58px]', eyebrow && 'mt-5', dark ? 'text-[var(--site-on-dark)]' : '')}>{title}</h2>
       {description ? (
-        <p className={cn('mt-3 text-[16px] leading-relaxed', dark ? 'text-[var(--site-on-dark-muted)]' : 'text-[var(--site-muted)]')}>{description}</p>
+        <p className={cn('site-copy mt-5', align === 'center' && 'mx-auto', 'max-w-[60ch]', dark ? 'text-[var(--site-on-dark-muted)]' : 'text-[var(--site-muted)]')}>{description}</p>
       ) : null}
     </div>
   );
 }
 
-/** Dải tiêu đề đầu trang con (Thực đơn dạng danh sách, Tin tức): nền than, tiêu đề in hoa chữ lớn, không nhãn nhỏ phía trên. */
-export function PageBanner({ title, subtitle }: { title: string; subtitle?: string }) {
+/**
+ * Dải tiêu đề đầu trang con (Thực đơn dạng danh sách, Tin tức): nền than thẫm có quầng sáng đồng, nhãn nhỏ + tiêu đề serif lớn
+ * căn giữa (trồi lên từng từ), vạch trang trí ở dưới, bụi vàng bay ở nền.
+ */
+export function PageBanner({ eyebrow, title, subtitle }: { eyebrow?: string; title: string; subtitle?: string }) {
   return (
-    <section className="bg-[var(--site-dark)] text-[var(--site-on-dark)]">
-      <div className="mx-auto max-w-[1440px] px-5 pb-12 pt-16 md:px-14 md:pb-16 md:pt-24">
-        <h1 className="bt-display text-[clamp(56px,9vw,150px)]">{title}</h1>
-        {subtitle ? <p className="bt-copy mt-5 text-[var(--site-on-dark-muted)]">{subtitle}</p> : null}
+    <section className="site-ph relative overflow-hidden text-[var(--site-on-dark)]">
+      <GoldDust density={6} />
+      <div className="site-container relative z-[2] pb-16 pt-20 text-center md:pb-24 md:pt-28">
+        {eyebrow ? <p className="site-eyebrow is-dark is-center site-fade-up">{eyebrow}</p> : null}
+        <h1 className="site-display mt-5 text-[clamp(48px,7vw,96px)]"><RiseText text={title} delay={120} /></h1>
+        {subtitle ? <p className="site-copy site-fade-up mx-auto mt-5 max-w-[56ch] text-[var(--site-on-dark-muted)]" style={{ animationDelay: '450ms' }}>{subtitle}</p> : null}
+        <div className="site-ornament mx-auto mt-8 w-fit" aria-hidden><i /></div>
       </div>
     </section>
   );
@@ -116,43 +125,6 @@ export function SiteEmpty({ icon: Icon, title, description, action }: {
   );
 }
 
-/* ------------------------------------------------------------ Thực đơn */
-
-export function MenuItemCard({ item }: { item: PublicMenuItem }) {
-  return (
-    <article className={cn('group flex gap-4 rounded-[4px] border border-[var(--site-border)] bg-[var(--site-surface)] p-3 transition-shadow hover:shadow-[var(--site-shadow)]', item.soldOut && 'opacity-75')}>
-      <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-[4px] sm:h-[120px] sm:w-[120px]">
-        <SiteImage src={item.image} alt={item.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-        {item.soldOut ? (
-          <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-[11.5px] font-semibold text-white">Tạm hết hôm nay</span>
-        ) : null}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col py-0.5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[16px] font-semibold leading-snug">{item.name}</h3>
-          <p className="shrink-0 text-[15px] font-bold text-[var(--site-primary)]">
-            {item.priceFrom ? <span className="mr-1 text-[12px] font-medium text-[var(--site-muted)]">từ</span> : null}
-            {formatCurrency(item.price)}
-          </p>
-        </div>
-        {item.description ? <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-[var(--site-muted)]">{item.description}</p> : null}
-        {item.variants.length ? <p className="mt-1 line-clamp-1 text-[13px] text-[var(--site-text)]">{item.variants.join(' · ')}</p> : null}
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
-          {item.spicyLevel > 0 ? (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--site-danger-soft)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--site-danger)]">
-              {Array.from({ length: item.spicyLevel }, (_, i) => <Flame key={i} size={11} aria-hidden />)}
-              <span className="sr-only">Độ cay {item.spicyLevel}/3</span>
-            </span>
-          ) : null}
-          {item.allergens.map((a) => (
-            <span key={a} className="rounded-full bg-[var(--site-surface-2)] px-2 py-0.5 text-[11.5px] text-[var(--site-muted)]">Có {a.toLowerCase()}</span>
-          ))}
-        </div>
-      </div>
-    </article>
-  );
-}
-
 /* ------------------------------------------------------------ Giờ mở cửa, mạng xã hội */
 
 export function HoursList({ days, today, dark }: { days: OpeningDay[]; today?: number; dark?: boolean }) {
@@ -162,8 +134,8 @@ export function HoursList({ days, today, dark }: { days: OpeningDay[]; today?: n
         <li
           key={d.day}
           className={cn(
-            'flex justify-between gap-4 rounded-[2px] px-2 py-1',
-            d.day === today && (dark ? 'bg-white/10 font-semibold' : 'bg-[var(--site-primary-soft)] font-semibold text-[var(--site-primary)]'),
+            'flex justify-between gap-4 rounded-[var(--site-radius)] px-2 py-1',
+            d.day === today && (dark ? 'bg-[rgba(217,119,63,0.14)] font-semibold text-[var(--site-gold-light)]' : 'bg-[var(--site-primary-soft)] font-semibold text-[var(--site-primary)]'),
           )}
         >
           <span>{WEEKDAYS[d.day]}{d.day === today ? ' (hôm nay)' : ''}</span>

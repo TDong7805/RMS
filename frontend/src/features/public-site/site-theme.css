@@ -1,79 +1,221 @@
 /*
- * Bộ màu + phông riêng của website khách hàng (/, /thuc-don, /tin-tuc…), theo DESIGN.md "Bếp than đêm" (30/11/2026):
- * nền than / khói, cam than cho điểm nhấn, tiêu đề Barlow Condensed 800, nội dung Be Vietnam Pro, góc vuông 2px.
- * Bên trong sách thực đơn (flipbook.css) tạm giữ bộ màu cũ cho tới đợt ảnh món.
+ * Bộ màu + phông riêng của website khách hàng (/, /thuc-don, /tin-tuc…), phong cách "Steakhouse sang trọng" (16/12/2026):
+ *  - nền đen than ấm cho các khối tối, giấy ngà cho các khối sáng;
+ *  - cam than hồng là điểm nhấn duy nhất: đường kẻ mảnh, nhãn nhỏ, nút chính trên nền tối;
+ *  - tiêu đề Cormorant Garamond (serif cổ điển, đủ dấu tiếng Việt), nội dung Be Vietnam Pro;
+ *  - góc bo nhẹ 4px, nhiều khoảng trắng, ảnh lớn.
  * Trang gọi món QR có bộ riêng (qr-theme.css). Chỉ áp dụng bên trong .site-root — không ảnh hưởng trang quản lý / nhân viên.
  * Dùng trong class Tailwind dạng bg-[var(--site-primary)], text-[var(--site-muted)]…
  */
 .site-root {
-  /* Theo DESIGN.md "Bếp than đêm" (30/11/2026): than · khói · cam than; tiêu đề Barlow Condensed, nội dung Be Vietnam Pro. */
   --site-font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --site-display: 'Barlow Condensed', 'Be Vietnam Pro', sans-serif;
-  --site-primary: #a63a0d; /* cam than đậm: nút / link trên nền sáng (5:1 trên nền khói) */
-  --site-primary-press: #8a300b;
-  --site-primary-soft: #f6e2d6;
-  --site-on-primary: #ffffff;
-  --site-gold: #d9773f; /* điểm nhấn trên nền than (6:1); trên nền sáng dùng --site-primary */
+  --site-display: 'Cormorant Garamond', 'Times New Roman', serif;
+
+  /* Nền tối: đen than */
+  --site-dark: #141110;
+  --site-dark-2: #221c1a;
+  --site-dark-3: #2a2220;
+  --site-dark-line: rgba(217, 119, 63, 0.22);
+  --site-on-dark: #ede6da;
+  --site-on-dark-muted: #bdb4a8; /* ≥ 7:1 trên --site-dark */
+
+  /* Vàng đồng */
+  --site-gold: #d9773f; /* cam than hồng: điểm nhấn trên nền than (6:1); trên nền sáng dùng --site-primary */
+  --site-gold-light: #f0a070;
+  --site-gold-press: #c2652f;
   --site-gold-soft: #f6e2d6;
-  --site-bg: #ede6da;
-  /* Nền mờ của thanh dính đầu trang. Không dùng bg-[var(--site-bg)]/95: Tailwind không áp được độ mờ cho màu var(). */
-  --site-bg-glass: rgba(237, 230, 218, 0.96);
   --site-gold-line: rgba(217, 119, 63, 0.55);
+
+  /* Nền sáng: giấy ngà */
+  --site-bg: #ede6da;
+  /* Nền mờ của thanh dính (không dùng bg-[var(--site-bg)]/95: Tailwind không áp được độ mờ cho màu var()). */
+  --site-bg-glass: rgba(237, 230, 218, 0.96);
+  --site-dark-glass: rgba(20, 17, 16, 0.92);
   --site-surface: #fffdf9;
   --site-surface-2: #e4dccf;
   --site-border: #d6cbbb;
   --site-text: #1a1210;
-  --site-muted: #5f5148; /* ≥ 5:1 trên cả nền khói, nền khói đậm và nền trắng ngà */
-  --site-dark: #141110;
-  --site-dark-2: #221c1a;
-  --site-on-dark: #ede6da;
-  --site-on-dark-muted: #bdb4a8;
-  --site-danger: #c62828;
-  --site-danger-soft: #fdecec;
-  --site-success: #1f8a57;
-  --site-success-soft: #e6f6ee;
-  --site-shadow: 0 18px 40px -24px rgba(26, 18, 16, 0.35);
-  --site-header-h: 72px;
+  --site-muted: #5f5148; /* ≥ 6:1 trên nền ngà và nền trắng ngà */
+
+  /* Nút / link trên nền sáng: đồng sẫm (6:1 trên nền ngà) */
+  --site-primary: #a63a0d;
+  --site-primary-press: #8a300b;
+  --site-primary-soft: #f6e2d6;
+  --site-on-primary: #ffffff;
+
+  --site-danger: #b3261e;
+  --site-danger-soft: #fbeceb;
+  --site-success: #1f7a4d;
+  --site-success-soft: #e5f3ea;
+  --site-radius: 4px;
+  --site-shadow: 0 24px 48px -28px rgba(20, 17, 16, 0.45);
+  --site-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --site-header-h: 76px;
+
+
+  /* Bộ màu chung của app nhân viên (styles/tokens.css) mang tông xanh lá: viền mặc định của mọi phần tử, ô nhập,
+     vòng focus, màu bôi chọn chữ, skeleton, các component shadcn… Trong website khách đổi hết sang tông than / đồng
+     (kể cả khi máy đang để giao diện tối của app nhân viên). */
+  --border: var(--site-border);
+  --border-strong: #b9ab98;
+  --bg-page: var(--site-bg);
+  --bg-surface: var(--site-surface);
+  --bg-subtle: var(--site-surface-2);
+  --bg-hover: var(--site-surface-2);
+  --text-primary: var(--site-text);
+  --text-secondary: var(--site-muted);
+  --text-muted: var(--site-muted);
+  --accent: var(--site-primary);
+  --accent-hover: var(--site-primary-press);
+  --accent-soft: var(--site-gold-soft);
+  --accent-contrast: #ffffff;
+  --success: var(--site-success);
+  --success-soft: var(--site-success-soft);
+  --shadow-overlay: 0 12px 32px rgba(20, 17, 16, 0.18);
+  --shadow-soft: 0 1px 2px rgba(20, 17, 16, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 17, 16, 0.06), 0 6px 18px -10px rgba(20, 17, 16, 0.14);
+  --background: 37 30% 89%;
+  --foreground: 10 24% 8%;
+  --card: 40 100% 99%;
+  --card-foreground: 10 24% 8%;
+  --popover: 40 100% 99%;
+  --popover-foreground: 10 24% 8%;
+  --primary: 18 85% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 37 25% 85%;
+  --secondary-foreground: 10 24% 8%;
+  --muted: 37 25% 85%;
+  --muted-foreground: 23 14% 33%;
+  --accent-hsl: 22 60% 90%;
+  --accent-foreground: 18 85% 30%;
+  --input: 35 24% 79%;
+  --ring: 22 67% 55%;
 
   min-height: 100vh;
   background: var(--site-bg);
   color: var(--site-text);
   font-family: var(--site-font);
+  /* Phần tử trượt ngang khi hiện dần không được làm trang rộng ra (điện thoại bị thu nhỏ trang). clip: vẫn giữ thanh dính. */
+  overflow-x: clip;
+}
+
+.site-root ::selection {
+  background: var(--site-gold);
+  color: var(--site-dark);
 }
 
 /*
  * globals.css (trang quản lý) đặt màu cố định cho h1–h4 theo --text-primary — trên website, tiêu đề phải ăn theo
- * màu của khối chứa (nền tối / nền kem) và không đổi khi nhân viên bật giao diện tối.
+ * màu của khối chứa (nền tối / nền ngà) và không đổi khi nhân viên bật giao diện tối.
  * :where giữ độ ưu tiên thấp để class màu Tailwind (text-…) trên từng tiêu đề vẫn thắng.
  */
 :where(.site-root) :is(h1, h2, h3, h4) {
   color: inherit;
 }
 
+/* Tiêu đề serif: đậm vừa, giãn dòng đủ cho dấu chồng (Ẩ, Ệ) không chạm dòng kề. */
 .site-root .site-display {
   font-family: var(--site-display);
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
   text-wrap: balance;
+}
+
+.site-root .site-display em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--site-gold);
+}
+
+/* Nhãn nhỏ phía trên tiêu đề: chữ hoa giãn rộng, màu đồng, có gạch ngang mảnh phía trước. */
+.site-root .site-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--site-primary);
+}
+.site-root .site-eyebrow::before {
+  content: '';
+  width: 32px;
+  height: 1px;
+  background: currentColor;
+}
+.site-root .site-on-dark .site-eyebrow,
+.site-root .site-eyebrow.is-dark {
+  color: var(--site-gold);
+}
+.site-root .site-eyebrow.is-center::after {
+  content: '';
+  width: 32px;
+  height: 1px;
+  background: currentColor;
+}
+
+.site-root .site-copy {
+  font-size: clamp(16px, 1.2vw, 18px);
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+/* Vạch trang trí: đường mảnh – hình thoi – đường mảnh */
+.site-root .site-ornament {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--site-gold);
+}
+.site-root .site-ornament::before,
+.site-root .site-ornament::after {
+  content: '';
+  height: 1px;
+  width: 48px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.site-root .site-ornament > i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid currentColor;
+}
+
+.site-root .site-on-dark {
+  background: var(--site-dark);
+  color: var(--site-on-dark);
 }
 
 .site-root .site-container {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1240px;
   margin-inline: auto;
-  padding-inline: 16px;
+  padding-inline: 20px;
 }
 
 @media (min-width: 768px) {
   .site-root .site-container {
-    padding-inline: 32px;
+    padding-inline: 40px;
+  }
+}
+
+.site-root .site-section {
+  padding-block: 88px;
+}
+@media (min-width: 768px) {
+  .site-root .site-section {
+    padding-block: 128px;
   }
 }
 
 /* Ô nhập của form đặt bàn / tìm kiếm */
 .site-root .site-input {
   width: 100%;
-  height: 46px;
-  border-radius: 2px;
+  height: 48px;
+  border-radius: var(--site-radius);
   border: 1px solid var(--site-border);
   background: var(--site-surface);
   padding-inline: 14px;
@@ -108,11 +250,11 @@
 /*
  * Ô tìm kiếm (SearchField.tsx). Khoảng cách tính theo biến để không lệch:
  *   chữ bắt đầu = mép trái icon (14px) + độ rộng icon (18px) + khoảng cách tới chữ (8px) = 40px.
- * Viết ở đây (cùng độ ưu tiên với .site-input) thay vì class Tailwind pl-10 — trước đây .site-root .site-input
- * { padding-inline: 14px } ghi đè pl-10 nên chữ nằm dưới kính lúp.
+ * Viết ở đây (cùng độ ưu tiên với .site-input) thay vì class Tailwind pl-10 — .site-root .site-input
+ * { padding-inline: 14px } sẽ ghi đè pl-10 nên chữ nằm dưới kính lúp.
  */
 .site-root .site-search {
-  --search-h: 46px;
+  --search-h: 48px;
   --search-icon: 18px;
   --search-edge: 14px;
   --search-gap: 8px;
@@ -132,7 +274,7 @@
   height: var(--search-h);
   margin: 0;
   border: 1px solid var(--site-border);
-  border-radius: 2px;
+  border-radius: var(--site-radius);
   background: var(--site-surface);
   color: var(--site-text);
   font: inherit;
@@ -199,23 +341,26 @@
 
 /* Điện thoại xoay ngang (màn thấp): thanh đầu trang không dính, nhường chiều cao cho nội dung (sách thực đơn). */
 @media (orientation: landscape) and (max-height: 520px) {
-  .site-root .site-header {
+  .site-root .site-header,
+  .site-root .site-topbar:not([data-overlay='true']) {
     position: relative;
   }
 }
 
-/* Nút */
+/* ------------------------------------------------------------ Nút */
 .site-root .site-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 46px;
-  padding-inline: 22px;
-  border-radius: 2px;
+  gap: 10px;
+  min-height: 48px;
+  padding-inline: 26px;
+  border-radius: var(--site-radius);
+  border: 1px solid transparent;
   font-weight: 600;
-  font-size: 15px;
-  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
   white-space: nowrap;
 }
 
@@ -228,37 +373,114 @@
   cursor: not-allowed;
 }
 
+/* Nút chính trên nền sáng: đồng sẫm */
 .site-root .site-btn-primary {
   background: var(--site-primary);
   color: var(--site-on-primary);
 }
-
 .site-root .site-btn-primary:hover:not(:disabled) {
   background: var(--site-primary-press);
 }
 
+/* Nút chính trên nền tối: cam than hồng, chữ than */
+.site-root .site-btn-gold {
+  background: var(--site-gold);
+  color: var(--site-dark);
+}
+.site-root .site-btn-gold:hover:not(:disabled) {
+  background: var(--site-gold-light);
+}
+
+/* Nút viền: theo màu chữ của khối chứa */
 .site-root .site-btn-outline {
-  border: 1px solid currentColor;
+  border-color: currentColor;
   color: inherit;
   background: transparent;
 }
+.site-root .site-btn-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
 
-.site-root .site-btn-outline:hover {
-  background: rgba(255, 255, 255, 0.1);
+/* Nút viền vàng trên nền tối */
+.site-root .site-btn-line {
+  border-color: var(--site-gold-line);
+  color: var(--site-on-dark);
+  background: transparent;
+}
+.site-root .site-btn-line:hover:not(:disabled) {
+  border-color: var(--site-gold);
+  color: var(--site-gold-light);
 }
 
 .site-root .site-btn-ghost {
   color: var(--site-primary);
   background: var(--site-primary-soft);
 }
+.site-root .site-btn-ghost:hover:not(:disabled) {
+  background: #e9dab6;
+}
 
-.site-root .site-btn-ghost:hover {
-  background: #f0d9d3;
+/* Link chữ có mũi tên: gạch chân mảnh màu đồng */
+.site-root .site-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+  color: var(--site-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--site-gold-line);
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.2s, color 0.2s;
+}
+.site-root .site-link:hover {
+  text-decoration-color: currentColor;
+}
+.site-root .site-on-dark .site-link,
+.site-root .site-link.is-dark {
+  color: var(--site-gold);
+}
+
+/* Chip lọc (chuyên mục tin, chọn nhanh ngày) */
+.site-root .site-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--site-border);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--site-text);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.site-root .site-chip:hover {
+  border-color: var(--site-primary);
+}
+.site-root .site-chip[aria-pressed='true'],
+.site-root .site-chip[aria-selected='true'],
+.site-root .site-chip[aria-current] {
+  background: var(--site-dark);
+  border-color: var(--site-dark);
+  color: var(--site-on-dark);
+}
+
+/* <details> có mũi tên xoay (Thêm yêu cầu ở form đặt bàn, Xem giờ cả tuần ở chân trang) */
+.site-root .site-details > summary::-webkit-details-marker {
+  display: none;
+}
+.site-root .site-details-chevron {
+  transition: transform 0.2s;
+}
+.site-root .site-details[open] .site-details-chevron {
+  transform: rotate(180deg);
 }
 
 .site-root :focus-visible {
-  outline: 2px solid currentColor; /* theo màu chữ của nền: đủ tương phản trên cả nền than lẫn nền khói */
-  outline-offset: 2px;
+  outline: 2px solid currentColor; /* theo màu chữ của nền: đủ tương phản trên cả nền than lẫn nền ngà */
+  outline-offset: 3px;
 }
 
 /* Khung ảnh tải chậm: nền ấm thay cho ô trắng */
@@ -267,10 +489,18 @@
   object-fit: cover;
 }
 
+/* Nền thay ảnh khi chưa có ảnh: than thẫm có vệt sáng đồng như ánh đèn */
+.site-root .site-ph {
+  background:
+    radial-gradient(ellipse 60% 50% at 70% 30%, rgba(217, 119, 63, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 20% 80%, rgba(42, 34, 30, 0.9), transparent 70%),
+    linear-gradient(160deg, #2a2220, #100d0c 70%);
+}
+
 @keyframes site-fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -279,6 +509,18 @@
 }
 
 .site-root .site-fade-up {
-  animation: site-fade-up 0.5s ease both;
+  animation: site-fade-up 0.6s var(--site-ease) both;
 }
 
+/* Khi đang mở website khách: thanh cuộn của trang và nền lộ ra khi kéo quá đầu / cuối trang cũng theo tông than,
+   không lấy màu xanh lá của app nhân viên. */
+html:has(.site-root) {
+  --border-strong: #6b5a4e;
+  --border: #d6cbbb;
+  --text-primary: #1a1210;
+  --bg-page: #141110;
+  background-color: #141110;
+}
+html:has(.site-root) body {
+  background-color: #141110;
+}

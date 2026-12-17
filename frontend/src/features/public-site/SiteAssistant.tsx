@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -6,6 +7,7 @@ import { BookOpen, CalendarCheck, MapPin, RotateCcw, SendHorizontal, UtensilsCro
 import { ChatBubbles } from '@/components/common/ChatBubbles';
 import { askSiteAssistant, getSiteAssistant } from '@/api/public-site';
 import { cn } from '@/lib/cn';
+import { BusinessError, ValidationError } from '@/lib/common';
 import { formatCurrency } from '@/lib/format';
 import type { SiteAssistantAction, SiteAssistantCard, SiteAssistantIntro, SiteAssistantReply } from '@/types';
 
@@ -73,9 +75,7 @@ export function SiteAssistant() {
   const navigate = useNavigate();
   const location = useLocation();
   // Đang xem form đặt bàn (#dat-ban) → ẩn nút trợ lý để không che góc form.
-  // Khung chữ chạy tên món (đáy chặng Ra đĩa, .bt-ticker) đang hiện → nâng nút lên trên khung để không che chữ.
   const [inForm, setInForm] = useState(false);
-  const [overTicker, setOverTicker] = useState(false);
   useEffect(() => {
     const ios: IntersectionObserver[] = [];
     const watch = (find: () => Element | null, set: (on: boolean) => void, threshold: number) => {
@@ -92,10 +92,8 @@ export function SiteAssistant() {
       return t;
     };
     setInForm(false);
-    setOverTicker(false);
     const timers = [
       watch(() => document.getElementById('dat-ban'), setInForm, 0.15),
-      watch(() => document.querySelector('.bt-ticker'), setOverTicker, 0),
     ];
     return () => {
       timers.forEach((t) => window.clearInterval(t));
@@ -156,7 +154,10 @@ export function SiteAssistant() {
       const r = await askSiteAssistant({ message, history, shown, sessionId });
       setMsgs((p) => [...p, { from: 'bot', ...r }]);
     } catch (e) {
-      const text = e instanceof Error && /tạm tắt/.test(e.message)
+      // Hỏi quá nhanh (429), câu hỏi không hợp lệ (422) hay chatbot tạm tắt: hiện đúng lời máy chủ trả về.
+      const own = (e instanceof BusinessError && e.status === 429) || e instanceof ValidationError
+        || (e instanceof Error && /tạm tắt/.test(e.message));
+      const text = own && e instanceof Error
         ? e.message
         : 'Xin lỗi, mình đang bận một chút 😥 Bạn thử lại sau, hoặc xem trang **Liên hệ** để gọi nhà hàng nhé.';
       setMsgs((p) => [...p, { from: 'bot', text, cards: [], chips: [], actions: ['contact'] }]);
@@ -191,8 +192,8 @@ export function SiteAssistant() {
   const chips = last.from === 'bot' ? last.chips : [];
   const onMenu = location.pathname.startsWith('/thuc-don');
   const avatar = (size: number) => (
-    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--bt-coal)]" style={{ width: size, height: size }} aria-hidden>
-      <ChatBubbles size={Math.round(size * 0.58)} />
+    <span className="grid shrink-0 place-items-center rounded-full bg-[var(--site-dark)]" style={{ width: size, height: size }} aria-hidden>
+      <ChatBubbles size={Math.round(size * 0.58)} front="#ede6da" back="#d9773f" edge="#141110" />
     </span>
   );
   const fade = reduce ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } } : undefined;
@@ -210,14 +211,14 @@ export function SiteAssistant() {
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
             onClick={() => setOpen(true)}
             className={cn(
-              // Nút tròn 56px nền than, hai bong bóng chat tô đặc. Viền sáng 2px + bóng đổ đậm để tách khỏi mọi nền (kể cả nâu than).
+              // Nút tròn 56px nền than thẫm, hai bong bóng chat ngà + đồng. Viền đồng 2px + bóng đổ đậm để tách khỏi mọi nền (kể cả nền than).
               // Rê chuột / tab tới: nhãn "Tư vấn món" hiện bên trái (nút giữ hình tròn, không kéo thành viên thuốc).
-              'site-assistant-fab group fixed right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-[var(--bt-coal)] shadow-[0_0_0_2px_rgba(237,230,218,0.6),0_16px_32px_-8px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.35)] transition-[bottom,transform] duration-300 hover:scale-105 sm:right-6',
-              overTicker ? 'bottom-16 sm:bottom-[80px]' : onMenu ? 'bottom-4' : 'bottom-5 sm:bottom-6',
+              'site-assistant-fab group fixed right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-[var(--site-dark)] shadow-[0_0_0_2px_rgba(217, 119, 63,0.75),0_16px_32px_-8px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.35)] transition-[bottom,transform] duration-300 hover:scale-105 sm:right-6',
+              onMenu ? 'bottom-4' : 'bottom-5 sm:bottom-6',
             )}
           >
-            <ChatBubbles size={30} />
-            <span className="pointer-events-none absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-[2px] bg-[var(--bt-coal)] px-3 py-2 text-[14px] font-semibold text-[var(--bt-on-coal)] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] ring-1 ring-[rgba(237,230,218,0.28)] transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+            <ChatBubbles size={30} front="#ede6da" back="#d9773f" edge="#141110" />
+            <span className="pointer-events-none absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-[var(--site-radius)] bg-[var(--site-dark)] px-3 py-2 text-[14px] font-semibold text-[var(--site-on-dark)] opacity-0 shadow-[0_10px_24px_-8px_rgba(0,0,0,0.6)] ring-1 ring-[var(--site-gold-line)] transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
               Tư vấn món
             </span>
           </motion.button>
@@ -236,18 +237,18 @@ export function SiteAssistant() {
             style={{ transformOrigin: 'bottom right' }}
             className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--site-bg)] sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-48px))] sm:w-[400px] sm:rounded-[4px] sm:shadow-[0_24px_60px_rgba(29,21,18,0.28)] sm:ring-1 sm:ring-[var(--site-border)]"
           >
-            <header className="flex items-center gap-3 bg-[var(--site-dark)] px-4 py-3 pt-[max(12px,env(safe-area-inset-top))] text-[var(--site-on-dark)]">
+            <header className="flex items-center gap-3 border-b border-[var(--site-gold-line)] bg-[var(--site-dark)] px-4 py-3 pt-[max(12px,env(safe-area-inset-top))] text-[var(--site-on-dark)]">
               {avatar(40)}
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[15.5px] font-semibold">{bot.botName}</p>
+                <p className="site-display truncate text-[20px]">{bot.botName}</p>
                 <p className="truncate text-[12px] text-[var(--site-on-dark-muted)]">Tư vấn món · giờ mở cửa · đặt bàn</p>
               </div>
               {msgs.length ? (
-                <button type="button" onClick={restart} className="grid h-11 w-11 place-items-center rounded-[2px] hover:bg-white/10" aria-label="Bắt đầu cuộc trò chuyện mới" title="Trò chuyện mới">
+                <button type="button" onClick={restart} className="grid h-11 w-11 place-items-center rounded-[var(--site-radius)] hover:bg-white/10" aria-label="Bắt đầu cuộc trò chuyện mới" title="Trò chuyện mới">
                   <RotateCcw size={17} aria-hidden />
                 </button>
               ) : null}
-              <button type="button" onClick={close} className="grid h-11 w-11 place-items-center rounded-[2px] hover:bg-white/10" aria-label="Đóng trợ lý">
+              <button type="button" onClick={close} className="grid h-11 w-11 place-items-center rounded-[var(--site-radius)] hover:bg-white/10" aria-label="Đóng trợ lý">
                 <X size={20} aria-hidden />
               </button>
             </header>
@@ -256,7 +257,7 @@ export function SiteAssistant() {
               {all.map((m, i) =>
                 m.from === 'me' ? (
                   <div key={i} className="flex justify-end">
-                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-[4px] bg-[var(--bt-coal)] px-3.5 py-2 text-[14.5px] text-white">{m.text}</p>
+                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-[4px] bg-[var(--site-dark)] px-3.5 py-2 text-[14.5px] text-white">{m.text}</p>
                   </div>
                 ) : (
                   <div key={i} className="flex gap-2">
@@ -275,11 +276,11 @@ export function SiteAssistant() {
                               <button
                                 type="button"
                                 onClick={() => openCard(c)}
-                                className="group flex w-full items-center gap-3 rounded-[4px] bg-[var(--site-surface)] p-2 text-left ring-1 ring-[var(--site-border)] transition-colors hover:ring-[var(--bt-coal)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--site-primary)]"
+                                className="group flex w-full items-center gap-3 rounded-[4px] bg-[var(--site-surface)] p-2 text-left ring-1 ring-[var(--site-border)] transition-colors hover:ring-[var(--site-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--site-primary)]"
                               >
-                                <span className="h-14 w-14 shrink-0 overflow-hidden rounded-[2px] bg-[var(--site-surface-2)]">
+                                <span className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--site-radius)] bg-[var(--site-surface-2)]">
                                   {c.image ? (
-                                    <img src={c.image} alt="" loading="lazy" className={cn('h-full w-full object-cover', c.soldOut && 'grayscale')} />
+                                    <img src={thumb(c.image, 160)} alt="" loading="lazy" className={cn('h-full w-full object-cover', c.soldOut && 'grayscale')} />
                                   ) : (
                                     <span className="grid h-full w-full place-items-center text-[var(--site-muted)]" aria-hidden><UtensilsCrossed size={22} /></span>
                                   )}
@@ -292,7 +293,7 @@ export function SiteAssistant() {
                                     {c.soldOut ? ' · tạm hết hôm nay' : c.note ? ` · ${c.note}` : ''}
                                   </span>
                                 </span>
-                                <span className="flex shrink-0 items-center gap-1 rounded-[2px] bg-[var(--site-surface-2)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--site-text)] group-hover:bg-[var(--bt-coal)] group-hover:text-[var(--bt-on-coal)]">
+                                <span className="flex shrink-0 items-center gap-1 rounded-[var(--site-radius)] bg-[var(--site-surface-2)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--site-text)] group-hover:bg-[var(--site-dark)] group-hover:text-[var(--site-on-dark)]">
                                   <BookOpen size={13} aria-hidden /> Xem
                                 </span>
                               </button>
@@ -342,7 +343,7 @@ export function SiteAssistant() {
                     key={c}
                     type="button"
                     onClick={() => void send(c)}
-                    className="shrink-0 rounded-[2px] border border-[var(--site-border)] bg-[var(--site-surface)] px-3.5 py-2 text-[13.5px] font-medium hover:border-[var(--bt-coal)]"
+                    className="shrink-0 rounded-[var(--site-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] px-3.5 py-2 text-[13.5px] font-medium hover:border-[var(--site-dark)]"
                   >
                     {c}
                   </button>
@@ -365,13 +366,13 @@ export function SiteAssistant() {
                 maxLength={300}
                 autoComplete="off"
                 placeholder="VD: 4 người, dưới 1 triệu, không cay"
-                className="site-assistant-input h-11 min-w-0 flex-1 rounded-[2px] border border-[var(--site-border)] bg-[var(--site-bg)] px-4 text-[14.5px] outline-none placeholder:text-[var(--site-muted)] focus:border-[var(--site-primary)]"
+                className="site-assistant-input h-11 min-w-0 flex-1 rounded-[var(--site-radius)] border border-[var(--site-border)] bg-[var(--site-bg)] px-4 text-[14.5px] outline-none placeholder:text-[var(--site-muted)] focus:border-[var(--site-primary)]"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || busy}
                 aria-label="Gửi"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-[2px] bg-[var(--bt-coal)] text-[var(--bt-on-coal)] transition-opacity disabled:opacity-40"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--site-radius)] bg-[var(--site-dark)] text-[var(--site-on-dark)] transition-opacity disabled:opacity-40"
               >
                 <SendHorizontal size={19} aria-hidden />
               </button>

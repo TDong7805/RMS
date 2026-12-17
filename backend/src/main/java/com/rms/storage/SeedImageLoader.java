@@ -197,7 +197,7 @@ public class SeedImageLoader implements ApplicationRunner {
     }
 
     /**
-     * Ảnh website: {@code website/danh-sach.csv} gồm "tên file ảnh,mục,chú thích". Mục: hero (ảnh bìa sách thực đơn)
+     * Ảnh website: {@code website/danh-sach.csv} gồm "tên file ảnh,mục,chú thích". Mục: hero (ảnh đầu trang chủ)
      * | about (ảnh phần Giới thiệu quán) — cột ảnh của website_content. Ảnh toàn khổ giữ tới 2400px.
      */
     private int applyWebsite(Path dir, Set<String> applied) throws IOException {

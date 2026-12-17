@@ -31,7 +31,7 @@ public class WebsiteContentService {
     static final int MAX_ABOUT = 5000;
     static final int MAX_HIGHLIGHTS = 6;
 
-    /** aboutHighlights: mỗi dòng một điểm nhấn. heroImage = ảnh bìa sách thực đơn. Ảnh trả về địa chỉ /uploads/... (null = chưa có). */
+    /** aboutHighlights: mỗi dòng một điểm nhấn. heroImage = ảnh đầu trang chủ. Ảnh trả về địa chỉ /uploads/... (null = chưa có). */
     public record Content(String slogan, String award, String heroImage, String aboutTitle, String aboutContent,
                           String aboutHighlights, String aboutImage, String updatedAt) {}
 

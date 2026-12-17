@@ -22,7 +22,7 @@ export function goToReservation(note?: string) {
 }
 
 /**
- * Form đặt bàn trực tuyến (chặng "Bàn của bạn" cuối trang chủ; link /dat-ban chuyển về đây): khách nhập họ tên, SĐT, số khách,
+ * Form đặt bàn trực tuyến (mục Đặt bàn cuối trang chủ; link /dat-ban chuyển về đây): khách nhập họ tên, SĐT, số khách,
  * ngày giờ, ghi chú → POST /api/public/reservations. Lỗi theo từng ô (máy chủ kiểm tra lại toàn bộ).
  * Lịch tạo ra hiện ở Thu ngân → Đặt bàn hôm nay và Quản lý → Đặt bàn, kèm thông báo.
  */
@@ -102,10 +102,7 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
       type="button"
       onClick={() => set('date', d)}
       aria-pressed={form.date === d}
-      className={cn(
-        'inline-flex min-h-[40px] items-center rounded-[2px] border px-3.5 text-[14px] font-semibold transition-colors',
-        form.date === d ? 'border-[var(--bt-coal)] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]' : 'border-[var(--site-border)] hover:border-[var(--bt-coal)]',
-      )}
+      className="site-chip"
     >
       {label}
     </button>
@@ -175,9 +172,9 @@ export function ReservationForm({ site, idPrefix = 'rv', compact }: { site: Publ
               aria-invalid={Boolean(errors.email)} onChange={(e) => set('email', e.target.value)} placeholder={cfg.requireEmail ? 'ban@email.com' : 'Không bắt buộc'} />
           </SiteField>
           ) : null}
-          <details className="bt-more sm:col-span-2" open={moreOpen} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
+          <details className="site-details sm:col-span-2" open={moreOpen} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
             <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-2 text-[14.5px] font-semibold underline-offset-4 hover:underline">
-              Thêm yêu cầu (không bắt buộc) <ChevronDown size={16} className="bt-more-chevron" aria-hidden />
+              Thêm yêu cầu (không bắt buộc) <ChevronDown size={16} className="site-details-chevron" aria-hidden />
             </summary>
             <div className={cn('mt-3 grid sm:grid-cols-2', compact ? 'gap-x-5 gap-y-4' : 'gap-5')}>
           {showArea ? (
@@ -252,7 +249,7 @@ function Success({ result, phone, onAgain }: { result: PublicReservationResult; 
   const confirmed = result.status === 'confirmed';
   return (
     <div className="site-fade-up py-4 text-center" role="status">
-      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[2px] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]">
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--site-dark)] text-[var(--site-gold)] ring-1 ring-[var(--site-gold-line)] ring-offset-4 ring-offset-[var(--site-surface)]">
         <CircleCheckBig size={34} aria-hidden />
       </span>
       <h3 className="site-display mt-5 text-[32px]">{confirmed ? 'Đặt bàn thành công!' : 'Đã gửi yêu cầu đặt bàn!'}</h3>
@@ -261,7 +258,7 @@ function Success({ result, phone, onAgain }: { result: PublicReservationResult; 
           ? 'Lịch của bạn đã được xác nhận. Hẹn gặp bạn tại nhà hàng!'
           : 'Nhà hàng sẽ gọi lại cho bạn để xác nhận trong thời gian sớm nhất.'}
       </p>
-      <dl className="mx-auto mt-6 grid max-w-[420px] gap-2 rounded-[4px] bg-[var(--site-surface-2)] p-5 text-left text-[14.5px]">
+      <dl className="mx-auto mt-6 grid max-w-[420px] gap-2 rounded-[var(--site-radius)] bg-[var(--site-surface-2)] p-5 text-left text-[14.5px]">
         <Row label="Mã đặt bàn"><span className="font-bold text-[var(--site-primary)]">{result.code}</span></Row>
         <Row label="Khách">{result.customerName}</Row>
         <Row label="Thời gian">{formatDateTime(result.dateTime)}</Row>
@@ -275,8 +272,8 @@ function Success({ result, phone, onAgain }: { result: PublicReservationResult; 
         Cần đổi hoặc hủy lịch? Gọi <a href={telHref(phone)} className="font-semibold text-[var(--site-primary)] hover:underline">{formatPhone(phone)}</a> và đọc mã đặt bàn.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <button type="button" className="bt-btn bt-btn-line" onClick={onAgain}>Đặt thêm lịch khác</button>
-        <Link to="/thuc-don" className="bt-btn bt-btn-line">Xem thực đơn</Link>
+        <button type="button" className="site-btn site-btn-outline" onClick={onAgain}>Đặt thêm lịch khác</button>
+        <Link to="/thuc-don" className="site-btn site-btn-outline">Xem thực đơn</Link>
       </div>
     </div>
   );

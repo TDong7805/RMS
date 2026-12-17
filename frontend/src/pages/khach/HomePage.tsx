@@ -2,22 +2,26 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSiteData } from '@/features/public-site/parts';
 import { scrollToSection } from '@/features/public-site/PublicLayout';
-import { StageRaw } from '@/features/public-site/bep-than/StageRaw';
-import { StageFire } from '@/features/public-site/bep-than/StageFire';
-import { StagePlate } from '@/features/public-site/bep-than/StagePlate';
-import { StageTable } from '@/features/public-site/bep-than/StageTable';
-import { StageAbout } from '@/features/public-site/bep-than/StageAbout';
-import { ProgressRail } from '@/features/public-site/bep-than/ProgressRail';
+import { HomeHero } from '@/features/public-site/home/HomeHero';
+import { HomeAbout } from '@/features/public-site/home/HomeAbout';
+import { HomeSignatures } from '@/features/public-site/home/HomeSignatures';
+import { HomeNews } from '@/features/public-site/home/HomeNews';
+import { HomeReservation } from '@/features/public-site/home/HomeReservation';
+import { HomeVideo } from '@/features/public-site/home/HomeVideo';
+import { Intro } from '@/features/public-site/home/Intro';
+import { usePageTitle } from '@/features/public-site/usePageTitle';
 
-/** Mục mở được bằng /#mục (link cũ tới các mục đã bỏ thì ở đầu trang). */
-const HASH_TARGETS = ['dat-ban', 'lien-he', 'gioi-thieu', 'chang-song', 'chang-lua', 'chang-dia'];
+/** Mục mở được bằng /#mục (link cũ tới các chặng "Bếp than đêm" đã bỏ thì ở đầu trang). */
+const HASH_TARGETS = ['dat-ban', 'lien-he', 'gioi-thieu', 'mon-dac-trung'];
 
 /**
- * Trang chủ website "Bếp than đêm": câu chuyện miếng bò khi lướt
- * Thịt sống → Lửa than → Ra đĩa → Giới thiệu quán → Bàn của bạn (form đặt bàn) → chân trang "Đến Royal Beef" (PublicLayout).
- * Nền đổi màu theo nhiệt độ; chữ và form luôn hiện, chỉ phần trang trí chuyển động.
+ * Trang chủ website, phong cách "Steakhouse sang trọng" (16/12/2026):
+ * Màn mở đầu (mỗi phiên một lần) → Đầu trang (ảnh banner) → Giới thiệu → Chữ zoom "Than hồng" → Món đặc trưng (băng trượt
+ * ngang) + set menu → Tin tức → Đặt bàn → chân trang (PublicLayout).
+ * Nền xen kẽ than thẫm / ngà; chữ và form luôn hiện, chỉ ảnh và thẻ hiện dần khi cuộn tới.
  */
 export default function HomePage() {
+  usePageTitle();
   const site = useSiteData();
   const { hash } = useLocation();
 
@@ -32,18 +36,15 @@ export default function HomePage() {
   }, [hash]);
 
   return (
-    <div className="bt-root">
-      <StageRaw site={site} />
-      <div className="bt-blend" style={{ background: 'linear-gradient(var(--bt-coal), var(--bt-fire-a))' }} aria-hidden />
-      <StageFire />
-      {/* Lửa tàn dần vào phòng tối: chặng Ra đĩa mở đầu khi đèn còn tắt (màu nâu than phủ tối), rồi đèn bật. */}
-      <div className="bt-blend" style={{ background: 'linear-gradient(#b23a14, #3a1a0e 55%, var(--bt-lamp-off))' }} aria-hidden />
-      <StagePlate />
-      <div className="bt-blend" style={{ background: 'linear-gradient(var(--bt-brown-b), var(--bt-ash))' }} aria-hidden />
-      <StageAbout site={site} />
-      <div className="bt-blend" style={{ background: 'linear-gradient(var(--bt-ash), var(--bt-smoke))' }} aria-hidden />
-      <StageTable site={site} />
-      <ProgressRail />
-    </div>
+    <>
+      {/* Mở thẳng tới một mục (/#dat-ban…) thì bỏ màn mở đầu. */}
+      {hash ? null : <Intro name={site.brand.name} slogan={site.brand.slogan.trim()} />}
+      <HomeHero site={site} />
+      <HomeAbout site={site} />
+      <HomeVideo />
+      <HomeSignatures />
+      <HomeNews />
+      <HomeReservation site={site} />
+    </>
   );
 }

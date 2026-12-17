@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Cấu hình website khách hàng — chỉ Quản lý nhà hàng (thuộc khối /api/** của SecurityConfig):
  * GET    /api/website/content                     slogan, danh hiệu, ảnh bìa sách thực đơn, giới thiệu quán
- * PUT    /api/website/content                     ảnh heroImage (bìa sách thực đơn) / aboutImage theo quy ước ImageStore
+ * PUT    /api/website/content                     ảnh heroImage (ảnh đầu trang chủ) / aboutImage theo quy ước ImageStore
  * GET    /api/website/menu                        danh mục + món kèm cờ showOnWebsite
  * PATCH  /api/website/menu/categories/{id}        {visible}
  * PATCH  /api/website/menu/dishes/{id}            {visible}

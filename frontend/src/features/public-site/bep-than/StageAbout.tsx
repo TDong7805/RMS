@@ -1,3 +1,4 @@
+import { thumb } from '@/lib/thumb';
 import type { PublicSite } from '@/types';
 
 /**
@@ -45,7 +46,7 @@ export function StageAbout({ site }: { site: PublicSite }) {
         </div>
         {about.image ? (
           <div className="bt-photo aspect-[4/5] w-full max-w-[560px] self-center justify-self-center md:justify-self-end">
-            <img src={about.image} alt={`Không gian ${site.brand.name}`} loading="lazy" />
+            <img src={thumb(about.image, 960)} alt={`Không gian ${site.brand.name}`} loading="lazy" />
           </div>
         ) : null}
       </div>

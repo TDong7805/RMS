@@ -4,7 +4,7 @@ import { POST_CATEGORY_LABEL, type PublicPostCategory } from '@/api/public-site'
 import { PageBanner, SiteEmpty, SiteError, SiteSkeleton } from '@/features/public-site/parts';
 import { PostCard } from '@/features/public-site/posts';
 import { usePublicPosts } from '@/features/public-site/queries';
-import { cn } from '@/lib/cn';
+import { usePageTitle } from '@/features/public-site/usePageTitle';
 
 const FILTERS: { id: '' | PublicPostCategory; label: string }[] = [
   { id: '', label: 'Tất cả' },
@@ -18,13 +18,14 @@ const FILTERS: { id: '' | PublicPostCategory; label: string }[] = [
  * Bài nháp / đã ẩn không hiện; quản lý ẩn bài thì bài biến mất khỏi website (link cũ báo "đã được gỡ").
  */
 export default function NewsPage() {
+  usePageTitle('Tin tức & ưu đãi');
   const [category, setCategory] = useState<'' | PublicPostCategory>('');
   const q = usePublicPosts(category, 50);
   return (
     <>
-      <PageBanner title="Tin tức & ưu đãi" subtitle="Ưu đãi, sự kiện và chuyện mới ở nhà hàng." />
-      <section className="mx-auto max-w-[1440px] px-5 py-14 md:px-14 md:py-20">
-        <div className="mb-12 flex flex-wrap gap-2" role="tablist" aria-label="Chuyên mục">
+      <PageBanner eyebrow="Nhật ký nhà hàng" title="Tin tức & ưu đãi" subtitle="Ưu đãi, sự kiện và chuyện mới ở nhà hàng." />
+      <section className="site-container py-14 md:py-20">
+        <div className="mb-14 flex flex-wrap justify-center gap-2" role="tablist" aria-label="Chuyên mục">
           {FILTERS.map((f) => (
             <button
               key={f.id || 'all'}
@@ -32,12 +33,7 @@ export default function NewsPage() {
               role="tab"
               aria-selected={category === f.id}
               onClick={() => setCategory(f.id)}
-              className={cn(
-                'inline-flex min-h-[44px] items-center rounded-[2px] border px-5 text-[15px] font-semibold transition-colors',
-                category === f.id
-                  ? 'border-[var(--bt-coal)] bg-[var(--bt-coal)] text-[var(--bt-on-coal)]'
-                  : 'border-[var(--site-border)] text-[var(--site-text)] hover:border-[var(--bt-coal)]',
-              )}
+              className="site-chip min-h-[44px] px-5"
             >
               {f.label}
             </button>

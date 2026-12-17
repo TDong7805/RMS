@@ -38,7 +38,8 @@ export function StageRaw({ site }: { site: PublicSite }) {
             </div>
           </motion.div>
           <motion.div style={{ y: photoY, scale: photoScale }} className="bt-cutout order-1 aspect-square w-full max-w-[620px] self-center justify-self-center md:order-2">
-            <img src={BT_IMG.song} alt="Miếng bò sống có vân mỡ" fetchPriority="high" />
+            {/* React 18 chưa nhận prop fetchPriority (báo cảnh báo và bỏ qua), nên truyền thẳng thuộc tính HTML viết thường. */}
+            <img src={BT_IMG.song} alt="Miếng bò sống có vân mỡ" {...{ fetchpriority: 'high' }} />
           </motion.div>
         </div>
       </div>

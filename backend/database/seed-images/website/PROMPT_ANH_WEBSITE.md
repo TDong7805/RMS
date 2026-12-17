@@ -24,11 +24,21 @@ Mỗi ảnh có: **tên file** (đặt đúng tên để mình gắn vào trang)
 
 ## 1. Phần đầu trang
 
+Bố cục hiện tại (17/12/2026): ảnh phủ kín màn hình, tên **ROYAL BEEF** chữ hoa rất lớn nằm **ngay giữa ảnh**, khẩu hiệu và 2 nút
+bên dưới, dải giờ mở cửa / địa chỉ ở đáy. Ảnh cần: ngang 16:9, **≥ 2400 px** (phủ màn hình lớn nên ảnh nhỏ sẽ mờ), vùng giữa
+ảnh tương đối tối và "êm" (không có chi tiết rối) để chữ đọc rõ, ánh sáng đẹp dồn về hai bên và phía sau.
+
 | File | Tỉ lệ | Dùng ở |
 |---|---|---|
-| `hero.jpg` | 16:9 (ngang rộng) | Ảnh nền phần đầu trang, tên **Royal Beef** chữ cực lớn đè lên nửa trên |
+| `dau-trang-khong-gian.jpg` | 16:9, ≥ 2400 × 1350 | Ảnh nền đầu trang chủ: không gian nhà hàng sang trọng |
 
-> Wide interior shot of an upscale steakhouse dining room at night, dark walnut wood panels, leather banquettes, small brass table lamps glowing on white tablecloths with wine glasses and steak knives, a glimpse of an open charcoal grill with soft orange glow in the far background, the upper half of the frame is dark and empty (deep shadow on the ceiling) to leave room for a large title, camera at table height, symmetrical composition
+> Wide-angle interior photograph of an ultra-luxurious fine-dining steakhouse at night, viewed from the entrance looking down the center aisle, rich dark walnut wall panels with thin brass inlay lines, deep oxblood leather booths, round tables dressed in crisp white linen with crystal wine glasses, polished silver cutlery and small brass candle lamps, a warm amber glow from a long backlit wine wall on one side and a softly glowing open charcoal grill far in the background, low pendant lights with warm bulbs, polished dark stone floor reflecting the lights, no people, the center of the frame is calm and dimly lit with soft shadows (empty space for a large title), symmetrical one-point perspective, eye-level camera, 24mm lens
+
+(Ghép thêm **Đuôi phong cách** ở trên vào cuối prompt.)
+
+Tạo xong: lưu ảnh vào thư mục này đúng tên `dau-trang-khong-gian` (đuôi .jpg / .png / .webp), rồi trong [danh-sach.csv](danh-sach.csv) đổi dòng
+`dau-trang-tomahawk,hero,…` thành `dau-trang-khong-gian,hero,Ảnh đầu trang chủ: không gian nhà hàng`. CSDL đã có ảnh đầu
+trang không tự đổi: tải ảnh trong Cấu hình → Website khách hàng → Đầu trang chủ.
 
 ## 2. Món đặc trưng (ảnh lớn tự trượt)
 
