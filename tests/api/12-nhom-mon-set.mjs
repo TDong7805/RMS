@@ -1,5 +1,5 @@
 // [12-nhom-mon-set.mjs] Nhóm món (thẻ gộp nhiều loại) và Set menu: thực đơn QR, gửi set, chia giá, bếp, hóa đơn, quản lý
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay, topUpKitchen } from '../lib/env.mjs';
 openAllDay('12'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
@@ -54,6 +54,8 @@ ok('bán chạy: mỗi mục là món trên thực đơn hoặc nhóm "g<id>" (k
   menu.bestSellers.length > 0 && menu.bestSellers.every((x) => (x.startsWith('g') ? menu.groups.some((g) => 'g' + g.id === x) : menu.dishes.some((d) => d.id === x && !d.groupId))), menu.bestSellers);
 
 /* ---------------- Gửi set */
+// Bếp & quầy có thể đã cạn do các bộ trước (KitchenStock, V35): bảo đảm đủ cho mọi món của các set + nước ngọt đổi loại.
+topUpKitchen([...menu.sets.flatMap((s) => s.items.map((i) => i.dishId)), ...soft.dishIds], 10);
 let r = await tn.post(`/api/thu-ngan/tables/${T.id}/open`, { guests: 4 });
 const orderId = r.body.order.id;
 const lauParts = lauSet.items.map((i) => ({ dishId: i.dishId, qty: i.qty, note: '' }));

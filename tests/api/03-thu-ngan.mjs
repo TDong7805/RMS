@@ -64,7 +64,7 @@ r = await pub(T05 + '/messages', { text: '  ' });
 ok('tin rỗng → 422', r.status === 422 && r.body.fields?.text, r);
 r = await pub(T05 + '/messages', { text: 'x'.repeat(201) });
 ok('tin quá 200 ký tự → 422', r.status === 422 && /200/.test(r.body.fields?.text), r);
-await wait(3100);
+await wait(3700); // luật 3 giây giữa hai tin; giờ tin lưu DATETIME làm tròn tới giây (lệch tới 0,5 giây) nên chờ dư
 r = await pub(T05 + '/messages', { text: 'Thêm   chén đũa' });
 ok('bàn mở: gõ tự do được, không tự trả lời lần 2', r.status === 200 && r.body.chat.canType === true
   && r.body.chat.messages.at(-1).body === 'Thêm chén đũa' && r.body.chat.messages.filter((m) => m.sender === 'auto').length === 1 && r.body.chat.left === 28, r.body?.chat);

@@ -101,7 +101,31 @@ Website khách: mở `http://localhost:3000/`, không cần đăng nhập. Trang
 - **Chưa thử quét mặt bằng camera thật** (lệnh nhắm mắt, quay trái/phải). Kiểm thử tự động giả lập phần chấm công trong CSDL.
 - Bảng **Bảng lương** trên điện thoại hẹp bị cắt cột bên phải, phải vuốt ngang mới thấy hết.
 - Bài viết mẫu chưa có ảnh bìa nên website hiện khung trống. Quản lý chọn ảnh bìa thì sẽ có ảnh.
-- Đặc tả Word (`DacTa_UC_DatMon_Bep_ThuNgan.docx`, `CodeUC_QLNH.docx`) **chưa cập nhật** theo đợt này.
+- Đặc tả Word (`DacTa_UC_DatMon_Bep_ThuNgan.docx`, `CodeUC_QLNH.docx`): **đã cập nhật** (kiểm lại 17/12/2026: có Cổng nhân viên, màn hình chung).
+
+---
+
+# Làm mới giao diện khu nhân viên: phong cách Steakhouse (26/12/2026, chưa commit)
+
+Thay bộ màu chàm (mục dưới) cho mọi trang nhân viên: Quản lý, Kho, Thu ngân, Bếp, Phục vụ, Cổng nhân viên, trang đăng nhập / đổi mật khẩu.
+**Không đổi** website khách (`features/public-site`, `pages/khach`) và trang gọi món QR (`goi-mon`, `qr-theme.css`).
+
+## Đã làm
+- **Một bộ màu cố định** trong `styles/tokens.css` (khối `html[data-shell='noi-bo']`): nền kem ấm, chữ than, màu chính **đỏ rượu** `#8e1b22`, nhấn phụ **cam lửa** `#e2582b` (biến mới `--ember`, `--ember-text`, `--ember-soft`). Có bản tối nền than. Đã đo tương phản: chữ thường đều ≥ 4,95:1.
+- **Bỏ chức năng chọn bộ màu** (Cấu hình → Giao diện, 6 bộ màu, làm dở chưa commit): xóa `lib/palettes.ts`, `api/appearance.ts`, `features/management/AppearanceSettings.tsx`, `auth/AppearanceController.java`. **Giữ file V46** vì `rms_db` đã chạy; **V47** xóa dòng cài đặt `ui.color_theme`.
+- **Thanh nền than** (biến `--bar-*`): menu trái Quản lý / Kho; thanh trên Thu ngân, Phục vụ, Cổng nhân viên, Bếp có vạch cam lửa ở đáy; tab / mục đang chọn màu cam lửa. Lớp `.rm-dark-zone` đổi mọi biến màu bên trong sang tông tối, nên Sidebar không phải viết lại.
+- **Chữ tiêu đề bảng hiệu** Barlow Condensed 800 viết hoa (lớp `.rm-display`, font tự lưu, có dấu tiếng Việt): tiêu đề mọi trang (`PageHeader`, `SubPageHeader`, Tổng quan, Thông báo, Cấu hình), logo, Bếp, Phục vụ, đăng nhập. Số liệu lớn dùng `.rm-display-num`.
+- **Thành phần chung:** thẻ số liệu Tổng quan / Tổng quan kho có ô chính nền than (số cam lửa); `StatTile` có vạch màu trên đầu; tiêu đề cột bảng chữ hoa nhỏ; nút chính có bóng ấm; bo góc thẻ 14px, nút 10px.
+- **Trang đăng nhập:** mảng phải nền than ánh lửa, tiêu đề lớn; logo RB nền đỏ rượu.
+- **Bếp** (`kds-theme.css`): thanh than, thương hiệu đỏ rượu, nền kem; giữ nguyên màu trạng thái (xanh mới gọi, cam đang làm, xanh lá xong, tím gọi lại).
+- Sửa câu mô tả trang Xem số liệu (còn ghi "hủy được hóa đơn đã thu" dù chức năng đã gỡ).
+
+## Kiểm tra
+- `tsc`, `npm run lint` sạch. Chụp màn hình (Playwright) Tổng quan, Thực đơn, Thêm món, Xem số liệu, Sơ đồ bàn, Nguyên liệu (Kho), Thu ngân, Cổng nhân viên, Bếp, Phục vụ (390px), đăng nhập; chế độ tối của Quản lý.
+
+## Cần biết
+- Màu ca "Chàm" trong trang Ca làm là màu dữ liệu do Quản lý chọn cho từng ca, không phải bộ màu giao diện, nên giữ.
+- Kế hoạch màu chàm cũ (`docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md`) chỉ còn giá trị lịch sử.
 
 ---
 
@@ -149,7 +173,7 @@ Kế hoạch và các quyết định: `docs/ke-hoach/2026-12-08-quan-ly-mau-cha
 ## Chưa làm
 - Bố trí bên trong từng trang. Thứ tự: Lịch đặt bàn → Ca làm → Thực đơn → Sơ đồ bàn → Xem số liệu → Cấu hình.
 - Một số chỗ còn ghi cứng bo góc lớn (`rounded-[12px]`…) trong trang Ca làm, Cấu hình, Khuôn mặt và vài thành phần dùng chung: sửa dần theo từng trang.
-- Đặc tả Word chưa cập nhật.
+- Đặc tả Word: phần màu sắc chỉ là giao diện, không cần ghi. Lịch đặt "Quá hạn" đã có trong `CodeUC_QLNH.docx` (kiểm lại 17/12/2026).
 
 ### Trang Ca làm (08/12/2026, tối, nhánh `ui/quan-ly-mau-cham`, chưa commit)
 Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm lưu trong `.impeccable/critique/`.
@@ -185,7 +209,7 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - lời giải thích ca qua đêm và mô tả hộp phân công cho đời thường hơn;
   - hộp xóa ca đang có phân công vẫn hiện nút "Xóa";
   - tiêu đề viết hoa ở bảng dùng chung `Th`.
-- **Đặc tả Word:** cần ghi luật thiếu người theo giờ, Hoàn tác, mở tuần sau vào Chủ nhật.
+- **Đặc tả Word:** đã ghi luật thiếu người theo giờ, Hoàn tác, mở tuần sau vào Chủ nhật (`CodeUC_QLNH.docx`, kiểm lại 17/12/2026).
 
 #### Ca làm: đợt 2, 6 đề xuất chủ dự án duyệt (08/12/2026, tối)
 - **Chép tuần trước:**
@@ -497,7 +521,7 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
   - bo góc ghi cứng thay bằng biến (`--radius-icon`, `--radius-menu` mới = 8px trong khu nội bộ, ngoài khu nội bộ giữ như cũ); áp cho ảnh món, menu "⋯" (`RowActions`) và dòng chọn món ở trang set;
   - một kiểu ô "không có ảnh" cho mọi tab.
 - **Test:** bộ 08 thêm 9 bước (thứ tự danh mục, thiếu / trùng → 409 / 422, thu ngân 403, `soldOutToday` hôm nay / hôm qua), đạt 83/83 trên `rms_test` sạch. Bộ 12 hỏng vì chạy lúc 22:37, ngoài giờ phục vụ.
-- **Đặc tả Word:** cần ghi thêm "Hết hôm nay" ở Quản lý, thứ tự danh mục, luật hỏi lại khi tắt / ẩn, lọc set.
+- **Đặc tả Word:** đã ghi "Hết hôm nay" ở Quản lý, thứ tự danh mục, luật hỏi lại khi tắt / ẩn, lọc set vào `CodeUC_QLNH.docx` (UC quản lý thực đơn: 2, 3a, 3a-1, 3c, 3f và quy tắc nghiệp vụ; 17/12/2026).
 - **Bổ sung 17 món mẫu còn thiếu trên `rms_db` (08/12/2026, khuya):**
   - Nguyên nhân: `V3_1` được sửa thêm MA040–MA056 ngày 19/11, sau khi `rms_db` đã chạy bản cũ 39 món (17/11). Lần sửa mã kiểm tra Flyway ngày 08/12 không thêm món. Vì vậy nhóm "Nước ngọt có ga" có 0 món và các set thiếu món.
   - Cách sửa: thêm bản dữ liệu mẫu mới `db/dev/V34_1__bo_sung_mon_mau_thieu.sql` (chỉ thêm khi còn thiếu). Đã thử trên `rms_test` tạo mới: không đổi gì. Trên `rms_db` (đã sao lưu ở `backend/backups/rms_db_truoc_V34_1_2026-12-08.sql`): 56 món, đủ ảnh, nhóm nước ngọt 6 món, các set có lại 7 / 5 / 7 món.
@@ -600,3 +624,25 @@ Impeccable chấm **22/40**, chủ dự án duyệt hướng sửa; bản chấm
 - Ảnh tải lên trước ngày này vẫn dùng được: ảnh thu nhỏ tạo từ file gốc lúc cần.
 - Tồn đầu kỳ vẫn cộng từ đầu lịch sử kho. Dữ liệu nhiều năm thì nên làm bảng chốt tồn theo tháng (chưa làm).
 - Đặc tả Word không cần đổi theo phần này (chỉ là tốc độ, không đổi nghiệp vụ); báo cáo tổng hợp (chương 6) có ghi lại.
+
+### Thông báo và trạng thái cập nhật trực tiếp (27/12/2026, chưa commit)
+Trước đây phải tải lại trang mới thấy thông báo hoặc trạng thái mới: chuông chỉ hỏi lại máy chủ mỗi 60 giây, còn các khu Quản lý, Kho và Cổng nhân viên không nghe kênh sự kiện nào.
+
+**Đã làm**
+- Backend `LiveEvents`: mỗi người dùng có thêm kênh `user:{id}`; thêm kênh `manager` (nhận tín hiệu từ thu ngân và bếp) và `warehouse` (nhận tín hiệu từ bếp).
+- `NotificationService.sendToRoles` và `sendToUser`: sau khi lưu, phát sự kiện `notification` tới từng người nhận.
+- Endpoint mới `GET /api/notifications/stream` cho Quản lý, Kho và Cổng nhân viên. Thu ngân và Phục vụ nhận kênh `user:{id}` qua stream sẵn có, nên mỗi tab vẫn chỉ giữ một kết nối.
+- Đặt bàn (thu ngân tạo, sửa, đổi trạng thái; khách đặt trên website) phát tín hiệu `cashier`. Sơ đồ thu ngân, việc của phục vụ và trang Lịch đặt bàn của quản lý cập nhật ngay.
+- Frontend: hook `useStaffLive()` gắn ở `AppShell` và `StaffPortalShell`. Có thông báo mới thì chuông và trang đang xem tải lại ngay; nhiều tín hiệu gần nhau được gộp thành một lần (0,7 giây). `CashierShell` và `WaiterShell` nghe thêm sự kiện `notification`.
+
+**Kiểm tra:** `mvn compile`, `npm run lint`, `npm run build` đạt. Thử trên `rms_test`: khách đặt bàn trên website → Quản lý và Thu ngân nhận ngay `notification` và `change`, Kho không nhận.
+
+**Cần biết:** phải khởi động lại backend thì mới có endpoint mới. Màn hình bếp không có chuông nên không thay đổi. Việc hỏi lại máy chủ định kỳ vẫn giữ làm dự phòng khi mất kết nối.
+
+## Tài khoản cá nhân chỉ giữ một nơi đăng nhập (27/12/2026, chưa commit)
+
+Ca kiểm thử "Mở 2 thẻ cùng tài khoản Quản lý" yêu cầu: đăng nhập ở trình duyệt mới thì trình duyệt cũ tự đăng xuất. Trước đây không có (đăng nhập chỉ hủy phiên cũ của chính trình duyệt đó). Người dùng chốt phạm vi: **chỉ tài khoản cá nhân**; tài khoản máy dùng chung vẫn đăng nhập cùng lúc trên nhiều máy.
+- **Máy chủ:** `AuthController.login` — tài khoản không phải máy chung (`account.sharedScreen() == false`: Quản lý, Kho, tài khoản riêng của thu ngân / bếp / phục vụ) thì tìm các phiên khác cùng tên đăng nhập (`FindByIndexNameSessionRepository.findByPrincipalName`, cột `SPRING_SESSION.PRINCIPAL_NAME`) và gắn thuộc tính `rms.replacedAt`. Không xóa ngay để phiên cũ còn biết lý do. `ActiveUserFilter` gặp thuộc tính này → hủy phiên, trả 401 "Tài khoản của bạn vừa đăng nhập ở trình duyệt hoặc máy khác nên ở đây đã tự đăng xuất. Nếu không phải bạn, hãy đăng nhập lại và đổi mật khẩu ngay." Không cần migration.
+- **Giao diện:** trình duyệt cũ bị đưa về trang đăng nhập ở thao tác kế tiếp (hoặc trong vòng 1 phút nhờ các truy vấn tự làm mới) kèm lời báo. Mở lại / tải lại trang thì `getMe` (`api/auth.ts`) cũng báo lời đó (mọi lời 401 khác "chưa đăng nhập" — vd. bị khóa); lời báo dùng chung mã `phien-401` với `SessionWatcher` để không hiện trùng.
+- Các thẻ trong **cùng một trình duyệt** dùng chung phiên nên không đẩy nhau; tự đăng xuất khi để yên 15 phút vẫn dùng chung mốc thao tác giữa các thẻ.
+- Kiểm tra: Playwright 13/13 (Quản lý 2 thẻ + trình duyệt mới, Kho tải lại trang, đăng nhập lại đẩy ngược, `khu.thu.ngan` / `khu.bep` hai máy cùng dùng, `linh.tran` tài khoản riêng bị đẩy). Bộ `01-dang-nhap-phan-quyen.mjs` thêm 4 bước. Đã rà các bộ test khác: không bộ nào còn dùng phiên cũ sau khi đăng nhập lại cùng tài khoản cá nhân.

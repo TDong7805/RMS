@@ -1,5 +1,5 @@
 // [05-mo-ban.mjs] A2b, B22–B25: mở bàn, đóng bàn, tự đóng, khách đặt trước đến
-import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay } from '../lib/env.mjs';
+import { BASE, DB, FIXTURES, OUT, UPLOADS, sql, fakeClockIn, fakeClockOut, openAllDay, topUpKitchen } from '../lib/env.mjs';
 openAllDay('05'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
 fakeClockIn(); // thu ngân, bếp phải đã vào ca (V22)
 // Bộ này thử luồng bếp / thu ngân: tắt bắt buộc phục vụ xác nhận đơn (V22; luồng xác nhận thử ở bộ 13).
@@ -25,6 +25,8 @@ const free = floor.tables.find((t) => t.status === 'available' && !t.order && !t
 const T = table(free.code);
 const menu = (await pub(T.token + '/menu')).body;
 const dish = menu.dishes.find((d) => !d.soldOut);
+// Các bộ trước gọi món làm Bếp & quầy cạn dần: bảo đảm món này còn đủ cho các lần gọi bên dưới (KitchenStock, V35).
+topUpKitchen([dish.id], 10);
 
 let info = (await pub(T.token)).body;
 ok(`bàn ${free.code} chưa mở: QR xem được thực đơn, chưa có đơn`, info.order === null && menu.dishes.length > 10, info.order);

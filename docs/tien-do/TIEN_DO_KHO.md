@@ -114,4 +114,4 @@ Mỗi đợt chạy được trọn vẹn: database + API + giao diện.
 ## Còn lại / lưu ý
 - Thông báo trễ hạn chạy theo lịch 8:00 nên chưa thử trực tiếp trên trình duyệt; dữ liệu mẫu có sẵn một thông báo trễ hạn.
 - Giá trị tồn cuối kỳ trong bảng Nhập – xuất – tồn tính theo giá vốn hiện tại (gần đúng khi giá vốn đã đổi sau kỳ xem).
-- Công thức định lượng món do **Bếp** nhập (trang chưa làm). Hiện là dữ liệu mẫu, khu Kho chỉ hiển thị.
+- Công thức định lượng món do **Bếp** nhập ở trang `/bep/cong-thuc` (đã có, xem `TIEN_DO_THU_NGAN_BEP.md`). Khu Kho chỉ hiển thị.

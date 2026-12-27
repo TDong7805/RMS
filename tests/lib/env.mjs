@@ -54,8 +54,9 @@ export function sql(q) {
 }
 
 /**
- * Từ V22, thu ngân / bếp / phục vụ phải đã chấm công vào ca mới làm việc trong ca. Bộ kiểm thử giả lập "đã vào ca" bằng
- * lượt chấm công mở (ghi chú 'Vào ca (kiểm thử)'); gọi fakeClockOut() ở cuối bộ để không ảnh hưởng bộ chấm công – lương.
+ * Giả lập "đã vào ca" bằng lượt chấm công mở (ghi chú 'Vào ca (kiểm thử)'). Chỉ phục vụ bắt buộc vào ca mới được ghi
+ * (WaiterGuard); màn quầy / màn bếp dùng chung không bị chặn (bỏ từ commit 0f6adb8), lượt vào ca của thu ngân còn dùng cho
+ * các bước về người đang trong ca (danh sách người đứng máy). Gọi fakeClockOut() ở cuối bộ để không ảnh hưởng bộ chấm công – lương.
  */
 export function fakeClockIn(roles = ['cashier', 'kitchen']) {
   const list = roles.map((r) => `'${r}'`).join(',');
@@ -67,6 +68,32 @@ export function fakeClockIn(roles = ['cashier', 'kitchen']) {
 
 export function fakeClockOut() {
   sql("DELETE FROM attendances WHERE note = 'Vào ca (kiểm thử)'; SELECT 1");
+}
+
+/**
+ * Từ V35 món chỉ gọi được khi Bếp & quầy còn đủ nguyên liệu (KitchenStock). Các bộ chạy trước gọi món làm tồn ở bếp cạn
+ * dần, nên bộ nào cần gọi một món cụ thể với số lượng nhất định thì gọi hàm này trước: bảo đảm Bếp & quầy đủ cho
+ * `portions` phần mỗi món trong `dishIds`. Ghi qua sổ kho như nghiệp vụ thật (không sửa tồn trực tiếp): thiếu ở kho chính
+ * thì nhập thêm ('import'), rồi chuyển lên bếp ('transfer'). Ghi chú 'Kiểm thử: bổ sung Bếp & quầy'.
+ */
+export function topUpKitchen(dishIds, portions = 20) {
+  const ids = [...new Set(dishIds.map(String))].filter(Boolean);
+  if (!ids.length) return;
+  const rows = sql(`SELECT GROUP_CONCAT(CONCAT_WS(',', i.id, need, i.kitchen_qty, i.stock_qty) SEPARATOR ';') FROM ingredients i
+    JOIN (SELECT ingredient_id, SUM(quantity) * ${Number(portions)} AS need FROM dish_ingredients WHERE dish_id IN (${ids.join(',')}) GROUP BY ingredient_id) n
+      ON n.ingredient_id = i.id`);
+  if (!rows || rows === 'NULL') return;
+  const r3 = (x) => Math.ceil(x * 1000) / 1000;
+  const stmts = [];
+  for (const row of rows.split(';')) {
+    const [id, need, kitchen, stock] = row.split(',').map(Number);
+    if (kitchen >= need) continue;
+    const add = r3(need - kitchen);
+    const main = stock - kitchen;
+    if (main < add) stmts.push(`INSERT INTO stock_transactions (ingredient_id, txn_type, move_type, quantity_change, kitchen_change, reason) VALUES (${id}, 'import', 'adjust', ${r3(add - main).toFixed(3)}, 0, 'Kiểm thử: bổ sung Bếp & quầy')`);
+    stmts.push(`INSERT INTO stock_transactions (ingredient_id, txn_type, move_type, quantity_change, kitchen_change, reason) VALUES (${id}, 'transfer', 'transfer_in', 0, ${add.toFixed(3)}, 'Kiểm thử: bổ sung Bếp & quầy')`);
+  }
+  if (stmts.length) sql(`${stmts.join('; ')}; SELECT 1`);
 }
 
 /** Ngày "yyyy-mm-dd" theo giờ máy (= giờ nhà hàng), lệch n ngày. Không dùng toISOString(): 0–7 giờ sáng nó còn là hôm qua. */

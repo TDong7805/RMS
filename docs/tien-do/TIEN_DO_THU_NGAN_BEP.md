@@ -646,7 +646,7 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
   - Hộp Thu tiền nhắc "Chưa mở ca két" khi thu tiền mặt lúc chưa có ca mở (vẫn cho thu).
 - Cách tính: mỗi khoản thu **tiền mặt** gắn vào ca đang mở (`payments.cash_session_id`, khóa `FOR SHARE` để kết ca chờ khoản thu đang ghi dở).
   - Tiền phải có = tiền đầu ca + tiền mặt đã thu. Số tiền thu là phần áp vào hóa đơn, không tính tiền thối.
-  - Hóa đơn Quản lý hủy (KT-03) coi như đã trả lại tiền khách nên không tính.
+  - Chỉ tính khoản thu của hóa đơn còn "Đã thanh toán". (Trước 19/12/2026 Quản lý hủy được hóa đơn đã thu, KT-03; nay đã gỡ, xem mục cuối.)
   - Lúc kết ca, các con số và từng khoản thu (`payments.cash_counted`) được chốt lại: hủy hóa đơn sau khi kết ca không làm đổi số của ca đã kết.
   - Tiền mặt thu lúc chưa mở ca không vào ca nào; màn kết ca và Quản lý đều thấy tổng "thu ngoài ca".
 - Kết ca có chênh lệch → thông báo cho Quản lý (loại `cash_session`), bấm vào mở tab Kết ca. Mở ca và kết ca đều ghi nhật ký.
@@ -730,6 +730,7 @@ Theo mục B7 của `docs/thiet-ke/QUY_TAC_GIAO_DIEN.md` (bị sót khi làm nh�
 Theo `qa-tests/` (BUG-001…008, 012, 013, 017, 019, 020). Mỗi lỗi có bước kiểm trong `tests/api`.
 - **Chống dò mã dùng chung `common/AttemptGuard`**: giữ chỗ lần thử một cách nguyên tử TRƯỚC khi so bcrypt, nên gửi đồng thời nhiều yêu cầu cũng chỉ tối đa 5 lần được so (trước đây lọt 11–13). Có dọn định kỳ (`@Scheduled`) để bộ nhớ không phình.
   - Đăng nhập (BUG-002, BUG-007): đếm theo cặp (tên đăng nhập, IP): sai 5 lần chặn cặp đó 5 phút; thêm trần theo tên: 20 lần sai từ mọi IP trong 15 phút thì chặn tên đó 15 phút. Người lạ gõ sai không còn khóa được chủ tài khoản ở máy khác. Bộ 01.
+  - Báo số lần còn thử (26/12/2026, chưa commit): đăng nhập sai báo "Còn N lần thử trước khi bị tạm chặn 5 phút" (lấy mức thấp hơn của hai tầng; tầng theo tên chạm trước thì ghi 15 phút), lần thứ 5 báo đã bị chặn. Bộ đếm theo tên gõ vào nên tên không tồn tại cũng ra đúng câu đó, không lộ tài khoản. Mã bàn sai cũng báo "còn N lần thử". PIN thu ngân và mã duyệt đã báo từ trước. Bộ 01, 24.
   - PIN thu ngân, mã duyệt giảm giá (BUG-004): dùng chung `AttemptGuard`. Mở ca két kiểm "đang có ca mở" trước khi kiểm PIN, nên không dò PIN được qua mở ca. Bộ 27, 28.
 - **Mã duyệt trùng (BUG-017)**: đặt mã không còn báo "trùng mã Quản lý khác" vì câu này làm lộ mã của người khác. Nếu hai Quản lý trùng mã thì lúc duyệt trả 409 "nhờ Quản lý đổi mã", không giảm giá. Bộ 27.
 - **Hóa đơn 0 đ (BUG-003)**: Quản lý giảm 100% thì thu ngân bấm **Hoàn tất (0 đ)**, không cần khoản thu (`payments: []`). Đơn đóng, bàn trống. Bộ 27.
@@ -743,3 +744,46 @@ Theo `qa-tests/` (BUG-001…008, 012, 013, 017, 019, 020). Mỗi lỗi có bư�
 - **Sơ đồ thu ngân (BUG-020)**: bàn đã gọi thanh toán thì hiện "Khách gọi thanh toán" trước "Khách nhắn". Tin hệ thống không bị tính là chưa đọc, nhưng tin thật của khách từng che yêu cầu thanh toán.
 - Bộ test: `tests/lib/env.mjs` `sql()` hỏi lại một lần khi câu chỉ đọc trả rỗng, vì `mysql.exe` thỉnh thoảng thoát mã 0 mà stdout rỗng, làm bộ 13 hỏng ngẫu nhiên.
 - Đặc tả Word (17/12/2026, script `tools/bao-cao/cap_nhat_dac_ta.py`): `DacTa_UC_DatMon_Bep_ThuNgan.docx` thêm quy tắc chung "Chống dò mã" (đăng nhập, mã duyệt, PIN, mã bàn), hóa đơn 0 đ (quy tắc tính tiền, UC-TN-08 luồng 2c), mã duyệt trùng (2b3 + quy tắc đặt mã), mã bàn chặn theo máy (UC-KH-03 7f), màn "Đã gửi món!" theo cấu hình xác nhận (UC-KH-03), mở ca kiểm ca đang mở trước PIN (UC-TN-15), "Gọi tính tiền" trước "Khách nhắn" (UC-TN-01, UC-TN-06), phiếu lương cá nhân (UC-NV-03); `CodeUC_QLNH.docx`: xem thực đơn / đặt bàn / hỏi AI (giới hạn tần suất) và mục Website (Đầu trang chủ, video).
+
+## Hóa đơn đã thanh toán không sửa, không hủy (19/12/2026, chưa commit)
+
+Rà soát đặc tả phát hiện mâu thuẫn: đặc tả UC-TN-08 ghi "Thanh toán là bước cuối: hóa đơn đã thanh toán không sửa, không hủy", nhưng code cho Quản lý hủy hóa đơn đã thanh toán (KT-03, tab Hóa đơn ở Xem số liệu). Chủ dự án chốt **làm theo đặc tả**: gỡ chức năng này.
+- **Backend:** bỏ `POST /api/quan-ly/hoa-don/{id}/huy` (`ManagerInvoiceController`) và `InvoiceService.voidPaid`. Gọi lại đường dẫn này nay trả 404.
+  - Các đường khác vẫn chặn hóa đơn đã thanh toán như trước: thu ngân hủy → 409 "Hóa đơn đã thanh toán, không thể hủy"; giảm giá (thu ngân hay Quản lý) → 409; thu lại → 409.
+  - Không đổi CSDL. Hóa đơn cũ đã bị hủy theo KT-03 vẫn giữ trạng thái "Đã hủy"; kết ca vẫn chỉ tính khoản thu của hóa đơn "Đã thanh toán" nên số cũ không đổi.
+- **Giao diện:** tab Hóa đơn ở Xem số liệu bỏ nút "Hủy" và hộp "Hủy hóa đơn …?". Hóa đơn chưa thanh toán vẫn có nút "Giảm giá".
+- **Thu nhầm thì làm gì:** hệ thống không hoàn tiền. Nhà hàng xử lý ngoài hệ thống (trả lại tiền cho khách, ghi chú khi kết ca nếu lệch két). Hoàn tiền một phần vẫn nằm trong "Phát triển sau" của đặc tả.
+- **Test:** bộ 21 thay các bước KT-03 bằng: Quản lý gọi API hủy → 404, máy quầy / tài khoản thu ngân riêng không hủy được, Quản lý giảm giá hóa đơn đã thu → 409, hóa đơn vẫn "Đã thanh toán". Bỏ bước KT-05 "Quản lý hủy hóa đơn → lịch quay về Đã đến". Bộ 25 (kết ca) thay bước hủy hóa đơn trong ca và sau ca bằng kiểm tra tiền phải có / số đã chốt không đổi.
+- **Đặc tả Word (21/12/2026, script `tools/bao-cao/cap_nhat_dac_ta.py`):** giữ câu "hóa đơn đã thanh toán không sửa, không hủy" (UC-TN-08). `CodeUC_QLNH.docx` mục Xem số liệu bỏ câu "Quản lý được hủy hóa đơn đã thu"; `DacTa_UC_DatMon_Bep_ThuNgan.docx` mục Phát triển sau ghi lại "Hoàn tiền / hủy hóa đơn đã thanh toán" (hiện không hủy được, kể cả Quản lý). Kịch bản kiểm thử Word: ca QL-14 đổi thành "không hủy, không sửa".
+
+## Chống gửi món trùng, bỏ tự chọn sẵn người thu tiền (V45, 21/12/2026, chưa commit)
+
+Hai góp ý còn ngỏ trong báo cáo kiểm thử 16/12.
+- **Chống gửi món trùng (V45 `order_submits`):** mạng chập chờn, yêu cầu gửi món đã ghi xong nhưng trình duyệt không nhận được trả lời; khách bấm "Gửi lại" thì bếp nhận hai lượt món giống hệt (tắt bước xác nhận thì món trùng xuống bếp ngay).
+  - Trình duyệt kèm `submitId` (mã ngẫu nhiên, 8–64 ký tự chữ / số / `-` / `_`) mỗi lần gửi giỏ, giữ nguyên khi gửi lại cùng giỏ; giỏ đổi hoặc gửi xong thì tạo mã mới (`newSubmitId`, có dự phòng khi http qua IP LAN không có `crypto.randomUUID`).
+  - `QrOrderingService.send`: khóa bàn, gặp mã đã ghi cho đơn đang mở thì trả đơn hiện tại, không thêm món. Kiểm trước mọi bước khác (giờ phục vụ, món hết…) vì lần đầu có thể đã dùng hết phần cuối. Khóa chính `(order_id, submit_key)` chặn hai yêu cầu đồng thời. Mã gắn theo đơn: lượt khách mới không bị ảnh hưởng.
+  - Áp dụng cho trang gọi món QR và Phục vụ gọi món hộ. Không kèm `submitId` (bản cũ) thì gửi như trước. Mã sai dạng → 422 ô `submitId`.
+  - Test: bộ mới `29-chong-gui-mon-trung.mjs` (gửi lại cùng mã, 5 yêu cầu đồng thời, mã khác, không mã, sai dạng, gửi lại sau khi món ngừng bán, đơn mới).
+- **Người thu tiền ở máy quầy chung (`CashierPick`):** trước đây hộp Thu tiền / Mở ca / Kết ca tự chọn sẵn thu ngân đầu tiên đang trong ca; người bấm không để ý thì tiền ghi cho người khác, kết ca két lệch người. Nay để trống, nút gửi khóa với lời nhắc "Chọn thu ngân đang đứng quầy"; chỉ chọn sẵn khi đúng **một** thu ngân đang trong ca. Máy chủ vẫn bắt buộc chọn (KT-09, bộ 21).
+
+
+## Sửa hộp lịch đặt ở Thu ngân: mở từ thông báo, Xác nhận lưu bàn, khóa bàn ít ghế (27/12/2026, chưa commit)
+
+Người dùng báo 3 lỗi khi xử lý lịch khách đặt qua website ở khu Thu ngân.
+- **Bấm thông báo "Lịch đặt bàn mới" không xem được gì:** đường dẫn của thông báo đặt bàn chỉ có cho Quản lý, nên Thu ngân bấm vào chỉ đánh dấu đã đọc rồi thông báo mất khỏi tab "Chưa đọc". Nay thông báo trỏ `/thu-ngan?lich=<id>`: sơ đồ bàn tải lịch đó qua API mới `GET /api/thu-ngan/reservations/{id}` (lịch ngày khác cũng mở được; `ReservationService.dayItem`) rồi mở hộp lịch đặt.
+- **Chọn bàn rồi bấm "Xác nhận lịch" không lưu bàn:** nút này chỉ đổi trạng thái, bỏ qua mọi thứ vừa sửa. Nay form đã sửa (bàn, giờ, số khách…) thì lưu trước rồi mới xác nhận ("Đã lưu thay đổi và xác nhận lịch"); lỗi ô hiện ngay dưới ô.
+- **Lịch 5 khách vẫn chọn được bàn SV01 4 ghế:** ô Bàn liệt kê mọi bàn của khu, bàn thiếu ghế chỉ ghi "(ít ghế)" (máy chủ vẫn từ chối khi lưu). Nay bàn không đủ chỗ bị khóa, ghi "không đủ chỗ cho N khách" và xếp xuống cuối; bàn đang gắn sẵn vẫn giữ.
+- Test: bộ `17-dat-ban-thu-ngan.mjs` thêm đường dẫn thông báo, GET một lịch, 404, phục vụ bị chặn 403.
+
+## Dải lịch đặt Thu ngân: thanh kéo mở rộng + nút ‹ › đổi khung giờ (27/12/2026, chưa commit)
+
+Người dùng yêu cầu thấy được các lịch bị gom vào "+N" và xem lịch ở khung giờ sau.
+- **Thanh kéo** (`StripResizer` trong `CashierTopStrip.tsx`) nằm giữa dải lịch và sơ đồ bàn: kéo xuống / lên đổi số hàng ô lịch từ 2 đến 6 (bắt theo từng hàng 42px). Lịch trùng giờ xếp thêm hàng thay vì gom "+N"; "Cần làm ngay" hiện thêm việc cho vừa chiều cao. Nhớ trong `localStorage` (`rms-pos-strip-lanes`). Nhấp đúp: chuyển nhanh 2 ↔ 6 hàng. Bàn phím: ↑ ↓ Home End (`role="separator"`). Sơ đồ bàn tự co theo khung còn lại.
+- **Nút ‹ ›** cạnh tiêu đề "Lịch đặt hôm nay": lùi / tiến khung 6 tiếng mỗi lần 3 tiếng (00:00–24:00), hiện khung đang xem (vd. 17:00–23:00); "Bây giờ" quay về khung quanh giờ hiện tại. Khi dời khung: nút lịch phía trước ghi "N lịch trước HH:00" (khung mặc định vẫn là "N lịch quá giờ chưa xử lý"), khung trống ghi "Không có lịch chờ khách trong khung giờ này".
+
+### "Nhờ mở bàn" báo vào chuông thu ngân (27/12/2026, chưa commit)
+- Trước đây khách bấm "Nhờ mở bàn" trên trang QR thì thu ngân chỉ thấy trên sơ đồ ("Cần làm ngay"), chuông không báo.
+- Nay `TableMessageService.sendByCustomer` gửi thêm thông báo loại `service_request` "Bàn {mã} nhờ mở bàn" tới thu ngân (tài khoản màn hình chung). Chuông hiện ngay qua kênh `user:{id}`.
+- Mỗi lượt nhờ chỉ có một thông báo: bấm lại khi chưa ai xem thì bị chặn ("Đã nhờ mở bàn..."). Tin nhắn thường của khách vẫn không vào chuông.
+- Đã thử trên `rms_test`: stream thu ngân nhận `notification` và `change`, danh sách thông báo có "Bàn T01 nhờ mở bàn".
+- Bấm thông báo mở đúng bàn: thông báo trỏ `/thu-ngan?ban=<id>` (`NotificationService.href`, `ref_table = dining_tables`), sơ đồ bàn chọn sẵn bàn đó. Trước đây đường dẫn rỗng nên bấm vào chỉ đánh dấu đã đọc rồi mất (cùng lỗi với thông báo lịch đặt). Bộ 23 có bước kiểm.
