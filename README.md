@@ -52,17 +52,37 @@ Yêu cầu: Node.js 18+, JDK 17+, Maven 3.9+, MySQL 8.0.16+.
 
 1. Tạo `backend/.env.properties` khai báo tài khoản MySQL (xem [backend/README.md](backend/README.md)). File này không đưa lên git.
 2. Lần đầu: `cd frontend && npm install`.
-3. Ở thư mục gốc (PowerShell):
+3. Mở 2 cửa sổ PowerShell:
 
    ```powershell
-   .\dev.ps1              # backend :8080 (CSDL rms_db) + frontend http://localhost:3000
-   .\dev.ps1 -Test        # chạy trên CSDL thử rms_test, không đụng dữ liệu thật
-   .\dev.ps1 -ResetTest   # xóa sạch rms_test rồi chạy lại với dữ liệu mẫu mới
+   cd backend;  mvn spring-boot:run   # cửa sổ 1: backend :8080
+   cd frontend; npm run dev           # cửa sổ 2: frontend http://localhost:3000
    ```
 
-   Hoặc chạy riêng: `cd backend && mvn spring-boot:run`, `cd frontend && npm run dev`.
-
 CSDL và dữ liệu mẫu tự được tạo ở lần chạy đầu.
+
+### Chạy có link công khai (demo, thuyết trình)
+
+Đưa web lên một link `https://....trycloudflare.com` để điện thoại và máy khác vào được (gồm cả quét QR gọi món).
+
+1. Cài cloudflared (một lần): `winget install --id Cloudflare.cloudflared`.
+2. Đóng gói (làm lại mỗi khi sửa code):
+
+   ```powershell
+   cd frontend; npm ci; npm run build
+   cd ..\backend; mvn -Pbundle clean package -DskipTests
+   cd ..
+   ```
+
+3. Chạy ở thư mục gốc:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\run-online.ps1
+   # MySQL 8.0 (tên dịch vụ MySQL80):  ... .\run-online.ps1 -MySqlService MySQL80
+   ```
+
+   Cửa sổ in ra link Website khách và link `/dang-nhap` cho nhân viên. Giữ cửa sổ mở, không gập laptop; **Ctrl+C** để tắt.
+   Link đổi mỗi lần chạy (mã QR của bàn tự dùng link mới). Nhật ký ở `backend/target/demo-*.log`.
 
 ### Tài khoản mẫu
 
