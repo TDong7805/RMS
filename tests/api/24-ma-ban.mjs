@@ -60,7 +60,7 @@ const wrong = pin === '0000' ? '1111' : '0000';
 r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 1 }] });
 ok('gửi món không kèm mã → 403', r.status === 403 && /mã bàn/i.test(r.body?.message), r);
 r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 1 }] }, wrong);
-ok('gửi món sai mã → 403 "chưa đúng"', r.status === 403 && /chưa đúng/.test(r.body?.message), r);
+ok('gửi món sai mã → 403 "chưa đúng", báo còn 4 lần thử', r.status === 403 && /chưa đúng \(còn 4 lần thử\)/.test(r.body?.message), r);
 r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 2, note: 'mã đúng' }] }, pin);
 ok('gửi món đúng mã → 200', r.status === 200 && r.body.items.some((i) => i.note === 'mã đúng'), r);
 const item = r.body.items.find((i) => i.note === 'mã đúng');
@@ -104,7 +104,7 @@ while (wrongs < 5) {
   r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 1 }] }, bad);
   wrongs++;
 }
-ok('lần sai thứ 5 vẫn là 403', r.status === 403, r);
+ok('lần sai thứ 5 vẫn là 403, báo đã sai nhiều lần', r.status === 403 && /sai nhiều lần, vui lòng thử lại sau 10 phút/.test(r.body?.message), r);
 r = await pub(token + '/orders', { items: [{ dishId: dish.id, qty: 1 }] }, pin2);
 ok('sai quá 5 lần: cả mã đúng cũng tạm bị chặn → 429', r.status === 429 && /nhiều lần/.test(r.body?.message), r);
 ok('nhân viên gọi món hộ / thu ngân không bị ảnh hưởng', (await tn.get(`/api/thu-ngan/orders/${order2}`)).status === 200);

@@ -80,7 +80,13 @@ public class QrOrderingService {
     /** Dòng giỏ: món lẻ (dishId) hoặc set (setId + parts; parts trống = các món mặc định của set). qty = số phần / số set. */
     public record CartLine(String dishId, Integer qty, String note, String setId, List<SetPart> parts) {}
 
-    public record SendInput(List<CartLine> items) {}
+    /**
+     * submitId: mã ngẫu nhiên của MỘT lần gửi giỏ (V45). Trình duyệt giữ nguyên mã khi gửi lại cùng giỏ (mạng chập chờn,
+     * không nhận được trả lời): máy chủ gặp lại mã đã ghi của đơn thì không thêm món, chỉ trả đơn hiện tại. Bỏ trống = không chống trùng.
+     */
+    public record SendInput(List<CartLine> items, String submitId) {}
+
+    private static final java.util.regex.Pattern SUBMIT_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{8,64}");
 
     private final JdbcClient jdbc;
     private final OrderCore core;
@@ -385,6 +391,20 @@ public class QrOrderingService {
     }
 
     private OrderView send(TableRow t, SendInput in, boolean staff) {
+        String submitId = in.submitId() == null ? "" : in.submitId().trim();
+        if (!submitId.isEmpty() && !SUBMIT_ID.matcher(submitId).matches()) throw new ValidationException("submitId", "Mã lần gửi không hợp lệ");
+        // V45: gửi lại đúng lần gửi đã ghi → trả đơn hiện tại, không thêm món. Kiểm trước mọi bước khác (giờ phục vụ, món
+        // hết…) vì lần gửi đầu có thể đã dùng hết phần cuối của món. Khóa bàn để hai yêu cầu cùng mã đi lần lượt; câu
+        // kiểm dùng FOR SHARE (đọc bản mới nhất): đọc thường của MySQL lấy ảnh chụp từ trước lúc chờ khóa, sẽ không thấy
+        // mã yêu cầu kia vừa ghi rồi đụng khóa chính.
+        if (!submitId.isEmpty()) {
+            core.lockTable(t.id());
+            Long done = jdbc.sql("""
+                    SELECT o.id FROM order_submits s JOIN orders o ON o.id = s.order_id
+                    WHERE o.table_id = ? AND o.status = 'open' AND s.submit_key = ? FOR SHARE""")
+                .params(t.id(), submitId).query(Long.class).optional().orElse(null);
+            if (done != null) return core.order(done);
+        }
         if (!core.isOpenNow()) throw new BusinessException("Nhà hàng hiện ngoài giờ phục vụ.");
         List<CartLine> lines = com.rms.common.Lists.rows(in.items(), "items");
         if (lines.isEmpty()) throw new ValidationException("items", "Giỏ món đang trống");
@@ -449,6 +469,10 @@ public class QrOrderingService {
         List<Long> inserted = new ArrayList<>();
         int batch = jdbc.sql("SELECT COALESCE(MAX(batch_no), 0) + 1 FROM order_items WHERE order_id = ?").param(orderId)
             .query(Integer.class).single();
+        if (!submitId.isEmpty()) {
+            jdbc.sql("INSERT INTO order_submits (order_id, submit_key, batch_no, created_at) VALUES (?, ?, ?, ?)")
+                .params(orderId, submitId, batch, Times.now()).update();
+        }
         for (Planned p : plan) {
             if (p.set() == null) {
                 Piece c = p.pieces().get(0);

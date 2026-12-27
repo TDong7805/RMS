@@ -441,10 +441,13 @@ public class AttendanceService {
     private static Row mapRow(java.sql.ResultSet rs) throws java.sql.SQLException {
         LocalDateTime in = Db.dateTime(rs, "check_in");
         LocalDateTime out = Db.dateTime(rs, "check_out");
+        // Chưa có giờ ra mà vào chưa quá MAX_SHIFT_HOURS = đang trong ca (cùng quy tắc ClockService.openRecord),
+        // không phải "Thiếu giờ ra" (lỗi NV-02: lượt hôm nay đang làm bị tô đỏ).
+        boolean missingOut = out == null && in.isBefore(Times.now().minusHours(MAX_SHIFT_HOURS));
         return new Row(Ids.str(rs.getLong("id")), Ids.str(rs.getLong("user_id")), rs.getString("full_name"), rs.getString("username"),
             rs.getString("role_name"), rs.getDate("work_date").toLocalDate().toString(), in.toLocalTime().format(HM),
             out == null ? null : out.toLocalTime().format(HM), out != null && !out.toLocalDate().equals(in.toLocalDate()),
-            hours(in, out), rs.getString("source"), Vi.trim(rs.getString("note")), out == null, rs.getBoolean("locked"),
+            hours(in, out), rs.getString("source"), Vi.trim(rs.getString("note")), missingOut, rs.getBoolean("locked"),
             (Integer) rs.getObject("late_minutes", Integer.class), (Integer) rs.getObject("early_minutes", Integer.class),
             rs.getString("check_in_photo") != null, rs.getString("check_out_photo") != null,
             rs.getBigDecimal("check_in_distance") == null ? null : rs.getBigDecimal("check_in_distance").doubleValue(),

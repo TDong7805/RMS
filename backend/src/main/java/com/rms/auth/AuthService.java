@@ -86,16 +86,22 @@ public class AuthService {
         v.throwIfAny();
 
         // Giữ chỗ lần thử TRƯỚC khi so bcrypt: gửi đồng thời nhiều yêu cầu cũng không vượt giới hạn (BUG-002).
-        long blocked = attempts.reserve(username, ip);
-        if (blocked > 0) {
-            throw new BusinessException("Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau " + blocked + " phút.",
+        var ticket = attempts.reserve(username, ip);
+        if (ticket.blocked()) {
+            throw new BusinessException("Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau " + ticket.minutesBlocked() + " phút.",
                 HttpStatus.TOO_MANY_REQUESTS);
         }
 
         Account account = findByUsername(username).orElse(null);
         boolean ok = encoder.matches(password, account != null ? account.passwordHash() : dummyHash) && account != null;
         if (!ok) {
-            throw new BusinessException("Sai tên đăng nhập hoặc mật khẩu.", HttpStatus.UNAUTHORIZED);
+            // Báo số lần còn lại cho người dùng. Bộ đếm tính theo tên gõ vào (có hay không có tài khoản đều đếm như nhau),
+            // nên câu báo không tiết lộ tên đăng nhập nào tồn tại.
+            throw new BusinessException(ticket.left() > 0
+                ? "Sai tên đăng nhập hoặc mật khẩu. Còn " + ticket.left() + " lần thử trước khi bị tạm chặn "
+                    + ticket.lockMinutes() + " phút."
+                : "Sai tên đăng nhập hoặc mật khẩu. Bạn đã nhập sai quá nhiều lần, vui lòng thử lại sau "
+                    + ticket.lockMinutes() + " phút.", HttpStatus.UNAUTHORIZED);
         }
         attempts.succeeded(username, ip);
 

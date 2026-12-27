@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Nếu tài khoản vừa bị khóa, bị xóa, bị đổi vai trò hoặc được quản lý đặt lại mật khẩu → hủy phiên, trả 401,
  * buộc đăng nhập lại.
  * Nhờ vậy khi quản lý khóa một tài khoản, người đó bị đẩy ra ngay ở thao tác kế tiếp.
+ * Phiên bị thay do tài khoản cá nhân vừa đăng nhập ở nơi khác ({@link AuthController#REPLACED_ATTR}) cũng bị hủy, trả 401.
  *
  * Không đánh dấu @Component: nếu là bean Filter, Spring Boot sẽ tự đăng ký thêm vào servlet và filter chạy hai lần.
  * Được gắn vào chuỗi bảo mật trong {@link SecurityConfig}.
@@ -37,6 +38,15 @@ class ActiveUserFilter extends OncePerRequestFilter {
         throws ServletException, IOException {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof AuthUser user) {
+            var current = req.getSession(false);
+            if (current != null && current.getAttribute(AuthController.REPLACED_ATTR) != null) {
+                SecurityContextHolder.clearContext();
+                current.invalidate();
+                JsonErrors.write(res, HttpServletResponse.SC_UNAUTHORIZED,
+                    "Tài khoản của bạn vừa đăng nhập ở trình duyệt hoặc máy khác nên ở đây đã tự đăng xuất. "
+                        + "Nếu không phải bạn, hãy đăng nhập lại và đổi mật khẩu ngay.");
+                return;
+            }
             Row row = jdbc.sql("""
                     SELECT u.status, u.deleted_at IS NOT NULL AS deleted, r.code AS role, u.must_change_password, u.shared_screen
                     FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?

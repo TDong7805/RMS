@@ -75,6 +75,29 @@ public class OrderCore {
         jdbc.sql("SELECT id FROM dining_tables WHERE id = ? FOR UPDATE").param(id).query(Long.class).optional();
     }
 
+    /**
+     * Khóa bàn đang giữ đơn (cùng bàn {@code other} nếu có, theo thứ tự id để tránh khóa chéo) rồi khóa dòng đơn; trả về
+     * id bàn của đơn. Đọc lại bàn của đơn sau khi khóa vì đơn có thể vừa được chuyển bàn trong lúc chờ.
+     * <p>Gọi trong giao dịch {@code READ_COMMITTED}: ở REPEATABLE READ (mặc định MySQL) lần đọc thường đầu tiên chụp ảnh dữ
+     * liệu, nên câu kiểm tra chạy sau khi chờ khóa vẫn đọc ảnh cũ, không thấy hóa đơn / đơn mà giao dịch kia vừa ghi
+     * (hai máy cùng lập hóa đơn ra 2 hóa đơn, cùng chuyển vào một bàn ra 2 đơn mở).
+     */
+    public long lockOrderTable(long orderId, Long other) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            long tableId = jdbc.sql("SELECT table_id FROM orders WHERE id = ?").param(orderId).query(Long.class).optional()
+                .orElseThrow(() -> BusinessException.notFound("Không tìm thấy đơn hàng"));
+            if (other == null || other == tableId) {
+                lockTable(tableId);
+            } else {
+                lockTable(Math.min(tableId, other));
+                lockTable(Math.max(tableId, other));
+            }
+            long now = jdbc.sql("SELECT table_id FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(Long.class).single();
+            if (now == tableId) return tableId;
+        }
+        throw new BusinessException("Đơn vừa được chuyển bàn, vui lòng thử lại");
+    }
+
     /* ------------------------------------------------------------------ Giờ mở cửa */
 
     /** Đang trong giờ phục vụ theo bảng opening_hours (0 = Chủ nhật … 6 = Thứ bảy). */

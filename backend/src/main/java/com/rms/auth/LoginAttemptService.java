@@ -27,17 +27,32 @@ public class LoginAttemptService {
     private final AttemptGuard<String> byUserAndIp = new AttemptGuard<>(MAX_FAILURES, LOCK_TIME, USER_WINDOW);
     private final AttemptGuard<String> byUser = new AttemptGuard<>(USER_MAX_FAILURES, USER_LOCK_TIME, USER_WINDOW);
 
-    /** Giữ chỗ một lần đăng nhập; trả số phút phải chờ (> 0 = bị chặn, không được so mật khẩu). */
-    public long reserve(String username, String ip) {
+    /**
+     * Kết quả giữ chỗ một lần đăng nhập.
+     * {@code minutesBlocked > 0}: đang bị chặn, không được so mật khẩu.
+     * {@code left}: số lần còn được sai nếu lần này sai (lấy mức thấp hơn của hai tầng);
+     * {@code lockMinutes}: số phút sẽ bị chặn khi {@code left} về 0 (tầng nào chạm trước thì theo tầng đó).
+     */
+    public record Ticket(long minutesBlocked, int left, long lockMinutes) {
+        public boolean blocked() {
+            return minutesBlocked > 0;
+        }
+    }
+
+    /** Giữ chỗ một lần đăng nhập (gọi TRƯỚC khi so mật khẩu). */
+    public Ticket reserve(String username, String ip) {
         String pair = username + "|" + ip;
         long pairBlocked = byUserAndIp.minutesBlocked(pair);
-        if (pairBlocked > 0) return pairBlocked;
+        if (pairBlocked > 0) return new Ticket(pairBlocked, 0, 0);
         long userBlocked = byUser.minutesBlocked(username);
-        if (userBlocked > 0) return userBlocked;
+        if (userBlocked > 0) return new Ticket(userBlocked, 0, 0);
         var t = byUserAndIp.reserve(pair);
-        if (t.blocked()) return t.minutesBlocked();
+        if (t.blocked()) return new Ticket(t.minutesBlocked(), 0, 0);
         var u = byUser.reserve(username);
-        return u.blocked() ? u.minutesBlocked() : 0;
+        if (u.blocked()) return new Ticket(u.minutesBlocked(), 0, 0);
+        boolean userFirst = u.left() < t.left();
+        return new Ticket(0, Math.min(t.left(), u.left()),
+            (userFirst ? USER_LOCK_TIME : LOCK_TIME).toMinutes());
     }
 
     public void succeeded(String username, String ip) {

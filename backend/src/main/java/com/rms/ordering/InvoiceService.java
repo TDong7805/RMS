@@ -25,12 +25,15 @@ import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Hóa đơn và thanh toán: lập hóa đơn (UC-TN-07), thu tiền (UC-TN-08), danh sách / in / hủy (UC-TN-09).
  *
  * Hóa đơn: unpaid (Chưa thanh toán) → paid (Đã thanh toán, cuối) | cancelled (Đã hủy, cuối, có lý do).
+ * Thanh toán là bước cuối: hóa đơn đã thanh toán không sửa, không hủy, kể cả Quản lý (đặc tả UC-TN-08). Chỉ hóa đơn
+ * chưa thanh toán mới hủy được (thu ngân, có lý do) hoặc giảm giá được.
  * Một đơn chỉ có một hóa đơn còn hiệu lực (unpaid / paid). Đơn có hóa đơn chưa thanh toán thì bị khóa.
  * Nội dung hóa đơn lấy từ các món không bị hủy của đơn, gộp cùng món cùng đơn giá.
  */
@@ -270,7 +273,7 @@ public class InvoiceService {
             req.map(Request::paymentMethod).orElse(null), blockers(orderId));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable: hai máy cùng lập → chỉ 1 hóa đơn
     public Invoice create(String orderIdText, CreateInput in) {
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
         String company = Vi.collapse(in.vatCompany());
@@ -279,9 +282,7 @@ public class InvoiceService {
         ServiceRequestService.validateTaxCode(company, tax, v, "vatCompany", "vatTaxCode");
         v.throwIfAny();
 
-        long tableId = jdbc.sql("SELECT table_id FROM orders WHERE id = ?").param(orderId).query(Long.class).optional()
-            .orElseThrow(() -> BusinessException.notFound("Không tìm thấy đơn hàng"));
-        core.lockTable(tableId);
+        long tableId = core.lockOrderTable(orderId, null);
         checkOpen(orderId);
         List<String> wait = blockers(orderId);
         if (!wait.isEmpty()) {
@@ -497,45 +498,6 @@ public class InvoiceService {
     /** Số tiền thu ngân được tự giảm (làm tròn xuống đến đồng). */
     long maxCashierDiscount(long subtotal) {
         return InvoiceMath.maxCashierDiscount(subtotal, approvals.cashierMaxPercent());
-    }
-
-    /* ------------------------------------------------------------------ KT-03: Quản lý hủy hóa đơn đã thanh toán */
-
-    /**
-     * Chỉ Quản lý (POST /api/quan-ly/hoa-don/{id}/huy). Hóa đơn chuyển "Đã hủy" (giữ phiếu thu để đối chiếu, không còn tính
-     * doanh thu vì mọi báo cáo chỉ tính hóa đơn đã thanh toán), đơn mở lại và bàn có khách lại để thu ngân lập hóa đơn đúng
-     * rồi thu lại. Bàn đang có khách khác thì không mở lại được.
-     */
-    @Transactional
-    public Invoice voidPaid(String idText, CancelInput in) {
-        String reason = Vi.collapse(in == null ? null : in.reason());
-        if (reason.length() < 5) throw new ValidationException("reason", "Vui lòng nhập lý do hủy (ít nhất 5 ký tự)");
-        if (reason.length() > 300) throw new ValidationException("reason", "Lý do tối đa 300 ký tự");
-        Locked inv = lock(idText);
-        core.lockTable(inv.tableId());
-        if (!"paid".equals(inv.status())) {
-            throw new BusinessException("cancelled".equals(inv.status()) ? "Hóa đơn đã bị hủy" : "Hóa đơn chưa thanh toán — thu ngân tự hủy được");
-        }
-        String orderStatus = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(inv.orderId()).query(String.class).single();
-        if (!"completed".equals(orderStatus)) throw new BusinessException("Đơn của hóa đơn này không ở trạng thái Hoàn tất");
-        var table = core.table(inv.tableId());
-        Optional<Long> other = core.openOrderId(inv.tableId());
-        if (other.isPresent()) {
-            throw new BusinessException("Bàn " + table.code() + " đang có khách khác. Hãy chờ bàn trống (hoặc chuyển khách sang bàn khác) rồi hủy lại.");
-        }
-        LocalDateTime now = Times.now();
-        long user = currentUser.get().id();
-        jdbc.sql("UPDATE invoices SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?")
-            .params(reason, user, now, inv.id()).update();
-        jdbc.sql("UPDATE orders SET status = 'open', closed_at = NULL WHERE id = ?").param(inv.orderId()).update();
-        core.moveReservation(inv.orderId(), "completed", "seated");
-        jdbc.sql("UPDATE dining_tables SET status = 'occupied' WHERE id = ?").param(inv.tableId()).update();
-        audit.log("cashier", "Hủy hóa đơn đã thanh toán", inv.code() + " – " + vnd(inv.total()) + " – bàn " + table.code() + ": " + reason,
-            "invoices", inv.id());
-        notifications.sendToRoles("system", "Hóa đơn " + inv.code() + " (bàn " + table.code() + ") đã bị Quản lý hủy",
-            "Đơn đã mở lại — lập hóa đơn đúng rồi thu lại. Lý do: " + reason, "orders", inv.orderId(), List.of("cashier"));
-        live.publish(LiveEvents.CASHIER, LiveEvents.KITCHEN, LiveEvents.table(inv.tableId()));
-        return get(inv.id());
     }
 
     /* ------------------------------------------------------------------ UC-TN-09: danh sách */

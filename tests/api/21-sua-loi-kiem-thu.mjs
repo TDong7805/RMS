@@ -1,7 +1,7 @@
 // [21-sua-loi-kiem-thu.mjs] Sửa các lỗi mức Cao của đợt kiểm thử (07/12/2026):
 //  KT-01: bếp không hoàn tác món khi bàn đã lập hóa đơn; thu tiền chặn khi đơn còn món chưa xong.
 //  KT-02: nhân viên đã xóa tài khoản vẫn có dòng lương cho giờ đã làm trong kỳ; thu ngân sửa được giờ ra còn thiếu của họ.
-//  KT-03: Quản lý hủy hóa đơn ĐÃ THANH TOÁN (kèm lý do) → đơn mở lại, thu ngân lập hóa đơn đúng rồi thu lại.
+//  KT-03: (đổi 19/12/2026) hóa đơn đã thanh toán là bước cuối, không sửa, không hủy — kể cả Quản lý (đặc tả UC-TN-08).
 // (KT-04 — chặn gửi lại mã khuôn mặt đăng ký — nằm trong 13-phuc-vu-cham-cong.mjs.)
 import { BASE, sql, fakeClockIn, openAllDay } from '../lib/env.mjs';
 openAllDay('21'); // chạy giờ nào cũng gửi món được (trả lại giờ mở cửa khi xong)
@@ -59,38 +59,17 @@ r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/pay`, { cashierId: LIN
 ok('KT-01: món xong hết → thu tiền được', r.status === 200 && r.body.status === 'paid', r);
 
 /* ---------------------------------------------------------------- KT-03 */
-const voidUrl = (id) => `/api/quan-ly/hoa-don/${id}/huy`;
-r = await cashier.post(voidUrl(invA.id), { reason: 'Thu ngân thử hủy' });
-ok('KT-03: màn thu ngân gọi API hủy hóa đơn đã thu → 403', r.status === 403, r);
-r = await tnSelf.post(voidUrl(invA.id), { reason: 'Thu ngân thử hủy' });
-ok('KT-03: tài khoản thu ngân riêng → 403', r.status === 403, r);
-r = await ql.post(voidUrl(invA.id), { reason: 'abc' });
-ok('KT-03: lý do dưới 5 ký tự → 422', r.status === 422 && r.body?.fields?.reason, r);
-
-// Bàn đã có khách mới → không mở lại đơn cũ được.
-r = await cashier.post(`/api/thu-ngan/tables/${A.table}/open`, {});
-const newOrder = sql(`SELECT id FROM orders WHERE table_id=${A.table} AND status='open'`);
-r = await ql.post(voidUrl(invA.id), { reason: 'Thu nhầm hình thức thanh toán' });
-ok('KT-03: bàn đang có khách khác → chặn', r.status === 409 && /đang có khách khác/.test(r.body?.message), r);
-await cashier.post(`/api/thu-ngan/orders/${newOrder}/close`, {});
-
-r = await ql.post(voidUrl(invA.id), { reason: 'Thu nhầm hình thức thanh toán' });
-ok('KT-03: Quản lý hủy hóa đơn đã thanh toán', r.status === 200 && r.body.status === 'cancelled', r);
-ok('KT-03: đơn mở lại, bàn có khách', sql(`SELECT CONCAT(o.status,'/',t.status) FROM orders o JOIN dining_tables t ON t.id=o.table_id WHERE o.id=${A.orderId}`) === 'open/occupied');
-ok('KT-03: thu ngân nhận thông báo', Number(sql(`SELECT COUNT(*) FROM notifications WHERE title LIKE 'Hóa đơn ${invA.code}%'`)) > 0);
-ok('KT-03: ghi nhật ký', Number(sql(`SELECT COUNT(*) FROM audit_logs WHERE action='Hủy hóa đơn đã thanh toán' AND ref_id=${invA.id}`)) === 1);
-const list = (await ql.get(`/api/thu-ngan/invoices?keyword=${invA.code}`)).body;
-ok('KT-03: hóa đơn đã hủy không còn tính vào "đã thu"', list.items.some((x) => x.id === invA.id && x.status === 'cancelled') && list.paidTotal === 0, list);
-r = await ql.post(voidUrl(invA.id), { reason: 'Hủy lần hai thử' });
-ok('KT-03: hủy lại hóa đơn đã hủy → chặn', r.status === 409, r);
-
-r = await cashier.post(`/api/thu-ngan/orders/${A.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' });
-ok('KT-03: thu ngân lập hóa đơn mới cho đơn mở lại', r.status === 200 && r.body.total === invA.total, r);
-const invB = r.body;
-r = await ql.post(voidUrl(invB.id), { reason: 'Hóa đơn chưa thu thử' });
-ok('KT-03: hóa đơn chưa thanh toán → Quản lý không dùng API này', r.status === 409, r);
-r = await cashier.post(`/api/thu-ngan/invoices/${invB.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'transfer', amount: invB.total, transactionRef: 'FT123' }] });
-ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 200 && sql(`SELECT status FROM orders WHERE id=${A.orderId}`) === 'completed', r);
+// Từ 19/12/2026: không ai hủy / sửa được hóa đơn đã thanh toán (API hủy của Quản lý đã gỡ).
+r = await ql.post(`/api/quan-ly/hoa-don/${invA.id}/huy`, { reason: 'Thu nhầm hình thức thanh toán' });
+ok('KT-03: Quản lý không còn API hủy hóa đơn đã thanh toán → 404', r.status === 404, r);
+r = await cashier.post(`/api/thu-ngan/invoices/${invA.id}/cancel`, { reason: 'Thu ngân thử hủy hóa đơn đã thu' });
+ok('KT-03: máy quầy hủy hóa đơn đã thanh toán → 409', r.status === 409 && /đã thanh toán/.test(r.body?.message), r);
+r = await tnSelf.post(`/api/thu-ngan/invoices/${invA.id}/cancel`, { reason: 'Thu ngân thử hủy hóa đơn đã thu' });
+ok('KT-03: tài khoản thu ngân riêng không hủy được', r.status === 403 || r.status === 409, r);
+r = await ql.post(`/api/quan-ly/hoa-don/${invA.id}/giam-gia`, { amount: 1000, reason: 'Thử giảm sau khi đã thu' });
+ok('KT-03: Quản lý giảm giá hóa đơn đã thanh toán → 409', r.status === 409, r);
+ok('KT-03: hóa đơn vẫn "Đã thanh toán", đơn vẫn "Hoàn tất"',
+  sql(`SELECT CONCAT(i.status,'/',o.status) FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.id=${invA.id}`) === 'paid/completed');
 
 /* ---------------------------------------------------------------- KT-02 */
 {
@@ -189,11 +168,6 @@ ok('KT-03: thu lại đúng hình thức → đơn hoàn tất', r.status === 20
   ok('KT-05: thu tiền xong → lịch đặt bàn "Hoàn tất"', sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'completed');
   r = await cashier.post(`/api/thu-ngan/invoices/${inv.id}/discount`, { amount: 0, reason: '' });
   ok('KT-08: hóa đơn đã thanh toán không giảm giá được → 409', r.status === 409, r);
-  r = await ql.post(`/api/quan-ly/hoa-don/${inv.id}/huy`, { reason: 'Thử hủy để mở lại đơn' });
-  ok('KT-05: Quản lý hủy hóa đơn → lịch quay về "Đã đến"', r.status === 200 && sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'seated', r);
-  r = await cashier.post(`/api/thu-ngan/orders/${C.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' });
-  r = await cashier.post(`/api/thu-ngan/invoices/${r.body.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'cash', amount: r.body.total }] });
-  ok('KT-05: thu lại → lịch "Hoàn tất"', r.status === 200 && sql(`SELECT status FROM reservations WHERE id=${resId}`) === 'completed', r);
 
   // KT-05: đóng bàn trống → lịch về "Đã xác nhận"; thu ngân tự đóng lịch kẹt "Đã đến".
   const t2 = freeTable();

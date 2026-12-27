@@ -78,7 +78,12 @@ public class TableCodeGuard {
         if (!java.security.MessageDigest.isEqual(code.getBytes(), expected.getBytes())) {
             add(ipKey, now);
             add(tableKey, now);
-            throw new BusinessException("Mã bàn chưa đúng. Vui lòng kiểm tra lại hoặc hỏi nhân viên.", HttpStatus.FORBIDDEN);
+            // Báo số lần còn được nhập sai trên máy này (theo giới hạn đang áp cho IP: 5, hoặc 1 khi cả bàn bị đoán sai nhiều).
+            int left = Math.max(0, ipLimit - count(ipKey, now));
+            throw new BusinessException(left > 0
+                ? "Mã bàn chưa đúng (còn " + left + " lần thử). Vui lòng kiểm tra lại hoặc hỏi nhân viên."
+                : "Mã bàn chưa đúng. Bạn đã nhập sai nhiều lần, vui lòng thử lại sau " + (WINDOW_MS / 60_000)
+                    + " phút hoặc hỏi nhân viên.", HttpStatus.FORBIDDEN);
         }
         wrong.remove(ipKey);
     }

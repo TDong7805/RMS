@@ -9,7 +9,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { BellRinging, CaretRight, MagnifyingGlass, SlidersHorizontal, X } from '@phosphor-icons/react';
-import { cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, readQrMessages, requestPayment, sendQrMessage, sendQrOrder } from '@/api/ordering';
+import { cancelQrItem, cancelQrRequest, getAssistantIntro, getQrMenu, getQrTable, qrStreamUrl, newSubmitId, readQrMessages, requestPayment, sendQrMessage, sendQrOrder } from '@/api/ordering';
 import {
   CategoryArc,
   DishRow,
@@ -293,6 +293,9 @@ function QrOrderView() {
   const codeGate = useTableCodeGate(token, info.data);
 
   /* ---------------- Gửi đặt món */
+  // V45: một mã cho mỗi giỏ. Mạng chập chờn mà khách bấm "Gửi lại" cùng giỏ thì máy chủ không thêm món lần hai.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- cố ý: giỏ đổi thì đổi mã
+  const submitId = useMemo(() => newSubmitId(), [cart]);
   const send = useMutation({
     mutationFn: () =>
       codeGate.run(() =>
@@ -303,6 +306,7 @@ function QrOrderView() {
               ? { setId: l.setId, qty: l.qty, parts: (l.parts ?? []).map((p) => ({ dishId: p.dishId, qty: p.qty, note: p.note })) }
               : { dishId: l.dishId, qty: l.qty, note: l.note },
           ),
+          submitId,
         ),
       ),
     onSuccess: (o) => {

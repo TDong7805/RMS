@@ -6,9 +6,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * KT-03 — Quản lý hủy hóa đơn ĐÃ THANH TOÁN (thu nhầm, nhầm bàn, khách trả món…):
- * POST /api/quan-ly/hoa-don/{id}/huy   {reason}   lý do 5–300 ký tự; đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại.
- * (/api/** chỉ dành cho Quản lý — SecurityConfig. Hóa đơn chưa thanh toán thì thu ngân tự hủy ở màn thu ngân.)
+ * Việc của Quản lý trên hóa đơn (/api/** chỉ dành cho Quản lý — SecurityConfig):
+ * POST /api/quan-ly/hoa-don/{id}/giam-gia   giảm giá hóa đơn CHƯA thanh toán.
+ * Hóa đơn đã thanh toán là bước cuối: không sửa, không hủy (đặc tả UC-TN-08). API hủy hóa đơn đã thanh toán (KT-03) đã gỡ
+ * ngày 19/12/2026 để đúng đặc tả.
  */
 @RestController
 public class ManagerInvoiceController {
@@ -22,10 +23,5 @@ public class ManagerInvoiceController {
     @PostMapping("/api/quan-ly/hoa-don/{id}/giam-gia")
     public InvoiceService.Invoice discount(@PathVariable String id, @RequestBody InvoiceService.DiscountInput in) {
         return invoices.discount(id, in, true);
-    }
-
-    @PostMapping("/api/quan-ly/hoa-don/{id}/huy")
-    public InvoiceService.Invoice voidPaid(@PathVariable String id, @RequestBody InvoiceService.CancelInput in) {
-        return invoices.voidPaid(id, in);
     }
 }

@@ -14,8 +14,12 @@ export function useCashierPick({ enabled = true, label = 'Thu ngân đứng qu�
   const pinRequired = required && Boolean(q.data?.pinRequired);
   const [cashierId, setCashierId] = useState('');
   const [pin, setPin] = useState('');
+  // Không tự chọn sẵn người đầu tiên đang trong ca: người bấm không để ý thì tiền ghi cho người khác, kết ca két lệch
+  // người (sửa 21/12/2026). Chỉ chọn sẵn khi đúng MỘT thu ngân đang trong ca — không có ai khác để nhầm.
   useEffect(() => {
-    if (enabled && required) setCashierId((cur) => cur || q.data?.items.find((c) => c.onDuty)?.id || '');
+    if (!enabled || !required) return;
+    const onDuty = q.data?.items.filter((c) => c.onDuty) ?? [];
+    setCashierId((cur) => cur || (onDuty.length === 1 ? onDuty[0].id : ''));
   }, [enabled, required, q.data]);
   const chosen = q.data?.items.find((c) => c.id === cashierId);
   const noPin = pinRequired && Boolean(chosen) && !chosen!.hasPin;

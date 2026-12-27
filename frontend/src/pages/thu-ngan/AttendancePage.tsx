@@ -107,7 +107,7 @@ export default function AttendancePage() {
   const shown = items.slice((cur - 1) * PAGE_SIZE, cur * PAGE_SIZE);
   // 3 ô số theo đúng phần đang xem: có chữ trong ô tìm thì tính trên các dòng đã lọc.
   const stats = !d ? null : needle || onlyMissing
-    ? { hours: items.reduce((n, r) => n + r.hours, 0), count: items.length, people: totals.length, missing: items.filter((r) => !r.checkOut).length }
+    ? { hours: items.reduce((n, r) => n + r.hours, 0), count: items.length, people: totals.length, missing: items.filter((r) => r.missingOut).length }
     : { hours: d.totalHours, count: d.items.length, people: d.totals.length, missing: d.missingOutCount };
   return (
     <StaffPortalShell wide crumb="Chấm công nhân viên">
@@ -206,7 +206,7 @@ export default function AttendancePage() {
                               {r.lateMinutes ? <span className="block font-sans text-[12px] font-semibold text-[var(--danger)]">Trễ {r.lateMinutes}′</span> : null}
                             </Td>
                             <Td className="font-mono">
-                              {r.checkOut ? <>{r.checkOut}{r.overnight ? <span className="ml-1 text-[12px] text-[var(--text-muted)]">(+1 ngày)</span> : null}</> : <Badge variant="warning">Thiếu giờ ra</Badge>}
+                              {r.checkOut ? <>{r.checkOut}{r.overnight ? <span className="ml-1 text-[12px] text-[var(--text-muted)]">(+1 ngày)</span> : null}</> : r.missingOut ? <Badge variant="warning">Thiếu giờ ra</Badge> : <span className="font-sans text-[13px] text-[var(--text-muted)]">Đang trong ca</span>}
                               {r.earlyMinutes ? <span className="block font-sans text-[12px] font-semibold text-[var(--warning)]">Về sớm {r.earlyMinutes}′</span> : null}
                             </Td>
                             <Td className="text-right font-mono font-semibold">{hours(r.hours)}</Td>

@@ -5,6 +5,7 @@ import com.rms.common.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +13,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/auth/me               người đang đăng nhập (401 nếu chưa đăng nhập)
  * POST /api/auth/change-password  đổi mật khẩu (bắt buộc ở lần đăng nhập đầu / sau khi được đặt lại)
  * POST /api/auth/logout           đăng xuất
+ *
+ * Tài khoản cá nhân chỉ giữ một nơi đăng nhập (27/12/2026): đăng nhập ở trình duyệt / máy mới thì các phiên khác của
+ * tài khoản bị đánh dấu {@link #REPLACED_ATTR}; {@link ActiveUserFilter} đẩy chúng ra ở request kế tiếp kèm lời báo.
+ * Tài khoản máy dùng chung (khu.thu.ngan, khu.bep…) vẫn đăng nhập cùng lúc trên nhiều máy như trước.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -37,11 +44,17 @@ public class AuthController {
     private final AuthService auth;
     private final AuditService audit;
     private final SecurityContextRepository contextRepository;
+    private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
-    public AuthController(AuthService auth, AuditService audit, SecurityContextRepository contextRepository) {
+    /** Thuộc tính phiên: phiên này đã bị thay bằng một lần đăng nhập ở nơi khác (giá trị = thời điểm). */
+    static final String REPLACED_ATTR = "rms.replacedAt";
+
+    public AuthController(AuthService auth, AuditService audit, SecurityContextRepository contextRepository,
+                          FindByIndexNameSessionRepository<? extends Session> sessions) {
         this.auth = auth;
         this.audit = audit;
         this.contextRepository = contextRepository;
+        this.sessions = sessions;
     }
 
     @PostMapping("/login")
@@ -64,7 +77,19 @@ public class AuthController {
             req.setAttribute(SpringSessionRememberMeServices.REMEMBER_ME_LOGIN_ATTR, Boolean.TRUE);
         }
         auth.recordLogin(account, remember);
+        if (!account.sharedScreen()) replaceOtherSessions(sessions, account.username(), session.getId());
         return auth.toMe(account);
+    }
+
+    /** Đánh dấu mọi phiên khác của tài khoản (không xóa ngay, để phiên cũ còn nhận được lời báo vì sao bị đăng xuất). */
+    private static <S extends Session> void replaceOtherSessions(FindByIndexNameSessionRepository<S> repo, String username,
+                                                                 String keepId) {
+        String at = Instant.now().toString();
+        repo.findByPrincipalName(username).forEach((id, s) -> {
+            if (id.equals(keepId) || s.getAttribute(REPLACED_ATTR) != null) return;
+            s.setAttribute(REPLACED_ATTR, at);
+            repo.save(s);
+        });
     }
 
     @GetMapping("/me")

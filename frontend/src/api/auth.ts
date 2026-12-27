@@ -1,5 +1,9 @@
 import { api } from '@/lib/http';
 import { BusinessError } from '@/lib/common';
+import { toast } from 'sonner';
+
+/** Lời 401 khi đơn giản là chưa đăng nhập / hết phiên — không cần báo. Lời khác (bị khóa, đăng nhập nơi khác…) thì báo. */
+const PLAIN_401 = 'Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.';
 
 /** Vai trò được đăng nhập trang nội bộ (khớp backend com.rms.auth.StaffAreas). */
 export type StaffRole = 'manager' | 'cashier' | 'kitchen' | 'warehouse' | 'waiter';
@@ -45,7 +49,11 @@ export async function getMe(): Promise<AuthUser | null> {
   try {
     return await api.get<AuthUser>('/api/auth/me');
   } catch (error) {
-    if (error instanceof BusinessError && error.status === 401) return null;
+    if (error instanceof BusinessError && error.status === 401) {
+      // Vd. mở lại trang sau khi tài khoản đăng nhập ở trình duyệt khác: nói rõ lý do trên trang đăng nhập.
+      if (error.message && error.message !== PLAIN_401) toast.warning(error.message, { id: 'phien-401', duration: 10000 });
+      return null;
+    }
     throw error;
   }
 }

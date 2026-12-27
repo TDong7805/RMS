@@ -1,6 +1,7 @@
 // [25-ket-ca.mjs] Kết ca, kiểm két (V40, 14/12/2026).
 //  Quầy có một két tiền mặt, mỗi lúc tối đa một ca két mở. Tiền mặt thu trong ca tự gắn vào ca; kết ca đếm tiền,
-//  hệ thống so với tiền phải có (đầu ca + tiền mặt đã thu, bỏ hóa đơn Quản lý đã hủy), lệch thì bắt buộc lý do và báo Quản lý.
+//  hệ thống so với tiền phải có (đầu ca + tiền mặt đã thu), lệch thì bắt buộc lý do và báo Quản lý.
+//  Hóa đơn đã thanh toán không hủy được (từ 19/12/2026), nên tiền đã thu trong ca không bị trừ lại.
 //  Số liệu chụp lại lúc kết ca. Bộ tự kết hết ca mình mở, không để ca nào mở khi xong.
 import { BASE, sql, fakeClockIn, openAllDay } from '../lib/env.mjs';
 openAllDay('25');
@@ -98,18 +99,16 @@ let sales = invA.total + part + invD.total;
 ok('tiền mặt đã thu = đúng các phần tiền mặt (không tính tiền thối)', cur.cashSales === sales && cur.paymentCount === 3, cur);
 ok('tiền phải có = đầu ca + đã thu', cur.expectedCash === 500000 + sales, cur);
 
-/* ---------------- Quản lý hủy hóa đơn đã thu tiền mặt → coi như trả lại tiền khách */
+/* ---------------- Hóa đơn đã thu tiền mặt không hủy được (19/12/2026) → tiền phải có không đổi */
 r = await ql.post(`/api/quan-ly/hoa-don/${invA.id}/huy`, { reason: 'Thu nhầm bàn, trả lại tiền' });
-ok('Quản lý hủy hóa đơn A đã thu tiền mặt', r.status === 200, r);
+ok('Quản lý không hủy được hóa đơn A đã thu (API đã gỡ) → 404', r.status === 404, r);
+r = await tn.post(`/api/thu-ngan/invoices/${invA.id}/cancel`, { reason: 'Thu nhầm bàn, trả lại tiền' });
+ok('máy quầy hủy hóa đơn A đã thu → 409', r.status === 409, r);
 cur = (await tn.get(CS + '/current')).body.session;
-sales -= invA.total;
-ok('hóa đơn bị hủy không còn tính vào tiền phải có', cur.cashSales === sales && cur.expectedCash === 500000 + sales, cur);
+ok('tiền phải có không đổi', cur.cashSales === sales && cur.expectedCash === 500000 + sales, cur);
 r = await tn.get(`${CS}/${s1.id}`);
-ok('chi tiết ca: 3 lần thu tiền mặt, hóa đơn A ghi Đã hủy', r.status === 200 && r.body.payments.length === 3
-  && r.body.payments.find((p) => p.invoiceId === invA.id)?.invoiceStatus === 'cancelled' && r.body.payments.every((p) => p.receivedBy === LINH), r.body);
-// Đơn A mở lại sau khi hủy: thu lại bằng chuyển khoản cho gọn.
-const invA2 = (await tn.post(`/api/thu-ngan/orders/${invA.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' })).body;
-await tn.post(`/api/thu-ngan/invoices/${invA2.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'transfer', amount: invA2.total, transactionRef: 'FT25A' }] });
+ok('chi tiết ca: 3 lần thu tiền mặt, đều Đã thanh toán và được tính', r.status === 200 && r.body.payments.length === 3
+  && r.body.payments.every((p) => p.invoiceStatus === 'paid' && p.counted !== false && p.receivedBy === LINH), r.body);
 
 /* ---------------- Kết ca: lệch */
 const expected1 = 500000 + sales;
@@ -129,14 +128,9 @@ r = await tn.post(`${CS}/${s1.id}/close`, { countedCash: expected1, cashierId: L
 ok('kết lại ca đã kết → 409', r.status === 409, r);
 
 /* ---------------- Số đã chốt không đổi về sau */
-r = await ql.post(`/api/quan-ly/hoa-don/${invD.id}/huy`, { reason: 'Hủy sau khi kết ca để thử' });
-ok('Quản lý hủy hóa đơn D (thu trong ca đã kết)', r.status === 200, r);
 r = await tn.get(`${CS}/${s1.id}`);
 ok('ca đã kết giữ nguyên số đã chốt', r.body.session.expectedCash === expected1 && r.body.session.cashSales === sales, r.body.session);
-ok('chi tiết: hóa đơn A (hủy trước kết ca) không tính, D (hủy sau) vẫn tính', r.body.payments.find((p) => p.invoiceId === invA.id)?.counted === false
-  && r.body.payments.find((p) => p.invoiceId === invD.id)?.counted === true, r.body.payments);
-const invD2 = (await tn.post(`/api/thu-ngan/orders/${invD.orderId}/invoice`, { vatCompany: '', vatTaxCode: '' })).body;
-await tn.post(`/api/thu-ngan/invoices/${invD2.id}/pay`, { cashierId: LINH_ID, payments: [{ method: 'transfer', amount: invD2.total, transactionRef: 'FT25D' }] });
+ok('chi tiết: mọi khoản thu tiền mặt của ca đều được tính', r.body.payments.length === 3 && r.body.payments.every((p) => p.counted === true), r.body.payments);
 
 /* ---------------- Sau khi kết ca */
 r = await tn.get(CS + '/current');

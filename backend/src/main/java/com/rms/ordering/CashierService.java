@@ -24,6 +24,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -298,15 +299,15 @@ public class CashierService {
 
     /** Khóa bàn + đơn; đơn phải đang mở và chưa lập hóa đơn. */
     private OrderHead lockEditable(long orderId) {
-        OrderHead h = head(orderId);
-        core.lockTable(h.tableId());
+        OrderHead h0 = head(orderId);
+        OrderHead h = new OrderHead(h0.id(), h0.code(), core.lockOrderTable(orderId, null));
         String status = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(String.class).single();
         if (!"open".equals(status)) throw new BusinessException("Đơn đã đóng");
         if (core.isLocked(orderId)) throw new BusinessException("Đơn đang chờ thanh toán. Hủy hóa đơn trước nếu cần sửa đơn.");
         return h;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable
     public OrderDetail cancelItem(String itemIdText, CancelInput in) {
         String reason = reason(in);
         long itemId = Ids.parse(itemIdText, "Không tìm thấy món");
@@ -329,7 +330,7 @@ public class CashierService {
         return detail(orderId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable
     public OrderDetail cancelOrder(String orderIdText, CancelInput in) {
         String reason = reason(in);
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
@@ -398,7 +399,7 @@ public class CashierService {
     }
 
     /** Thu ngân đóng bàn chưa gọi món (khách bỏ về / mở nhầm). Bàn đã có món thì phải dùng Hủy đơn kèm lý do. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable
     public OrderDetail closeTable(String orderIdText) {
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
         OrderHead h = lockEditable(orderId);
@@ -460,16 +461,16 @@ public class CashierService {
             .list();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable
     public OrderDetail move(String orderIdText, MoveInput in) {
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
         Long target = Ids.parseOrNull(in.tableId());
         if (target == null) throw new ValidationException("tableId", "Vui lòng chọn bàn đích");
-        OrderHead h = head(orderId);
-        if (target == h.tableId()) throw new ValidationException("tableId", "Bàn đích trùng bàn hiện tại");
-        // Khóa hai bàn theo thứ tự id để tránh khóa chéo.
-        core.lockTable(Math.min(target, h.tableId()));
-        core.lockTable(Math.max(target, h.tableId()));
+        OrderHead h0 = head(orderId);
+        if (target == h0.tableId()) throw new ValidationException("tableId", "Bàn đích trùng bàn hiện tại");
+        // Khóa hai bàn theo thứ tự id để tránh khóa chéo; đọc lại bàn của đơn sau khi khóa.
+        OrderHead h = new OrderHead(h0.id(), h0.code(), core.lockOrderTable(orderId, target));
+        if (target == h.tableId()) throw new BusinessException("Đơn vừa được chuyển sang bàn này");
         String status = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(String.class).single();
         if (!"open".equals(status)) throw new BusinessException("Đơn đã đóng");
         var from = core.table(h.tableId());
@@ -510,15 +511,15 @@ public class CashierService {
      * Ghép bàn: toàn bộ món (kể cả set) của đơn này chuyển sang đơn đang mở của bàn đích, cộng số khách; đơn cũ đóng
      * (ghi chú "Ghép vào đơn …"), bàn cũ trống. Hai đơn đều phải chưa lập hóa đơn. Bếp thấy món theo bàn mới ngay.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED) // xem OrderCore.lockOrderTable
     public OrderDetail merge(String orderIdText, MoveInput in) {
         long orderId = Ids.parse(orderIdText, "Không tìm thấy đơn hàng");
         Long target = Ids.parseOrNull(in.tableId());
         if (target == null) throw new ValidationException("tableId", "Vui lòng chọn bàn ghép vào");
-        OrderHead h = head(orderId);
-        if (target == h.tableId()) throw new ValidationException("tableId", "Bàn ghép vào trùng bàn hiện tại");
-        core.lockTable(Math.min(target, h.tableId()));
-        core.lockTable(Math.max(target, h.tableId()));
+        OrderHead h0 = head(orderId);
+        if (target == h0.tableId()) throw new ValidationException("tableId", "Bàn ghép vào trùng bàn hiện tại");
+        OrderHead h = new OrderHead(h0.id(), h0.code(), core.lockOrderTable(orderId, target));
+        if (target == h.tableId()) throw new BusinessException("Đơn vừa được chuyển sang bàn này");
         String status = jdbc.sql("SELECT status FROM orders WHERE id = ? FOR UPDATE").param(orderId).query(String.class).single();
         if (!"open".equals(status)) throw new BusinessException("Đơn đã đóng");
         if (core.isLocked(orderId)) throw new BusinessException("Đơn đang chờ thanh toán. Hủy hóa đơn trước nếu cần ghép bàn.");

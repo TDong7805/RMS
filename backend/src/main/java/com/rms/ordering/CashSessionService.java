@@ -47,7 +47,7 @@ public class CashSessionService {
     /** Ca đang mở (null nếu chưa mở) + gợi ý tiền đầu ca (số đếm được của ca trước). */
     public record Current(Session session, Long lastCounted, long outsideToday) {}
 
-    /** counted: khoản này có nằm trong tiền phải có không (hóa đơn hủy trước lúc kết ca thì không; hủy sau thì số đã chốt vẫn tính). */
+    /** counted: khoản này có nằm trong tiền phải có không (chỉ hóa đơn còn ở trạng thái Đã thanh toán; dữ liệu cũ có hóa đơn Quản lý hủy trước 19/12/2026 thì không tính). */
     public record CashPayment(String invoiceId, String invoiceCode, String tableCode, long amount, Long cashGiven,
                               String paidAt, String receivedBy, String invoiceStatus, boolean counted) {}
 
@@ -230,7 +230,7 @@ public class CashSessionService {
                 + " — ghi lý do (ít nhất 5 ký tự)");
         }
         LocalDateTime now = Times.now();
-        // Chốt từng khoản thu: hóa đơn Quản lý hủy sau lúc này vẫn nằm trong số đã chốt của ca.
+        // Chốt từng khoản thu lúc kết ca (cột cash_counted). Từ 19/12/2026 hóa đơn đã thanh toán không hủy được nữa nên số này không đổi.
         jdbc.sql("""
                 UPDATE payments p JOIN invoices i ON i.id = p.invoice_id SET p.cash_counted = (i.status = 'paid')
                 WHERE p.cash_session_id = ? AND p.method = 'cash'

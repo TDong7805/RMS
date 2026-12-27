@@ -34,9 +34,10 @@ ok('Chưa đăng nhập /me → 401', r.status === 401);
 r = await anon.req('POST', '/api/auth/login', { username: '', password: '' });
 ok('Bỏ trống → 422 kèm lỗi 2 ô', r.status === 422 && r.data.fields.username && r.data.fields.password, JSON.stringify(r.data.fields));
 r = await anon.req('POST', '/api/auth/login', { username: 'tuan.nguyen', password: 'sai-mat-khau1' });
-ok('Sai mật khẩu → 401 thông báo chung', r.status === 401 && r.data.message === 'Sai tên đăng nhập hoặc mật khẩu.');
+const WRONG_MSG = /^Sai tên đăng nhập hoặc mật khẩu\. Còn 4 lần thử trước khi bị tạm chặn 5 phút\.$/;
+ok('Sai mật khẩu → 401 thông báo chung, báo còn 4 lần thử', r.status === 401 && WRONG_MSG.test(r.data.message), r.data.message);
 r = await anon.req('POST', '/api/auth/login', { username: 'khong.ton.tai', password: 'abc12345' });
-ok('Tên không tồn tại → cùng thông báo', r.status === 401 && r.data.message === 'Sai tên đăng nhập hoặc mật khẩu.');
+ok('Tên không tồn tại → cùng thông báo (không lộ tên nào có thật)', r.status === 401 && WRONG_MSG.test(r.data.message), r.data.message);
 r = await anon.req('POST', '/api/auth/login', { username: 'nam.hoang', password: PW });
 ok('Phục vụ (waiter) đăng nhập được từ V20 → home /phuc-vu', r.status === 200 && r.data.home === '/phuc-vu', r.data);
 
@@ -99,17 +100,39 @@ const before = fx.jar.RMS_SESSION;
 await fx.req('POST', '/api/auth/login', { username: 'hung.pham', password: PW });
 ok('Mỗi lần đăng nhập cấp phiên mới', before && fx.jar.RMS_SESSION && before !== fx.jar.RMS_SESSION);
 
+// 27/12/2026: tài khoản cá nhân chỉ giữ một nơi đăng nhập — đăng nhập ở trình duyệt mới đẩy trình duyệt cũ (kèm lời báo).
+// Tài khoản máy dùng chung (khu.thu.ngan, khu.bep) vẫn đăng nhập cùng lúc trên nhiều máy.
+{
+  const cu = client(), moi = client();
+  await cu.req('POST', '/api/auth/login', { username: 'hung.pham', password: PW });
+  await moi.req('POST', '/api/auth/login', { username: 'hung.pham', password: PW });
+  r = await cu.req('GET', '/api/toi/clock');
+  ok('Tài khoản cá nhân: đăng nhập nơi mới → nơi cũ nhận 401 kèm lời báo "máy khác"', r.status === 401 && /máy khác/.test(r.data?.message ?? ''), r);
+  ok('…và phiên cũ đã hủy hẳn (lần gọi sau vẫn 401)', (await cu.req('GET', '/api/auth/me')).status === 401);
+  ok('Nơi đăng nhập mới dùng bình thường', (await moi.req('GET', '/api/toi/clock')).status === 200);
+  const m1 = client(), m2 = client();
+  await m1.req('POST', '/api/auth/login', { username: 'khu.bep', password: PW });
+  await m2.req('POST', '/api/auth/login', { username: 'khu.bep', password: PW });
+  ok('Tài khoản máy chung (khu.bep): hai màn hình cùng đăng nhập, không đẩy nhau',
+    (await m1.req('GET', '/api/bep/queue')).status === 200 && (await m2.req('GET', '/api/bep/queue')).status === 200);
+  for (const c of [moi, m1, m2]) await c.req('POST', '/api/auth/logout');
+}
+
 // BUG-002 / BUG-007: chống dò mật khẩu theo cặp (tên đăng nhập, IP); lần thử được giữ chỗ trước khi so mật khẩu.
 // Dùng tài khoản tạm để không chặn tài khoản mẫu mà các bộ khác cần. IP giả qua X-Forwarded-For (bộ test gọi từ chính
 // máy chủ — proxy cùng máy được tin).
 const KT = 'kt.do.mk.' + (Date.now() % 100000);
 sql(`INSERT INTO users (username, password_hash, must_change_password, full_name, email, role_id, status)
      SELECT '${KT}', password_hash, 0, 'Thử dò mật khẩu', '${KT}@kiem-thu.local', role_id, 'active' FROM users WHERE username='hung.pham'; SELECT 1`);
-const loginFrom = (ip, password) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
-  body: JSON.stringify({ username: KT, password }) }).then((x) => x.status);
+const loginRes = (ip, password) => fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+  body: JSON.stringify({ username: KT, password }) }).then(async (x) => ({ status: x.status, message: (await x.json().catch(() => ({}))).message ?? '' }));
+const loginFrom = (ip, password) => loginRes(ip, password).then((x) => x.status);
 const wrong5 = [];
-for (let i = 0; i < 5; i++) wrong5.push(await loginFrom('10.1.0.1', 'sai-mat-khau' + i));
-ok('BUG-007: người lạ sai 5 lần từ máy mình → 401 ×5', wrong5.every((x) => x === 401), wrong5.join(','));
+for (let i = 0; i < 5; i++) wrong5.push(await loginRes('10.1.0.1', 'sai-mat-khau' + i));
+ok('BUG-007: người lạ sai 5 lần từ máy mình → 401 ×5', wrong5.every((x) => x.status === 401), wrong5.map((x) => x.status).join(','));
+ok('Mỗi lần sai báo số lần còn lại: 4, 3, 2, 1', [4, 3, 2, 1].every((n, i) => wrong5[i].message.includes(`Còn ${n} lần thử`)),
+  wrong5.map((x) => x.message).join(' / '));
+ok('Lần sai thứ 5 báo đã bị tạm chặn 5 phút', /sai quá nhiều lần, vui lòng thử lại sau 5 phút/.test(wrong5[4].message), wrong5[4].message);
 ok('BUG-007: máy người lạ bị chặn, kể cả mật khẩu đúng → 429', (await loginFrom('10.1.0.1', PW)) === 429);
 ok('BUG-007: chủ tài khoản ở máy khác vẫn đăng nhập được → 200', (await loginFrom('10.1.0.2', PW)) === 200);
 const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => loginFrom('10.1.0.3', 'do-dong-thoi-' + i)));

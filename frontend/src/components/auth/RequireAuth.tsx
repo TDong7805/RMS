@@ -75,7 +75,7 @@ export function SessionWatcher() {
     setUnauthorizedHandler((message) => {
       if (!queryClient.getQueryData(AUTH_KEY)) return;
       setSignedInUser(queryClient, null);
-      toast.warning(message, { duration: 8000 });
+      toast.warning(message, { id: 'phien-401', duration: 8000 });
     });
     return () => setUnauthorizedHandler(null);
   }, [queryClient]);

@@ -59,8 +59,18 @@ export async function getQrOrder(token: string): Promise<OrderView | null> {
 /** Dòng gửi: món lẻ (dishId) hoặc set (setId + parts — món con đã chọn loại / ghi chú). */
 export type SendLine = { dishId?: string; qty: number; note?: string; setId?: string; parts?: { dishId: string; qty: number; note: string }[] };
 
-export function sendQrOrder(token: string, items: SendLine[]): Promise<OrderView> {
-  return qrPost<OrderView>(token, `${qr(token)}/orders`, { items });
+export function sendQrOrder(token: string, items: SendLine[], submitId?: string): Promise<OrderView> {
+  return qrPost<OrderView>(token, `${qr(token)}/orders`, { items, submitId });
+}
+
+/**
+ * Mã của MỘT lần gửi giỏ (V45, chống gửi món trùng). Giữ nguyên khi gửi lại cùng giỏ (mạng chập chờn): máy chủ thấy mã
+ * đã ghi thì không thêm món lần nữa. Giỏ đổi (thêm / bớt món, gửi xong) thì tạo mã mới.
+ */
+export function newSubmitId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  // http qua IP mạng LAN không có crypto.randomUUID
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 /** UC-KH-04: hủy món còn Chờ chế biến. */
@@ -403,6 +413,8 @@ export interface CashierReservationInput {
 
 export const CASHIER_RES_KEY = (date: string) => ['thu-ngan', 'reservations', date] as const;
 export const getCashierReservations = (date: string) => api.get<CashierReservation[]>(tn('reservations'), { date });
+/** Một lịch theo id — mở từ thông báo "Lịch đặt bàn mới" (lịch có thể ở ngày khác). */
+export const getCashierReservation = (id: string) => api.get<CashierReservation>(tn(`reservations/${enc(id)}`));
 export const createCashierReservation = (input: CashierReservationInput & { source: 'phone' | 'walk_in' }) => api.post<{ id: string; code: string }>(tn('reservations'), input);
 export const updateCashierReservation = (id: string, input: CashierReservationInput) => api.put<{ id: string; code: string }>(tn(`reservations/${enc(id)}`), input);
 export const setCashierReservationStatus = (id: string, status: 'confirmed' | 'cancelled' | 'no_show' | 'completed') =>

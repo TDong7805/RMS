@@ -9,7 +9,7 @@ import { BlockError, EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { getWaiterFloor, getWaiterMenu, waiterSendItems, WAITER_KEYS } from '@/api/waiter';
-import type { SendLine } from '@/api/ordering';
+import { newSubmitId, type SendLine } from '@/api/ordering';
 import { WaiterShell } from '@/features/waiter/WaiterShell';
 import { SetDetailScreen } from '@/features/ordering/QrMenuExtras';
 import '@/features/ordering/qr-theme.css';
@@ -107,10 +107,13 @@ export default function WaiterMenuPage() {
   const count = cart.reduce((s, l) => s + l.qty, 0);
 
   const { guard } = useWaiterLock();
+  // V45: một mã cho mỗi giỏ — bấm gửi lại cùng giỏ (mạng chập chờn) không thành hai lượt món.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- cố ý: giỏ đổi thì đổi mã
+  const submitId = useMemo(() => newSubmitId(), [cart]);
   const send = useMutation({
     mutationFn: guard(() => waiterSendItems(tableId!, cart.map<SendLine>((l) => (l.setId
       ? { setId: l.setId, qty: l.qty, parts: l.parts?.map((p) => ({ dishId: p.dishId, qty: p.qty, note: p.note })) }
-      : { dishId: l.dishId, qty: l.qty, note: l.note })))),
+      : { dishId: l.dishId, qty: l.qty, note: l.note })), submitId)),
     onSuccess: () => {
       toast.success(`Đã gửi ${count} món của bàn ${table?.code ?? ''} cho bếp`);
       setCart([]);

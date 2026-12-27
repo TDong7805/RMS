@@ -76,5 +76,6 @@ export const waiterMerge = (orderId: string, tableId: string) => api.post<Cashie
 
 export const getWaiterMenu = () => api.get<QrMenu>(pv('menu'));
 /** Gọi món hộ khách (giỏ món như trang QR). Bàn phải đã mở. */
-export const waiterSendItems = (tableId: string, items: SendLine[]) => api.post<OrderView>(pv(`tables/${enc(tableId)}/items`), { items });
+export const waiterSendItems = (tableId: string, items: SendLine[], submitId?: string) =>
+  api.post<OrderView>(pv(`tables/${enc(tableId)}/items`), { items, submitId });
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, Eye, Lock, Percent } from 'lucide-react';
@@ -10,7 +10,7 @@ import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Skeleton } from '@/components/common/Skeleton';
 import { BlockError, EmptyState } from '@/components/common/EmptyState';
-import { Field, SearchInput, SelectInput, TextArea, TextInput } from '@/components/common/Form';
+import { Field, SearchInput, SelectInput, TextInput } from '@/components/common/Form';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { DataTable, PageHeader, PageTabs, Pagination, TableSkeleton, Td, Th, Toolbar, rowLink } from '@/components/common/PageParts';
 import { getCashSessions, getInvoices } from '@/api/ordering';
@@ -20,14 +20,14 @@ import { getIngredients, WAREHOUSE_PAGE_SIZE } from '@/api/warehouse-ingredients
 import { getPurchaseOrders } from '@/api/warehouse-purchases';
 import { getIssue, getIssues } from '@/api/warehouse-issues';
 import { CancelIssueDialog, IssueCancelInfo } from '@/features/warehouse/IssueCancel';
-import { discountInvoiceAsManager, getCancelledItems, voidPaidInvoice } from '@/api/manager-reports';
+import { discountInvoiceAsManager, getCancelledItems } from '@/api/manager-reports';
 import { useApiMutation } from '@/hooks/use-api-mutation';
 import type { InvoiceRow } from '@/types';
 import { INVOICE_STATUS } from '@/features/ordering/cashierParts';
 import { PAY_METHOD_LABEL } from '@/features/ordering/CashierDialogs';
 import { formatQty, INGREDIENT_GROUPS, ISSUE_REASON, purchaseStatusLabel, PAYMENT_STATUS, STOCK_LEVEL } from '@/features/warehouse/labels';
 import { useDebounced } from '@/hooks/use-debounced';
-import { charHint, formatCurrency, formatNumber } from '@/lib/format';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { formatDateOnly, formatDateTime } from '@/lib/labels';
 import { toDateKey, ValidationError } from '@/lib/common';
@@ -64,7 +64,7 @@ export default function ManagerReportsPage() {
   return (
     <AppShell meta={{ label: 'Xem số liệu', parent: 'Vận hành' }}>
       <div className="min-w-0 space-y-4">
-        <PageHeader title="Xem số liệu" description="Số liệu của quầy và kho. Ở đây Quản lý hủy được hóa đơn đã thu, hủy phiếu xuất và chốt lương; việc sửa khác nhờ người phụ trách." />
+        <PageHeader title="Xem số liệu" description="Số liệu của quầy và kho. Ở đây Quản lý hủy được phiếu xuất và chốt lương (hóa đơn đã thanh toán thì không sửa, không hủy); việc sửa khác nhờ người phụ trách." />
         <PageTabs ariaLabel="Loại số liệu" items={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         {tab === 'invoices' ? <InvoicesTab range={range} bar={bar} /> : null}
         {tab === 'cash' ? <CashTab range={range} bar={bar} /> : null}
@@ -233,8 +233,6 @@ const NARROW_SUB = `${SUB} xl:hidden`;
 /** Giờ phút của một thời điểm, theo giờ máy (cùng cách formatDateTime hiện). */
 const formatTime = (iso: string) => formatDateTime(iso).split(' · ')[0];
 const sameDay = (a: string, b: string | null) => Boolean(b) && formatDateTime(a).split(' · ')[1] === formatDateTime(b ?? a).split(' · ')[1];
-// Nút phụ trong dòng: chữ xám phụ khi chưa rê chuột (không làm mờ cả nút: mờ 60% chỉ còn 2,9:1, audit 09/12).
-const QUIET_ACTION = '[@media(hover:hover)]:text-[var(--text-muted)] group-hover:text-[var(--text-primary)] focus-visible:text-[var(--text-primary)]';
 
 function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
   const [keyword, setKeyword] = useState('');
@@ -242,7 +240,6 @@ function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
   const q = useQuery({ queryKey: ['quan-ly', 'invoices', kw, from, to], queryFn: () => getInvoices({ keyword: kw, from, to }) });
   const d = q.data;
   const { rows, pager } = usePaged(d?.items, `${kw}|${from}|${to}`);
-  const [voiding, setVoiding] = useState<InvoiceRow | null>(null);
   const [discounting, setDiscounting] = useState<InvoiceRow | null>(null);
   return (
     <>
@@ -285,9 +282,8 @@ function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
               </Td>
               <Td className="whitespace-nowrap"><Badge variant={INVOICE_STATUS[r.status].variant}>{INVOICE_STATUS[r.status].label}</Badge></Td>
               <Td className="text-right">
-                {r.status === 'paid' ? (
-                  <Button size="sm" variant="ghost" className={QUIET_ACTION} aria-label={`Hủy hóa đơn ${r.code}`} leadingIcon={<Ban size={14} />} onClick={() => setVoiding(r)}><span className="hidden xl:inline">Hủy</span></Button>
-                ) : r.status === 'unpaid' ? (
+                {/* Hóa đơn đã thanh toán là bước cuối: không sửa, không hủy (đặc tả UC-TN-08). Chỉ hóa đơn chưa thanh toán còn giảm giá được. */}
+                {r.status === 'unpaid' ? (
                   <Button size="sm" variant="ghost" aria-label={`Giảm giá hóa đơn ${r.code}`} leadingIcon={<Percent size={14} />} onClick={() => setDiscounting(r)}><span className="hidden xl:inline">Giảm giá</span></Button>
                 ) : null}
               </Td>
@@ -298,7 +294,6 @@ function InvoicesTab({ range: { from, to }, bar }: RangeProps) {
       </div>
       {pager('hóa đơn')}
     </Panel>
-    {voiding ? <VoidInvoiceDialog invoice={voiding} onClose={() => setVoiding(null)} /> : null}
     {discounting ? <DiscountInvoiceDialog invoice={discounting} onClose={() => setDiscounting(null)} /> : null}
     </>
   );
@@ -360,55 +355,6 @@ function DiscountInvoiceDialog({ invoice, onClose }: { invoice: InvoiceRow; onCl
           />
         </Field>
       </div>
-    </ConfirmDialog>
-  );
-}
-
-/** KT-03: Quản lý hủy hóa đơn đã thanh toán — bắt buộc lý do; đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại. */
-function VoidInvoiceDialog({ invoice, onClose }: { invoice: InvoiceRow; onClose: () => void }) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    setReason('');
-    setError('');
-  }, [invoice.id]);
-  const mutation = useApiMutation(() => voidPaidInvoice(invoice.id, reason), {
-    invalidate: [['quan-ly', 'invoices']],
-    success: () => `Đã hủy hóa đơn ${invoice.code}. Thu ngân đã được báo để thu lại.`,
-    onFieldErrors: (f) => setError(f.reason ?? Object.values(f)[0] ?? ''),
-    onSuccess: onClose,
-  });
-  return (
-    <ConfirmDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={`Hủy hóa đơn ${invoice.code}?`}
-      description={`Hóa đơn ${formatCurrency(invoice.total)} của bàn ${invoice.tableCode} đã thanh toán sẽ chuyển sang "Đã hủy" và không còn tính vào doanh thu. Đơn mở lại để thu ngân lập hóa đơn đúng rồi thu lại. Bàn đang có khách khác thì không hủy được.`}
-      cancelLabel="Đóng"
-      confirmLabel="Hủy hóa đơn"
-      loading={mutation.isPending}
-      onConfirm={() => {
-        if (reason.trim().length < 5) {
-          setError('Vui lòng nhập lý do hủy (ít nhất 5 ký tự)');
-          return;
-        }
-        mutation.mutate(undefined);
-      }}
-    >
-      <Field label="Lý do hủy" htmlFor="inv-void" required error={error} hint={charHint(reason.length, 300)}>
-        <TextArea
-          id="inv-void"
-          rows={2}
-          maxLength={300}
-          value={reason}
-          invalid={Boolean(error)}
-          onChange={(e) => {
-            setReason(e.target.value);
-            setError('');
-          }}
-          placeholder="VD: Thu nhầm hình thức (chuyển khoản ghi thành tiền mặt)"
-        />
-      </Field>
     </ConfirmDialog>
   );
 }

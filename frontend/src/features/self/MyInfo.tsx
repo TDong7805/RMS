@@ -361,7 +361,7 @@ function HistoryTab({ wide }: { wide: boolean }) {
                   <tr key={r.id} className="border-b border-[var(--border)] last:border-b-0">
                     <td className="px-4 py-1.5 font-semibold">{d ? `${weekday(d)} ${dmyOf(r.date).slice(0, 5)}` : r.date}</td>
                     <td className="px-4 py-1.5 font-mono">{r.checkIn}</td>
-                    <td className="px-4 py-1.5 font-mono">{r.checkOut ? `${r.checkOut}${r.overnight ? ' (+1)' : ''}` : r.missingOut ? <span className="font-sans font-semibold text-[var(--danger-text)]">Thiếu giờ ra</span> : '…'}</td>
+                    <td className="px-4 py-1.5 font-mono">{r.checkOut ? `${r.checkOut}${r.overnight ? ' (+1)' : ''}` : r.missingOut ? <span className="font-sans font-semibold text-[var(--danger-text)]">Thiếu giờ ra</span> : <span className="font-sans text-[var(--text-muted)]">Đang trong ca</span>}</td>
                     <td className="px-4 py-1.5 text-right font-mono">{hoursText(r.hours)}</td>
                     <td className="px-4 py-1.5"><LateEarly r={r} />{!r.lateMinutes && !r.earlyMinutes ? <span className="text-[var(--text-muted)]">—</span> : null}</td>
                     <td className="px-4 py-1.5 text-[var(--text-secondary)]">{sourceText(r.source)}{r.note ? <span className="block text-[12px] text-[var(--text-muted)]">{r.note}</span> : null}</td>

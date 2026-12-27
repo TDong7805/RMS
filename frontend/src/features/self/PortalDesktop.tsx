@@ -214,7 +214,7 @@ export function PortalDesktop() {
                 <tr key={r.id} className="border-b border-[var(--border)] last:border-b-0">
                   <td className="px-4 py-2 font-semibold">{weekday(parse(r.date))} {dm(parse(r.date))}</td>
                   <td className="px-4 py-2 font-mono">{r.checkIn}</td>
-                  <td className="px-4 py-2 font-mono">{r.checkOut ?? (r.missingOut ? <span className="font-sans font-semibold text-[var(--danger)]">Thiếu giờ ra</span> : '…')}</td>
+                  <td className="px-4 py-2 font-mono">{r.checkOut ?? (r.missingOut ? <span className="font-sans font-semibold text-[var(--danger)]">Thiếu giờ ra</span> : <span className="font-sans text-[var(--text-muted)]">Đang trong ca</span>)}</td>
                   <td className="px-4 py-2 text-right font-mono">{hoursText(r.hours)}</td>
                   <td className="px-4 py-2"><span className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[12px] font-semibold text-[var(--text-secondary)]">{r.source === 'camera' ? 'Khuôn mặt' : r.source === 'excel' ? 'Từ Excel' : 'Nhập tay'}</span></td>
                 </tr>
