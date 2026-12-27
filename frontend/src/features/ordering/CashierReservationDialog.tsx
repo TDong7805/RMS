@@ -55,12 +55,20 @@ export function CashierReservationDialog({ floor, reservation, open, onClose }: 
   const [confirmCancel, setConfirmCancel] = useState(false);
   const set = (patch: Partial<CashierReservationInput>) => { setForm((f) => ({ ...f, ...patch })); setErrors((e) => { const n = { ...e }; Object.keys(patch).forEach((k) => delete n[k]); return n; }); };
 
-  const tableOptions = useMemo(
-    () => floor.tables.filter((t) => t.areaId === form.areaId && t.status !== 'inactive')
-      .sort((a, b) => a.code.localeCompare(b.code, 'vi', { numeric: true }))
-      .map((t) => ({ value: t.id, label: `${t.code} · ${t.seats} ghế${form.guests && t.seats < form.guests ? ' (ít ghế)' : ''}` })),
-    [floor.tables, form.areaId, form.guests],
-  );
+  // Bàn ít ghế hơn số khách: máy chủ không nhận, nên khóa lại và xếp xuống cuối (trước đây vẫn chọn được, chỉ ghi "(ít ghế)").
+  const tableOptions = useMemo(() => {
+    const short = (seats: number) => Boolean(form.guests && seats < form.guests);
+    return floor.tables.filter((t) => t.areaId === form.areaId && t.status !== 'inactive')
+      .sort((a, b) => Number(short(a.seats)) - Number(short(b.seats)) || a.code.localeCompare(b.code, 'vi', { numeric: true }))
+      .map((t) => ({
+        value: t.id,
+        label: `${t.code} · ${t.seats} ghế${short(t.seats) ? ` — không đủ chỗ cho ${form.guests} khách` : ''}`,
+        disabled: short(t.seats) && t.id !== form.tableId,
+      }));
+  }, [floor.tables, form.areaId, form.guests, form.tableId]);
+  // Form đã sửa so với lúc mở → "Xác nhận lịch" lưu các thay đổi (bàn, giờ…) trước rồi mới xác nhận.
+  const [initial] = useState(() => JSON.stringify(form));
+  const dirty = JSON.stringify(form) !== initial;
   const refresh = () => void qc.invalidateQueries({ queryKey: ['thu-ngan'] });
   const onErr = (e: unknown) => {
     if (e instanceof ValidationError) setErrors(e.fields);
@@ -73,8 +81,11 @@ export function CashierReservationDialog({ floor, reservation, open, onClose }: 
     onError: onErr,
   });
   const status = useMutation({
-    mutationFn: (s: 'confirmed' | 'cancelled' | 'no_show' | 'completed') => setCashierReservationStatus(r!.id, s),
-    onSuccess: (_, s) => { toast.success(s === 'confirmed' ? 'Đã xác nhận lịch' : s === 'cancelled' ? 'Đã hủy lịch' : s === 'completed' ? 'Đã hoàn tất lịch đặt' : 'Đã đánh dấu khách không đến'); refresh(); onClose(); },
+    mutationFn: async (s: 'confirmed' | 'cancelled' | 'no_show' | 'completed') => {
+      if (s === 'confirmed' && dirty) await updateCashierReservation(r!.id, form);
+      return setCashierReservationStatus(r!.id, s);
+    },
+    onSuccess: (_, s) => { toast.success(s === 'confirmed' ? (dirty ? 'Đã lưu thay đổi và xác nhận lịch' : 'Đã xác nhận lịch') : s === 'cancelled' ? 'Đã hủy lịch' : s === 'completed' ? 'Đã hoàn tất lịch đặt' : 'Đã đánh dấu khách không đến'); refresh(); onClose(); },
     onError: onErr,
   });
   const seat = useMutation({

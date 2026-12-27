@@ -103,8 +103,9 @@ const notifCount = (u) => Number(sql(`SELECT COUNT(*) FROM notification_recipien
 const n0 = notifCount('nam.hoang'), n0b = notifCount('phuc.do'), n0q = notifCount('khu.thu.ngan'), n0l = notifCount('linh.tran');
 sql(`UPDATE table_messages SET closed=1 WHERE table_id=${anyFree.id}; SELECT 1`);
 let r = await pub(tokenOf(anyFree.id) + '/messages', { openTable: true });
-ok('chưa ai vào ca: khách nhắn "Nhờ mở bàn" → không đẩy chuông ai cả (thu ngân thấy trên sơ đồ)', r.status === 200
-  && notifCount('nam.hoang') === n0 && notifCount('phuc.do') === n0b && notifCount('khu.thu.ngan') === n0q && notifCount('linh.tran') === n0l,
+// 27/12/2026: "Nhờ mở bàn" báo vào chuông của màn quầy thu ngân dùng chung (không báo tài khoản thu ngân riêng, không báo phục vụ).
+ok('chưa ai vào ca: khách nhắn "Nhờ mở bàn" → chỉ chuông màn quầy thu ngân nhận, phục vụ không nhận', r.status === 200
+  && notifCount('nam.hoang') === n0 && notifCount('phuc.do') === n0b && notifCount('khu.thu.ngan') === n0q + 1 && notifCount('linh.tran') === n0l,
   [r.status, notifCount('nam.hoang') - n0, notifCount('phuc.do') - n0b, notifCount('khu.thu.ngan') - n0q, notifCount('linh.tran') - n0l]);
 ok('phục vụ không còn trang yêu cầu hỗ trợ (V37)', (await pv.get('/api/phuc-vu/requests')).status >= 400);
 sql(`UPDATE table_messages SET closed=1 WHERE table_id=${anyFree.id}; SELECT 1`);

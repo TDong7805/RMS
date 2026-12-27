@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Banknote, Bell, ClipboardList, KeyRound, LayoutGrid, LogOut, Receipt, UserRound, Wallet, WifiOff, X } from 'lucide-react';
 import { CASHIER_STREAM, getCashierFloor } from '@/api/ordering';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
+import { useNotificationLiveEvent } from '@/features/notifications/hooks';
 import { ConfirmDialog } from '@/components/common/Modal';
 import { useLiveEvents } from '@/features/ordering/live';
 import { useAuth, useLogout } from '@/lib/auth';
@@ -52,7 +53,8 @@ export function CashierShell({ children, fill = false, toolbar }: {
   const now = useClock();
   // Dùng chung dữ liệu sơ đồ bàn để hiện số yêu cầu / hóa đơn chưa thu trên tab (tự cập nhật trực tiếp).
   const floor = useQuery({ queryKey: CASHIER_FLOOR_KEY, queryFn: getCashierFloor, refetchInterval: 10_000 });
-  const { connected } = useLiveEvents(CASHIER_STREAM, [CASHIER_FLOOR_KEY, ['thu-ngan']]);
+  const onNotification = useNotificationLiveEvent();
+  const { connected } = useLiveEvents(CASHIER_STREAM, [CASHIER_FLOOR_KEY, ['thu-ngan']], undefined, { notification: onNotification });
   const [menu, setMenu] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const logout = useLogout();
@@ -63,14 +65,16 @@ export function CashierShell({ children, fill = false, toolbar }: {
 
   return (
     <div data-theme="light" className="flex h-dvh flex-col bg-[var(--bg-page)] text-[var(--text-primary)] [color-scheme:light]">
-      <header className="flex h-14 shrink-0 items-center gap-3 bg-[var(--accent)] px-3 text-white xl:gap-4 xl:px-5">
-        <button type="button" aria-label="Thu ngân — về sơ đồ bàn" onClick={() => navigate('/thu-ngan')} className="flex items-center gap-2.5 rounded-[8px] pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-          <span className="grid h-9 w-9 place-items-center rounded-[7px] bg-white text-[13px] font-bold text-[var(--accent)]">RB</span>
-          <span className="hidden text-left leading-tight lg:block">
+      <header className="flex h-14 shrink-0 items-center gap-3 bg-[var(--bar-bg)] shadow-[inset_0_-2px_0_var(--ember)] px-3 text-white xl:gap-4 xl:px-5">
+        {/* Thẻ <a> thường (không dùng router): bấm logo tải lại hẳn trang đầu khu Thu ngân. */}
+        <a href="/thu-ngan" title="Về trang đầu" aria-label="Thu ngân — về sơ đồ bàn" className="flex items-center gap-2.5 rounded-[8px] pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+          <span className="rm-display grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-[linear-gradient(140deg,#b3262e,#7a1419)] text-[16px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_16px_-6px_rgba(226,88,43,0.55)]" aria-hidden>RB</span>
+          {/* Chỉ hiện chữ từ 1280px: ở 1024 khối chữ này đẩy tab "Kết ca" ra ngoài thanh (lỗi TN-01). */}
+          <span className="hidden whitespace-nowrap text-left leading-tight xl:block">
             <span className="block text-[15px] font-bold">Thu ngân</span>
             <span className="block text-[12px] text-[var(--on-accent-muted)]">{now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })}</span>
           </span>
-        </button>
+        </a>
 
         <nav aria-label="Trang thu ngân" className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto xl:ml-3">
           {TABS.map(({ to, label, Icon, end, count }) => {
@@ -84,7 +88,7 @@ export function CashierShell({ children, fill = false, toolbar }: {
                 onClick={() => { if (!active) navigate(to); }}
                 className={cn(
                   'inline-flex h-11 shrink-0 items-center gap-2 rounded-[6px] px-3 text-[14px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
-                  active ? 'bg-white/15 text-white' : 'text-[var(--on-accent-muted)] hover:bg-white/10 hover:text-white',
+                  active ? 'bg-[var(--bar-active)] text-[var(--bar-active-text)] shadow-[inset_0_-2px_0_var(--ember)]' : 'text-[var(--on-accent-muted)] hover:bg-white/10 hover:text-white',
                 )}
               >
                 <Icon size={16} aria-hidden className="hidden xl:block" />

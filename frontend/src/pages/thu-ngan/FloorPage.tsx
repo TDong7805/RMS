@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ArrowRightLeft, ExternalLink, Minus, Plus, Printer, Receipt, Search, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { BlockError } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/common/Skeleton';
-import { CASHIER_RES_KEY, closeTable, getCashierFloor, getCashierOrder, getCashierReservations, getInvoice, openTable, setOrderGuests, type CashierReservation } from '@/api/ordering';
+import { CASHIER_RES_KEY, closeTable, getCashierFloor, getCashierOrder, getCashierReservation, getCashierReservations, getInvoice, openTable, setOrderGuests, type CashierReservation } from '@/api/ordering';
 import { CashierShell, CASHIER_FLOOR_KEY } from '@/features/ordering/CashierShell';
 import { CreateInvoiceDialog, MoveTableDialog, PaymentDialog, printInvoice, printProvisional } from '@/features/ordering/CashierDialogs';
 import { CashierReservationDialog, todayStr } from '@/features/ordering/CashierReservationDialog';
@@ -38,6 +38,16 @@ export default function FloorPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [zoomAdj, setZoomAdj] = useState(0);
   const [resDialog, setResDialog] = useState<{ r: CashierReservation | null } | null>(null);
+  // Bấm thông báo "Lịch đặt bàn mới" → /thu-ngan?lich=<id>: tải lịch đó (có thể ở ngày khác) rồi mở hộp lịch đặt.
+  const [params, setParams] = useSearchParams();
+  const lichId = params.get('lich');
+  const linked = useQuery({ queryKey: ['thu-ngan', 'reservation', lichId], queryFn: () => getCashierReservation(lichId!), enabled: Boolean(lichId), retry: false });
+  useEffect(() => {
+    if (!lichId || linked.isFetching) return;
+    if (linked.data) setResDialog({ r: linked.data });
+    else if (linked.error) toast.error(linked.error instanceof Error ? linked.error.message : 'Không mở được lịch đặt');
+    setParams((p) => { p.delete('lich'); return p; }, { replace: true });
+  }, [lichId, linked.isFetching, linked.data, linked.error, setParams]);
   const [, tick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
@@ -93,6 +103,16 @@ export default function FloorPage() {
     setSelected(t.id);
     if (shown.length === 1 && floorOf(t) !== shown[0].id) setView(floorOf(t));
   };
+  // Bấm thông báo "Bàn … nhờ mở bàn" → /thu-ngan?ban=<id>: chọn bàn đó (mở khung chi tiết để mở bàn / xem tin nhắn).
+  const banId = params.get('ban');
+  const banTable = banId ? f?.tables.find((t) => t.id === banId) : undefined;
+  useEffect(() => {
+    if (!banId || !f) return;
+    if (banTable) pick(banTable);
+    else toast.error('Không tìm thấy bàn trên sơ đồ');
+    setParams((p) => { p.delete('ban'); return p; }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [banId, f]);
   // Không thu nhỏ dưới 60%: dưới mức đó bàn mất chữ trạng thái và nhỏ hơn vùng chạm 44px — sơ đồ cuộn thay vì co (T1).
   const zoom = Math.max(MIN_ZOOM, Math.min(2, +(fit + zoomAdj).toFixed(2))); // #31: phóng to tới 200%
 

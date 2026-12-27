@@ -7,6 +7,7 @@ import com.rms.common.Ids;
 import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
+import com.rms.notification.NotificationService;
 import com.rms.ordering.OrderCore.TableRow;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -22,7 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Mỗi bàn có một khung đang mở (closed = 0). Khách chỉ gõ tự do khi bàn đang mở (có đơn); bàn chưa mở chỉ gửi được
  * dòng "Bàn nhờ mở bàn". Ngay sau tin đầu tiên của khung, nhà hàng tự trả lời. Thanh toán xong / hủy đơn / đóng bàn
- * → đóng khung; chuyển bàn → khung đi theo đơn. Không đẩy vào chuông thông báo: thu ngân thấy "Khách nhắn" trên sơ đồ.
+ * → đóng khung; chuyển bàn → khung đi theo đơn. Tin nhắn thường không đẩy vào chuông (thu ngân thấy "Khách nhắn" trên sơ đồ);
+ * riêng "Nhờ mở bàn" có thêm thông báo ở chuông của thu ngân (27/12/2026) vì khách chưa gọi món được cho tới khi có người mở bàn.
  */
 @Service
 public class TableMessageService {
@@ -51,8 +53,11 @@ public class TableMessageService {
     private final OrderCore core;
     private final LiveEvents live;
     private final CurrentUserService currentUser;
+    private final NotificationService notifications;
 
-    public TableMessageService(JdbcClient jdbc, OrderCore core, LiveEvents live, CurrentUserService currentUser) {
+    public TableMessageService(JdbcClient jdbc, OrderCore core, LiveEvents live, CurrentUserService currentUser,
+                               NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.core = core;
         this.live = live;
@@ -123,6 +128,11 @@ public class TableMessageService {
         boolean replied = jdbc.sql("SELECT COUNT(*) FROM table_messages WHERE table_id = ? AND closed = 0 AND sender = 'auto'")
             .param(t.id()).query(Integer.class).single() > 0;
         if (!replied) insert(t.id(), "auto", AUTO_TEXT, null, null);
+        if (OPEN_TABLE_TEXT.equals(body)) {
+            // Mỗi lượt nhờ chỉ một thông báo: nhờ lại khi chưa ai xem đã bị chặn ở trên ("Đã nhờ mở bàn...").
+            notifications.sendToRoles("service_request", "Bàn " + t.code() + " nhờ mở bàn",
+                "Khách đang chờ tại bàn — mở bàn để khách gọi món", "dining_tables", t.id(), List.of("cashier"));
+        }
         live.publish(LiveEvents.CASHIER, LiveEvents.table(t.id()));
     }
 

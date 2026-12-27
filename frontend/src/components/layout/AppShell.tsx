@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Menu, PanelLeft, PanelLeftClose, Pin, Search, X } from 'lucide-react';
 import { getMenu } from '@/api/menu';
-import { useNotificationsQuery } from '@/features/notifications/hooks';
-import { AREA_LABEL, areaFromPath } from '@/lib/areas';
+import { useNotificationsQuery, useStaffLive } from '@/features/notifications/hooks';
+import { AREA_HOME, AREA_LABEL, areaFromPath } from '@/lib/areas';
 import { cn } from '@/lib/cn';
 import { useUiStore } from '@/lib/ui-store';
 import { CommandPalette } from './CommandPalette';
@@ -129,24 +129,33 @@ export function AppShell({ meta, children }: AppShellProps) {
   const area = areaFromPath(location.pathname);
   const { data: menuData } = useQuery({ queryKey: ['menu', area], queryFn: () => getMenu(area), staleTime: 10 * 60_000 });
   const { data: notificationData } = useNotificationsQuery();
+  useStaffLive(); // thông báo và dữ liệu cập nhật trực tiếp, không cần tải lại trang
   const groups = useMemo(() => menuData?.groups ?? [], [menuData]);
   const unreadCount = notificationData?.unreadCount ?? 0;
 
   const openPeek = () => { window.clearTimeout(leaveTimer.current); setPeek(true); };
   const closePeekSoon = () => { window.clearTimeout(leaveTimer.current); leaveTimer.current = window.setTimeout(() => setPeek(false), 180); };
 
+  // Bấm logo = về trang đầu của khu (Quản lý: /quan-ly, Kho: /kho) và tải lại cả trang, lấy dữ liệu mới nhất.
+  // Dùng thẻ <a> thường (không phải Link của router) để trình duyệt tải lại hẳn; form đang sửa dở vẫn được hỏi trước
+  // (use-unsaved-guard bắt beforeunload).
   const brand = (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[var(--brand)] font-mono text-[14px] font-bold text-[var(--brand-contrast)]" aria-hidden>
+    <a
+      href={AREA_HOME[area]}
+      title="Về trang đầu"
+      aria-label={`Royal Beef — về trang đầu ${AREA_LABEL[area]}`}
+      className="-m-1 flex min-w-0 items-center gap-2.5 rounded-[12px] p-1 text-left transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+    >
+      <span className="rm-display grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(140deg,#b3262e,#7a1419)] text-[17px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_16px_-6px_rgba(226,88,43,0.55)]" aria-hidden>
         RB
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[14.5px] font-bold leading-5 text-[var(--text-primary)]">Royal Beef</span>
-        <span className="block truncate text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        <span className="rm-display block truncate text-[19px] leading-6 text-[var(--text-primary)]">Royal Beef</span>
+        <span className="block truncate text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ember,var(--text-muted))]">
           {AREA_LABEL[area]}
         </span>
       </span>
-    </div>
+    </a>
   );
 
   /** Nút mở menu khi menu đang ẩn: rê chuột = xem nhanh, bấm = ghim (máy tính) / mở (máy tính bảng). Có chấm thông báo. */
@@ -164,12 +173,8 @@ export function AppShell({ meta, children }: AppShellProps) {
         }}
         className="relative grid h-10 w-10 shrink-0 place-items-center rounded-control border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
       >
+        {/* Không hiện số thông báo ở đây: chuông trên thanh đầu trang đã có (tránh hai số trùng nhau). */}
         <PanelLeft size={18} strokeWidth={1.8} />
-        {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--accent)] px-1 font-mono text-[12px] font-bold text-[var(--accent-contrast)] ring-2 ring-[var(--bg-page)]">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        ) : null}
       </button>
   ) : null;
 
@@ -184,7 +189,7 @@ export function AppShell({ meta, children }: AppShellProps) {
       <div className="min-h-screen bg-[var(--bg-page)]">
         {/* Menu ghim cố định (máy tính) */}
         {pinned ? (
-          <aside style={{ width: 'var(--sidebar-w)' }} className="fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--border)] bg-[var(--bg-surface)]">
+          <aside style={{ width: 'var(--sidebar-w)' }} className="rm-dark-zone fixed inset-y-0 left-0 z-40 flex flex-col">
             <div className="flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-4">
               {brand}
               <Tip label={<span>Thu gọn menu <span className="ml-1 opacity-70">[</span></span>}>
@@ -206,14 +211,14 @@ export function AppShell({ meta, children }: AppShellProps) {
         {hidden ? (
           <>
             {!isTablet ? <div aria-hidden onMouseEnter={openPeek} onMouseLeave={closePeekSoon} className="fixed inset-y-0 left-0 z-40 w-2" /> : null}
-            {isTablet && peek ? <div aria-hidden onClick={() => setPeek(false)} className="fixed inset-0 z-[49] bg-[rgba(15,26,20,0.28)]" /> : null}
+            {isTablet && peek ? <div aria-hidden onClick={() => setPeek(false)} className="fixed inset-0 z-[49] bg-[rgba(31,23,20,0.28)]" /> : null}
             <aside
               aria-hidden={!peek}
               onMouseEnter={isTablet ? undefined : openPeek}
               onMouseLeave={isTablet ? undefined : closePeekSoon}
               style={{ width: 'var(--sidebar-w)' }}
               className={cn(
-                'fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-card border border-[var(--border)] bg-[var(--bg-surface)] shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
+                'rm-dark-zone fixed bottom-3 left-3 top-3 z-50 flex flex-col overflow-hidden rounded-card shadow-overlay transition-[transform,opacity] duration-200 ease-smooth',
                 peek ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-[calc(100%+16px)] opacity-0',
               )}
             >
@@ -247,7 +252,7 @@ export function AppShell({ meta, children }: AppShellProps) {
             <div
               aria-hidden={!mobileNavOpen}
               onClick={() => setMobileNavOpen(false)}
-              className={cn('fixed inset-0 z-[70] bg-[rgba(15,26,20,0.42)] transition-opacity duration-200', mobileNavOpen ? 'opacity-100' : 'pointer-events-none opacity-0')}
+              className={cn('fixed inset-0 z-[70] bg-[rgba(31,23,20,0.42)] transition-opacity duration-200', mobileNavOpen ? 'opacity-100' : 'pointer-events-none opacity-0')}
             />
             <aside
               role="dialog"
@@ -255,7 +260,7 @@ export function AppShell({ meta, children }: AppShellProps) {
               aria-label="Menu"
               aria-hidden={!mobileNavOpen}
               className={cn(
-                'fixed inset-y-0 left-0 z-[80] flex w-[min(var(--sidebar-w),86vw)] flex-col border-r border-[var(--border)] bg-[var(--bg-surface)]',
+                'rm-dark-zone fixed inset-y-0 left-0 z-[80] flex w-[min(var(--sidebar-w),86vw)] flex-col',
                 mobileNavOpen ? 'rm-drawer-in' : '-translate-x-full',
               )}
             >
@@ -281,7 +286,6 @@ export function AppShell({ meta, children }: AppShellProps) {
                   className="relative grid h-10 w-10 shrink-0 place-items-center rounded-control border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Menu size={19} strokeWidth={1.9} />
-                  {unreadCount > 0 ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-page)]" aria-hidden /> : null}
                 </button>
               ) : null}
               {menuToggle}

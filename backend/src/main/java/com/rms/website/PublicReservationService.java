@@ -7,6 +7,7 @@ import com.rms.common.Times;
 import com.rms.common.ValidationException;
 import com.rms.common.Vi;
 import com.rms.notification.NotificationService;
+import com.rms.ordering.LiveEvents;
 import com.rms.reservation.ReservationFormConfigService;
 import com.rms.reservation.ReservationFormConfigService.FormConfig;
 import com.rms.reservation.ReservationRules;
@@ -59,10 +60,12 @@ public class PublicReservationService {
     private final NotificationService notifications;
     private final PublicRateLimiter limiter;
     private final ReservationService reservations;
+    private final LiveEvents live;
 
     public PublicReservationService(JdbcClient jdbc, ReservationRules rules, ReservationFormConfigService formConfig,
                                     PublicSiteService site, NotificationService notifications, PublicRateLimiter limiter,
-                                    ReservationService reservations) {
+                                    ReservationService reservations, LiveEvents live) {
+        this.live = live;
         this.reservations = reservations;
         this.jdbc = jdbc;
         this.rules = rules;
@@ -151,6 +154,7 @@ public class PublicReservationService {
             v.customerName() + " · " + phone + " · " + v.guests() + " khách · " + when + " · " + areaName
                 + (v.note().isEmpty() ? "" : " · Ghi chú: " + v.note()),
             "reservations", id, List.of("manager", "cashier"));
+        live.publish(LiveEvents.CASHIER); // lịch mới hiện ngay ở sơ đồ thu ngân, việc của phục vụ, trang Lịch đặt bàn
         return new ReservationResult(code, status, v.customerName(), v.guests(), Times.iso(v.start()), areaName);
     }
 

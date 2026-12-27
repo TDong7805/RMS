@@ -48,6 +48,12 @@ public class CashierReservationController {
         return service.day(d == null ? Times.today() : d);
     }
 
+    /** Một lịch theo id (mở từ thông báo "Lịch đặt bàn mới" — lịch có thể không thuộc hôm nay). */
+    @GetMapping("/api/thu-ngan/reservations/{id}")
+    public DayReservation one(@PathVariable String id) {
+        return service.dayItem(id);
+    }
+
     @PostMapping("/api/thu-ngan/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     public Reservation create(@RequestBody CreateInput in) {

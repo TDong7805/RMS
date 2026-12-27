@@ -99,6 +99,17 @@ r = await fetch(BASE + '/api/public/reservations', { method: 'POST', headers: { 
 const n1 = Number(sql(`SELECT COUNT(*) FROM notification_recipients nr JOIN notifications n ON n.id = nr.notification_id WHERE n.type_code = 'reservation' AND nr.user_id = (SELECT id FROM users WHERE username = 'khu.thu.ngan')`));
 ok('khách đặt qua website → thu ngân nhận thông báo', r.status === 201 && n1 === n0 + 1, [r.status, r.body?.message, n1 - n0]);
 
+/* 27/12/2026: bấm thông báo đặt bàn ở Thu ngân mở thẳng lịch đó (trước đây không có đường dẫn → bấm là mất). */
+{
+  const webId = sql(`SELECT id FROM reservations WHERE code = '${r.body?.code}'`);
+  const note = (await tn.get('/api/notifications')).body?.items?.find((x) => x.title.includes(r.body?.code));
+  ok('thông báo đặt bàn của thu ngân có đường dẫn mở lịch', note?.href === `/thu-ngan?lich=${webId}`, note);
+  const one = await tn.get(`/api/thu-ngan/reservations/${webId}`);
+  ok('GET một lịch theo id (lịch ngày mai) — đủ khu, trạng thái chờ xác nhận', one.status === 200 && one.body.id === webId && one.body.areaName && one.body.status === 'pending', one);
+  ok('GET một lịch không tồn tại → 404', (await tn.get('/api/thu-ngan/reservations/999999999')).status === 404);
+  ok('phục vụ không gọi được API một lịch của thu ngân', (await pv.get(`/api/thu-ngan/reservations/${webId}`)).status === 403);
+}
+
 /* ------------------------------------------------------------------ Lỗi #1: lịch chưa xếp bàn tính vào sức chứa khu */
 {
   const slot = { ...base, customerName: 'KT Đặt bàn Sức chứa', phone: '0909111222', guests: 2, time: '17:00', tableId: '' };

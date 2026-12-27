@@ -6,6 +6,7 @@ import com.rms.common.Db;
 import com.rms.common.Ids;
 import com.rms.common.Times;
 import com.rms.common.Vi;
+import com.rms.ordering.LiveEvents;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,10 +33,12 @@ public class NotificationService {
 
     private final JdbcClient jdbc;
     private final CurrentUserService currentUser;
+    private final LiveEvents live;
 
-    public NotificationService(JdbcClient jdbc, CurrentUserService currentUser) {
+    public NotificationService(JdbcClient jdbc, CurrentUserService currentUser, LiveEvents live) {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
+        this.live = live;
     }
 
     /* ------------------------------------------------------------------ Gửi */
@@ -58,6 +61,8 @@ public class NotificationService {
                 """.formatted(placeholders))
             .params(concat(id, roles))
             .update();
+        live.notifyUsers(jdbc.sql("SELECT user_id FROM notification_recipients WHERE notification_id = ?")
+            .param(id).query(Long.class).list());
     }
 
     /** Gửi riêng cho một tài khoản (vd. người lập phiếu kiểm kê). */
@@ -65,6 +70,7 @@ public class NotificationService {
     public void sendToUser(String type, String title, String content, String refTable, Long refId, long userId) {
         long id = insert(type, title, content, refTable, refId);
         jdbc.sql("INSERT INTO notification_recipients (notification_id, user_id) VALUES (?, ?)").params(id, userId).update();
+        live.notifyUsers(List.of(userId));
     }
 
     private long insert(String type, String title, String content, String refTable, Long refId) {
@@ -134,7 +140,10 @@ public class NotificationService {
             case "ingredients" -> warehouse ? "/kho/nguyen-lieu/" + refId : null;
             case "purchase_orders" -> warehouse ? "/kho/phieu-mua/" + refId : null;
             case "stocktakes" -> warehouse ? "/kho/kiem-ke/" + refId : manager ? "/quan-ly/kiem-ke/" + refId : null;
-            case "reservations" -> manager ? "/quan-ly/dat-ban/lich-su?id=" + refId : null;
+            // "Bàn … nhờ mở bàn" (TableMessageService): sơ đồ bàn chọn sẵn bàn đó.
+            case "dining_tables" -> cashier ? "/thu-ngan?ban=" + refId : null;
+            // Thu ngân: sơ đồ bàn tự mở hộp lịch đặt đó (trước đây null → bấm chỉ đánh dấu đã đọc rồi mất khỏi tab "Chưa đọc").
+            case "reservations" -> manager ? "/quan-ly/dat-ban/lich-su?id=" + refId : cashier ? "/thu-ngan?lich=" + refId : null;
             // Phục vụ: trang "Việc" (gộp đơn chờ xác nhận), cuộn tới đơn đó.
             case "orders" -> cashier ? "/thu-ngan/don/" + refId : waiter ? "/phuc-vu?order=" + refId : null;
             case "service_requests" -> cashier ? "/thu-ngan/yeu-cau?id=" + refId : waiter ? "/phuc-vu/yeu-cau?id=" + refId : null;

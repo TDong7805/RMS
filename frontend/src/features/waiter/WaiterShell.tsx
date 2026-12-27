@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, BookOpen, LayoutGrid, ListChecks, ScanFace, WifiOff } from 'lucide-react';
 import { getConfirmations, getWaiterFloor, WAITER_KEYS, WAITER_STREAM } from '@/api/waiter';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
+import { useNotificationLiveEvent } from '@/features/notifications/hooks';
 import { UserMenu } from '@/components/layout/UserMenu';
 import { beep, unlockAudio, useLiveEvents } from '@/features/ordering/live';
 import { useStaffShell } from '@/lib/staff-shell';
@@ -46,7 +47,9 @@ export function WaiterShell({ children, title, fill = false, onBack, hideTabs = 
   }, [title]);
   const floor = useQuery({ queryKey: WAITER_KEYS.floor, queryFn: getWaiterFloor, refetchInterval: 15_000 });
   const confirms = useQuery({ queryKey: WAITER_KEYS.confirmations, queryFn: getConfirmations, refetchInterval: 15_000 });
+  const onNotification = useNotificationLiveEvent();
   const { connected } = useLiveEvents(WAITER_STREAM, [WAITER_KEYS.all], undefined, {
+    notification: onNotification,
     layout: (data) => {
       let area = '';
       try {
@@ -103,14 +106,14 @@ export function WaiterShell({ children, title, fill = false, onBack, hideTabs = 
 
   return (
     <div data-theme="light" className="flex h-dvh flex-col bg-[var(--bg-page)] text-[var(--text-primary)] [color-scheme:light]">
-      <header className="flex h-14 shrink-0 items-center gap-1 bg-[var(--accent)] pl-1.5 pr-1.5 text-white">
+      <header className="flex h-14 shrink-0 items-center gap-1 bg-[var(--bar-bg)] shadow-[inset_0_-2px_0_var(--ember)] pl-1.5 pr-1.5 text-white">
         {onBack ? (
           <button type="button" aria-label="Quay lại" onClick={onBack} className="grid h-11 w-11 shrink-0 place-items-center rounded-[6px] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
             <ArrowLeft size={20} aria-hidden />
           </button>
         ) : null}
         <div className={cn('min-w-0 flex-1 leading-tight', !onBack && 'pl-2')}>
-          <h1 className="truncate text-[16px] font-extrabold text-white">{title ?? 'Việc'}</h1>
+          <h1 className="rm-display truncate text-[22px] text-white">{title ?? 'Việc'}</h1>
           <p className="flex min-w-0 items-center gap-1.5 text-[12px] text-[var(--on-accent-muted)]">
             {f?.clockedIn ? <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--on-accent-live)]" aria-hidden /> : null}
             <span className="truncate">{f ? `${f.clockedIn ? 'Đã vào ca · ' : ''}${duty}` : ''}</span>

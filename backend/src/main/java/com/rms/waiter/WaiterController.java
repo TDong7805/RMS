@@ -7,6 +7,7 @@ import com.rms.ordering.CashierService.OrderDetail;
 import com.rms.ordering.LiveEvents;
 import com.rms.ordering.OrderCore.OrderView;
 import com.rms.ordering.QrOrderingService;
+import com.rms.common.CurrentUserService;
 import com.rms.common.Ids;
 import com.rms.waiter.WaiterService.WaiterFloor;
 import java.util.List;
@@ -46,9 +47,11 @@ public class WaiterController {
     private final LiveEvents live;
     private final ConfirmService confirms;
     private final WaiterGuard guard;
+    private final CurrentUserService currentUser;
 
     public WaiterController(WaiterService service, CashierService cashier, QrOrderingService ordering,
-                            LiveEvents live, ConfirmService confirms, WaiterGuard guard) {
+                            LiveEvents live, ConfirmService confirms, WaiterGuard guard, CurrentUserService currentUser) {
+        this.currentUser = currentUser;
         this.confirms = confirms;
         this.guard = guard;
         this.service = service;
@@ -132,6 +135,7 @@ public class WaiterController {
 
     @GetMapping(value = "/api/phuc-vu/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
-        return live.subscribe(LiveEvents.WAITER);
+        // Kèm kênh riêng của tài khoản: chuông thông báo cập nhật ngay mà không cần mở thêm kết nối.
+        return live.subscribe(LiveEvents.WAITER, LiveEvents.user(currentUser.get().id()));
     }
 }

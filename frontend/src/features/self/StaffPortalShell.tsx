@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, FileText, HandPlatter, Home, Package, UserRound, Users } from 'lucide-react';
 import { NotificationMenu } from '@/components/layout/NotificationMenu';
 import { UserMenu } from '@/components/layout/UserMenu';
+import { useStaffLive } from '@/features/notifications/hooks';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useStaffShell } from '@/lib/staff-shell';
@@ -40,6 +41,7 @@ export function StaffPortalShell({ children, wide = false, hero, crumb }: {
   crumb?: string;
 }) {
   useStaffShell();
+  useStaffLive(); // thông báo (duyệt nghỉ phép, đổi ca...) hiện ngay, không cần tải lại trang
   const { data: user } = useAuth();
   const { pathname } = useLocation();
   const [params] = useSearchParams();
@@ -59,19 +61,19 @@ export function StaffPortalShell({ children, wide = false, hero, crumb }: {
 
   const topLink = (active: boolean) =>
     cn('inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
-      active ? 'bg-white/15 text-white' : 'text-[var(--on-accent-muted)] hover:bg-white/10 hover:text-white');
+      active ? 'bg-[var(--bar-active)] text-[var(--bar-active-text)]' : 'text-[var(--on-accent-muted)] hover:bg-white/10 hover:text-white');
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
-      <header className="bg-[var(--accent)] text-white">
+      <header className="bg-[var(--bar-bg)] shadow-[inset_0_-2px_0_var(--ember)] text-white">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-2.5 px-3 sm:px-4">
-          <Link to={PORTAL_PATHS.home} className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-[6px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" aria-label="Cổng nhân viên — về Tổng quan">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[7px] bg-white text-[13px] font-bold text-[var(--accent)]" aria-hidden>RB</span>
+          <a href={PORTAL_PATHS.home} title="Về trang đầu" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-[6px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" aria-label="Cổng nhân viên — về Tổng quan">
+            <span className="rm-display grid h-9 w-9 shrink-0 place-items-center rounded-[9px] bg-[linear-gradient(140deg,#b3262e,#7a1419)] text-[16px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_16px_-6px_rgba(226,88,43,0.55)]" aria-hidden>RB</span>
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-[15px] font-bold">Cổng nhân viên</span>
               <span className="block truncate text-[12px] text-[var(--on-accent-muted)]">{user?.roleLabel ?? ''}</span>
             </span>
-          </Link>
+          </a>
           {workArea || office.length ? (
             <nav aria-label="Khu làm việc" className="no-scrollbar ml-3 hidden min-w-0 items-center gap-1 overflow-x-auto md:flex">
               {workArea ? (

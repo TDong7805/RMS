@@ -62,5 +62,13 @@ info = (await pub(token)).body;
 ok('lượt mới: khung tin nhắn trống, chưa gõ được, đủ 30 tin', info.chat.messages.length === 0 && info.chat.canType === false && info.chat.left === 30, info.chat);
 ok('danh sách tin nhắn của thu ngân không còn bàn này', !(await tn.get('/api/thu-ngan/messages')).body.some((x) => x.tableId === String(table)));
 
+/* ---------------- "Nhờ mở bàn" → chuông thu ngân, bấm vào mở đúng bàn trên sơ đồ (27/12/2026) */
+r = await pub(token + '/messages', { openTable: true });
+ok('bàn trống: khách bấm "Nhờ mở bàn"', r.status === 200, r);
+const code = sql(`SELECT code FROM dining_tables WHERE id=${table}`);
+const noti = (await tn.get('/api/notifications')).body.items.find((n) => n.title === `Bàn ${code} nhờ mở bàn`);
+ok('chuông thu ngân có thông báo, bấm vào → /thu-ngan?ban=<id>', noti && noti.href === `/thu-ngan?ban=${table}`, noti);
+sql(`UPDATE table_messages SET closed=1 WHERE table_id=${table}; SELECT 1`);
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

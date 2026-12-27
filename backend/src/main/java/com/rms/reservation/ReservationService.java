@@ -8,6 +8,7 @@ import com.rms.common.Ids;
 import com.rms.common.Paged;
 import com.rms.common.Times;
 import com.rms.common.Vi;
+import com.rms.ordering.LiveEvents;
 import com.rms.reservation.ReservationRules.Candidate;
 import com.rms.reservation.ReservationRules.Original;
 import com.rms.reservation.ReservationRules.Valid;
@@ -54,8 +55,11 @@ public class ReservationService {
     private final ReservationRules rules;
     private final AuditService audit;
     private final CurrentUserService currentUser;
+    private final LiveEvents live;
 
-    public ReservationService(JdbcClient jdbc, ReservationRules rules, AuditService audit, CurrentUserService currentUser) {
+    public ReservationService(JdbcClient jdbc, ReservationRules rules, AuditService audit, CurrentUserService currentUser,
+                              LiveEvents live) {
+        this.live = live;
         this.jdbc = jdbc;
         this.rules = rules;
         this.audit = audit;
@@ -87,23 +91,36 @@ public class ReservationService {
         long id = jdbc.sql("SELECT LAST_INSERT_ID()").query(Long.class).single();
         audit.log("reservation", "Thêm đặt bàn", code + ": " + v.customerName() + " · " + v.guests() + " khách · "
             + Times.hhmm(v.start().toLocalTime()) + (src.equals("phone") ? " (điện thoại)" : " (tại quầy)"), "reservations", id);
+        live.publish(LiveEvents.CASHIER); // sơ đồ / lịch hôm nay của thu ngân, việc của phục vụ, trang Lịch đặt bàn
         return get(Ids.str(id));
     }
 
     /** Lịch đặt của một ngày (giờ sớm nhất trước) cho màn POS — kể cả đã đến / hủy / không đến để thu ngân tra lại. */
     public List<DayReservation> day(LocalDate day) {
-        return jdbc.sql("""
-                SELECT r.id, r.code, r.customer_name, r.phone, r.guests, r.reserved_at, r.area_id, a.name AS area_name, r.table_id,
-                       t.code AS table_code, r.note, r.status, r.source
-                FROM reservations r JOIN areas a ON a.id = r.area_id LEFT JOIN dining_tables t ON t.id = r.table_id
-                WHERE r.reserved_at >= ? AND r.reserved_at < ? ORDER BY r.reserved_at, r.id
-                """)
+        return jdbc.sql(DAY_SELECT + " WHERE r.reserved_at >= ? AND r.reserved_at < ? ORDER BY r.reserved_at, r.id")
             .params(day.atStartOfDay(), day.plusDays(1).atStartOfDay())
-            .query((rs, n) -> new DayReservation(Ids.str(rs.getLong("id")), rs.getString("code"), rs.getString("customer_name"),
-                rs.getString("phone"), rs.getInt("guests"), Times.iso(Db.dateTime(rs, "reserved_at")), Ids.str(rs.getLong("area_id")),
-                rs.getString("area_name"), Ids.str(rs.getObject("table_id", Long.class)), rs.getString("table_code"),
-                rs.getString("note") == null ? "" : rs.getString("note"), rs.getString("status"), rs.getString("source")))
+            .query(ReservationService::mapDay)
             .list();
+    }
+
+    /** Một lịch (cùng dạng với lịch trong ngày) — thu ngân bấm thông báo "Lịch đặt bàn mới" thì mở thẳng lịch này. */
+    public DayReservation dayItem(String idStr) {
+        long id = Ids.parse(idStr, "Không tìm thấy lịch đặt");
+        return jdbc.sql(DAY_SELECT + " WHERE r.id = ?").param(id).query(ReservationService::mapDay).optional()
+            .orElseThrow(() -> BusinessException.notFound("Không tìm thấy lịch đặt"));
+    }
+
+    private static final String DAY_SELECT = """
+        SELECT r.id, r.code, r.customer_name, r.phone, r.guests, r.reserved_at, r.area_id, a.name AS area_name, r.table_id,
+               t.code AS table_code, r.note, r.status, r.source
+        FROM reservations r JOIN areas a ON a.id = r.area_id LEFT JOIN dining_tables t ON t.id = r.table_id
+        """;
+
+    private static DayReservation mapDay(ResultSet rs, int n) throws SQLException {
+        return new DayReservation(Ids.str(rs.getLong("id")), rs.getString("code"), rs.getString("customer_name"),
+            rs.getString("phone"), rs.getInt("guests"), Times.iso(Db.dateTime(rs, "reserved_at")), Ids.str(rs.getLong("area_id")),
+            rs.getString("area_name"), Ids.str(rs.getObject("table_id", Long.class)), rs.getString("table_code"),
+            rs.getString("note") == null ? "" : rs.getString("note"), rs.getString("status"), rs.getString("source"));
     }
 
     private static final String SELECT = """
@@ -201,6 +218,7 @@ public class ReservationService {
         if (!original.note().equals(updated.note())) changes.add("ghi chú");
         audit.log("reservation", "Cập nhật đặt bàn",
             updated.code() + ": " + (changes.isEmpty() ? "không đổi nội dung" : String.join(", ", changes)), "reservations", id);
+        live.publish(LiveEvents.CASHIER);
         return updated;
     }
 
@@ -213,6 +231,7 @@ public class ReservationService {
         jdbc.sql("UPDATE reservations SET status = ? WHERE id = ?").params(status, id).update();
         audit.log("reservation", "Đổi trạng thái đặt bàn",
             original.code() + ": " + STATUS_LABEL.get(original.status()) + " → " + STATUS_LABEL.get(status), "reservations", id);
+        live.publish(LiveEvents.CASHIER);
         return get(idStr);
     }
 

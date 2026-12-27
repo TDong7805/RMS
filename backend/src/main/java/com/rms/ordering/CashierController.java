@@ -1,5 +1,6 @@
 package com.rms.ordering;
 
+import com.rms.common.CurrentUserService;
 import com.rms.ordering.CashierService.CancelInput;
 import com.rms.ordering.CashierService.Floor;
 import com.rms.ordering.CashierService.IdsInput;
@@ -52,10 +53,12 @@ public class CashierController {
     private final ServiceRequestService requests;
     private final LiveEvents live;
     private final TableMessageService messages;
+    private final CurrentUserService currentUser;
 
     public CashierController(CashierService service, InvoiceService invoices, ServiceRequestService requests, LiveEvents live,
-                             TableMessageService messages) {
+                             TableMessageService messages, CurrentUserService currentUser) {
         this.messages = messages;
+        this.currentUser = currentUser;
         this.service = service;
         this.invoices = invoices;
         this.requests = requests;
@@ -191,6 +194,7 @@ public class CashierController {
 
     @GetMapping(value = "/api/thu-ngan/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
-        return live.subscribe(LiveEvents.CASHIER);
+        // Kèm kênh riêng của tài khoản: chuông thông báo cập nhật ngay mà không cần mở thêm kết nối.
+        return live.subscribe(LiveEvents.CASHIER, LiveEvents.user(currentUser.get().id()));
     }
 }
