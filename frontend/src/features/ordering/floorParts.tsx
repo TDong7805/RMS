@@ -419,7 +419,7 @@ export function TableShape({ t, zoom, selected, onClick, simple = false }: { t: 
           />
         ))}
         <span
-          className={cn('absolute inset-0 grid place-items-center shadow-[0_4px_10px_rgba(15,26,20,0.12)]', st === 'calling' && 'pos-call', selected && 'ring-[3px] ring-[var(--text-primary)] ring-offset-2')}
+          className={cn('absolute inset-0 grid place-items-center shadow-[0_4px_10px_rgba(31,23,20,0.12)]', st === 'calling' && 'pos-call', selected && 'ring-[3px] ring-[var(--text-primary)] ring-offset-2')}
           style={{
             background: st === 'inactive' ? `repeating-linear-gradient(135deg, ${s.bg} 0 6px, #b8bec6 6px 12px)` : s.bg,
             color: s.fg,

@@ -36,7 +36,7 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(15,26,20,0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(31,23,20,0.45)] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           onOpenAutoFocus={(e) => {
             returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;

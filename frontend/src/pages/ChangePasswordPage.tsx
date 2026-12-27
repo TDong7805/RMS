@@ -75,7 +75,7 @@ export default function ChangePasswordPage() {
         <span className="grid h-12 w-12 place-items-center rounded-item bg-[var(--accent-soft)] text-[var(--accent)]">
           <KeyRound size={22} strokeWidth={1.75} aria-hidden />
         </span>
-        <h1 className="mt-4 text-[26px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Đổi mật khẩu</h1>
+        <h1 className="rm-display mt-4 text-[38px] text-[var(--text-primary)]">Đổi mật khẩu</h1>
         <p className="mt-1.5 text-[14.5px] text-[var(--text-secondary)]">
           {user ? (
             <>

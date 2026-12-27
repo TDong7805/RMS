@@ -81,7 +81,7 @@ export default function WaiterJobsPage() {
                         return (
                           <li key={i.id} className="flex gap-2">
                             <span className="min-w-0 flex-1"><b className="tabular-nums text-[var(--text-primary)]">{i.qty}×</b> {i.dishName}{i.note ? ` · ${i.note}` : ''}</span>
-                            <span className={cn('shrink-0 tabular-nums', m >= READY_LATE_MIN && 'font-bold text-[var(--danger-text)]')}>{m >= READY_LATE_MIN ? `chờ lâu ${m}′` : `xong ${m}′`}</span>
+                            <span className={cn('shrink-0 tabular-nums', m >= READY_LATE_MIN && 'font-bold text-[var(--danger-text)]')}>{m >= READY_LATE_MIN ? `chờ lâu ${m} phút` : `xong ${m} phút`}</span>
                           </li>
                         );
                       })}

@@ -74,7 +74,7 @@ export function NotificationsPage() {
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
+            <h1 className="rm-display truncate text-[32px] text-[var(--text-primary)] sm:text-[40px]">
               Thông báo
             </h1>
             <p className="mt-1 text-[14px] text-[var(--text-secondary)]">

@@ -1,4 +1,11 @@
 @import './tokens.css';
+/* Chữ tiêu đề khu nhân viên (Barlow Condensed đứng đậm, cùng chữ tiêu đề website khách) — tự lưu trong dự án, có dấu tiếng Việt. */
+@import '@fontsource/barlow-condensed/vietnamese-700.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-ext-700.css';
+@import '@fontsource/barlow-condensed/vietnamese-800.css';
+@import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource/barlow-condensed/latin-ext-800.css';
 
 @tailwind base;
 @tailwind components;
@@ -113,14 +120,67 @@
   }
 }
 
-/* Mảng gradient bên phải trang đăng nhập: các vệt màu mềm theo màu chính, tự đổi theo giao diện sáng/tối. */
-/* Mảng phải trang đăng nhập: nền sáng có vệt màu loang tông chàm (khu nhân viên luôn nền sáng). */
+/* Tiêu đề kiểu bảng hiệu steakhouse: chữ đứng đậm, viết hoa (tiêu đề trang, số liệu lớn). */
+.rm-display {
+  font-family: var(--font-display, var(--font-sans));
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.02;
+}
+.rm-display-num {
+  font-family: var(--font-display, var(--font-sans));
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* Vạch cam lửa nhỏ trước tiêu đề trang */
+.rm-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ember-text, var(--accent));
+}
+.rm-kicker::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ember, var(--accent));
+}
+
+/* Mảng phải trang đăng nhập: nền than, ánh lửa loang từ góc, vân lưới mờ (đồng bộ website khách). */
 .rm-auth-hero {
   background:
-    radial-gradient(60% 55% at 80% 18%, rgba(99, 118, 214, 0.38) 0%, transparent 70%),
-    radial-gradient(55% 60% at 14% 86%, rgba(36, 52, 122, 0.26) 0%, transparent 70%),
-    radial-gradient(42% 38% at 64% 72%, rgba(196, 210, 255, 0.85) 0%, transparent 70%),
-    linear-gradient(135deg, #e6eaf8 0%, #f2f4fb 45%, #e1e6f6 100%);
+    radial-gradient(55% 50% at 85% 12%, rgba(226, 88, 43, 0.34) 0%, transparent 70%),
+    radial-gradient(50% 55% at 8% 92%, rgba(142, 27, 34, 0.45) 0%, transparent 72%),
+    radial-gradient(30% 30% at 60% 60%, rgba(255, 170, 90, 0.08) 0%, transparent 70%),
+    linear-gradient(160deg, #211915 0%, #15100d 55%, #0f0b09 100%);
+  color: #f3ebe1;
+}
+.rm-auth-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(70% 70% at 50% 40%, #000 30%, transparent 100%);
+}
+
+/* Nền trang khu nhân viên: ánh ấm rất nhẹ ở đầu trang để nền kem không phẳng. */
+html[data-shell='noi-bo'] body {
+  background:
+    radial-gradient(1200px 380px at 70% -120px, rgba(226, 88, 43, 0.07), transparent 70%),
+    var(--bg-page);
+  background-attachment: fixed;
 }
 
 @keyframes rm-fade-in {

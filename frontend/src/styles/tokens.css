@@ -72,6 +72,8 @@
   /* Phông cho số (tiền, giờ, số lượng, mã đơn…): Inter với số đều cột (xem .font-mono trong globals.css).
      Không dùng phông lập trình (JetBrains Mono): số 0 có chấm ở giữa, nhìn rối mắt. */
   --font-mono: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Chữ tiêu đề kiểu bảng hiệu (lớp .rm-display trong globals.css), font nạp ở globals.css. */
+  --font-display: 'Barlow Condensed', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 
   /* ---------- Radix / shadcn bridge (HSL triples) ---------- */
   --background: 150 14% 97%;
@@ -160,42 +162,49 @@
   --ring: 158 64% 52%;
 }
 /* =====================================================================
-   Khu Quản lý + Kho (AppShell gắn html[data-shell='noi-bo']), chốt 08/12/2026:
-   bộ màu xanh chàm "Tờ lịch" + bo góc nhỏ. Bếp, Phục vụ, trang khách giữ bộ xanh lá ở trên.
-   10/12/2026: Thu ngân + Cổng nhân viên cũng dùng bộ này (khung của hai khu luôn sáng: data-theme="light"
-   trên khung, nên thêm bộ chọn con để khung sáng vẫn nhận màu chàm).
-   Kế hoạch: docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md
+   Khu nhân viên (html[data-shell='noi-bo']): Quản lý, Kho (AppShell), Thu ngân, Phục vụ, Cổng nhân viên,
+   trang đăng nhập (useStaffShell — khung luôn sáng, có bộ chọn con [data-theme='light'] để khung sáng vẫn nhận màu).
+
+   26/12/2026 — phong cách "Steakhouse" (đồng bộ website khách): nền kem ấm, chữ than, màu chính đỏ rượu,
+   cam lửa là nhấn phụ (biểu đồ, chỗ đang chọn trên nền than), menu trái và thanh trên nền than (--bar-*).
+   Một bộ màu cố định, không còn chọn bộ màu (V47 bỏ cài đặt ui.color_theme).
+   Thay bộ "chàm" 08/12/2026 (docs/ke-hoach/2026-12-08-quan-ly-mau-cham.md).
    ===================================================================== */
 html[data-shell='noi-bo'],
 html[data-shell='noi-bo'] [data-theme='light'] {
-  --bg-page: #eef1f6;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3f5f9;
-  --bg-hover: #e9ecf3;
+  --bg-page: #f4eee6;
+  --bg-surface: #fffdfa;
+  --bg-subtle: #f8f2ea;
+  --bg-hover: #f1e8dc;
 
-  --text-primary: #1c2233;
-  --text-secondary: #4a5165;
-  --text-muted: #5f667a;
+  --text-primary: #1f1714;
+  --text-secondary: #55463d;
+  --text-muted: #6f5f54; /* 5,6:1 trên nền thẻ, 5,1:1 trên nền trang */
 
-  --border: #e0e4ec;
-  --border-strong: #c9cfdb;
+  --border: #eadfd1;
+  --border-strong: #d8c8b5;
 
-  --accent: #24347a;
-  --accent-hover: #1e2b66;
-  --accent-soft: #e4e7f4;
+  --brand: #8e1b22;
+  --brand-contrast: #ffffff;
+
+  /* Đỏ rượu: nút chính, mục đang chọn, liên kết, viền ô đang nhập */
+  --accent: #8e1b22;
+  --accent-hover: #74141a;
+  --accent-soft: #f7e4e1;
   --accent-contrast: #ffffff;
+  /* Cam lửa: nhấn phụ (biểu đồ, vạch đang chọn trên nền than, số liệu nổi) */
+  --ember: #e2582b;
+  --ember-text: #b8431c; /* chữ cam trên nền sáng (4,6:1) */
+  --ember-soft: #fdeadf;
 
-  /* Cam nghệ là nhấn phụ; chữ cảnh báo dùng tông đậm hơn để đủ tương phản trên nền trắng
-     và trên nền --warning-soft (4,95:1, audit 09/12; #a95c0f cũ chỉ 4,28:1). */
   --warning: #9a5410;
   --warning-soft: #fbecd6;
-  /* Đỏ chỉ cho lỗi / việc gấp. */
-  --danger: #b33526;
-  --danger-soft: #f8e1dd;
-  --info: #3d4f9e;
-  --info-soft: #e4e7f4;
-  --success: #1f6b4c;
-  --success-soft: #dff0e7;
+  --danger: #b42318;
+  --danger-soft: #fbe3df;
+  --info: #2f5d8a;
+  --info-soft: #e3edf6;
+  --success: #2f6b3a;
+  --success-soft: #e2f0e2;
 
   /* Khu nhân viên (Thu ngân, Cổng): cam nghệ = khách gọi tính tiền; tím mận = bàn đặt trước; đỏ nhạt = viền việc gấp. */
   --marigold: #d9821f;
@@ -207,112 +216,152 @@ html[data-shell='noi-bo'] [data-theme='light'] {
   --plum-text: #6e4581;
   --danger-text: #a12f22;
   --danger-border: #e3b3ab;
-  /* Khu Phục vụ (11/12/2026): hồng = đơn khách gửi chờ phục vụ xác nhận. */
+  /* Khu Phục vụ: hồng = đơn khách gửi chờ phục vụ xác nhận. */
   --pink: #be185d;
   --pink-soft: #fce7f3;
   --pink-text: #9d174d;
-  /* Chữ nhạt trên thanh chàm. */
-  --on-accent-muted: #d5daf3;
-  --on-accent-now: #f08070; /* vạch "bây giờ" trên thanh chàm */
-  --on-accent-live: #5fd39a; /* chấm "đã vào ca" trên thanh chàm */
-  --on-accent-alert: #ffb4a8; /* chấm báo trên tab chàm đang chọn */
-  --shadow-sheet: 0 -12px 32px -12px rgba(28, 34, 51, 0.35); /* khung trượt lên từ đáy */
-  --accent-tint: #f6f7fc;   /* nền cột hôm nay (bảng tuần) */
-  --accent-border: #b8c0e4; /* viền ô ca trên nền accent-soft */
 
-  --chart-line: #24347a;
-  --chart-line-previous: #b4bbcd;
-  --chart-grid: #e8ebf2;
-  --chart-bar: #858fc0; /* 3,1:1 so với nền thẻ trắng (cột nhỏ ngày cũ không chìm — trước 1,39:1) */
-  --chart-1: #24347a;
-  --chart-2: #d9821f;
-  --chart-3: #1f6b4c;
-  --chart-4: #6f7bbb;
-  --chart-5: #b7792f;
+  /* Thanh nền than (menu trái Quản lý / Kho, thanh trên Thu ngân, Phục vụ, Cổng nhân viên, Bếp) */
+  --bar-bg: #1a1411;
+  --bar-bg-2: #231b17;
+  --bar-line: #33291f;
+  --bar-text: #f3ebe1;
+  --bar-muted: #b3a493;
+  --bar-hover: #2a211c;
+  --bar-active: rgba(226, 88, 43, 0.16);
+  --bar-active-text: #ffb08a;
+  /* Chữ nhạt trên thanh (tên cũ "on-accent" giữ để các khu đang dùng không phải đổi) */
+  --on-accent-muted: #c9b9a7;
+  --on-accent-now: #ff8a5c; /* vạch "bây giờ" trên thanh */
+  --on-accent-live: #6fd39a; /* chấm "đã vào ca" trên thanh */
+  --on-accent-alert: #ffb4a8; /* chấm báo trên tab đang chọn */
+  --shadow-sheet: 0 -12px 32px -12px rgba(31, 23, 20, 0.35); /* khung trượt lên từ đáy */
+  --accent-tint: #fdf6f3;   /* nền cột hôm nay (bảng tuần) */
+  --accent-border: #e6bcb6; /* viền ô ca trên nền accent-soft */
 
-  --radius-card: 8px;
-  --radius-item: 6px;
-  --radius-control: 6px;
-  --radius-icon: 6px;
-  --radius-menu: 8px;
+  --chart-line: #8e1b22;
+  --chart-line-previous: #c9b8a6;
+  --chart-grid: #efe6da;
+  --chart-bar: #e7a17f; /* cam lửa nhạt: 2,1:1 cột nhỏ vẫn thấy rõ trên nền kem */
+  --chart-1: #8e1b22;
+  --chart-2: #e2582b;
+  --chart-3: #c9973a;
+  --chart-4: #4f7a45;
+  --chart-5: #6b5a8e;
 
-  --shadow-overlay: 0 12px 32px rgba(28, 34, 51, 0.14);
-  --shadow-soft: 0 1px 2px rgba(28, 34, 51, 0.05);
-  --shadow-card: 0 1px 2px rgba(28, 34, 51, 0.05);
+  --radius-card: 14px;
+  --radius-item: 10px;
+  --radius-control: 10px;
+  --radius-icon: 10px;
+  --radius-menu: 12px;
 
-  --background: 218 33% 95%;
-  --foreground: 224 29% 15%;
-  --card-foreground: 224 29% 15%;
-  --popover-foreground: 224 29% 15%;
-  --primary: 229 54% 31%;
-  --secondary: 220 30% 96%;
-  --secondary-foreground: 224 29% 15%;
-  --muted: 220 30% 96%;
-  --muted-foreground: 225 12% 43%;
-  --accent-hsl: 229 41% 93%;
-  --accent-foreground: 229 54% 25%;
-  --destructive: 6 63% 46%;
-  --input: 222 22% 90%;
-  --ring: 229 54% 31%;
-  --radius: 6px;
+  --shadow-overlay: 0 18px 40px -8px rgba(31, 23, 20, 0.22);
+  --shadow-soft: 0 1px 2px rgba(31, 23, 20, 0.05);
+  --shadow-card: 0 1px 2px rgba(31, 23, 20, 0.04), 0 10px 24px -16px rgba(60, 30, 15, 0.18);
+
+  --font-display: 'Barlow Condensed', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --background: 34 45% 93%;
+  --foreground: 15 21% 10%;
+  --card: 40 100% 99%;
+  --card-foreground: 15 21% 10%;
+  --popover: 40 100% 99%;
+  --popover-foreground: 15 21% 10%;
+  --primary: 356 68% 33%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 34 50% 95%;
+  --secondary-foreground: 15 21% 10%;
+  --muted: 34 50% 95%;
+  --muted-foreground: 22 13% 38%;
+  --accent-hsl: 7 62% 93%;
+  --accent-foreground: 356 68% 28%;
+  --destructive: 4 76% 40%;
+  --input: 33 38% 87%;
+  --ring: 356 68% 33%;
+  --radius: 10px;
 }
 
 html[data-shell='noi-bo'][data-theme='dark'] {
-  --bg-page: #0e1220;
-  --bg-surface: #151a2a;
-  --bg-subtle: #1a2032;
-  --bg-hover: #20273b;
+  --bg-page: #120e0c;
+  --bg-surface: #1b1613;
+  --bg-subtle: #211b17;
+  --bg-hover: #29221d;
 
-  --text-primary: #e6e9f2;
-  --text-secondary: #aab1c5;
-  --text-muted: #8f97ad;
+  --text-primary: #f2eae0;
+  --text-secondary: #c4b5a5;
+  --text-muted: #a39383;
 
-  --border: #242b40;
-  --border-strong: #323b54;
+  --border: #2e2621;
+  --border-strong: #41362e;
 
-  --accent: #9aa7f2;
-  --accent-hover: #b3bdf6;
-  --accent-soft: #1f2647;
-  --accent-contrast: #10163a;
+  --accent: #f08a6e;
+  --accent-hover: #f6a48d;
+  --accent-soft: #3a1d18;
+  --accent-contrast: #2a0d08;
+  --ember: #ff7a45;
+  --ember-text: #ff9a6e;
+  --ember-soft: #3a2014;
 
   --warning: #f0a54a;
   --warning-soft: #33240f;
   --danger: #f08070;
   --danger-soft: #3a1c1a;
-  --info: #9aa7f2;
-  --info-soft: #1f2647;
-  --success: #6fcf9f;
-  --success-soft: #142c22;
+  --info: #8fb6e0;
+  --info-soft: #182636;
+  --success: #7fcf8f;
+  --success-soft: #16291a;
 
-  --chart-line: #9aa7f2;
-  --chart-line-previous: #4b5470;
-  --chart-grid: #242b40;
-  --chart-bar: #56639a; /* 3:1 so với nền thẻ tối #151a2a (cột nhỏ không còn chìm) */
-  --chart-1: #9aa7f2;
-  --chart-2: #f0a54a;
-  --chart-3: #6fcf9f;
-  --chart-4: #c5ccf5;
-  --chart-5: #d9a35f;
+  --bar-bg: #0d0a08;
+  --bar-bg-2: #15100d;
+  --bar-line: #2a211c;
+  --bar-hover: #1f1814;
 
-  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --chart-line: #f08a6e;
+  --chart-line-previous: #5d4f45;
+  --chart-grid: #2e2621;
+  --chart-bar: #8a4a33;
+  --chart-1: #f08a6e;
+  --chart-2: #ff9a5c;
+  --chart-3: #e0b35f;
+  --chart-4: #8fc983;
+  --chart-5: #b5a3e0;
 
-  --background: 228 39% 9%;
-  --foreground: 225 27% 93%;
-  --card: 228 33% 12%;
-  --card-foreground: 225 27% 93%;
-  --popover: 228 33% 12%;
-  --popover-foreground: 225 27% 93%;
-  --primary: 231 77% 78%;
-  --primary-foreground: 232 57% 15%;
-  --secondary: 226 31% 15%;
-  --secondary-foreground: 225 27% 93%;
-  --muted: 226 31% 15%;
-  --muted-foreground: 224 14% 62%;
-  --accent-hsl: 230 39% 20%;
-  --accent-foreground: 231 77% 82%;
+  --shadow-overlay: 0 18px 40px -8px rgba(0, 0, 0, 0.6);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 24px -16px rgba(0, 0, 0, 0.6);
+
+  --background: 20 20% 6%;
+  --foreground: 33 38% 91%;
+  --card: 20 18% 9%;
+  --card-foreground: 33 38% 91%;
+  --popover: 20 18% 9%;
+  --popover-foreground: 33 38% 91%;
+  --primary: 13 80% 69%;
+  --primary-foreground: 10 68% 10%;
+  --secondary: 22 17% 11%;
+  --secondary-foreground: 33 38% 91%;
+  --muted: 22 17% 11%;
+  --muted-foreground: 28 13% 58%;
+  --accent-hsl: 8 42% 16%;
+  --accent-foreground: 13 80% 75%;
   --destructive: 7 80% 69%;
-  --input: 226 31% 17%;
-  --ring: 231 77% 78%;
+  --input: 22 17% 14%;
+  --ring: 13 80% 69%;
+}
+
+/* Vùng nền than (menu trái, thanh trên): mọi biến màu bên trong đổi sang tông tối, nên các thành phần dùng biến
+   (mục menu, ô lọc, huy hiệu…) tự hợp nền mà không phải viết riêng. Hộp nổi mở ra (portal) nằm ngoài nên vẫn sáng. */
+html[data-shell='noi-bo'] .rm-dark-zone {
+  --bg-surface: var(--bar-bg);
+  --bg-subtle: var(--bar-bg-2);
+  --bg-hover: var(--bar-hover);
+  --text-primary: var(--bar-text);
+  --text-secondary: #d9cbbb;
+  --text-muted: var(--bar-muted);
+  --border: var(--bar-line);
+  --border-strong: #46392f;
+  --accent: var(--bar-active-text);
+  --accent-soft: var(--bar-active);
+  color: var(--bar-text);
+  background-color: var(--bar-bg);
 }

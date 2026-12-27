@@ -295,11 +295,11 @@ function KpiBand({ d, periodLabel }: { d: WarehouseDashboard; periodLabel: strin
     <Card className="overflow-hidden">
       <BandRow>Hiện tại</BandRow>
       <div className="grid min-w-0 grid-cols-2 gap-px border-t border-[var(--border)] bg-[var(--border)] xl:grid-cols-4">
-        <KpiCell label="Giá trị tồn kho" foot={<span className="text-[var(--text-muted)]">Tính theo giá vốn</span>}>
+        <KpiCell hero label="Giá trị tồn kho" foot={<span className="text-[var(--text-muted)]">Tính theo giá vốn</span>}>
           {formatCurrency(d.stockValue)}
         </KpiCell>
         <KpiCell label="Nguyên liệu cần nhập" foot={<span className="text-[var(--text-muted)]">Dưới mức tối thiểu</span>}>
-          <span className="inline-flex items-baseline gap-4">
+          <span className="inline-flex flex-wrap items-baseline gap-x-3 sm:gap-x-4">
             <Link to="/kho/nguyen-lieu?stock=low" className="text-[var(--warning)] hover:underline">{d.lowCount}<span className="ml-1 font-sans text-[12.5px] font-medium">sắp hết</span></Link>
             <Link to="/kho/nguyen-lieu?stock=out" className="text-[var(--danger)] hover:underline">{d.outCount}<span className="ml-1 font-sans text-[12.5px] font-medium">hết hàng</span></Link>
           </span>
@@ -392,7 +392,7 @@ function WarehouseAttention({ d }: { d: WarehouseDashboard }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13.5px] font-medium text-[var(--text-primary)]">{i.title}</span>
-                  <span className="block truncate text-[12.5px] text-[var(--text-muted)]" title={i.sub}>{i.sub}</span>
+                  <span className="line-clamp-2 text-[12.5px] text-[var(--text-muted)]" title={i.sub}>{i.sub}</span>
                 </span>
                 <span className={cn('shrink-0 font-mono text-[18px] font-semibold tabular-nums', i.urgent ? 'text-[var(--danger)]' : 'text-[var(--accent)]')}>{i.value}</span>
               </Link>

@@ -178,7 +178,7 @@ export function Sidebar({
             'group relative flex min-h-[36px] items-center rounded-control px-3 py-2 text-[14px] leading-5 transition-colors duration-150',
             'before:absolute before:-left-[13px] before:top-1/2 before:h-[calc(100%-10px)] before:w-[3px] before:-translate-y-1/2 before:rounded-full before:transition-colors',
             isActive
-              ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:bg-[var(--accent)]'
+              ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:bg-[var(--ember,var(--accent))]'
               : 'text-[var(--text-secondary)] before:bg-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
           )}
           aria-label={sub.label}
@@ -287,9 +287,10 @@ export function Sidebar({
             aria-current={navActive(item.path ?? home, true) ? 'page' : 'false'}
             className={({ isActive }) =>
               cn(
-                'flex min-h-[40px] items-center gap-3 rounded-control px-3 py-2 text-[14.5px] font-medium transition-colors duration-150',
+                'relative flex min-h-[40px] items-center gap-3 rounded-control px-3 py-2 text-[14.5px] font-medium transition-colors duration-150',
+                'before:absolute before:-left-2 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:transition-colors',
                 navActive(item.path ?? home, isActive)
-                  ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                  ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:bg-[var(--ember,var(--accent))]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
               )
             }
@@ -436,7 +437,7 @@ export function Sidebar({
             {filtered.map((group) => (
               <div key={group.id} className={cn(group.label ? 'pt-3 first:pt-0' : '')}>
                 {group.label && !collapsed ? (
-                  <p className="mb-1.5 truncate px-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  <p className="mb-1.5 truncate px-3 text-[11.5px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     <Highlight text={group.label} keyword={query} />
                   </p>
                 ) : null}

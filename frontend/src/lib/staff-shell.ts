@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react';
 
 /**
- * Khu nhân viên (Thu ngân, Cổng nhân viên) dùng bộ màu chàm của Quản lý và luôn ở nền sáng.
+ * Khu nhân viên (Thu ngân, Phục vụ, Cổng nhân viên) dùng chung bộ màu khu nhân viên (styles/tokens.css, html[data-shell='noi-bo']) và luôn ở nền sáng.
  * Gắn lên <html> (không chỉ khung) để hộp thoại / menu nổi / thông báo nhỏ — vốn nằm ngoài khung — cũng sáng,
  * kể cả khi máy đang để chế độ tối. Rời khu thì trả lại giao diện cũ.
  */

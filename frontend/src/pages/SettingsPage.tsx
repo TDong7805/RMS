@@ -113,7 +113,7 @@ export function SettingsPage() {
       <div className="mx-auto grid w-full min-w-0 max-w-[1180px] gap-5 xl:grid-cols-[220px_minmax(0,1fr)] xl:gap-6">
         <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 xl:block">
-            <h1 className="px-1 text-[22px] font-bold tracking-[-0.02em] text-[var(--text-primary)] xl:mb-3">Cấu hình</h1>
+            <h1 className="rm-display px-1 text-[28px] text-[var(--text-primary)] xl:mb-3">Cấu hình</h1>
             <div className="relative w-full max-w-[280px] xl:mb-3 xl:max-w-none">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input

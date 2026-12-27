@@ -16,11 +16,11 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
     <div className="flex flex-wrap items-end justify-between gap-3">
       {/* Khung chữ cần tối thiểu ~24rem; hẹp hơn (vd 1024px nhiều nút) thì nút xuống dòng dưới, tiêu đề không bị cắt. */}
       <div className="min-w-0 flex-[1_1_24rem]">
-        <h1 className="line-clamp-2 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[30px]">
+        <h1 className="rm-display line-clamp-2 text-[32px] text-[var(--text-primary)] sm:text-[40px]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 text-[14px] text-[var(--text-secondary)] [text-wrap:pretty]">{description}</p>
+          <p className="mt-2 text-[14px] text-[var(--text-secondary)] [text-wrap:pretty]">{description}</p>
         ) : null}
       </div>
       {/* max-w-full: màn hẹp (390) nút tự xuống dòng thay vì đẩy trang tràn ngang. */}
@@ -104,7 +104,7 @@ export function SortTh({ field, sort, onSort, children, className }: {
       <button
         type="button"
         onClick={() => onSort(active && !desc ? `-${field}` : field)}
-        className={cn('inline-flex items-center gap-1 hover:text-[var(--text-primary)]', active && 'text-[var(--text-primary)]')}
+        className={cn('inline-flex items-center gap-1 uppercase hover:text-[var(--text-primary)]', active && 'text-[var(--text-primary)]')}
       >
         {children}
         <span aria-hidden className="text-[12px]">{active ? (desc ? '▼' : '▲') : '↕'}</span>
@@ -117,7 +117,7 @@ export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   return (
     <th
       className={cn(
-        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-[12.5px] font-semibold text-[var(--text-secondary)] first:pl-5 last:pr-5',
+        'whitespace-nowrap border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)] first:pl-5 last:pr-5',
         className,
       )}
       {...rest}
@@ -315,11 +315,20 @@ export function StatTile({
   tone?: 'default' | 'warning' | 'danger' | 'accent';
 }) {
   return (
-    <div className="rounded-item border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3.5">
-      <p className="text-[12.5px] font-medium text-[var(--text-muted)]">{label}</p>
+    <div
+      className={cn(
+        'relative overflow-hidden rounded-item border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-card)]',
+        'before:absolute before:inset-x-0 before:top-0 before:h-[3px]',
+        tone === 'warning' && 'before:bg-[var(--warning)]',
+        tone === 'danger' && 'before:bg-[var(--danger)]',
+        tone === 'accent' && 'before:bg-[var(--accent)]',
+        tone === 'default' && 'before:bg-[var(--ember,var(--accent))] before:opacity-70',
+      )}
+    >
+      <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[var(--text-muted)]">{label}</p>
       <p
         className={cn(
-          'mt-1 font-mono text-[24px] font-bold tabular-nums leading-tight',
+          'rm-display-num mt-1.5 text-[30px]',
           tone === 'warning' && 'text-[var(--warning)]',
           tone === 'danger' && 'text-[var(--danger)]',
           tone === 'accent' && 'text-[var(--accent)]',

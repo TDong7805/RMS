@@ -19,11 +19,11 @@ export function KitchenShell({ title, children, actions }: { title: string; chil
   const [confirmLogout, setConfirmLogout] = useState(false);
   return (
     <div className="kds flex min-h-dvh flex-col" data-kds-mode={settings.mode}>
-      <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center gap-3 bg-[var(--k-bar)] px-3 py-2 text-[var(--k-on-bar)]">
+      <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center gap-3 bg-[var(--k-bar)] px-3 py-2 text-[var(--k-on-bar)] shadow-[inset_0_-2px_0_#e2582b]">
         <KitchenMenuButton onClick={() => setMenu(true)} />
         <KitchenBrand onBar />
         <span className="hidden h-6 w-px bg-[var(--k-bar-fill-2)] sm:block" aria-hidden />
-        <h1 className="min-w-0 flex-1 truncate text-[19px] font-extrabold text-[var(--k-on-bar)]">{title}</h1>
+        <h1 className="rm-display min-w-0 flex-1 truncate text-[24px] text-[var(--k-on-bar)]">{title}</h1>
         <div className="flex items-center gap-2">
           {actions}
           <button type="button" onClick={() => navigate('/bep')} className={kBarBtn} title="Về màn hình nhận món">
@@ -38,14 +38,23 @@ export function KitchenShell({ title, children, actions }: { title: string; chil
   );
 }
 
-/** Logo Bếp. `onBar` = đặt trên thanh chàm (ô trắng, hình chàm). */
+/**
+ * Logo Bếp. `onBar` = đặt trên thanh nền than (ô đỏ rượu, hình trắng).
+ * Trên thanh, logo là thẻ <a href="/bep"> thường (không dùng router): bấm vào tải lại hẳn màn hình bếp.
+ */
 export function KitchenBrand({ children, onBar }: { children?: ReactNode; onBar?: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className={cn('grid h-9 w-9 place-items-center rounded-lg', onBar ? 'bg-white text-[#24347a]' : 'bg-[var(--k-brand)] text-[var(--k-on-brand)]')}><ChefHat size={20} aria-hidden /></span>
-      <span className="text-[19px] font-extrabold">Bếp</span>
+  const inner = (
+    <>
+      <span className={cn('grid h-9 w-9 place-items-center rounded-lg', onBar ? 'bg-[linear-gradient(140deg,#b3262e,#7a1419)] text-white shadow-[0_6px_16px_-6px_rgba(226,88,43,0.55)]' : 'bg-[var(--k-brand)] text-[var(--k-on-brand)]')}><ChefHat size={20} aria-hidden /></span>
+      <span className="rm-display text-[24px]">Bếp</span>
       {children}
-    </div>
+    </>
+  );
+  if (!onBar) return <div className="flex items-center gap-2">{inner}</div>;
+  return (
+    <a href="/bep" title="Về trang đầu" aria-label="Bếp — về màn hình nhận món" className="flex shrink-0 items-center gap-2 rounded-lg transition-opacity hover:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+      {inner}
+    </a>
   );
 }
 

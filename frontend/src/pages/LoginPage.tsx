@@ -69,7 +69,7 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <div className="rm-animate-in">
-        <h1 className="text-[28px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Đăng nhập</h1>
+        <h1 className="rm-display text-[40px] text-[var(--text-primary)]">Đăng nhập</h1>
         <p className="mt-1.5 text-[14.5px] text-[var(--text-secondary)]">
           Dùng tài khoản do quản lý cấp cho bạn.
         </p>

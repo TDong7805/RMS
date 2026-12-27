@@ -28,7 +28,7 @@ export function DashboardPage() {
       <div className="min-w-0 space-y-4 sm:space-y-5">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-[26px] font-bold leading-tight tracking-[-0.02em] text-[var(--text-primary)] sm:text-[32px]">
+            <h1 className="rm-display truncate text-[32px] text-[var(--text-primary)] sm:text-[40px]">
               Tổng quan nhà hàng
             </h1>
             <p className="mt-1 text-[14px] text-[var(--text-secondary)]">Bán hàng, việc cần xem và kho trong một trang.</p>

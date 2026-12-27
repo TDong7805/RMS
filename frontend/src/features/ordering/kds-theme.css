@@ -3,34 +3,34 @@
  * Mỗi máy tự chọn nền sáng / tối (lưu trong máy, mặc định sáng) — xem kdsSettings.ts.
  * Dùng trong Tailwind dạng bg-[var(--k-surface)]; màu biến không dùng được hậu tố độ mờ (/20) nên có sẵn các màu "soft".
  *
- * 11/12/2026 (lần 2 Bếp): khung chàm như khu nhân viên (#24347a), bo góc 6–8px.
+ * 26/12/2026: tông steakhouse như khu nhân viên — thanh trên nền than, màu thương hiệu đỏ rượu, nền kem (thay khung chàm 11/12).
  * Mỗi màu một nghĩa — giữ màu trạng thái quen thuộc của bếp:
  *   xanh dương = Mới gọi / nút Bắt đầu · cam = Đang làm · xanh lá = Xong / Chờ mang ra · tím = Gọi lại
- *   chàm chỉ cho khung, thương hiệu và chỗ đang chọn; món trễ chỉ hiện ở ô phút + viền thẻ (mốc màu trong Cài đặt).
+ *   đỏ rượu / than chỉ cho khung, thương hiệu và chỗ đang chọn; món trễ chỉ hiện ở ô phút + viền thẻ (mốc màu trong Cài đặt).
  */
 .kds {
   --radius: 8px;
-  --k-bg: #eef1f6;
-  --k-surface: #ffffff;
-  --k-surface-2: #f3f5f9;
-  --k-column: #e6eaf1;
-  --k-fill: rgba(28, 34, 51, 0.06);
-  --k-fill-2: rgba(28, 34, 51, 0.11);
-  --k-line: #e0e4ec;
-  --k-line-strong: #c9cfdb;
-  --k-text: #1c2233;
-  --k-muted: #5f667a;
-  --k-invert-bg: #24347a;
+  --k-bg: #f4eee6;
+  --k-surface: #fffdfa;
+  --k-surface-2: #f8f2ea;
+  --k-column: #ece3d6;
+  --k-fill: rgba(31, 23, 20, 0.06);
+  --k-fill-2: rgba(31, 23, 20, 0.11);
+  --k-line: #eadfd1;
+  --k-line-strong: #d8c8b5;
+  --k-text: #1f1714;
+  --k-muted: #6f5f54;
+  --k-invert-bg: #1a1411;
   --k-invert-text: #ffffff;
-  /* Khung chàm: thanh trên cùng */
-  --k-bar: #24347a;
+  /* Thanh trên cùng nền than */
+  --k-bar: #1a1411;
   --k-on-bar: #ffffff;
-  --k-on-bar-muted: #d5daf3;
-  --k-bar-fill: rgba(255, 255, 255, 0.12);
-  --k-bar-fill-2: rgba(255, 255, 255, 0.2);
-  --k-brand: #24347a;
-  --k-brand-strong: #24347a;
-  --k-brand-soft: #e4e7f4;
+  --k-on-bar-muted: #c9b9a7;
+  --k-bar-fill: rgba(255, 255, 255, 0.1);
+  --k-bar-fill-2: rgba(255, 255, 255, 0.18);
+  --k-brand: #8e1b22;
+  --k-brand-strong: #8e1b22;
+  --k-brand-soft: #f7e4e1;
   --k-on-brand: #ffffff;
   --k-new: #2563eb;
   --k-new-text: #1d4ed8;
@@ -50,10 +50,10 @@
   --k-recall: #7c3aed;
   --k-recall-soft: #ede9fe;
   --k-on-recall: #ffffff;
-  --k-overlay: rgba(28, 34, 51, 0.45);
-  --k-shadow: 0 1px 2px rgba(28, 34, 51, 0.06), 0 2px 8px rgba(28, 34, 51, 0.06);
-  /* Vòng focus bàn phím theo màu chàm (globals.css dùng --accent) */
-  --accent: #24347a;
+  --k-overlay: rgba(31, 23, 20, 0.5);
+  --k-shadow: 0 1px 2px rgba(31, 23, 20, 0.06), 0 6px 16px -10px rgba(60, 30, 15, 0.18);
+  /* Vòng focus bàn phím theo màu thương hiệu (globals.css dùng --accent) */
+  --accent: #8e1b22;
   /* Tiêu đề h1–h4 (globals.css) theo màu chữ bếp, kể cả nền tối */
   --text-primary: var(--k-text);
   background: var(--k-bg);
@@ -61,29 +61,29 @@
   color-scheme: light;
 }
 
-/* Nền tối trung tính (không ngả xanh lá), cho bếp thiếu sáng / chói đèn. */
+/* Nền tối than ấm, cho bếp thiếu sáng / chói đèn. */
 .kds[data-kds-mode='dark'] {
-  --k-bg: #0e1220;
-  --k-surface: #151a2a;
-  --k-surface-2: #1a2032;
-  --k-column: #111627;
+  --k-bg: #120e0c;
+  --k-surface: #1b1613;
+  --k-surface-2: #211b17;
+  --k-column: #16110f;
   --k-fill: rgba(255, 255, 255, 0.07);
   --k-fill-2: rgba(255, 255, 255, 0.13);
   --k-line: rgba(255, 255, 255, 0.11);
   --k-line-strong: rgba(255, 255, 255, 0.22);
-  --k-text: #e8ebf3;
-  --k-muted: #a3aac0;
-  --k-invert-bg: #c9d1f5;
-  --k-invert-text: #10162b;
-  --k-bar: #1b2552;
+  --k-text: #f2eae0;
+  --k-muted: #b3a493;
+  --k-invert-bg: #f3ebe1;
+  --k-invert-text: #1a1411;
+  --k-bar: #0d0a08;
   --k-on-bar: #ffffff;
-  --k-on-bar-muted: #c3cbee;
+  --k-on-bar-muted: #c9b9a7;
   --k-bar-fill: rgba(255, 255, 255, 0.1);
   --k-bar-fill-2: rgba(255, 255, 255, 0.18);
-  --k-brand: #aab6f0;
-  --k-brand-strong: #aab6f0;
-  --k-brand-soft: rgba(170, 182, 240, 0.16);
-  --k-on-brand: #10162b;
+  --k-brand: #f08a6e;
+  --k-brand-strong: #f08a6e;
+  --k-brand-soft: rgba(240, 138, 110, 0.16);
+  --k-on-brand: #2a0d08;
   --k-new: #60a5fa;
   --k-new-text: #93c5fd;
   --k-new-soft: rgba(59, 130, 246, 0.18);
@@ -104,7 +104,7 @@
   --k-on-recall: #1b0b33; /* audit 11/12: chữ trắng trên tím nhạt chỉ 1,85:1 */
   --k-overlay: rgba(0, 0, 0, 0.6);
   --k-shadow: none;
-  --accent: #aab6f0;
+  --accent: #f08a6e;
   color-scheme: dark;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Check, ChefHat, CircleCheckBig, Ellipsis, HandPlatter, Keyboard, ListChecks, MessageSquareText, Play, Plus, RotateCcw, Search, Timer, Trash2, Volume2, Wifi, WifiOff, X } from 'lucide-react';
@@ -316,7 +316,7 @@ export default function KitchenDisplayPage() {
   return (
     <div className="kds flex h-dvh flex-col" data-kds-mode={settings.mode}>
       {/* Thanh chàm trên cùng: ☰ · lọc danh mục · Theo bàn / Theo món · kết nối · đồng hồ */}
-      <header className="flex min-h-16 shrink-0 items-center gap-3 bg-[var(--k-bar)] px-3 py-2 text-[var(--k-on-bar)]">
+      <header className="flex min-h-16 shrink-0 items-center gap-3 bg-[var(--k-bar)] px-3 py-2 text-[var(--k-on-bar)] shadow-[inset_0_-2px_0_#e2582b]">
         <KitchenMenuButton onClick={() => setPanel('menu')} />
         <KitchenBrand onBar />
         {station.length ? (
@@ -329,8 +329,8 @@ export default function KitchenDisplayPage() {
           {categoryTabs.map((c) => <CatTab key={c.id} active={catTab === c.id} onClick={() => setCatTab(catTab === c.id ? '' : c.id)} label={c.name} count={c.count} />)}
         </div>
         <div className="inline-flex shrink-0 rounded-lg bg-[var(--k-bar-fill)] p-0.5 text-[15px] font-semibold" role="group" aria-label="Cách xem">
-          <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} className={cn('min-h-11 rounded-md px-3.5', view === 'table' ? 'bg-white text-[#24347a]' : 'text-[var(--k-on-bar-muted)]')}>Theo bàn</button>
-          <button type="button" aria-pressed={view === 'dish'} onClick={() => setView('dish')} className={cn('min-h-11 rounded-md px-3.5', view === 'dish' ? 'bg-white text-[#24347a]' : 'text-[var(--k-on-bar-muted)]')}>Theo món</button>
+          <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} className={cn('min-h-11 rounded-md px-3.5', view === 'table' ? 'bg-white text-[var(--k-brand)]' : 'text-[var(--k-on-bar-muted)]')}>Theo bàn</button>
+          <button type="button" aria-pressed={view === 'dish'} onClick={() => setView('dish')} className={cn('min-h-11 rounded-md px-3.5', view === 'dish' ? 'bg-white text-[var(--k-brand)]' : 'text-[var(--k-on-bar-muted)]')}>Theo món</button>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className="hidden text-right text-[12.5px] leading-tight text-[var(--k-on-bar-muted)] xl:block" title="Thời gian trung bình từ lúc khách gọi đến lúc bếp bấm xong, tính các món đã xong hôm nay">
@@ -390,7 +390,7 @@ export default function KitchenDisplayPage() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--k-bg)]">
           <div className="text-center">
             <span className="mx-auto grid h-20 w-20 place-items-center rounded-lg bg-[var(--k-brand)] text-[var(--k-on-brand)]"><ChefHat size={46} strokeWidth={1.5} aria-hidden /></span>
-            <p className="mt-4 text-[26px] font-extrabold">Màn hình bếp</p>
+            <p className="rm-display mt-5 text-[40px]">Màn hình bếp</p>
             <p className="mt-1 text-[15px] text-[var(--k-muted)]">Bấm để bắt đầu và bật âm báo khi có món mới.</p>
             <button type="button" onClick={begin} className="mt-6 inline-flex min-h-14 items-center gap-2 rounded-lg bg-[var(--k-brand-strong)] px-8 text-[20px] font-bold text-[var(--k-on-brand)]"><Volume2 size={22} aria-hidden />Bắt đầu</button>
           </div>
@@ -438,9 +438,9 @@ function CatTab({ active, onClick, label, count }: { active: boolean; onClick: (
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={cn('inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[15px] font-semibold', active ? 'bg-white text-[#24347a]' : 'bg-[var(--k-bar-fill)] text-[var(--k-on-bar-muted)] hover:bg-[var(--k-bar-fill-2)]')}
+      className={cn('inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[15px] font-semibold', active ? 'bg-white text-[var(--k-brand)]' : 'bg-[var(--k-bar-fill)] text-[var(--k-on-bar-muted)] hover:bg-[var(--k-bar-fill-2)]')}
     >
-      {label}<b className={cn('tabular-nums', active ? 'text-[#24347a]' : 'text-[var(--k-on-bar)]')}>{count}</b>
+      {label}<b className={cn('tabular-nums', active ? 'text-[var(--k-brand)]' : 'text-[var(--k-on-bar)]')}>{count}</b>
     </button>
   );
 }
@@ -728,14 +728,18 @@ function SummaryStrip({ items, onOpen }: { items: KitchenItem[]; onOpen: () => v
   );
 }
 
-function Panel({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
+/**
+ * Bàn phím cho bảng / hộp thoại tự làm của màn bếp (audit 11/12, PCN-04): mở → con trỏ vào ô [data-autofocus],
+ * Tab chỉ đi vòng trong hộp, Esc đóng, đóng xong trả con trỏ về chỗ cũ.
+ */
+function useDialogKeys(box: RefObject<HTMLDivElement>, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    // audit 11/12: mở bảng → con trỏ vào bảng, Tab chỉ đi vòng trong bảng, đóng thì trả con trỏ về chỗ cũ.
     const back = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose();
+      if (e.key === 'Escape') { e.preventDefault(); close.current(); return; }
       if (e.key !== 'Tab' || !box.current) return;
       const list = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')];
       if (!list.length) return;
@@ -747,7 +751,12 @@ function Panel({ title, onClose, children, wide }: { title: string; onClose: () 
     };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); back?.focus?.(); };
-  }, [onClose]);
+  }, [box]);
+}
+
+function Panel({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogKeys(box, onClose);
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 cursor-default bg-[var(--k-overlay)]" onClick={onClose} />
@@ -1135,9 +1144,12 @@ function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: (
     },
     onError: (e) => setError(e instanceof Error ? e.message : 'Không hủy được món'),
   });
+  // PCN-04: Esc đóng hộp (trừ lúc đang gửi), Tab đi vòng trong hộp, đóng thì con trỏ về lại nút "…".
+  const box = useRef<HTMLDivElement>(null);
+  useDialogKeys(box, () => { if (!m.isPending) onClose(); });
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--k-overlay)] p-4" role="dialog" aria-label="Hủy món">
-      <div className="w-full max-w-[440px] rounded-lg bg-[var(--k-surface)] p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--k-overlay)] p-4" role="dialog" aria-modal="true" aria-label="Hủy món">
+      <div ref={box} className="w-full max-w-[440px] rounded-lg bg-[var(--k-surface)] p-5 shadow-2xl">
         <p className="text-[20px] font-bold">Hủy món?</p>
         <p className="mt-1 text-[15px] text-[var(--k-muted)]">{item.qty}× {item.dishName} – bàn {item.tableCode}. Thu ngân và khách sẽ được báo.</p>
         {cooking ? (
@@ -1155,7 +1167,7 @@ function CancelDialog({ item, onClose, onDone }: { item: KitchenItem; onClose: (
           {error ? <p className="text-[14px] text-[var(--k-danger)]">{error}</p> : null}
         </div>
         <div className="mt-5 flex gap-2">
-          <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-lg bg-[var(--k-fill-2)] text-[16px] font-semibold">Đóng</button>
+          <button type="button" data-autofocus onClick={onClose} className="min-h-12 flex-1 rounded-lg bg-[var(--k-fill-2)] text-[16px] font-semibold">Đóng</button>
           <button type="button" disabled={m.isPending} onClick={() => (reason === 'other' && !note.trim() ? setError('Vui lòng nhập lý do') : m.mutate())} className="min-h-12 flex-1 rounded-lg bg-[var(--k-danger)] text-[16px] font-bold text-[var(--k-danger-contrast)] disabled:opacity-60">Hủy món</button>
         </div>
       </div>

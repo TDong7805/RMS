@@ -36,7 +36,7 @@ export function BlockHead({ title, sub, action }: { title: string; sub?: string;
   return (
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="truncate text-[15.5px] font-semibold text-[var(--text-primary)]">{title}</h2>
+        <h2 className="truncate text-[16px] font-bold text-[var(--text-primary)]">{title}</h2>
         {sub ? <span className="truncate text-[12.5px] text-[var(--text-muted)]">{sub}</span> : null}
       </div>
       {action}
@@ -91,12 +91,14 @@ function MiniBars({ days, field, format }: { days: DayStat[]; field: DayKey; for
   );
 }
 
-export function KpiCell({ label, children, foot, note, bars }: {
-  label: string; children: React.ReactNode; foot: React.ReactNode; note?: string; bars?: React.ReactNode;
+/** hero: ô chính (Doanh thu) nền than, số màu cam lửa — vùng rm-dark-zone đổi mọi biến màu bên trong sang tông tối. */
+export function KpiCell({ label, children, foot, note, bars, hero = false }: {
+  label: string; children: React.ReactNode; foot: React.ReactNode; note?: string; bars?: React.ReactNode; hero?: boolean;
 }) {
   return (
-    <div className="min-w-0 bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
-      <p className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)]">
+    <div className={cn('relative min-w-0 overflow-hidden px-4 py-4 sm:px-5', hero ? 'rm-dark-zone' : 'bg-[var(--bg-surface)]')}>
+      {hero ? <span aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(226,88,43,0.35),transparent_70%)]" /> : null}
+      <p className="relative flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--text-muted)]">
         {label}
         {note ? (
           <span title={note} aria-label={note} className="cursor-help text-[var(--text-muted)]">
@@ -104,7 +106,8 @@ export function KpiCell({ label, children, foot, note, bars }: {
           </span>
         ) : null}
       </p>
-      <p className="mt-1 truncate font-mono text-[21px] font-semibold leading-tight tabular-nums tracking-[-0.01em] text-[var(--text-primary)] 2xl:text-[25px]">
+      {/* Điện thoại (ô 2 cột ~160px): chữ 24px để số tiền 9 chữ số không bị cắt (lỗi KHO-03). */}
+      <p className={cn('rm-display-num relative mt-1.5 truncate text-[24px] sm:text-[30px] 2xl:text-[34px]', hero ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]')}>
         {children}
       </p>
       {bars}
@@ -128,7 +131,7 @@ export function KpiStrip({ data, period }: { data: OverviewResponse; period: Per
   return (
     <Card className="overflow-hidden">
       <div className="grid min-w-0 grid-cols-2 gap-px bg-[var(--border)] sm:grid-cols-3 xl:grid-cols-5">
-        <KpiCell label="Doanh thu" bars={<MiniBars days={data.days} field="revenue" format={formatCurrency} />} foot={<Change change={data.revenue.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
+        <KpiCell hero label="Doanh thu" bars={<MiniBars days={data.days} field="revenue" format={formatCurrency} />} foot={<Change change={data.revenue.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
           {kpi(data.revenue, formatCurrency)}
         </KpiCell>
         <KpiCell label="Hóa đơn đã thu" bars={<MiniBars days={data.days} field="orders" format={formatNumber} />} foot={<Change change={data.orders.change} compare={cmp} title={COMPARE_LABEL[period]} />}>
